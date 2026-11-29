@@ -75,7 +75,7 @@ push-to-startのペイロード（#524が送る形）:
     "attributes-type": "ThanksReminderAttributes",
     "attributes": { "day": "2026-11-28" },
     "content-state": {},
-    "alert": { "title": "今日もおつかれさまでした", "body": "同居人にありがとうを伝えませんか？" }
+    "alert": { "title": "今日もおつかれさまでした", "body": "パートナーにありがとうを伝えませんか？" }
   }
 }
 ```
