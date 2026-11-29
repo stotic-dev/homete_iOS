@@ -12,6 +12,12 @@ import SwiftUI
 /// 件数はアプリの外で更新できず表示がずれるため出さない。Widget Extensionの`ActivityConfiguration`から使う。
 public struct ThanksReminderLockScreenView: View {
 
+    /// ロック画面の背景の色
+    /// - Note: Widget Extensionの`activityBackgroundTint`にも同じ色を渡し、システムが取る余白や通知のバナーでも色をそろえる
+    public static let backgroundColor: Color = .backgroundCard
+    /// ロック画面でシステムが出すボタン（閉じるなど）の色
+    public static let systemActionForegroundColor: Color = .textPrimary
+
     public init() {}
 
     public var body: some View {
@@ -24,7 +30,7 @@ public struct ThanksReminderLockScreenView: View {
             Spacer(minLength: .zero)
         }
         .padding(.space16)
-        .background(Color.backgroundCard)
+        .background(Self.backgroundColor)
     }
 
 }

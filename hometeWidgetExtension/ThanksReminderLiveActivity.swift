@@ -20,6 +20,8 @@ struct ThanksReminderLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ThanksReminderAttributes.self) { _ in
             ThanksReminderLockScreenView()
+                .activityBackgroundTint(ThanksReminderLockScreenView.backgroundColor)
+                .activitySystemActionForegroundColor(ThanksReminderLockScreenView.systemActionForegroundColor)
                 .widgetURL(ThanksLiveActivityLink.url)
         } dynamicIsland: { _ in
             DynamicIsland {
