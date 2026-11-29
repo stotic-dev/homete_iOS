@@ -10,7 +10,7 @@
 
 | パッケージ | 置くもの | 外部依存 |
 |---|---|---|
-| `LocalPackage/` | SwiftUIに依存しない`HometeModel`・`HometeDomain`・`HometeAppCore`・`HometeLocalNotification`・`HometeAppIntents`。ユニットテストはすべてここ | なし |
+| `LocalPackage/` | SwiftUIに依存しない`HometeModel`・`HometeDomain`・`HometeAppCore`・`HometeLocalNotification`・`HometeLiveActivity`・`HometeAppIntents`。ユニットテストはすべてここ | なし |
 | `UIPackage/` | SwiftUIで描く`HometeDomainUI`・`HometeUI`・`HometeResources`・`XxxFeature`・`XxxFeatureUI`・`HometeAppIntentsUI`・`HometeSnapshotTestSupport`。iOS向けにだけビルドし、ユニットテストは置かない。`../LocalPackage`をパス依存で参照する | SwiftGenPlugin、Prefire、swift-snapshot-testing（軽いものだけ） |
 | `InfraPackage/` | `HometeInfrastructure`・`AppRoot`。`../LocalPackage`・`../UIPackage`をパス依存で参照する | Firebase、AdMob、UMP、RevenueCat、GRDB |
 | `AgentToolsPackage/` | `HometeIntrospection`・`HometeScenarioSupport`・`HometeCLI`（`homete-cli`）・行動テスト。ホスト（macOS）向けにだけビルドし、`../LocalPackage`だけを参照する（[doc/tech/agent-cli.md](tech/agent-cli.md)） | なし |
@@ -35,6 +35,7 @@ AgentToolsPackageの行動テストは`make test-affected`の対象にならな�
 | `HometeDomain` | UIが使わない値型（AnalyticsLog・RemoteConfigなど）・Clientプロトコル・Store・UseCase・AppRoute。`HometeModel`を再公開する。SwiftUIはimportしない | `HometeModel` |
 | `HometeAppCore` | 画面単位のViewModel（`TodayHouseworkViewModel`・`HouseworkCompleteViewModel`）と、Feature固有のStore（`ContributionStore`・`PaywallStore`・`HouseworkTemplateEditStore`など）・`HouseworkListStore`の画面向けの拡張。非同期の処理を追跡する`TaskTracker`。SwiftUIはimportしない | `HometeDomain` |
 | `HometeLocalNotification` | ふりかえり通知（ローカル通知・App Group の設定保存）と、メンテナンス中かどうかの共有（`MaintenanceStateClient`、[ADR-0055](adr/0055-maintenance-mode-with-remote-config.md)）の liveValue 実装。Notification Service Extension からも使うため Firebase に依存させない（[ADR-0021](adr/0021-daily-completion-reminder-on-device.md)） | `HometeDomain` |
+| `HometeLiveActivity` | ありがとうを促すLive Activityの`ActivityAttributes`（`ThanksReminderAttributes`）。アプリ本体とWidget Extensionで共有するため Firebase に依存させない。ActivityKitはmacOSで使えないため、中身は`#if os(iOS)`で囲む（[ADR-0073](adr/0073-thanks-live-activity-push-to-start.md)） | なし |
 | `HometeAppIntents` | Siri・Spotlight・ショートカットAppから実行するApp Intent・Entity。Firebase の実装はアプリから`AppDependencyManager`経由で受け取るため`HometeInfrastructure`に依存させない（[ADR-0044](adr/0044-app-intents-headless-usecase-and-title-keyed-entity.md)） | `HometeDomain`, `HometeAppCore` |
 | `HometeDomainUI`（UIPackage） | `HometeDomain`をSwiftUIにつなぐ部分。`\.appDependencies`などのEnvironmentへの登録・`DependenciesInjectLayer`・`RouteResolver`・`.trackScreenView` | `HometeDomain` |
 | `HometeResources`（UIPackage） | アセット（色・画像）・SwiftGen 生成コード | なし |
@@ -50,10 +51,12 @@ AgentToolsPackageの行動テストは`make test-affected`の対象にならな�
 | `HometeCLI`（AgentToolsPackage） | `homete-cli`。標準入力のコマンドを受け、標準出力へJSONを返す | `HometeIntrospection`, `HometeScenarioSupport` |
 | `homete`（メインターゲット） | アプリエントリーポイント（`HometeApp.swift`）・App Shortcuts（`AppShortcutsProvider`はアプリ本体に置く必要がある） | `AppRoot`, `HometeInfrastructure`, `HometeAppIntents`, `HometeAppIntentsUI` |
 | `hometeNotificationService`（拡張ターゲット） | 古いアプリから届く家事の完了通知を受けて、今日のふりかえり通知を予約する Notification Service Extension（メンテナンス中は予約しない） | `HometeLocalNotification` |
+| `hometeWidgetExtension`（拡張ターゲット） | ありがとうを促すLive Activity（ロック画面・Dynamic Island）。見た目は`ThanksLiveActivityFeatureUI`を並べるだけにし、タップで開くURLは`HometeDomain`の`ThanksLiveActivityLink`から取る（[ADR-0073](adr/0073-thanks-live-activity-push-to-start.md)） | `HometeLiveActivity`, `ThanksLiveActivityFeatureUI`, `HometeDomain` |
 
 Featureは、Auth（認証・オンボーディング）・Home（ホーム・お知らせ・招待リンクからのグループ参加）・Housework（家事ボード・登録・詳細）・HouseworkTemplate（家事テンプレート）・
 Contribution（がんばりの集計）・FrequentHousework（いつもの家事。[ADR-0020](adr/0020-frequent-housework-as-independent-copy-source.md)）・Setting（設定・問い合わせ）・
 CohabitantRegistration（P2P（Multipeer Connectivity）での同居人登録）・Paywall（プレミアムプランのPaywall。[ADR-0070](adr/0070-custom-paywall-view.md)）の9つ。それぞれ`XxxFeature`と`XxxFeatureUI`の組になっている。
+ありがとうを促すLive Activityの見た目（`ThanksLiveActivityFeatureUI`）だけは、Widget Extensionが並べるだけでロジックを持たないため、`XxxFeature`を持たない。
 
 外部ライブラリは `UIPackage/Package.swift`・`InfraPackage/Package.swift` からだけ参照し、xcodeproj から直接参照しない。xcodeproj 側にもバージョン指定を持つと、dependabot が `Package.swift` だけを更新したときに指定が食い違い、Xcode Cloud の依存解決が失敗するため。アプリ本体・拡張・テストのターゲットで外部ライブラリが必要になったら、UIPackage・InfraPackage のモジュール経由で使う。
 
@@ -67,6 +70,7 @@ LocalPackage/Sources/
   ├── HometeDomain/         UIが使わない値型・Client Protocols + previewValue・Stores・UseCase・AppRoute
   ├── HometeAppCore/        画面単位のViewModel・Feature固有のStore・TaskTracker
   ├── HometeLocalNotification/
+  ├── HometeLiveActivity/   ThanksReminderAttributes（アプリとWidget Extensionで共有）
   └── HometeAppIntents/     Intent（AppIntent）/ Entity / Service（App Intentsに依存しない判定）/ HometeAppIntentsConfigurator
 
 UIPackage/Sources/
@@ -95,6 +99,10 @@ homete（メインターゲット）/
 
 hometeNotificationService（拡張ターゲット）/
   └── NotificationService.swift（古いアプリからの完了通知の受信時にふりかえり通知を予約）
+
+hometeWidgetExtension（拡張ターゲット）/
+  ├── HometeWidgetBundle.swift（入口）
+  └── ThanksReminderLiveActivity.swift（ありがとうを促すLive Activity）
 ```
 
 ## モジュール間の依存関係
