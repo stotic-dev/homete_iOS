@@ -539,6 +539,16 @@
     "今日はもうおしまい。おつかれさま" : {
       "shouldTranslate" : false
     },
+    "入力した内容を破棄しますか？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard what you’ve written?"
+          }
+        }
+      }
+    },
     "全%lldステップ中%lldステップ目" : {
       "comment" : "チュートリアルの何ステップ目か。1つめは全体のステップ数、2つめは今のステップ",
       "localizations" : {
@@ -918,6 +928,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Registration complete!"
+          }
+        }
+      }
+    },
+    "破棄する" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard"
           }
         }
       }
