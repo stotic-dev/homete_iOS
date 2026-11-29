@@ -213,6 +213,8 @@ private extension RootView {
     func onOpenURL(_ url: URL) {
         guard !maintenanceStore.isUnderMaintenance else { return }
         if let route = PendingRoute(url: url) {
+            // ログアウトした後に残ったLive Activityから開いた場合は、次にログインしたときに急に画面が開かないよう受け取らない
+            guard launchStateStore.launchState != .notLoggedIn else { return }
             pendingRouteStore.store(route)
             return
         }
