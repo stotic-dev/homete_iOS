@@ -56,6 +56,7 @@ let package = Package(
         // ActivityKitはmacOSでもimportできるが`ActivityAttributes`が使えないため、中身は`#if os(iOS)`で囲む
         .target(
             name: "HometeLiveActivity",
+            dependencies: ["HometeDomain"],
             plugins: [swiftLintPlugin()]
         ),
         // Siri・Spotlight・ショートカットAppから実行するApp Intent。Firebaseの実装はアプリから受け取るため、
