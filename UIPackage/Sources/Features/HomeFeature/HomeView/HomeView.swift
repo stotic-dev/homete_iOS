@@ -108,6 +108,12 @@ public struct HomeView: View {
         .onChange(of: isShowSetting) {
             openForPendingRouteIfNeeded()
         }
+        .onChange(of: hasRegisteredContent) {
+            openForPendingRouteIfNeeded()
+        }
+        .onChange(of: registrationTutorialStore.currentStep == nil) {
+            openForPendingRouteIfNeeded()
+        }
         .onChange(of: announcementModalCandidate, initial: true) {
             presentAnnouncementModalIfNeeded()
         }
@@ -261,17 +267,29 @@ private extension HomeView {
     }
 
     /// ありがとうを促すLive Activityのタップから、ありがとうを伝えられる家事の一覧を開く
-    /// - Note: ダッシュボードの画面遷移を一覧だけにして開く。すでに一覧を開いていれば、そのまま見てもらう。
-    ///         シートや設定画面を出している間は、その下で画面が変わらないよう閉じるまで待つ。
+    /// - Note: 一覧の遷移先はダッシュボードの中身（`RegisteredContent`）が登録するため、グループ用のStoreがそろって
+    ///         中身を表示するまで待つ。アプリが終了していた状態からタップで起動したときは、最初はStoreがまだ無い。
+    ///         ダッシュボードの上にシート・設定画面・登録後のチュートリアルを出している間も、閉じるまで待つ。
+    ///         開いている画面は壊さないよう、今の画面遷移の上に積む。すでに一覧を開いた遷移の中にいれば、そのまま見てもらう。
     ///         グループに所属していなければ一覧が無いため、`AppTabView`が破棄する
     func openThanksTargetListForPendingRouteIfNeeded() {
         guard pendingRouteStore.pendingRoute == .thanksTargetList,
-              loginContext.hasCohabitant,
+              hasRegisteredContent,
               !isPresentingModal,
               !isShowSetting,
+              registrationTutorialStore.currentStep == nil,
               pendingRouteStore.takeThanksTargetList() else { return }
-        guard registeredContentNavigationPath.path.last != .thanksTargetList else { return }
-        registeredContentNavigationPath.path = [.thanksTargetList]
+        guard !registeredContentNavigationPath.path.contains(.thanksTargetList) else { return }
+        registeredContentNavigationPath.push(.thanksTargetList)
+    }
+
+    /// グループ用のStoreがそろい、ダッシュボードの中身（`RegisteredContent`）を表示しているか
+    var hasRegisteredContent: Bool {
+        loginContext.hasCohabitant
+            && contributionStore != nil
+            && houseworkTemplateListStore != nil
+            && houseworkListStore != nil
+            && encouragementCommentStore != nil
     }
 
     /// ダッシュボードの上に、設定画面以外のシートやフルスクリーンカバーを出しているか
