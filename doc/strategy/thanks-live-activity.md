@@ -25,10 +25,12 @@
 - 表示は21:00〜0:00（日本時間固定）。端末のタイムゾーンが`Asia/Tokyo`の端末だけを対象にする
 - その日に家事の完了があったグループ（`Cohabitant`）のメンバーにだけ出す。誰が完了したかは問わない
 - 文言（件数は出さない。アプリの外では件数を更新できず表示がずれるため）
-  - ロック画面: ほめっと（ハートをわたす）、見出し「今日もおつかれさまでした」、本文「パートナーにありがとうを伝えませんか？」
-    - 呼び方は、招待・登録まわりの今の文言（「パートナーを招待すると、家事を分け合えます」など）にそろえて「同居人」ではなく「パートナー」にした
-  - Dynamic Island（コンパクト）: ハートの記号 ＋「ありがとう」。最小表示はハートの記号だけ（ほめっとの絵は小さすぎて潰れるため）
-  - Dynamic Island（展開）: ロック画面と同じ見出しと本文
+  - ロック画面: ほめっと（ハートをわたす）、見出し「ありがとうを伝えていない家事があります」、本文「今日のうちに伝えませんか？」、「今日が終わるまで 2:34:10」のカウントダウン（時:分:秒）
+    - ほめっとの画像は、Live Activityが表示サイズを超える画像を描けない（グレーの四角になる）ため、表示サイズ（60×64pt）に縮めた`homette_holdHeart_small`を使う
+    - カウントダウンは`Text(timerInterval:)`でOSが1秒ごとに描き直す。終わりの時刻は`attributes.day`の翌日0:00（日本時間）
+  - Dynamic Island（コンパクト）: ハートの記号 ＋ カウントダウン。最小表示はハートの記号だけ（ほめっとの絵は小さすぎて潰れるため）
+  - Dynamic Island（展開）: ロック画面と同じ見出し・本文・カウントダウン
+  - サーバーは「グループで今日家事の完了があったか」しか見ないため、伝え終えた人にも見出しの文言が出ることがある。アプリが前面に来たときに、ありがとうを伝えられる今日の家事が0件なら、表示中のLive Activityを終了する（PR2）
 - タップすると、ありがとうの対象一覧（`ThanksTargetListScreen`、#453の一括ありがとう）を開く
 - 0:00にサーバーが終了させる。届かなかった場合に備えて、アプリが前面に来たときも前日以前のLive Activityを終了する
 - 設定
@@ -75,7 +77,7 @@ push-to-startのペイロード（#524が送る形）:
     "attributes-type": "ThanksReminderAttributes",
     "attributes": { "day": "2026-11-28" },
     "content-state": {},
-    "alert": { "title": "今日もおつかれさまでした", "body": "パートナーにありがとうを伝えませんか？" }
+    "alert": { "title": "ありがとうを伝えていない家事があります", "body": "今日のうちに伝えませんか？" }
   }
 }
 ```
@@ -165,7 +167,7 @@ public struct ThanksLiveActivityEligibility: Equatable, Sendable {
 
 - [x] 日本の判定は端末のタイムゾーン（`Asia/Tokyo`）
 - [x] Live Activity設定の初期値はON
-- [x] 文言は「今日もおつかれさまでした」「パートナーにありがとうを伝えませんか？」、Dynamic Islandはハートの記号＋「ありがとう」
+- [x] 文言は「ありがとうを伝えていない家事があります」「今日のうちに伝えませんか？」と、今日が終わるまでのカウントダウン（時:分:秒）。Dynamic Islandはハートの記号＋カウントダウン
 - [x] 見た目はFeatureUIに置いてVRTの対象にする
 - [ ] #524とデータの形（上の表とペイロード）を合わせる
 - [ ] Widget ExtensionのバンドルID（`taichi.satou.hometekure.dev.LiveActivity` / `taichi.satou.hometekure.LiveActivity`）をApple Developerに登録し、Xcode Cloudの署名を確認する
@@ -182,6 +184,7 @@ public struct ThanksLiveActivityEligibility: Equatable, Sendable {
 **PR2: トークン登録・設定・通知の抑止**
 - [ ] `ThanksLiveActivitySetting`と保存（App Group）
 - [ ] `ThanksLiveActivityUseCase`（判定・トークンの登録/削除・前日分の終了）とテスト
+- [ ] アプリが前面に来たとき、ありがとうを伝えられる今日の家事が0件なら、表示中のLive Activityを終了する
 - [ ] `LiveActivityTokenClient.liveValue`（`Private/liveActivity`）
 - [ ] 完了時の`Cohabitant/{id}.lastCompletedDay`の書き込みとテスト
 - [ ] `DailyCompletionReminderUseCase`で受け取れる端末は予約しないこととテスト

@@ -21,7 +21,9 @@
 * Live Activityを受け取れる端末では、ふりかえりのローカル通知を予約しない。受け取れない端末（設定OFF、OSで未許可、iOS 17.2未満、日本以外のタイムゾーン、トークン未登録）には従来どおり通知を出す。これがADR-0021を一部覆す点
 * `ActivityAttributes`（`ThanksReminderAttributes`）は、Firebaseに依存しないLocalPackageの`HometeLiveActivity`に置き、アプリとWidget Extensionで共有する。サーバーは型名を`attributes-type`に指定するため、型名は変えない
 * 見た目はUIPackageの`ThanksLiveActivityFeatureUI`にふつうのSwiftUI Viewとして置き、VRTで撮る。Widget Extension（`hometeWidgetExtension`）は`ActivityConfiguration`と`DynamicIsland`でそれを並べるだけにする
-* 件数はアプリの外で更新できず表示がずれるため出さない。タップすると`widgetURL`（`<カスタムスキーム>://thanks-target-list`）で、ありがとうを伝えられる今日の家事の一覧を開く
+* 件数はアプリの外で更新できず表示がずれるため出さない。代わりに、今日（日本時間）が終わるまでのカウントダウンを`Text(timerInterval:)`で出す。OSが描き直すので、サーバーから更新を送らなくてよい
+* 見出しは「ありがとうを伝えていない家事があります」。サーバーはグループで完了があったかしか見ないため、伝え終えた人にも出ることがある。アプリが前面に来たときに伝えられる家事が0件なら、アプリ側でLive Activityを終了する
+* タップすると`widgetURL`（`<カスタムスキーム>://thanks-target-list`）で、ありがとうを伝えられる今日の家事の一覧を開く
 
 ## 考慮した選択肢
 
