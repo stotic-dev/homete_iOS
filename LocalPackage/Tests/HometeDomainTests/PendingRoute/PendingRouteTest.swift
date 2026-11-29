@@ -3,6 +3,7 @@
 //  LocalPackage
 //
 
+import Foundation
 @testable import HometeDomain
 import Testing
 
@@ -66,6 +67,50 @@ struct PendingRouteTest {
         // Act
 
         let actual = PendingRoute(userInfo: userInfo)
+
+        // Assert
+
+        #expect(actual == nil)
+    }
+
+    @Test("Live Activityのタップで開いたURLは、ありがとうを伝えられる家事の一覧を開く")
+    func initURL_thanksLiveActivityLink_returnsThanksTargetList() {
+        // Act
+
+        let actual = PendingRoute(url: ThanksLiveActivityLink.url)
+
+        // Assert
+
+        #expect(actual == .thanksTargetList)
+    }
+
+    @Test("招待リンクのURLからは、開く画面を決めない", arguments: [
+        "homeau-dev://invite/token",
+        "https://homete-ios-dev-e3ef7.web.app/invite/token",
+    ])
+    func initURL_invitationLink_returnsNil(urlString: String) throws {
+        // Arrange
+
+        let url = try #require(URL(string: urlString))
+
+        // Act
+
+        let actual = PendingRoute(url: url)
+
+        // Assert
+
+        #expect(actual == nil)
+    }
+
+    @Test("アプリのスキームでないURLは、ホストが同じでも開く画面を決めない")
+    func initURL_otherScheme_returnsNil() throws {
+        // Arrange
+
+        let url = try #require(URL(string: "https://thanks-target-list"))
+
+        // Act
+
+        let actual = PendingRoute(url: url)
 
         // Assert
 

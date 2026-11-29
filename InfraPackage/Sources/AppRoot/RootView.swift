@@ -205,13 +205,18 @@ private extension RootView {
         )
     }
 
-    /// 招待リンク（Universal Link / カスタムURLスキーム）を受け取る
-    /// - Note: ログイン前にも開かれるため、ここではトークンを退避するだけにして、
+    /// 招待リンク（Universal Link / カスタムURLスキーム）と、Live Activityのタップで開いたURLを受け取る
+    /// - Note: Live Activityから開く画面は、通知のタップと同じく`pendingRouteStore`に退避し、表示できる状態になってから開く。
+    ///         招待リンクはログイン前にも開かれるため、ここではトークンを退避するだけにして、
     ///         ログイン後に`AppTabView`が参加画面を表示する。メンテナンス中に開かれたリンクは、
     ///         終わった後に急に参加画面が開かないよう受け取らない
     func onOpenURL(_ url: URL) {
-        guard !maintenanceStore.isUnderMaintenance,
-              let link = CohabitantInvitationLink.parse(url) else { return }
+        guard !maintenanceStore.isUnderMaintenance else { return }
+        if let route = PendingRoute(url: url) {
+            pendingRouteStore.store(route)
+            return
+        }
+        guard let link = CohabitantInvitationLink.parse(url) else { return }
 
         pendingInvitationStore.store(link.token)
         analyticsClient.log(.cohabitantInvitation(.linkOpened(source: link.source)))

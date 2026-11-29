@@ -5,11 +5,11 @@
 //  Created by 佐藤汰一 on 2025/08/11.
 //
 
-import HometeDomainUI
 import ContributionFeature
 import HomeFeatureUI
 import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeModel
 import HometeUI
 import HouseworkFeature
@@ -235,6 +235,7 @@ private extension HomeView {
     func openForPendingRouteIfNeeded() {
         openSettingForPendingRouteIfNeeded()
         openAnnouncementListForPendingRouteIfNeeded()
+        openThanksTargetListForPendingRouteIfNeeded()
     }
 
     /// 通知から問い合わせの詳細を開くときに、問い合わせの詳細を持つ設定画面を出す
@@ -257,6 +258,20 @@ private extension HomeView {
         }
         guard !isPresentingModal, !isShowSetting, pendingRouteStore.takeAnnouncementList() else { return }
         isShowAnnouncementList = true
+    }
+
+    /// ありがとうを促すLive Activityのタップから、ありがとうを伝えられる家事の一覧を開く
+    /// - Note: ダッシュボードの画面遷移を一覧だけにして開く。すでに一覧を開いていれば、そのまま見てもらう。
+    ///         シートや設定画面を出している間は、その下で画面が変わらないよう閉じるまで待つ。
+    ///         グループに所属していなければ一覧が無いため、`AppTabView`が破棄する
+    func openThanksTargetListForPendingRouteIfNeeded() {
+        guard pendingRouteStore.pendingRoute == .thanksTargetList,
+              loginContext.hasCohabitant,
+              !isPresentingModal,
+              !isShowSetting,
+              pendingRouteStore.takeThanksTargetList() else { return }
+        guard registeredContentNavigationPath.path.last != .thanksTargetList else { return }
+        registeredContentNavigationPath.path = [.thanksTargetList]
     }
 
     /// ダッシュボードの上に、設定画面以外のシートやフルスクリーンカバーを出しているか
