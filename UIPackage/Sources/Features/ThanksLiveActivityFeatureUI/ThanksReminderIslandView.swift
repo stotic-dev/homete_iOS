@@ -23,14 +23,19 @@ public struct ThanksReminderIslandIconView: View {
 
 }
 
-/// ありがとうを促すLive Activityの、Dynamic Islandのコンパクト表示の右側に出す文言
-public struct ThanksReminderIslandCompactTrailingView: View {
+/// ありがとうを促すLive Activityの、Dynamic Islandのコンパクト表示の右側に出すカウントダウン
+public struct ThanksReminderIslandCompactTrailingView<Countdown: View>: View {
 
-    public init() {}
+    let countdown: Countdown
+
+    public init(@ViewBuilder countdown: () -> Countdown) {
+        self.countdown = countdown()
+    }
 
     public var body: some View {
-        Text("ありがとう", bundle: #bundle, comment: "Dynamic Islandの小さな表示。パートナーにありがとうを伝えるよう促す")
+        countdown
             .font(with: .boldCaption)
+            .monospacedDigit()
             .foregroundStyle(Color.fillThanks)
     }
 
@@ -38,18 +43,29 @@ public struct ThanksReminderIslandCompactTrailingView: View {
 
 /// ありがとうを促すLive Activityの、Dynamic Islandを長押しして広げたときの見た目
 /// - Note: Dynamic Islandの背景は常に黒いため、文字は白にする
-public struct ThanksReminderIslandExpandedView: View {
+public struct ThanksReminderIslandExpandedView<Countdown: View>: View {
 
-    public init() {}
+    let countdown: Countdown
+
+    public init(@ViewBuilder countdown: () -> Countdown) {
+        self.countdown = countdown()
+    }
 
     public var body: some View {
-        HStack(spacing: .space16) {
+        HStack(alignment: .top, spacing: .space16) {
             ThanksReminderIslandIconView()
                 .font(with: .headLineM)
-            ThanksReminderMessageContent(
-                titleColor: .white,
-                bodyColor: .white.opacity(0.7)
-            )
+            VStack(alignment: .leading, spacing: .space8) {
+                ThanksReminderMessageContent(
+                    titleColor: .white,
+                    bodyColor: .white.opacity(0.7)
+                )
+                ThanksReminderCountdownContent(
+                    labelColor: .white.opacity(0.7),
+                    countdownColor: .fillThanks,
+                    countdown: countdown
+                )
+            }
             Spacer(minLength: .zero)
         }
     }
@@ -61,15 +77,19 @@ public struct ThanksReminderIslandExpandedView: View {
 #Preview("ThanksReminderIslandView_コンパクト", traits: .sizeThatFitsLayout) {
     HStack(spacing: .space32) {
         ThanksReminderIslandIconView()
-        ThanksReminderIslandCompactTrailingView()
+        ThanksReminderIslandCompactTrailingView {
+            Text(verbatim: "2:34:10")
+        }
     }
     .padding(.space16)
     .background(Color.black)
 }
 
 #Preview("ThanksReminderIslandView_展開", traits: .sizeThatFitsLayout) {
-    ThanksReminderIslandExpandedView()
-        .padding(.space16)
-        .background(Color.black)
+    ThanksReminderIslandExpandedView {
+        Text(verbatim: "2:34:10")
+    }
+    .padding(.space16)
+    .background(Color.black)
 }
 #endif

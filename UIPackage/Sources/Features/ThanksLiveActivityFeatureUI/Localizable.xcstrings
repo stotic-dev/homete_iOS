@@ -1,33 +1,32 @@
 {
   "sourceLanguage" : "ja",
   "strings" : {
-    "ありがとう" : {
-      "comment" : "Dynamic Islandの小さな表示。パートナーにありがとうを伝えるよう促す",
+    "ありがとうを伝えていない家事があります" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Say thanks"
+            "value" : "Some chores are still waiting for your thanks"
           }
         }
       }
     },
-    "パートナーにありがとうを伝えませんか？" : {
+    "今日が終わるまで" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "How about thanking your partner?"
+            "value" : "Time left today"
           }
         }
       }
     },
-    "今日もおつかれさまでした" : {
+    "今日のうちに伝えませんか？" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Great work today"
+            "value" : "How about thanking your partner before the day ends?"
           }
         }
       }
