@@ -1,0 +1,37 @@
+{
+  "sourceLanguage" : "ja",
+  "strings" : {
+    "ありがとう" : {
+      "comment" : "Dynamic Islandの小さな表示。パートナーにありがとうを伝えるよう促す",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Say thanks"
+          }
+        }
+      }
+    },
+    "パートナーにありがとうを伝えませんか？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How about thanking your partner?"
+          }
+        }
+      }
+    },
+    "今日もおつかれさまでした" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Great work today"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
