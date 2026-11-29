@@ -28,7 +28,9 @@ jobs:
       github.actor != 'dependabot[bot]'
       && (github.event_name != 'pull_request_target'
       || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ubuntu-latest
+    # swift-actions/setup-swift@v2 は Ubuntu 26.04 に対応しておらず、ubuntu-latest が 26.04 になると
+    # 「Version "26.04" of Ubuntu is not supported」で落ちる。対応するまで 24.04 に固定する
+    runs-on: ubuntu-24.04
     env:
       SWIFT_VERSION: "6.2"
       SWIFT_TOOLCHAIN_DIR: /opt/hostedtoolcache/swift-Ubuntu
