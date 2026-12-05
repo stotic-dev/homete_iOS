@@ -1,0 +1,173 @@
+//
+//  ImplHouseworkCommandClient.swift
+//
+
+import FirebaseFunctions
+import Foundation
+import HometeDomain
+import HometeInfrastructure
+
+extension HouseworkCommandClient {
+
+    /// homete_backendの「家事の状態を変える操作」の関数を呼ぶ（リクエストの形はhomete_backendの`docs/api.md`）
+    static let liveValue = HouseworkCommandClient { commands, cohabitantId in
+        try await call("completehouseworks", parameters: [
+            "cohabitantId": cohabitantId,
+            "items": commands.map(\.parameters),
+        ])
+    } sendThanks: { houseworkIds, comment, cohabitantId in
+        let response = try await call("sendhouseworkthanks", parameters: [
+            "cohabitantId": cohabitantId,
+            "items": houseworkIds.map { houseworkId in
+                var item: [String: Any] = ["houseworkId": houseworkId]
+                if let comment {
+                    item["comment"] = comment
+                }
+                return item
+            },
+        ])
+        return try makeThanksResults(from: response, houseworkIds: houseworkIds)
+    } redo: { houseworkId, cohabitantId in
+        try await call("redohousework", parameters: ["cohabitantId": cohabitantId, "houseworkId": houseworkId])
+    } addHelpers: { houseworkId, executors, cohabitantId in
+        try await call("addhouseworkhelpers", parameters: [
+            "cohabitantId": cohabitantId,
+            "houseworkId": houseworkId,
+            "executors": executors.map(\.parameters),
+        ])
+    } returnToIncomplete: { houseworkIds, cohabitantId in
+        try await call("returnhouseworktoincomplete", parameters: [
+            "cohabitantId": cohabitantId,
+            "items": houseworkIds.map { ["houseworkId": $0] },
+        ])
+    } skip: { commands, cohabitantId in
+        try await call("skiphousework", parameters: [
+            "cohabitantId": cohabitantId,
+            "items": commands.map(\.parameters),
+        ])
+    }
+
+}
+
+private extension HouseworkCommandClient {
+
+    @discardableResult
+    static func call(_ name: String, parameters: [String: Any]) async throws -> Any {
+        do {
+            return try await FunctionsService.call(name, parameters: parameters).data
+        } catch {
+            throw convert(error)
+        }
+    }
+
+    static func makeThanksResults(from data: Any, houseworkIds: [String]) throws -> [HouseworkThanksCommandResult] {
+        guard let response = data as? [String: Any],
+              let items = response["items"] as? [[String: Any]] else {
+            throw DomainError.other
+        }
+        let resultsById = Dictionary(
+            items.compactMap { item -> (String, HouseworkThanksCommandResult)? in
+                guard let houseworkId = item["houseworkId"] as? String,
+                      let rawResult = item["result"] as? String,
+                      let result = HouseworkThanksCommandResult(rawValue: rawResult) else { return nil }
+                return (houseworkId, result)
+            },
+            uniquingKeysWith: { first, _ in first }
+        )
+        return try houseworkIds.map { houseworkId in
+            guard let result = resultsById[houseworkId] else { throw DomainError.other }
+            return result
+        }
+    }
+
+    /// Functionsのエラーをドメインのエラーに変換する
+    ///
+    /// 関数を呼べなかった（オフライン・タイムアウト）ときは`DomainError.noNetwork`にして、画面で通信のエラーを出す。
+    /// 家事の状態が操作の前提と合わないときは、呼び出し側で扱いを分けられるよう`HouseworkCommandError.stateChanged`にする。
+    static func convert(_ error: any Error) -> any Error {
+        let nsError = error as NSError
+        if nsError.domain == NSURLErrorDomain {
+            return DomainError.noNetwork
+        }
+        guard nsError.domain == FunctionsErrorDomain,
+              let code = FunctionsErrorCode(rawValue: nsError.code) else { return error }
+
+        switch code {
+        case .unavailable, .deadlineExceeded:
+            return DomainError.noNetwork
+
+        case .failedPrecondition:
+            return HouseworkCommandError.stateChanged
+
+        case .unauthenticated:
+            return DomainError.failAuth
+
+        default:
+            return error
+        }
+    }
+
+}
+
+private extension HouseworkCompletionCommand {
+
+    var parameters: [String: Any] {
+        var parameters: [String: Any] = [
+            "houseworkId": item.id,
+            "executors": executors.map(\.parameters),
+            "effort": effort.rawValue,
+        ]
+        if !comment.isEmpty {
+            parameters["comment"] = comment
+        }
+        if !isRegistered {
+            parameters["housework"] = item.newHouseworkParameters
+        }
+        return parameters
+    }
+
+}
+
+private extension HouseworkSkipCommand {
+
+    var parameters: [String: Any] {
+        var parameters: [String: Any] = ["houseworkId": item.id]
+        if !isRegistered {
+            parameters["housework"] = item.newHouseworkParameters
+        }
+        return parameters
+    }
+
+}
+
+private extension HouseworkExecutor {
+
+    var parameters: [String: Any] {
+        ["userId": userId, "percentage": percentage, "point": point]
+    }
+
+}
+
+private extension HouseworkItem {
+
+    /// まだドキュメントの無い家事の内容（`NewHousework`）
+    var newHouseworkParameters: [String: Any] {
+        var parameters: [String: Any] = [
+            // UNIX時間（秒）。Firestoreに書いている値（その日の0:00）をそのまま送る
+            "indexedDate": indexedDate.value.timeIntervalSince1970,
+            "title": title,
+            "point": point,
+        ]
+        if let templateHouseworkItemId {
+            parameters["templateHouseworkItemId"] = templateHouseworkItemId.id
+        }
+        if let memo {
+            parameters["memo"] = [
+                "text": memo.text,
+                "checklist": memo.checklist.map { ["id": $0.id, "title": $0.title, "isChecked": $0.isChecked] },
+            ]
+        }
+        return parameters
+    }
+
+}
