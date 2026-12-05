@@ -1,9 +1,7 @@
 {
   "sourceLanguage" : "ja",
   "strings" : {
-    "" : {
-
-    },
+    "" : {},
     "%lld回" : {
       "shouldTranslate" : false
     },
@@ -12,6 +10,19 @@
     },
     "2週間後のありがとう" : {
       "shouldTranslate" : false
+    },
+    "Live Activity" : {
+      "shouldTranslate" : false
+    },
+    "Live Activityを開始できませんでした" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't start the Live Activity"
+          }
+        }
+      }
     },
     "OK" : {
       "localizations" : {
@@ -44,6 +55,16 @@
     },
     "ありがとう10回で出せる状態にする" : {
       "shouldTranslate" : false
+    },
+    "ありがとうを促すLive Activityを開始" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start the thank-you Live Activity"
+          }
+        }
+      }
     },
     "なし" : {
       "shouldTranslate" : false
@@ -161,6 +182,16 @@
     "最後のリクエスト" : {
       "shouldTranslate" : false
     },
+    "本番では21:00にサーバーから開始されるLive Activityを、この端末だけで開始します。ロック画面とDynamic Islandの見た目、タップしたときの画面遷移を確かめられます。自動では終わらないため、確認が済んだら終了してください。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts, on this device only, the Live Activity that the server starts at 9:00 PM in production. You can check how it looks on the Lock Screen and in the Dynamic Island, and where tapping it takes you. It doesn't end on its own, so end it when you're done."
+          }
+        }
+      }
+    },
     "消したデータは元に戻せません。" : {
       "shouldTranslate" : false
     },
@@ -179,6 +210,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Discard"
+          }
+        }
+      }
+    },
+    "表示中のLive Activityを終了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End active Live Activities"
           }
         }
       }

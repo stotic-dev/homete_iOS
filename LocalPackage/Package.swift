@@ -15,6 +15,7 @@ let package = Package(
         lib("HometeDomain"),
         lib("HometeAppCore"),
         lib("HometeLocalNotification"),
+        lib("HometeLiveActivity"),
         lib("HometeAppIntents"),
     ],
     dependencies: [
@@ -48,6 +49,13 @@ let package = Package(
         // Notification Service Extensionからも使うため、Firebaseなど重い依存を持たせない
         .target(
             name: "HometeLocalNotification",
+            dependencies: ["HometeDomain"],
+            plugins: [swiftLintPlugin()]
+        ),
+        // アプリ本体とWidget Extensionで共有するLive Activityの型。拡張からも使うため、Firebaseなど重い依存を持たせない。
+        // ActivityKitはmacOSでもimportできるが`ActivityAttributes`が使えないため、中身は`#if os(iOS)`で囲む
+        .target(
+            name: "HometeLiveActivity",
             dependencies: ["HometeDomain"],
             plugins: [swiftLintPlugin()]
         ),

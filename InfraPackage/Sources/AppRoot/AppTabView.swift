@@ -340,7 +340,7 @@ private extension AppTabView {
             }
             type = .homework
 
-        case .contributionAnalytics:
+        case .contributionAnalytics, .thanksTargetList:
             guard loginContext.hasCohabitant else {
                 pendingRouteStore.clear()
                 return

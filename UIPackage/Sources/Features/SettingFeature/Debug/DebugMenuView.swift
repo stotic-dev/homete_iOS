@@ -5,8 +5,8 @@
 
 #if DEBUG
 
-import HometeDomainUI
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import SettingFeatureUI
 import SwiftUI
@@ -22,6 +22,7 @@ struct DebugMenuView: View {
     @Environment(\.appDependencies.screenTutorialStateClient) var screenTutorialStateClient
     @Environment(\.appDependencies.houseworkEntryHistoryClient) var houseworkEntryHistoryClient
     @Environment(\.appDependencies.debugLocalDataClient) var debugLocalDataClient
+    @Environment(\.appDependencies.debugLiveActivityClient) var debugLiveActivityClient
     @Environment(AccountAuthStore.self) var accountAuthStore
     /// 設定画面はタブの画面から開くため、通常は必ず注入されている
     @Environment(RegistrationTutorialStore.self) var registrationTutorialStore: RegistrationTutorialStore?
@@ -35,6 +36,7 @@ struct DebugMenuView: View {
     @State var appReviewState: AppReviewState?
     @State var isPresentedResetConfirmAlert = false
     @State var resetFailureMessage: String?
+    @State var liveActivityFailureMessage: String?
     @LoadingState var loadingState
 
     var body: some View {
@@ -85,6 +87,23 @@ struct DebugMenuView: View {
             Section(.localized("ふりかえり通知")) {
                 Toggle(.localized("1日1回の制限を外す"), isOn: dailyCompletionReminderLimitBinding)
                 Text("家事が完了するたびに、設定した時刻の通知を別々に予約します。設定時刻を過ぎていると予約されないため、動作確認では通知設定の時刻を数分後にしてください。", bundle: #bundle)
+                    .font(with: .caption)
+                    .foregroundStyle(.textSecondary)
+            }
+            Section(.localized("Live Activity")) {
+                Button(.localized("ありがとうを促すLive Activityを開始")) {
+                    startLiveActivity()
+                }
+                Button(.localized("表示中のLive Activityを終了"), role: .destructive) {
+                    Task {
+                        await debugLiveActivityClient.endAll()
+                    }
+                }
+                Text("""
+                本番では21:00にサーバーから開始されるLive Activityを、この端末だけで開始します。\
+                ロック画面とDynamic Islandの見た目、タップしたときの画面遷移を確かめられます。\
+                自動では終わらないため、確認が済んだら終了してください。
+                """, bundle: #bundle)
                     .font(with: .caption)
                     .foregroundStyle(.textSecondary)
             }
@@ -149,6 +168,11 @@ struct DebugMenuView: View {
         } message: {
             Text(resetFailureMessage ?? "")
         }
+        .alert(.localized("Live Activityを開始できませんでした"), isPresented: isPresentingLiveActivityFailure) {
+            Button("OK") {}
+        } message: {
+            Text(liveActivityFailureMessage ?? "")
+        }
         .fullScreenLoadingIndicator(loadingState)
         .alert(.localized("ログイン情報の失効"), isPresented: $isShowRevokeResult) {
             Button("OK") {}
@@ -188,6 +212,33 @@ private extension DebugMenuView {
                 await dailyCompletionReminderUseCase.updateIsDailyLimitDisabled(isDisabled)
             }
         }
+    }
+
+}
+
+// MARK: - Live Activity
+
+private extension DebugMenuView {
+
+    func startLiveActivity() {
+        Task {
+            do {
+                try await debugLiveActivityClient.start()
+            } catch {
+                liveActivityFailureMessage = "\(error)"
+            }
+        }
+    }
+
+    var isPresentingLiveActivityFailure: Binding<Bool> {
+        .init(
+            get: { liveActivityFailureMessage != nil },
+            set: { isPresenting in
+                if !isPresenting {
+                    liveActivityFailureMessage = nil
+                }
+            }
+        )
     }
 
 }

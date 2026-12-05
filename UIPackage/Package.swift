@@ -32,6 +32,7 @@ let package = Package(
         lib("FrequentHouseworkFeatureUI"),
         lib("PaywallFeature"),
         lib("PaywallFeatureUI"),
+        lib("ThanksLiveActivityFeatureUI"),
         lib("HometeAppIntentsUI"),
         lib("HometeSnapshotTestSupport"),
     ],
@@ -97,6 +98,8 @@ let package = Package(
         featureUI(name: "FrequentHouseworkFeatureUI"),
         featureUI(name: "PaywallFeatureUI"),
         featureUI(name: "HouseworkTemplateFeatureUI"),
+        // ありがとうを促すLive Activityの見た目。Widget Extensionから使い、ロジックを持つ側（Feature）は持たない
+        featureUI(name: "ThanksLiveActivityFeatureUI"),
 
         // MARK: Others
 

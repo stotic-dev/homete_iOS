@@ -1,0 +1,76 @@
+{
+  "sourceLanguage" : "ja",
+  "strings" : {
+    "ありがとうを伝えていない家事があります" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some chores are still waiting for your thanks"
+          }
+        }
+      }
+    },
+    "あと%lld件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld left"
+          }
+        }
+      }
+    },
+    "おつかれさまでした" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Great job today"
+          }
+        }
+      }
+    },
+    "完了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "今日のありがとうを伝えきりました" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You've said all your thanks for today"
+          }
+        }
+      }
+    },
+    "今日が終わるまで" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time left today"
+          }
+        }
+      }
+    },
+    "今日のうちに伝えませんか？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How about thanking your partner before the day ends?"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

@@ -73,6 +73,7 @@ let package = Package(
                 uiPackage("FrequentHouseworkFeature"),
                 uiPackage("PaywallFeature"),
                 localPackage("HometeLocalNotification"),
+                localPackage("HometeLiveActivity"),
                 localPackage("HometeAppIntents"),
                 uiPackage("HometeAppIntentsUI")
             ],

@@ -15,6 +15,10 @@
 		AA2B58F7BF24F54E5B54FA89 /* HometeLocalNotification in Frameworks */ = {isa = PBXBuildFile; productRef = 535152FA786C3EF10199AC4D /* HometeLocalNotification */; };
 		B7FEC780BA78A9E533B6AFE4 /* HometeDomain in Frameworks */ = {isa = PBXBuildFile; productRef = A3B833DF798387E007B09FB3 /* HometeDomain */; };
 		BC7469472DBCBE71007E4222 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BC7469462DBCBE71007E4222 /* PrivacyInfo.xcprivacy */; };
+		0CC7C00600000000000000A1 /* hometeWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0CC7C00600000000000000A2 /* hometeWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		0CC7C00600000000000000B1 /* ThanksLiveActivityFeatureUI in Frameworks */ = {isa = PBXBuildFile; productRef = 0CC7C00600000000000000B2 /* ThanksLiveActivityFeatureUI */; };
+		0CC7C00600000000000000B3 /* HometeLiveActivity in Frameworks */ = {isa = PBXBuildFile; productRef = 0CC7C00600000000000000B4 /* HometeLiveActivity */; };
+		0CC7C00600000000000000B5 /* HometeDomain in Frameworks */ = {isa = PBXBuildFile; productRef = 0CC7C00600000000000000B6 /* HometeDomain */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -24,6 +28,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = B95D5CAD873C0B6430B379E3;
 			remoteInfo = hometeNotificationService;
+		};
+		0CC7C00600000000000000A3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = BCC853ED2DB74BBC00C9A44B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0CC7C00600000000000000AA;
+			remoteInfo = hometeWidgetExtension;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -35,6 +46,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				6E0DD1334786A0EFEF7B2E47 /* hometeNotificationService.appex in Embed Foundation Extensions */,
+				0CC7C00600000000000000A1 /* hometeWidgetExtension.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -49,6 +61,7 @@
 		BC7469462DBCBE71007E4222 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		BCC853F52DB74BBC00C9A44B /* homete.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = homete.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DE93ECCD98AD81DE182613EE /* hometeNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = hometeNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		0CC7C00600000000000000A2 /* hometeWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = hometeWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -65,6 +78,13 @@
 				Info.plist,
 			);
 			target = B95D5CAD873C0B6430B379E3 /* hometeNotificationService */;
+		};
+		0CC7C00600000000000000A5 /* Exceptions for "hometeWidgetExtension" folder in "hometeWidgetExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 0CC7C00600000000000000AA /* hometeWidgetExtension */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -83,6 +103,14 @@
 				BF5423FD2126DAE9BE9AC145 /* Exceptions for "hometeNotificationService" folder in "hometeNotificationService" target */,
 			);
 			path = hometeNotificationService;
+			sourceTree = "<group>";
+		};
+		0CC7C00600000000000000A6 /* hometeWidgetExtension */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				0CC7C00600000000000000A5 /* Exceptions for "hometeWidgetExtension" folder in "hometeWidgetExtension" target */,
+			);
+			path = hometeWidgetExtension;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -108,6 +136,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		0CC7C00600000000000000A7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0CC7C00600000000000000B1 /* ThanksLiveActivityFeatureUI in Frameworks */,
+				0CC7C00600000000000000B3 /* HometeLiveActivity in Frameworks */,
+				0CC7C00600000000000000B5 /* HometeDomain in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -128,6 +166,7 @@
 				BC5204662DB7BEFD0097472D /* homete.xctestplan */,
 				BCC853F72DB74BBC00C9A44B /* homete */,
 				F8D395659848FE53C42FCA71 /* hometeNotificationService */,
+				0CC7C00600000000000000A6 /* hometeWidgetExtension */,
 				BCB8DB162E37B3F900FFB4E1 /* Frameworks */,
 				BCC853F62DB74BBC00C9A44B /* Products */,
 			);
@@ -138,6 +177,7 @@
 			children = (
 				BCC853F52DB74BBC00C9A44B /* homete.app */,
 				DE93ECCD98AD81DE182613EE /* hometeNotificationService.appex */,
+				0CC7C00600000000000000A2 /* hometeWidgetExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -184,6 +224,7 @@
 			dependencies = (
 				04FD077B2F77AEAF00BEC61C /* PBXTargetDependency */,
 				54082C694F9749125447C51E /* PBXTargetDependency */,
+				0CC7C00600000000000000A4 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				BCC853F72DB74BBC00C9A44B /* homete */,
@@ -199,6 +240,32 @@
 			productReference = BCC853F52DB74BBC00C9A44B /* homete.app */;
 			productType = "com.apple.product-type.application";
 		};
+		0CC7C00600000000000000AA /* hometeWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0CC7C00600000000000000AB /* Build configuration list for PBXNativeTarget "hometeWidgetExtension" */;
+			buildPhases = (
+				0CC7C00600000000000000A8 /* Sources */,
+				0CC7C00600000000000000A7 /* Frameworks */,
+				0CC7C00600000000000000A9 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0CC7C00600000000000000C1 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				0CC7C00600000000000000A6 /* hometeWidgetExtension */,
+			);
+			name = hometeWidgetExtension;
+			packageProductDependencies = (
+				0CC7C00600000000000000B2 /* ThanksLiveActivityFeatureUI */,
+				0CC7C00600000000000000B4 /* HometeLiveActivity */,
+				0CC7C00600000000000000B6 /* HometeDomain */,
+			);
+			productName = hometeWidgetExtension;
+			productReference = 0CC7C00600000000000000A2 /* hometeWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -211,6 +278,9 @@
 				TargetAttributes = {
 					B95D5CAD873C0B6430B379E3 = {
 						CreatedOnToolsVersion = 26.0;
+					};
+					0CC7C00600000000000000AA = {
+						CreatedOnToolsVersion = 27.0;
 					};
 					BCC853F42DB74BBC00C9A44B = {
 						CreatedOnToolsVersion = 16.3;
@@ -240,6 +310,7 @@
 			targets = (
 				BCC853F42DB74BBC00C9A44B /* homete */,
 				B95D5CAD873C0B6430B379E3 /* hometeNotificationService */,
+				0CC7C00600000000000000AA /* hometeWidgetExtension */,
 			);
 		};
 /* End PBXProject section */
@@ -257,6 +328,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				BC7469472DBCBE71007E4222 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0CC7C00600000000000000A9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -304,6 +382,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		0CC7C00600000000000000A8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -315,6 +400,15 @@
 			isa = PBXTargetDependency;
 			target = B95D5CAD873C0B6430B379E3 /* hometeNotificationService */;
 			targetProxy = 60F89D8D56005D278633B0D3 /* PBXContainerItemProxy */;
+		};
+		0CC7C00600000000000000A4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0CC7C00600000000000000AA /* hometeWidgetExtension */;
+			targetProxy = 0CC7C00600000000000000A3 /* PBXContainerItemProxy */;
+		};
+		0CC7C00600000000000000C1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			productRef = 0CC7C00600000000000000C2 /* SwiftLintPlugin */;
 		};
 /* End PBXTargetDependency section */
 
@@ -401,6 +495,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "家事に添える写真を撮るときに使います。";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "パートナーの登録を行うために使用します";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_NSUserTrackingUsageDescription = "より関連性の高い広告を表示するために、あなたの閲覧履歴を利用します。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -655,6 +750,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "家事に添える写真を撮るときに使います。";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "パートナーの登録を行うために使用します";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_NSUserTrackingUsageDescription = "より関連性の高い広告を表示するために、あなたの閲覧履歴を利用します。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -708,6 +804,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "家事に添える写真を撮るときに使います。";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "パートナーの登録を行うために使用します";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_NSUserTrackingUsageDescription = "より関連性の高い広告を表示するために、あなたの閲覧履歴を利用します。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -774,6 +871,112 @@
 			};
 			name = Debug;
 		};
+		0CC7C00600000000000000AC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 56LYVN6DMF;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = hometeWidgetExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = hometeWidgetExtension;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.3.0;
+				PRODUCT_BUNDLE_IDENTIFIER = taichi.satou.hometekure.dev.LiveActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		0CC7C00600000000000000AD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 56LYVN6DMF;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = hometeWidgetExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = hometeWidgetExtension;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.3.0;
+				PRODUCT_BUNDLE_IDENTIFIER = taichi.satou.hometekure.LiveActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		0CC7C00600000000000000AE /* Stg */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 56LYVN6DMF;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = hometeWidgetExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = hometeWidgetExtension;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.3.0;
+				PRODUCT_BUNDLE_IDENTIFIER = taichi.satou.hometekure.dev.LiveActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG STG $(inherited)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Stg;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -803,6 +1006,16 @@
 				CF0E9E5140FD941F5DBBB2FF /* Debug */,
 				A1848FA666FA86C9A5AEC422 /* Release */,
 				8B1AF83E065A03B84828E3DF /* Stg */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0CC7C00600000000000000AB /* Build configuration list for PBXNativeTarget "hometeWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0CC7C00600000000000000AC /* Debug */,
+				0CC7C00600000000000000AD /* Release */,
+				0CC7C00600000000000000AE /* Stg */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -857,6 +1070,23 @@
 		A3B833DF798387E007B09FB3 /* HometeDomain */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = HometeDomain;
+		};
+		0CC7C00600000000000000B2 /* ThanksLiveActivityFeatureUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ThanksLiveActivityFeatureUI;
+		};
+		0CC7C00600000000000000B4 /* HometeLiveActivity */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HometeLiveActivity;
+		};
+		0CC7C00600000000000000B6 /* HometeDomain */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HometeDomain;
+		};
+		0CC7C00600000000000000C2 /* SwiftLintPlugin */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 04FD07772F77AEA500BEC61C /* XCLocalSwiftPackageReference "ProjectTools" */;
+			productName = "plugin:SwiftLintPlugin";
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
