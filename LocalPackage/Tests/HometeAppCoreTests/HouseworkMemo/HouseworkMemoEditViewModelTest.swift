@@ -390,6 +390,41 @@ extension HouseworkMemoEditViewModelTest.LimitCase {
         #expect(actual == expected)
     }
 
+    @Test("上限を超えているときに保存を押しても、結果を返さない")
+    func saveIgnoredOverLimit() {
+        // Arrange
+
+        let outcomes = TestBox<[HouseworkMemoEditViewModel.Outcome]>(value: [])
+        let viewModel = makeViewModel(memo: nil) { outcomes.value.append($0) }
+        viewModel.send(.textChanged(overFreeLimitText))
+
+        // Act
+
+        viewModel.send(.saveTapped)
+
+        // Assert
+
+        #expect(outcomes.value == [])
+    }
+
+    @Test("シートの上でプレミアムプランが切れると、その場で保存できなくなり、案内を出す")
+    func planChangedToFreeShowsGuide() {
+        // Arrange
+
+        let viewModel = makeViewModel(memo: nil, isPremium: true)
+        viewModel.send(.textChanged(overFreeLimitText))
+
+        // Act
+
+        viewModel.send(.planChanged(isPremium: false))
+
+        // Assert
+
+        let actual = LimitState(viewModel.state)
+        let expected = LimitState(canSave: false, isOverLimit: true, showsUpgradeGuide: true)
+        #expect(actual == expected)
+    }
+
     @Test("「プレミアムプランを見る」を押すと、ペイウォールを出す")
     func upgradeTapped() {
         // Arrange
