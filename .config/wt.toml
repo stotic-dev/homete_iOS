@@ -31,7 +31,7 @@ copy-secrets = "wt step copy-ignored"
 build-project-tools = "swift build --package-path ProjectTools --scratch-path ProjectTools/.build"
 
 [pre-remove]
-# ローカルVRTがworktreeごとに作るDerivedData（1つで1.5GBほど）を、worktreeと一緒に消す（doc/adr/0073）。
+# ローカルVRTがworktreeごとに作るDerivedData（1つで1.5GBほど）を、worktreeと一緒に消す（doc/adr/0075）。
 # 消すworktreeの中で走るので、スクリプトがまだ無い古いブランチのworktreeでは何もしない（pre-removeが失敗すると消せなくなるため）。
 # フックを通さずに消した分は make clean-vrt-derived-data で掃除する。
 clean-vrt-derived-data = "[ ! -x scripts/clean-vrt-derived-data.sh ] || scripts/clean-vrt-derived-data.sh {{ worktree_path }}"

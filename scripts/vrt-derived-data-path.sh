@@ -2,7 +2,7 @@
 # ローカルVRT（scripts/run-affected-snapshots.sh）が使うDerivedDataのパスを出力する。
 #
 # worktreeごとに別のDerivedDataを使う。共有すると、複数のworktreeで同時に流したときに
-# 互いのビルド成果物を消し合い、他のブランチでビルドした成果物でテストしてしまう（doc/adr/0073）。
+# 互いのビルド成果物を消し合い、他のブランチでビルドした成果物でテストしてしまう（doc/adr/0075）。
 # 名前はworktreeのディレクトリ名と、ルートの絶対パスのハッシュから作る（同じディレクトリ名の別の場所と区別するため）。
 #
 # 使い方: scripts/vrt-derived-data-path.sh [<worktreeのルート>]（省略時はこのスクリプトのあるworktree）

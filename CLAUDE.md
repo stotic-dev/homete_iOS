@@ -222,7 +222,7 @@ launching → notLoggedIn → 説明画面（「はじめる」で匿名サイ�
 - 収録デバイス: iPhone 16 / iPhone SE (2nd generation)、必要OS: 27
 - CI上で失敗時は`Build/VRT/SnapshotsFailures`にアップロード
 - ローカルでは、直接変えたHometeUI・FeatureUIのプレビューだけ`make snapshot-affected`で流せる。必ずiOS 27.0のiPhone 16で流す（CIとマイナーバージョンまでそろえないと描画に差分が出る）。参照スナップショットの更新はCIに任せる（[ADR-0048](doc/adr/0048-verify-only-affected-modules.md)）
-- ローカルVRTのDerivedDataはworktreeごとに分け、全worktreeで共有するCompilation Cacheで2つ目以降のworktreeのビルドを速くしている。worktreeは`wt remove`で消せばDerivedDataも消える。フックを通さずに消した分は`make clean-vrt-derived-data`で掃除する（[ADR-0073](doc/adr/0073-vrt-derived-data-per-worktree-with-compilation-cache.md)）
+- ローカルVRTのDerivedDataはworktreeごとに分け、全worktreeで共有するCompilation Cacheで2つ目以降のworktreeのビルドを速くしている。worktreeは`wt remove`で消せばDerivedDataも消える。フックを通さずに消した分は`make clean-vrt-derived-data`で掃除する（[ADR-0075](doc/adr/0075-vrt-derived-data-per-worktree-with-compilation-cache.md)）
 
 **シミュレータでの簡易E2E確認**（`.claude/skills/simulator-e2e-check/`）:
 - Xcode MCP + `device-interaction` スキルで実装後の画面をハッピーパス1〜3本だけ実際に操作して確認する。ユニットテスト・VRTの代替ではない

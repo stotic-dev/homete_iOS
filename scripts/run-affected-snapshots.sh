@@ -16,7 +16,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
 BASE="${1:-origin/main}"
-# DerivedDataはworktreeごとに分ける（doc/adr/0073）
+# DerivedDataはworktreeごとに分ける（doc/adr/0075）
 DERIVED_DATA="$(scripts/vrt-derived-data-path.sh "$REPO_ROOT")"
 ARTIFACTS_DIR="$DERIVED_DATA/SnapshotFailures"
 SNAPSHOT_DIR="hometeSnapshotTests/__Snapshots__/PreviewTests.generated"
@@ -56,7 +56,7 @@ xcodebuild_common=(
 # なるよう、Xcodeの既定のDerivedDataの直下（Xcodeから開いたビルドと同じ場所）を明示する。
 # キャッシュのキーには絶対パスが入るので、worktreeのルートとDerivedDataを仮想パスに置き換えて
 # worktreeが違ってもキーがそろうようにする。SwiftPMのターゲットはカレントディレクトリがPROJECT_DIRの外にあり、
-# *_ENABLE_PROJECT_PREFIX_MAPPING だけでは置き換わらないので *_OTHER_PREFIX_MAPPINGS でも渡す（doc/adr/0073）
+# *_ENABLE_PROJECT_PREFIX_MAPPING だけでは置き換わらないので *_OTHER_PREFIX_MAPPINGS でも渡す（doc/adr/0075）
 # xcodeprojに書かずコマンドラインで渡すのは、ローカルVRTだけに効かせ、Xcode CloudのVRTを変えないため
 prefix_mappings="$REPO_ROOT=/^workspace $DERIVED_DATA=/^dd"
 build_settings=(

@@ -1,5 +1,5 @@
 #!/bin/bash
-# ローカルVRTがworktreeごとに作るDerivedData（scripts/vrt-derived-data-path.sh）を消す（doc/adr/0073）。
+# ローカルVRTがworktreeごとに作るDerivedData（scripts/vrt-derived-data-path.sh）を消す（doc/adr/0075）。
 #
 # 使い方:
 #   scripts/clean-vrt-derived-data.sh <worktreeのルート>   そのworktreeのDerivedDataを消す（wt removeのpre-removeフック）
