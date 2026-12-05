@@ -34,6 +34,13 @@ public struct HouseworkMemoDraft: Equatable, Sendable {
         checklist = original?.checklist.map { .init(id: $0.id, title: $0.title, isChecked: $0.isChecked) } ?? []
     }
 
+    /// 編集後の下書きを、操作を通さずに組み立てる。テストの期待値を、`addItem(id:)`などの変更のロジックに頼らずに書くためのもの
+    init(original: HouseworkMemo?, text: String, checklist: [Item]) {
+        self.original = original
+        self.text = text
+        self.checklist = checklist
+    }
+
     /// 保存するメモ
     ///
     /// テキストと項目名の前後の空白・改行を除き、項目名が空の項目は除く。

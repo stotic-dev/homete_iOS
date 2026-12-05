@@ -6,6 +6,7 @@
 
 @testable import HometeAppCore
 import HometeDomain
+@testable import HometeModel
 import Testing
 
 enum HouseworkMemoEditViewModelTest {
@@ -66,9 +67,15 @@ extension HouseworkMemoEditViewModelTest.InputCase {
 
         // Assert
 
-        // チェックリストは外から書き換えられないため、編集前のメモから下書きの操作で組み立てる
-        var draft = HouseworkMemoDraft(original: existingMemo)
-        draft.addItem(id: "new-item")
+        let draft = HouseworkMemoDraft(
+            original: existingMemo,
+            text: "駅前のスーパーで",
+            checklist: [
+                .init(id: "milk", title: "牛乳", isChecked: true),
+                .init(id: "egg", title: "卵", isChecked: false),
+                .init(id: "new-item", title: "", isChecked: false),
+            ]
+        )
         let expected = HouseworkMemoEditViewModel.State(draft: draft, isPremium: false)
         #expect(viewModel.state == expected)
     }
@@ -85,8 +92,14 @@ extension HouseworkMemoEditViewModelTest.InputCase {
 
         // Assert
 
-        var draft = HouseworkMemoDraft(original: existingMemo)
-        draft.updateTitle("卵（特売日に）", of: "egg")
+        let draft = HouseworkMemoDraft(
+            original: existingMemo,
+            text: "駅前のスーパーで",
+            checklist: [
+                .init(id: "milk", title: "牛乳", isChecked: true),
+                .init(id: "egg", title: "卵（特売日に）", isChecked: false),
+            ]
+        )
         let expected = HouseworkMemoEditViewModel.State(draft: draft, isPremium: false)
         #expect(viewModel.state == expected)
     }
@@ -103,8 +116,13 @@ extension HouseworkMemoEditViewModelTest.InputCase {
 
         // Assert
 
-        var draft = HouseworkMemoDraft(original: existingMemo)
-        draft.removeItem(id: "milk")
+        let draft = HouseworkMemoDraft(
+            original: existingMemo,
+            text: "駅前のスーパーで",
+            checklist: [
+                .init(id: "egg", title: "卵", isChecked: false),
+            ]
+        )
         let expected = HouseworkMemoEditViewModel.State(draft: draft, isPremium: false)
         #expect(viewModel.state == expected)
     }
