@@ -1,10 +1,9 @@
 //
 //  HouseworkMemoEditScreen.swift
-//  LocalPackage
+//  UIPackage
 //
 
 import HometeModel
-import HometeResources
 import HometeUI
 import HouseworkMemoFeatureUI
 import SwiftUI
