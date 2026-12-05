@@ -41,7 +41,7 @@ AgentToolsPackageの行動テストは`make test-affected`の対象にならな�
 | `HometeResources`（UIPackage） | アセット（色・画像）・SwiftGen 生成コード | なし |
 | `HometeUI`（UIPackage） | デザインシステム・共通コンポーネント・View ユーティリティ・表示に使うEnvironment（`\.now`・`\.houseworkStoragePolicy`）・プレビュー用の環境の設定。Store・Client・Analyticsには依存させない | `HometeModel`, `HometeResources` |
 | `XxxFeatureUI`（UIPackage） | UIのみのView（`XxxView` / `XxxContent`）とプレビュー。`HometeDomain`には依存させない | `HometeModel`, `HometeUI`, `HometeResources`、必要なら他の`YyyFeatureUI` |
-| `XxxFeature`（UIPackage） | ロジックを持つView（`XxxScreen` / `XxxComponent`）。Environmentから依存を集めてUIのみのViewへ渡し、シート・遷移・Storeの呼び出しを受け持つ。ViewModelにした画面は状態を読んで`send(_:)`するだけにする | `XxxFeatureUI`, `HometeDomain`, `HometeAppCore`, `HometeDomainUI`, `HometeUI`, `HometeResources`、必要なら他の`YyyFeature` |
+| `XxxFeature`（UIPackage） | ロジックを持つView（`XxxScreen` / `XxxComponent`）。Environmentから依存を集めてUIのみのViewへ渡し、シート・遷移・Storeの呼び出しを受け持つ。ViewModelにした画面は状態を読んで`send(_:)`するだけにする | `XxxFeatureUI`, `HometeDomain`, `HometeAppCore`, `HometeDomainUI`, `HometeUI`, `HometeResources` |
 | `HometeAppIntentsUI`（UIPackage） | Siriの結果をSwiftUIで描くApp Intent（`ShowContributionSummaryIntent`）と、ドネーションの liveValue | `HometeAppIntents`, `HometeDomain`, `ContributionFeatureUI` |
 | `HometeSnapshotTestSupport`（UIPackage） | VRT（`hometeSnapshotTests`）が使う SnapshotTesting・Prefire を提供する。アプリ本体からは依存しない | Prefire, swift-snapshot-testing |
 | `HometeInfrastructure`（InfraPackage） | Client liveValue 実装・Services（Firestore / Storage / SignInWithApple）・端末内SQLite（[ADR-0031](adr/0031-housework-entry-history-in-sqlite.md)）・Firebase 依存 | `HometeDomain`, Firebase SDK, GRDB |
@@ -147,7 +147,7 @@ graph TD
 > - `HometeUI`・`XxxFeatureUI` は `HometeDomain` に依存させない。Store・Client・`routeResolver`・Analyticsが要るViewは `XxxFeature`（または `AppRoot`）側に置き、UIのみのViewには値とクロージャを渡す
 > - プレビューは `HometeUI` と `XxxFeatureUI` にだけ置く
 > - LocalPackage（`HometeModel`・`HometeDomain`・`HometeAppCore`）は SwiftUI・UIKit・外部SDKに依存させない。CLI（AgentToolsPackage）は UIPackage・InfraPackage に依存させない
-> - Feature モジュール間の直接依存は原則禁止（`HomeFeature`は今日の家事・がんばりの部品を使うため`HouseworkFeature`・`ContributionFeature`に依存する）。Feature 間の画面遷移は RouteResolver パターンを使用する
+> - Feature モジュール間の直接依存は原則禁止（`HomeFeature`は今日の家事・がんばりの部品を使うため`HouseworkFeature`・`ContributionFeature`に依存する。`HouseworkMemoFeature`（単独の遷移先を持たず、各画面から使うメモの部品だけを持つFeature）には依存してよい。[ADR-0076](adr/0076-housework-memo-feature-as-shared-parts.md)）。Feature 間の画面遷移は RouteResolver パターンを使用する
 > - Feature 内部の画面遷移は RouteResolver を使用しない。Feature 専用のルート enum を定義して管理する
 
 ## 新しいFeatureを足す手順
