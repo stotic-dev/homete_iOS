@@ -5,13 +5,12 @@
 
 /// ありがとうを促すLive Activityで、プログレスリングに出す進み具合
 ///
-/// 分母は、Live Activityを表示し始めたときにありがとうを伝えていなかった、同居人が完了した今日の家事の数。
-/// 表示中に同居人が家事を追加で完了したら分母が増え、ありがとうを伝えると残りが減る（doc/adr/0073）。
+/// どちらの数も、その時点の家事のデータだけで決める。サーバー（homete_backend）も同じ定義で入れるため、変えるときはそろえる（doc/adr/0073）。
 public struct ThanksReminderProgress: Codable, Hashable, Sendable {
 
-    /// 分母（ありがとうを伝える対象になった家事の数）
+    /// 分母。今日の完了済みの家事のうち、担当者に自分以外が含まれるものの数（すでにありがとうを送った分も含む）
     public let totalCount: Int
-    /// まだありがとうを伝えていない家事の数
+    /// そのうち、まだ自分がありがとうを送っていない家事の数
     public let remainingCount: Int
 
     public init(totalCount: Int, remainingCount: Int) {

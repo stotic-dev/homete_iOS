@@ -17,9 +17,8 @@ public struct ThanksReminderAttributes: ActivityAttributes, Sendable {
 
     /// 表示中に変わる値
     ///
-    /// サーバーはpush-to-startで空の`content-state`（`{}`）を送り、件数はアプリが数えて`Activity.update`で入れる。
-    /// アプリが数えるのは、開始したときにシステムがアプリをバックグラウンドで起こしたとき、
-    /// 同居人の家事の完了通知（`content-available`付き）で起こされたとき、アプリでありがとうを伝えたとき。
+    /// 件数は、開始時と同居人が家事の状態を変えたときはサーバーが入れ、ありがとうを伝えたときと前面に来たときはアプリが数えて`Activity.update`で入れる。
+    /// 0:00の終了では、サーバーは空の`content-state`（`{}`）を送る。
     public struct ContentState: Codable, Hashable, Sendable {
 
         /// プログレスリングに出す進み具合。アプリがまだ数えていなければ`nil`
