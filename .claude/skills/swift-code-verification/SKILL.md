@@ -319,7 +319,9 @@ VRTの設定（`hometeVRT.xcodeproj`・`.prefire.yml`・テンプレートなど
 - **参照スナップショットは書き換えない。** 参照の無い新しいプレビューは、ライブラリが参照PNGを書き出したうえで失敗する。
   書き出されたPNGはスクリプトが消す（参照の記録はCIが `chore: VRT参照スナップショットを自動更新` で行う）。
   新しく足したプレビューの「No reference was found」は想定どおりの失敗なので、直す必要はない
-- 差分が出たときの画像は `~/Library/Developer/Xcode/DerivedData/hometeVRT-affected/SnapshotFailures` に出る
+- DerivedDataはworktreeごとに分かれる（`scripts/vrt-derived-data-path.sh` が出すパス）。別のworktreeと同時に流しても成果物を消し合わない。
+  新しいworktreeの初回はクリーンビルドになるが、全worktreeで共有するCompilation Cacheが当たった分は速くなる（[ADR-0073](../../../doc/adr/0073-vrt-derived-data-per-worktree-with-compilation-cache.md)）
+- 差分が出たときの画像は `$(scripts/vrt-derived-data-path.sh)/SnapshotFailures` に出る
 
 xcodebuildはClaudeのサンドボックス内だと `sandbox_apply: Operation not permitted` で落ちるので、サンドボックス外で流す。
 
