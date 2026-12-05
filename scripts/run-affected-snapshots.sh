@@ -16,7 +16,8 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
 BASE="${1:-origin/main}"
-DERIVED_DATA="$HOME/Library/Developer/Xcode/DerivedData/hometeVRT-affected"
+# DerivedDataはworktreeごとに分ける（doc/adr/0073）
+DERIVED_DATA="$(scripts/vrt-derived-data-path.sh "$REPO_ROOT")"
 ARTIFACTS_DIR="$DERIVED_DATA/SnapshotFailures"
 SNAPSHOT_DIR="hometeSnapshotTests/__Snapshots__/PreviewTests.generated"
 candidates="$(python3 scripts/affected-modules.py vrt-tests --base "$BASE")"
