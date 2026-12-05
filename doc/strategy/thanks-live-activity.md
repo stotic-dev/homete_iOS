@@ -24,13 +24,17 @@
 
 - 表示は21:00〜0:00（日本時間固定）。端末のタイムゾーンが`Asia/Tokyo`の端末だけを対象にする
 - 21:00の時点で、今日の家事にありがとうを伝えられるものがある人にだけ出す。今日（家事の日付）の完了済みの家事のうち、担当者に自分以外が含まれ、まだ自分がありがとうを送っていないものがある人（`HouseworkBoardItem.canSendThanks`と同じ判定）。判定はサーバー（#524）が家事のデータから行い、iOSは何も書かない
-- 文言（件数は出さない。アプリの外では件数を更新できず表示がずれるため）
-  - ロック画面: ほめっと（ハートをわたす）、見出し「ありがとうを伝えていない家事があります」、本文「今日のうちに伝えませんか？」、「今日が終わるまで 2:34:10」のカウントダウン（時:分:秒）
-    - ほめっとの画像は、Live Activityが表示サイズを超える画像を描けない（グレーの四角になる）ため、表示サイズ（60×64pt）に縮めた`homette_holdHeart_small`を使う
+- 見た目
+  - ロック画面: ほめっと（ハートをわたす）、見出し「ありがとうを伝えていない家事があります」、本文「今日のうちに伝えませんか？」、「今日が終わるまで 2:34:10」のカウントダウン（時:分:秒）、右にプログレスリングと「あとN件」
+    - ほめっとの画像は、表示サイズ（60×64pt）に縮めた`homette_holdHeart_small`を**PNG**で入れる。表示サイズを超える画像はグレーの四角になり、HEICは実機のWidget Extensionで読み込めない（ハードウェアデコーダを使えず`VTDecompression err=-12904`→`decodeImageImp failed`）。HEICだとロック画面全体がスケルトンになる。シミュレータでは起きない
     - カウントダウンは`Text(timerInterval:)`でOSが1秒ごとに描き直す。終わりの時刻は`attributes.day`の翌日0:00（日本時間）
-  - Dynamic Island（コンパクト）: ハートの記号 ＋ カウントダウン。最小表示はハートの記号だけ（ほめっとの絵は小さすぎて潰れるため）
-  - Dynamic Island（展開）: ロック画面と同じ見出し・本文・カウントダウン
-  - サーバーが判定するのは21:00の時点だけなので、21:00より後に伝え終えた人にも見出しの文言が残る。アプリが前面に来たときに、ありがとうを伝えられる今日の家事が0件なら、表示中のLive Activityを終了する（PR2）
+  - Dynamic Island（コンパクト）: 左にほめっと、右にプログレスリング（中にハート）。中身の幅に合わせて横に伸びるため、どちらも高さ24ptにして伸びを最小限にする。最小表示はほめっとだけ
+  - Dynamic Island（展開）: ロック画面と同じ見出し・本文・カウントダウン・リングと「あとN件」
+  - アプリがまだ件数を数えていない（`progress`が`nil`）ときは、ロック画面と展開表示にリングを出さず、コンパクト表示は下地だけのリングにする
+  - すべて伝え終えたら、リングを一周させてチェックと「完了」を出し、見出し「今日のありがとうを伝えきりました」、本文「おつかれさまでした」に変え、カウントダウンを消す。少し経ったら（数分後）OSに消してもらう（PR2）
+- プログレスリングの件数（「7. プログレスリングの件数」）
+  - 分母は、表示し始めたときにありがとうを伝えていなかった、同居人が完了した今日の家事の数。表示中に同居人が家事を追加で完了したら分母を増やす
+  - サーバーが判定するのは21:00の時点だけなので、21:00より後に伝え終えた人にも表示が残る。アプリが前面に来たときに数え直し、0件なら一周したリングにする（PR2）
 - タップすると、ありがとうの対象一覧（`ThanksTargetListScreen`、#453の一括ありがとう）を開く
 - 0:00にサーバーが終了させる。届かなかった場合に備えて、アプリが前面に来たときも前日以前のLive Activityを終了する
 - 設定
@@ -137,6 +141,21 @@ public struct ThanksLiveActivityEligibility: Equatable, Sendable {
 
 表示回数はサーバーの送信件数（#524のログ）で見る。
 
+### 7. プログレスリングの件数
+
+`ThanksReminderAttributes.ContentState`に`progress: ThanksReminderProgress?`（`totalCount`・`remainingCount`）を持たせる。サーバーが送る`content-state: {}`もデコードできるよう、Optionalにする。
+
+| タイミング | 誰が | どうやって |
+|---|---|---|
+| Live Activityが始まったとき（初回の計算） | アプリ（バックグラウンド） | push-to-startで開始されると、OSがアプリを起こして処理する時間を与える（更新用トークンを受け取るのと同じ起動）。その間に`canSendThanks`な今日の家事を数え、`Activity.update`で`progress`を入れる |
+| 同居人が家事を追加で完了したとき | アプリ（バックグラウンド） | 同居人の完了通知に`content-available: 1`を付けてもらい（#524・homete_backend）、OSに起こされたら数え直す。NSEはActivityKitで更新できないため、アプリ本体を起こす |
+| アプリでありがとうを伝えたとき | アプリ（前面） | 伝えたその場で`remainingCount`を減らす |
+| アプリが前面に来たとき | アプリ（前面） | 数え直す。上の2つで起こしてもらえなかった分（OSの抑制・アプリを上にスワイプして終了していた）をここで取り戻す |
+
+- 数え直すときは、前の`progress`から伝え終えた数（`totalCount - remainingCount`）を引き継ぎ、`totalCount = 伝え終えた数 + 今の残り`にする。分母が減って進み具合が戻らないようにする
+- 起こしてもらえる時間の長さと、その間に`Activity.update`してよいかはドキュメントに無い。#524と結合したあと、実機で確かめる
+- 残りが0になったら、一周したリングに更新し、`end(_:dismissalPolicy: .after(数分後))`で終える。終えたら`updateToken`を消す
+
 ### ファイル配置
 
 | 種別 | パス | 役割 |
@@ -165,7 +184,8 @@ public struct ThanksLiveActivityEligibility: Equatable, Sendable {
 
 - [x] 日本の判定は端末のタイムゾーン（`Asia/Tokyo`）
 - [x] Live Activity設定の初期値はON
-- [x] 文言は「ありがとうを伝えていない家事があります」「今日のうちに伝えませんか？」と、今日が終わるまでのカウントダウン（時:分:秒）。Dynamic Islandはハートの記号＋カウントダウン
+- [x] 文言は「ありがとうを伝えていない家事があります」「今日のうちに伝えませんか？」と、今日が終わるまでのカウントダウン（時:分:秒）
+- [x] 伝え終えた割合をプログレスリングで出す。Dynamic Islandのコンパクト表示はほめっと＋リング。件数はアプリがバックグラウンドで数える
 - [x] 見た目はFeatureUIに置いてVRTの対象にする
 - [ ] #524とデータの形（上の表とペイロード）を合わせる
 - [ ] Widget ExtensionのバンドルID（`taichi.satou.hometekure.dev.LiveActivity` / `taichi.satou.hometekure.LiveActivity`）をApple Developerに登録し、Xcode Cloudの署名を確認する
@@ -175,6 +195,7 @@ public struct ThanksLiveActivityEligibility: Equatable, Sendable {
 **PR1: 見た目とWidget Extension**
 - [x] `HometeLiveActivity`に`ThanksReminderAttributes`
 - [x] `ThanksLiveActivityFeatureUI`に見た目とプレビュー（VRTの設定も更新）
+- [x] プログレスリングの見た目と`ContentState.progress`（デバッグメニューからは固定の件数で開始）
 - [x] `hometeWidgetExtension`ターゲットの追加、`NSSupportsLiveActivities`
 - [x] ディープリンク（`PendingRoute.thanksTargetList`）
 - [x] ADR-0073、`doc/multimodules_structure.md`
@@ -182,7 +203,8 @@ public struct ThanksLiveActivityEligibility: Equatable, Sendable {
 **PR2: トークン登録・設定・通知の抑止**
 - [ ] `ThanksLiveActivitySetting`と保存（App Group）
 - [ ] `ThanksLiveActivityUseCase`（判定・トークンの登録/削除・前日分の終了）とテスト
-- [ ] アプリが前面に来たとき、ありがとうを伝えられる今日の家事が0件なら、表示中のLive Activityを終了する
+- [ ] プログレスリングの件数を数えて`Activity.update`する（開始時・同居人の完了通知での起動時・ありがとうを伝えたとき・前面に来たとき）とテスト
+- [ ] 伝えられる今日の家事が0件になったら、一周したリングにして数分後に終了する
 - [ ] `LiveActivityTokenClient.liveValue`（`Private/liveActivity`）
 - [ ] `DailyCompletionReminderUseCase`で受け取れる端末は予約しないこととテスト
 - [ ] 通知設定画面のLive Activityの項目・注意書き

@@ -21,8 +21,13 @@
 * Live Activityを受け取れる端末では、ふりかえりのローカル通知を予約しない。受け取れない端末（設定OFF、OSで未許可、iOS 17.2未満、日本以外のタイムゾーン、トークン未登録）には従来どおり通知を出す。これがADR-0021を一部覆す点
 * `ActivityAttributes`（`ThanksReminderAttributes`）は、Firebaseに依存しないLocalPackageの`HometeLiveActivity`に置き、アプリとWidget Extensionで共有する。サーバーは型名を`attributes-type`に指定するため、型名は変えない
 * 見た目はUIPackageの`ThanksLiveActivityFeatureUI`にふつうのSwiftUI Viewとして置き、VRTで撮る。Widget Extension（`hometeWidgetExtension`）は`ActivityConfiguration`と`DynamicIsland`でそれを並べるだけにする
-* 件数はアプリの外で更新できず表示がずれるため出さない。代わりに、今日（日本時間）が終わるまでのカウントダウンを`Text(timerInterval:)`で出す。OSが描き直すので、サーバーから更新を送らなくてよい
-* 見出しは「ありがとうを伝えていない家事があります」。サーバーが判定するのは21:00の時点だけなので、その後に伝え終えた人にも出たままになる。アプリが前面に来たときに伝えられる家事が0件なら、アプリ側でLive Activityを終了する
+* 今日（日本時間）が終わるまでのカウントダウンを`Text(timerInterval:)`で出す。OSが描き直すので、サーバーから更新を送らなくてよい
+* 伝え終えた割合をプログレスリングで出す（`ContentState.progress`。分母は表示し始めたときに伝えていなかった家事の数で、同居人が追加で完了したら増やす）。件数はアプリが数えて`Activity.update`する。サーバーは`content-state: {}`で開始してよい
+  * 開始時: push-to-startで開始されるとOSがアプリをバックグラウンドで起こすので、その間に数える
+  * 同居人が追加で完了したとき: 完了通知に`content-available: 1`を付けてアプリを起こしてもらう。NSEはActivityKitで更新できない
+  * ありがとうを伝えたとき・前面に来たとき: アプリがその場で数え直す。起こしてもらえなかった分はここで取り戻す
+* 見出しは「ありがとうを伝えていない家事があります」。サーバーが判定するのは21:00の時点だけなので、その後に伝え終えた人にも出たままになる。伝えられる家事が0件になったら、一周したリングと「今日のありがとうを伝えきりました」に更新し、数分後に終了する
+* Live Activityに出す画像はPNGにする。HEICは実機のWidget Extensionで読み込めず（HEVCのハードウェアデコーダを使えない）、ロック画面全体がスケルトンになる
 * タップすると`widgetURL`（`<カスタムスキーム>://thanks-target-list`）で、ありがとうを伝えられる今日の家事の一覧を開く
 
 ## 考慮した選択肢
@@ -48,6 +53,7 @@
 * Widget Extensionのターゲットと、バンドルID（`taichi.satou.hometekure.dev.LiveActivity` / `taichi.satou.hometekure.LiveActivity`）の登録が増える
 * トークンの登録・削除と、0:00の終了が届かなかったときの後始末（アプリが前面に来たときに前日以前のものを終了する）を端末側で持つ必要がある
 * 開始と終了の確認にはAPNsを使った実機での確認が要る（シミュレータでは確かめきれない）
+* プログレスリングの件数は、OSにバックグラウンドで起こしてもらえたときにしか更新できない。起こしてもらえる時間はドキュメントに無く、OSの抑制やアプリを上にスワイプして終了していると起こされないため、アプリを開くまで件数が出ない・古いことがある
 * ありがとうを伝えられるかの判定を、iOS（`HouseworkBoardItem.canSendThanks`）とサーバーの両方に持つ。家事のデータの形や判定を変えるときは、homete_backend も直す
 
 ## 参考
