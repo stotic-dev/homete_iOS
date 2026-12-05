@@ -66,12 +66,11 @@ extension HouseworkMemoEditViewModelTest.InputCase {
 
         // Assert
 
-        let expected = [
-            HouseworkMemoDraft.Item(id: "milk", title: "牛乳", isChecked: true),
-            HouseworkMemoDraft.Item(id: "egg", title: "卵", isChecked: false),
-            HouseworkMemoDraft.Item(id: "new-item", title: "", isChecked: false),
-        ]
-        #expect(viewModel.state.draft.checklist == expected)
+        // チェックリストは外から書き換えられないため、編集前のメモから下書きの操作で組み立てる
+        var draft = HouseworkMemoDraft(original: existingMemo)
+        draft.addItem(id: "new-item")
+        let expected = HouseworkMemoEditViewModel.State(draft: draft, isPremium: false)
+        #expect(viewModel.state == expected)
     }
 
     @Test("項目名を変えると、その項目の名前だけが変わる")
@@ -86,11 +85,10 @@ extension HouseworkMemoEditViewModelTest.InputCase {
 
         // Assert
 
-        let expected = [
-            HouseworkMemoDraft.Item(id: "milk", title: "牛乳", isChecked: true),
-            HouseworkMemoDraft.Item(id: "egg", title: "卵（特売日に）", isChecked: false),
-        ]
-        #expect(viewModel.state.draft.checklist == expected)
+        var draft = HouseworkMemoDraft(original: existingMemo)
+        draft.updateTitle("卵（特売日に）", of: "egg")
+        let expected = HouseworkMemoEditViewModel.State(draft: draft, isPremium: false)
+        #expect(viewModel.state == expected)
     }
 
     @Test("項目を削除すると、その項目が外れる")
@@ -105,8 +103,10 @@ extension HouseworkMemoEditViewModelTest.InputCase {
 
         // Assert
 
-        let expected = [HouseworkMemoDraft.Item(id: "egg", title: "卵", isChecked: false)]
-        #expect(viewModel.state.draft.checklist == expected)
+        var draft = HouseworkMemoDraft(original: existingMemo)
+        draft.removeItem(id: "milk")
+        let expected = HouseworkMemoEditViewModel.State(draft: draft, isPremium: false)
+        #expect(viewModel.state == expected)
     }
 
 }
