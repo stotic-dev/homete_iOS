@@ -8,7 +8,8 @@ import HometeDomain
 
 /// シナリオごとに独立した、家事の保存先
 ///
-/// `HouseworkClient`の境界で、保存した家事を手元に持ち、書き込みの失敗を制御する。
+/// `HouseworkClient`・`HouseworkCommandClient`の境界で、保存した家事を手元に持ち、書き込みの失敗を制御する。
+/// 家事の状態を変える関数は、サーバーと同じ規則（`HouseworkItem`の更新）で手元の家事を書き換える。
 /// プロセスごと・シナリオごとに作り直すので、起動をまたいで残らない。
 public actor FixtureHouseworkBackend {
 
@@ -16,10 +17,16 @@ public actor FixtureHouseworkBackend {
     public private(set) var items: [HouseworkItem]
     /// 書き込みを失敗させる残りの回数
     private var remainingWriteFailures: Int
+    /// サーバーの時刻として書く日時
+    private let now: Date
+    /// 関数を呼んだ人（操作している本人）
+    private let callerId: String
 
-    public init(items: [HouseworkItem], writeFailures: Int = 0) {
+    public init(items: [HouseworkItem], now: Date, callerId: String, writeFailures: Int = 0) {
         self.items = items
         remainingWriteFailures = writeFailures
+        self.now = now
+        self.callerId = callerId
     }
 
     /// この保存先を使う`HouseworkClient`
@@ -37,9 +44,65 @@ public actor FixtureHouseworkBackend {
         )
     }
 
+    /// この保存先を使う`HouseworkCommandClient`
+    /// - Note: ありがとうは記録しない（シナリオで使っていないため）
+    public nonisolated var commandClient: HouseworkCommandClient {
+        HouseworkCommandClient { commands, _ in
+            try await self.apply(commands.map { command in
+                FixtureCommand(item: command.item, isRegistered: command.isRegistered) { item, now in
+                    item.updateCompleted(at: now, executors: command.executors, effort: command.effort)
+                }
+            })
+        } redo: { houseworkId, _ in
+            try await self.redo(houseworkId)
+        } addHelpers: { houseworkId, executors, _ in
+            try await self.update([houseworkId]) { item, _ in item.updateExecutors(executors) }
+        } returnToIncomplete: { houseworkIds, _ in
+            try await self.update(houseworkIds) { item, _ in item.updateIncomplete() }
+        } skip: { commands, _ in
+            try await self.apply(commands.map { command in
+                FixtureCommand(item: command.item, isRegistered: command.isRegistered) { item, _ in
+                    item.updateNotTodo()
+                }
+            })
+        }
+    }
+
+}
+
+/// 家事の状態を変える1件分。保存している家事があればそれに、無ければ渡された家事に当てて作る
+private struct FixtureCommand {
+
+    let item: HouseworkItem
+    let isRegistered: Bool
+    let transform: @Sendable (HouseworkItem, Date) -> HouseworkItem
+
 }
 
 private extension FixtureHouseworkBackend {
+
+    func apply(_ commands: [FixtureCommand]) throws {
+        try write(commands.map { command in
+            if let stored = items.first(where: { $0.id == command.item.id }) {
+                return command.transform(stored, now)
+            }
+            return command.transform(command.item, now).updateCreatedAt(now)
+        })
+    }
+
+    /// 保存している家事を書き換える。本物の関数と同じく、1件でも見つからなければどれも書かない
+    func update(_ houseworkIds: [String], transform: (HouseworkItem, Date) -> HouseworkItem) throws {
+        let written = try houseworkIds.map { houseworkId in
+            guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
+            return transform(stored, now)
+        }
+        try write(written)
+    }
+
+    func redo(_ houseworkId: String) throws {
+        guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
+        try write([stored.makeRedone(id: UUID().uuidString, at: now, executor: callerId)])
+    }
 
     func write(_ written: [HouseworkItem]) throws {
         if remainingWriteFailures > 0 {

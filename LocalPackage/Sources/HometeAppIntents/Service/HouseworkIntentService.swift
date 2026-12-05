@@ -18,7 +18,8 @@ struct HouseworkIntentService {
     let commandUseCase: HouseworkCommandUseCase
     let dailyCompletionReminderUseCase: DailyCompletionReminderUseCase
     let calendar: Calendar
-    /// 書き込みがサーバーに届くのを待つ時間。過ぎたら、オンラインになったら反映されることを伝えて返す
+    /// 登録の書き込みがサーバーに届くのを待つ時間。過ぎたら、オンラインになったら反映されることを伝えて返す
+    /// - Note: 完了・ありがとうはバックエンドの関数で書くので、応答を待つ（オフラインなら`DomainError.noNetwork`で失敗する）
     var writeTimeout: Duration = .seconds(10)
     /// 新しく作る家事のID
     var idGenerator: @Sendable () -> String = { UUID().uuidString }
@@ -46,13 +47,8 @@ struct HouseworkIntentService {
             return isCompleted ? .alreadyCompleted : .notFound
         }
 
-        let isDelivered = try await complete(
-            target.originalItem,
-            isRegistered: target.isRegistered,
-            session: session,
-            now: now
-        )
-        return isDelivered ? .completed(point: target.originalItem.point) : .pendingSync
+        try await complete(target.originalItem, isRegistered: target.isRegistered, session: session, now: now)
+        return .completed(point: target.originalItem.point)
     }
 
     /// ありがとうを伝えられる家事（今日に同居人が終えた家事のうち、まだ自分が送っていないもの）
@@ -76,22 +72,14 @@ struct HouseworkIntentService {
 
         let trimmedComment = comment?.trimmingCharacters(in: .whitespacesAndNewlines)
         let thanksComment = trimmedComment?.isEmpty == false ? trimmedComment : nil
-        let recordedResult = OSAllocatedUnfairLock(initialState: false)
-        let isDelivered = try await awaitWrite { onWritten in
-            let isRecorded = try await commandUseCase.sendThanks(
-                current: target,
-                sender: session.account,
-                comment: thanksComment,
-                now: now,
-                cohabitantId: session.cohabitantId,
-                step: .appIntent,
-                delivery: .awaiting,
-                onWritten: onWritten
-            )
-            recordedResult.withLock { $0 = isRecorded }
-        }
-        guard isDelivered else { return .pendingSync(houseworkTitle: candidate.title) }
-        return recordedResult.withLock { $0 } ? .sent(houseworkTitle: candidate.title) : .notFound
+        let isRecorded = try await commandUseCase.sendThanks(
+            current: target,
+            senderId: session.account.id,
+            comment: thanksComment,
+            cohabitantId: session.cohabitantId,
+            step: .appIntent
+        )
+        return isRecorded ? .sent(houseworkTitle: candidate.title) : .notFound
     }
 
     /// グループのいつもの家事（カテゴリ内の並び順）
@@ -133,23 +121,16 @@ struct HouseworkIntentService {
         let (todaySummary, resolvedTarget) = try await (summary, resolved)
         switch TodayHouseworkMatch(summary: todaySummary, title: resolvedTarget.title) {
         case let .incomplete(item):
-            let isDelivered = try await complete(
-                item.originalItem,
-                isRegistered: item.isRegistered,
-                session: session,
-                now: now
-            )
-            return isDelivered
-                ? .completed(title: item.title, point: item.originalItem.point)
-                : .pendingSync(title: item.title)
+            try await complete(item.originalItem, isRegistered: item.isRegistered, session: session, now: now)
+            return .completed(title: item.title, point: item.originalItem.point)
 
         case let .completed(title):
             return .alreadyCompleted(title: title)
 
         case nil:
             let item = makeNewItem(resolvedTarget, now: now, note: "")
-            let isDelivered = try await complete(item, isRegistered: false, session: session, now: now)
-            return isDelivered ? .completed(title: item.title, point: item.point) : .pendingSync(title: item.title)
+            try await complete(item, isRegistered: false, session: session, now: now)
+            return .completed(title: item.title, point: item.point)
         }
     }
 
@@ -219,8 +200,6 @@ enum CompleteHouseworkOutcome: Equatable {
     case notFound
     /// その名前の家事は、今日はもう終わっている
     case alreadyCompleted
-    /// 通信できず、書き込みを端末に保存した。オンラインになったら反映される
-    case pendingSync
 
 }
 
@@ -233,8 +212,6 @@ enum SendThanksOutcome: Equatable {
     case notFound
     /// 家事を指定せずに実行したが、ありがとうを伝えられる家事が1件も無かった
     case noCandidate
-    /// 通信できず、書き込みを端末に保存した。オンラインになったら反映される
-    case pendingSync(houseworkTitle: String)
 
 }
 
@@ -258,42 +235,33 @@ struct ThanksCandidate: Equatable {
 private extension HouseworkIntentService {
 
     /// 家事を自分だけを担当者にして「ふつう」で完了にし、ふりかえり通知の予約にも反映する
-    /// - Returns: 書き込みがサーバーに届いたら`true`
+    ///
+    /// 関数の応答を待ってから返す。`perform`から返るとプロセスが止められうるため。
     func complete(
         _ item: HouseworkItem,
         isRegistered: Bool,
         session: AppIntentSession,
         now: Date
-    ) async throws -> Bool {
-        let isDelivered = try await awaitWrite { onWritten in
-            try await commandUseCase.complete(
-                current: item,
-                now: now,
-                reporter: session.account,
-                executors: [.solo(userId: session.account.id, point: item.point)],
-                effort: .normal,
-                executorNames: [session.account.userName],
-                comment: "",
-                cohabitantId: session.cohabitantId,
-                isRegistered: isRegistered,
-                step: .appIntent,
-                delivery: .awaiting,
-                onWritten: onWritten
-            )
-        }
-        // アプリを開いていないと家事の購読でふりかえり通知を予約できないため、ここで予約する。
-        // 書き込みが端末に保存されただけでも、完了にしたことに変わりはないので予約する
+    ) async throws {
+        try await commandUseCase.complete(
+            current: item,
+            reporterId: session.account.id,
+            executors: [.solo(userId: session.account.id, point: item.point)],
+            effort: .normal,
+            comment: "",
+            cohabitantId: session.cohabitantId,
+            isRegistered: isRegistered,
+            step: .appIntent
+        )
+        // アプリを開いていないと家事の購読でふりかえり通知を予約できないため、ここで予約する
         await dailyCompletionReminderUseCase.syncToday(hasCompletedHousework: true, now: now, calendar: calendar)
-        return isDelivered
     }
 
-    /// 書き込みを待つ
+    /// 登録の書き込みを待つ
     ///
     /// Firestoreはオフラインでも書き込みを端末に保存してオンラインになったら反映するが、書き込みはサーバーの応答まで返らない。
     /// 待ち続けるとSiriには失敗と出るのに後で記録されて食い違うため、`writeTimeout`を過ぎたら待つのをやめる。
-    /// 書き込みは止めず、続き（Analytics・同居人への通知）はプロセスが動いている間に終われば行われる。
-    /// 時間を測るのは書き込みが届くまでで、届いた後の同居人への通知は時間に関係なく送り終えるまで待つ。
-    /// 通知が遅いだけで、記録できているのに「オンラインになったら反映」と伝えないようにするため。
+    /// 書き込みは止めず、続き（Analytics）はプロセスが動いている間に終われば行われる。
     /// - Parameter operation: 書き込みが届いたら、受け取ったクロージャを呼ぶ
     /// - Returns: 書き込みがサーバーに届いたら`true`、`writeTimeout`を過ぎたら`false`
     func awaitWrite(
