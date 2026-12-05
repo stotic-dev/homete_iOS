@@ -57,7 +57,7 @@ Contribution（がんばりの集計）・FrequentHousework（いつもの家事
 CohabitantRegistration（P2P（Multipeer Connectivity）での同居人登録）・Paywall（プレミアムプランのPaywall。[ADR-0070](adr/0070-custom-paywall-view.md)）・
 HouseworkMemo（家事メモの表示と編集シート）の10個。それぞれ`XxxFeature`と`XxxFeatureUI`の組になっている。
 
-HouseworkMemoは画面を持たず、家事（Housework）・テンプレート（HouseworkTemplate）・いつもの家事（FrequentHousework）の各画面から使う部品をまとめたもの。
+HouseworkMemoは単独の遷移先（Route）を持たず、家事（Housework）・テンプレート（HouseworkTemplate）・いつもの家事（FrequentHousework）の各画面から使う部品をまとめたもの。
 メモの表示・入力の部品（`HouseworkMemoContent`・`HouseworkMemoRow`・`HouseworkDetailMemoContent`・`HouseworkMemoEditView`）は`HouseworkMemoFeatureUI`、
 編集シート（`HouseworkMemoEditScreen`）は`HouseworkMemoFeature`に置き、使う側の`XxxFeatureUI`・`XxxFeature`がそれぞれに依存する。
 メモの値型（`HouseworkMemo`・`HouseworkMemoDraft`・`HouseworkMemoLimitPolicy`など）は`HometeModel`、保存は各ドメインのStore（`HouseworkListStore`など）にあり、このモジュールには置かない。
