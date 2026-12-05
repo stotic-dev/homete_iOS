@@ -12,7 +12,8 @@
 
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# シンボリックリンクを解決した実パスにする。DerivedDataの名前のハッシュ（vrt-derived-data-path.sh）・目印・Prefix Mappingの基準をそろえるため
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$REPO_ROOT"
 
 BASE="${1:-origin/main}"
