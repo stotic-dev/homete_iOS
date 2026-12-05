@@ -141,6 +141,15 @@ public extension AnalyticsEvent {
         )
     }
 
+    /// ありがとうを促すLive Activityに関する行動
+    /// - Note: 行動は`action`パラメータで区別する。意図は`ThanksLiveActivityAnalyticsAction`を参照
+    static func thanksLiveActivity(_ action: ThanksLiveActivityAnalyticsAction) -> Self {
+        .init(
+            name: "thanks_live_activity",
+            parameters: action.parameters
+        )
+    }
+
     /// 画面を初めて開いたときに出すチュートリアルに関する行動
     /// - Note: 画面や行動ごとにイベント名を増やさず、`screen` / `action` / `step` パラメータで区別する。
     ///         意図は`ScreenTutorialAnalyticsAction`を参照

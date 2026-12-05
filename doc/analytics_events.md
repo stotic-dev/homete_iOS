@@ -708,6 +708,29 @@ App Intent（Siri・Spotlight・ショートカットApp・アクションボタ
 `not_found`が多い場合は、OSの提案やSiriで指定された家事が今日の家事に無い（名前の変更・登録していない）と読める。
 `record_housework`・`register_housework`の`cancelled`が多い場合は、似ている家事の提案や音声の聞き取りが意図とずれていると読める。
 
+### `thanks_live_activity`
+
+ありがとうを促すLive Activity（21:00〜0:00・日本時間、[ADR-0073](adr/0073-thanks-live-activity-push-to-start.md)）に関する行動。表示した回数はサーバーの送信件数（homete_backend の`startthanksliveactivities`のログ）で見るため、アプリからは送らない。
+
+| 項目 | 内容 |
+|---|---|
+| 実装 | `ThanksLiveActivityAnalyticsAction`、`ThanksLiveActivityUseCase`（`setting_change`）、`RootView`（`open`） |
+
+| パラメータ | 必須 | 値 | 説明 |
+|---|---|---|---|
+| `action` | ○ | `open` / `setting_change` | 行動 |
+| `is_enabled` | — | `true` / `false` | 切り替えた後の設定。`setting_change`のときのみ付与 |
+
+送信されるパターンと、その送信タイミング:
+
+| `action` | `is_enabled` | 送信タイミング |
+|---|---|---|
+| `open` | — | Live Activityをタップしてアプリが開いた（ログイン中・メンテナンス中でないとき） |
+| `setting_change` | 切り替えた後の値 | 通知設定画面で「Live Activityを表示する」を切り替えた |
+
+**分析での使い方:** サーバーの送信件数に対する`open`の割合で、Live Activityからありがとうの一覧を開いた人の多さが分かる。
+`setting_change`の`false`が多ければ、表示が煩わしく感じられていないかを見直す。
+
 ## イベントを追加するときの手順
 
 1. 既存イベントの**パラメータで表現できないか**をまず検討する。同じ文脈の行動なら既存イベントに`action`の値を足す

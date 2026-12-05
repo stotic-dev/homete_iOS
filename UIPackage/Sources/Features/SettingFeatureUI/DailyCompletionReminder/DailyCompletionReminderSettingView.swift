@@ -14,6 +14,9 @@ public struct DailyCompletionReminderSettingView: View {
     let calendar: Calendar
     let onChangeEnabled: (Bool) -> Void
     let onChangeTime: (_ hour: Int, _ minute: Int) -> Void
+    let liveActivityState: ThanksLiveActivitySettingState
+    let onChangeLiveActivityEnabled: (Bool) -> Void
+    let onTapOpenSystemSettings: () -> Void
     let isAnnouncementNotificationEnabled: Bool
     let onChangeAnnouncementNotificationEnabled: (Bool) -> Void
 
@@ -22,6 +25,9 @@ public struct DailyCompletionReminderSettingView: View {
         calendar: Calendar,
         onChangeEnabled: @escaping (Bool) -> Void,
         onChangeTime: @escaping (_ hour: Int, _ minute: Int) -> Void,
+        liveActivityState: ThanksLiveActivitySettingState,
+        onChangeLiveActivityEnabled: @escaping (Bool) -> Void,
+        onTapOpenSystemSettings: @escaping () -> Void,
         isAnnouncementNotificationEnabled: Bool,
         onChangeAnnouncementNotificationEnabled: @escaping (Bool) -> Void
     ) {
@@ -29,6 +35,9 @@ public struct DailyCompletionReminderSettingView: View {
         self.calendar = calendar
         self.onChangeEnabled = onChangeEnabled
         self.onChangeTime = onChangeTime
+        self.liveActivityState = liveActivityState
+        self.onChangeLiveActivityEnabled = onChangeLiveActivityEnabled
+        self.onTapOpenSystemSettings = onTapOpenSystemSettings
         self.isAnnouncementNotificationEnabled = isAnnouncementNotificationEnabled
         self.onChangeAnnouncementNotificationEnabled = onChangeAnnouncementNotificationEnabled
     }
@@ -46,6 +55,18 @@ public struct DailyCompletionReminderSettingView: View {
                     .font(with: .caption)
                     .foregroundStyle(.textSecondary)
                     .padding(.horizontal, .space16)
+                    if setting.isEnabled, liveActivityState.suppressesDailyCompletionReminder {
+                        Text(
+                            "Live Activityを表示する日は、ふりかえりの通知は届きません。通知の時刻に関係なく、21:00からLive Activityでお知らせします。",
+                            bundle: #bundle
+                        )
+                        .font(with: .caption)
+                        .foregroundStyle(.textSecondary)
+                        .padding(.horizontal, .space16)
+                    }
+                }
+                if liveActivityState.isAvailable {
+                    liveActivitySection
                 }
                 announcementSection
             }
@@ -94,6 +115,56 @@ private extension DailyCompletionReminderSettingView {
         .padding(.space16)
         .background(.backgroundCard)
         .cornerRadius(.radius20)
+    }
+
+    var liveActivitySection: some View {
+        VStack(alignment: .leading, spacing: .space8) {
+            Text("ありがとうのLive Activity", bundle: #bundle)
+                .font(with: .boldCaption)
+                .foregroundStyle(.textSecondary)
+                .padding(.horizontal, .space16)
+            Toggle(isOn: liveActivityEnabledBinding) {
+                Text("Live Activityを表示する", bundle: #bundle)
+                    .font(with: .body)
+                    .foregroundStyle(.textPrimary)
+            }
+            .padding(.space16)
+            .background(.backgroundCard)
+            .cornerRadius(.radius20)
+            Text(
+                "同居人がやってくれた家事にありがとうを伝えていない日に、21:00から0:00までロック画面とDynamic Islandでお知らせします。",
+                bundle: #bundle
+            )
+            .font(with: .caption)
+            .foregroundStyle(.textSecondary)
+            .padding(.horizontal, .space16)
+            if liveActivityState.needsSystemPermission {
+                systemPermissionGuide
+            }
+        }
+    }
+
+    var systemPermissionGuide: some View {
+        VStack(alignment: .leading, spacing: .space8) {
+            Text("iPhoneの設定でLive Activityがオフになっているため、表示されません。", bundle: #bundle)
+                .font(with: .caption)
+                .foregroundStyle(.textPrimary)
+            Button {
+                onTapOpenSystemSettings()
+            } label: {
+                Text("設定を開く", bundle: #bundle)
+                    .font(with: .boldCaption)
+            }
+        }
+        .padding(.horizontal, .space16)
+    }
+
+    var liveActivityEnabledBinding: Binding<Bool> {
+        .init {
+            liveActivityState.isEnabled
+        } set: { isEnabled in
+            onChangeLiveActivityEnabled(isEnabled)
+        }
     }
 
     var announcementSection: some View {
@@ -153,6 +224,9 @@ private extension DailyCompletionReminderSettingView {
             calendar: .japanese,
             onChangeEnabled: { _ in },
             onChangeTime: { _, _ in },
+            liveActivityState: .unavailable,
+            onChangeLiveActivityEnabled: { _ in },
+            onTapOpenSystemSettings: {},
             isAnnouncementNotificationEnabled: true,
             onChangeAnnouncementNotificationEnabled: { _ in }
         )
@@ -166,6 +240,9 @@ private extension DailyCompletionReminderSettingView {
             calendar: .japanese,
             onChangeEnabled: { _ in },
             onChangeTime: { _, _ in },
+            liveActivityState: .unavailable,
+            onChangeLiveActivityEnabled: { _ in },
+            onTapOpenSystemSettings: {},
             isAnnouncementNotificationEnabled: true,
             onChangeAnnouncementNotificationEnabled: { _ in }
         )
@@ -179,7 +256,58 @@ private extension DailyCompletionReminderSettingView {
             calendar: .japanese,
             onChangeEnabled: { _ in },
             onChangeTime: { _, _ in },
+            liveActivityState: .unavailable,
+            onChangeLiveActivityEnabled: { _ in },
+            onTapOpenSystemSettings: {},
             isAnnouncementNotificationEnabled: false,
+            onChangeAnnouncementNotificationEnabled: { _ in }
+        )
+    }
+}
+
+#Preview("DailyCompletionReminderSettingView_LiveActivityオン") {
+    NavigationStack {
+        DailyCompletionReminderSettingView(
+            setting: .init(isEnabled: true, hour: 22, minute: 0),
+            calendar: .japanese,
+            onChangeEnabled: { _ in },
+            onChangeTime: { _, _ in },
+            liveActivityState: .init(isAvailable: true, isEnabled: true, areActivitiesEnabled: true),
+            onChangeLiveActivityEnabled: { _ in },
+            onTapOpenSystemSettings: {},
+            isAnnouncementNotificationEnabled: true,
+            onChangeAnnouncementNotificationEnabled: { _ in }
+        )
+    }
+}
+
+#Preview("DailyCompletionReminderSettingView_LiveActivityオフ") {
+    NavigationStack {
+        DailyCompletionReminderSettingView(
+            setting: .init(isEnabled: true, hour: 22, minute: 0),
+            calendar: .japanese,
+            onChangeEnabled: { _ in },
+            onChangeTime: { _, _ in },
+            liveActivityState: .init(isAvailable: true, isEnabled: false, areActivitiesEnabled: true),
+            onChangeLiveActivityEnabled: { _ in },
+            onTapOpenSystemSettings: {},
+            isAnnouncementNotificationEnabled: true,
+            onChangeAnnouncementNotificationEnabled: { _ in }
+        )
+    }
+}
+
+#Preview("DailyCompletionReminderSettingView_LiveActivityがOSで不許可") {
+    NavigationStack {
+        DailyCompletionReminderSettingView(
+            setting: .init(isEnabled: true, hour: 22, minute: 0),
+            calendar: .japanese,
+            onChangeEnabled: { _ in },
+            onChangeTime: { _, _ in },
+            liveActivityState: .init(isAvailable: true, isEnabled: true, areActivitiesEnabled: false),
+            onChangeLiveActivityEnabled: { _ in },
+            onTapOpenSystemSettings: {},
+            isAnnouncementNotificationEnabled: true,
             onChangeAnnouncementNotificationEnabled: { _ in }
         )
     }
