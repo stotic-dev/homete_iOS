@@ -82,18 +82,19 @@ private extension HouseworkCommandClient {
 
     /// Functionsのエラーをドメインのエラーに変換する
     ///
-    /// 関数を呼べなかった（オフライン・タイムアウト）ときは`DomainError.noNetwork`にして、画面で通信のエラーを出す。
+    /// サーバーに届かなかったと言い切れるとき（オフライン・接続できない）だけ`DomainError.noNetwork`にして、画面で通信のエラーを出す。
+    /// タイムアウトはサーバーで書けている可能性があるため、通信のエラーにはせず元のエラーのまま返す。
     /// 家事の状態が操作の前提と合わないときは、呼び出し側で扱いを分けられるよう`HouseworkCommandError.stateChanged`にする。
     static func convert(_ error: any Error) -> any Error {
         let nsError = error as NSError
         if nsError.domain == NSURLErrorDomain {
-            return DomainError.noNetwork
+            return unreachableURLErrorCodes.contains(nsError.code) ? DomainError.noNetwork : error
         }
         guard nsError.domain == FunctionsErrorDomain,
               let code = FunctionsErrorCode(rawValue: nsError.code) else { return error }
 
         switch code {
-        case .unavailable, .deadlineExceeded:
+        case .unavailable:
             return DomainError.noNetwork
 
         case .failedPrecondition:
@@ -106,6 +107,15 @@ private extension HouseworkCommandClient {
             return error
         }
     }
+
+    /// リクエストがサーバーに届いていないと言い切れる`NSURLErrorDomain`のコード（途中で切れた`networkConnectionLost`は届いている可能性があるため含めない）
+    static let unreachableURLErrorCodes: Set<Int> = [
+        NSURLErrorNotConnectedToInternet,
+        NSURLErrorCannotFindHost,
+        NSURLErrorCannotConnectToHost,
+        NSURLErrorDataNotAllowed,
+        NSURLErrorInternationalRoamingOff,
+    ]
 
 }
 
