@@ -45,6 +45,30 @@ struct HouseworkMemoEditBehaviorTests {
         #expect(driver.snapshot == expected)
     }
 
+    @Test("保存した後に開き直すと、保存したメモを編集前として出し、変更が無いので保存できない")
+    func reopenSavedMemo() async throws {
+        // Arrange
+
+        let driver = BehaviorDriver(.memoNew)
+        try driver.perform("inputText", ["text": "洗剤"])
+        try await driver.performAndSettle("save")
+
+        // Act
+
+        try driver.perform("openMemo")
+
+        // Assert
+
+        let savedMemo = HouseworkMemoSnapshot(text: "洗剤")
+        let expected = AppSnapshot(
+            currentScreen: .houseworkMemoEdit,
+            memoEditHost: .init(memo: savedMemo),
+            houseworkMemoEdit: .init(draft: savedMemo, characterCount: 2, maxCharacterCount: 200, canSave: false),
+            availableActions: memoEditActions()
+        )
+        #expect(driver.snapshot == expected)
+    }
+
     @Test("書いてあるメモを開くと、テキストとチェックリストをチェックの状態ごと出し、変更が無いので保存できない")
     func openExistingMemo() {
         // Act
