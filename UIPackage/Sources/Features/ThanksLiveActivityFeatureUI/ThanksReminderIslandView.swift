@@ -10,12 +10,12 @@ import SwiftUI
 
 /// ありがとうを促すLive Activityの、Dynamic Islandに出すほめっと
 ///
-/// コンパクト表示の左側、ほかのLive Activityと並んだときの最小表示、広げたときの左側に使う。
+/// コンパクト表示の左側と、ほかのLive Activityと並んだときの最小表示に使う。
 public struct ThanksReminderIslandIconView: View {
 
     let height: CGFloat
 
-    /// - Parameter height: 表示する高さ。コンパクト表示と最小表示は既定の大きさ、広げたときは大きくする
+    /// - Parameter height: 表示する高さ
     public init(height: CGFloat = .space24) {
         self.height = height
     }
@@ -84,7 +84,12 @@ public struct ThanksReminderIslandExpandedView<Countdown: View>: View {
 
     public var body: some View {
         HStack(alignment: .top, spacing: .space16) {
-            ThanksReminderIslandIconView(height: .space48)
+            ThanksReminderHometteProgressView(
+                progress: progress,
+                size: .space56,
+                trackColor: .white.opacity(0.25),
+                labelColor: .fillThanks
+            )
             VStack(alignment: .leading, spacing: .space8) {
                 ThanksReminderMessageContent(
                     isCompleted: isCompleted,
@@ -100,13 +105,6 @@ public struct ThanksReminderIslandExpandedView<Countdown: View>: View {
                 }
             }
             Spacer(minLength: .zero)
-            if let progress {
-                ThanksReminderProgressBadge(
-                    progress: progress,
-                    trackColor: .white.opacity(0.25),
-                    labelColor: .fillThanks
-                )
-            }
         }
     }
 

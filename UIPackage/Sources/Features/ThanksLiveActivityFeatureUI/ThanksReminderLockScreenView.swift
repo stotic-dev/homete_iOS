@@ -37,13 +37,12 @@ public struct ThanksReminderLockScreenView<Countdown: View>: View {
 
     public var body: some View {
         HStack(spacing: .space16) {
-            // Live Activityは表示する大きさを超える画像を描けないため、表示サイズに合わせて縮めた画像を使う。
-            // HEICは実機のWidget Extensionで読み込めない（ハードウェアデコーダを使えない）ため、PNGで入れている
-            Image(HometeImage.homette_holdHeart_small)
-                .resizable()
-                .scaledToFit()
-                .frame(height: .space64)
-                .accessibilityHidden(true)
+            ThanksReminderHometteProgressView(
+                progress: progress,
+                size: .space64,
+                trackColor: .fillThanks.opacity(0.2),
+                labelColor: .textThanks
+            )
             VStack(alignment: .leading, spacing: .space8) {
                 ThanksReminderMessageContent(
                     isCompleted: isCompleted,
@@ -59,13 +58,6 @@ public struct ThanksReminderLockScreenView<Countdown: View>: View {
                 }
             }
             Spacer(minLength: .zero)
-            if let progress {
-                ThanksReminderProgressBadge(
-                    progress: progress,
-                    trackColor: .fillThanks.opacity(0.2),
-                    labelColor: .textThanks
-                )
-            }
         }
         .padding(.space16)
         .background(ThanksReminderStyle.backgroundColor)
@@ -79,7 +71,8 @@ public struct ThanksReminderLockScreenView<Countdown: View>: View {
 }
 
 /// ありがとうを促すLive Activityの見出しと本文
-/// - Note: ロック画面とDynamic Islandの展開表示で背景の色が違うため、文字の色は呼び出し側で決める
+/// - Note: ロック画面とDynamic Islandの展開表示で背景の色が違うため、文字の色は呼び出し側で決める。
+///         Live Activityは何もしないと1行で切るため、縦に伸ばして折り返させる
 struct ThanksReminderMessageContent: View {
 
     /// すべての家事にありがとうを伝え終えたか。伝え終えたら、ねぎらう文言にする
@@ -98,6 +91,7 @@ struct ThanksReminderMessageContent: View {
             }
             .font(with: .headLineS)
             .foregroundStyle(titleColor)
+            .fixedSize(horizontal: false, vertical: true)
             Group {
                 if isCompleted {
                     Text("おつかれさまでした", bundle: #bundle)
@@ -107,6 +101,7 @@ struct ThanksReminderMessageContent: View {
             }
             .font(with: .body)
             .foregroundStyle(bodyColor)
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -124,9 +119,14 @@ struct ThanksReminderCountdownContent<Countdown: View>: View {
             Text("今日が終わるまで", bundle: #bundle)
                 .font(with: .caption)
                 .foregroundStyle(labelColor)
+                .lineLimit(1)
+                .fixedSize()
+            // 桁が増えても折り返さないよう1行にし、数字の幅をそろえる
             countdown
                 .font(with: .number)
+                .monospacedDigit()
                 .foregroundStyle(countdownColor)
+                .lineLimit(1)
         }
     }
 

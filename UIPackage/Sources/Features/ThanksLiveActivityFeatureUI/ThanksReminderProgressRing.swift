@@ -4,6 +4,7 @@
 //
 
 import HometeModel
+import HometeResources
 import HometeUI
 import SwiftUI
 
@@ -32,39 +33,55 @@ struct ThanksReminderProgressRing<Center: View>: View {
 
 }
 
-/// ロック画面とDynamic Islandの展開表示の右側に出す、リングと残りの件数
-/// - Note: 伝え終えたら、リングを一周させてチェックを出す
-struct ThanksReminderProgressBadge: View {
+/// ロック画面とDynamic Islandの展開表示の左側に出す、ほめっとと、それを囲むリングと残りの件数
+///
+/// リングを文字の横に並べると文字の幅が足りず、Live Activityでは1行で切れてしまうため、ほめっとを囲む形にする。
+/// アプリがまだ件数を数えていなければ、リングと件数を出さずにほめっとだけを出す。
+/// - Note: Live Activityは表示する大きさを超える画像を描けないため、表示サイズに合わせて縮めた画像を使う。
+///         HEICは実機のWidget Extensionで読み込めない（ハードウェアデコーダを使えない）ため、PNGで入れている
+struct ThanksReminderHometteProgressView: View {
 
-    let progress: ThanksReminderProgress
+    let progress: ThanksReminderProgress?
+    /// リング（件数が無いときはほめっと）の大きさ
+    let size: CGFloat
     let trackColor: Color
     let labelColor: Color
 
     var body: some View {
         VStack(spacing: .space4) {
-            ThanksReminderProgressRing(
-                fraction: progress.fraction,
-                trackColor: trackColor,
-                lineWidth: 5
-            ) {
-                if progress.isCompleted {
-                    Image(systemName: "checkmark")
-                        .font(with: .headLineS)
-                        .foregroundStyle(Color.fillThanks)
+            if let progress {
+                ThanksReminderProgressRing(
+                    fraction: progress.fraction,
+                    trackColor: trackColor,
+                    lineWidth: 4
+                ) {
+                    hometteImage
+                        .padding(.space8)
                 }
-            }
-            .frame(width: .space40, height: .space40)
-            .accessibilityHidden(true)
-            Group {
-                if progress.isCompleted {
-                    Text("完了", bundle: #bundle)
-                } else {
-                    Text("あと\(progress.displayRemainingCount)件", bundle: #bundle)
+                .frame(width: size, height: size)
+                Group {
+                    if progress.isCompleted {
+                        Text("完了", bundle: #bundle)
+                    } else {
+                        Text("あと\(progress.displayRemainingCount)件", bundle: #bundle)
+                    }
                 }
+                .font(with: .boldCaption)
+                .foregroundStyle(labelColor)
+                .lineLimit(1)
+                .fixedSize()
+            } else {
+                hometteImage
+                    .frame(height: size)
             }
-            .font(with: .boldCaption)
-            .foregroundStyle(labelColor)
         }
+    }
+
+    private var hometteImage: some View {
+        Image(HometeImage.homette_holdHeart_small)
+            .resizable()
+            .scaledToFit()
+            .accessibilityHidden(true)
     }
 
 }
