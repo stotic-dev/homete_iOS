@@ -18,6 +18,7 @@ public struct HouseworkMemoEditScreen<Paywall: View>: View {
 
     @State var draft: HouseworkMemoDraft
     @State var isShowPaywall = false
+    @State var isPresentedDiscardConfirm = false
 
     let isPremium: Bool
     let onSave: (HouseworkMemo) -> Void
@@ -45,13 +46,24 @@ public struct HouseworkMemoEditScreen<Paywall: View>: View {
             HouseworkMemoEditView(
                 draft: $draft,
                 limitPolicy: limitPolicy,
-                onTapClose: { dismiss() },
+                onTapClose: { tappedCloseButton() },
                 onTapSave: { tappedSaveButton() },
                 onTapAddItem: { draft.addItem(id: UUID().uuidString) },
                 onTapUpgrade: { showPaywall() }
             )
         }
         .presentationDetents([.large])
+        // 書きかけのメモをスワイプで閉じて失わないようにする
+        .interactiveDismissDisabled(draft.hasChanges)
+        .confirmationDialog(
+            Text("入力した内容を破棄しますか？", bundle: #bundle),
+            isPresented: $isPresentedDiscardConfirm,
+            titleVisibility: .visible
+        ) {
+            Button(.localized("破棄する"), role: .destructive) {
+                dismiss()
+            }
+        }
         .fullScreenCoverOnIOS(
             isPresented: $isShowPaywall,
             content: { paywall() }
@@ -73,6 +85,14 @@ private extension HouseworkMemoEditScreen {
 // MARK: - プレゼンテーションロジック
 
 private extension HouseworkMemoEditScreen {
+
+    func tappedCloseButton() {
+        if draft.hasChanges {
+            isPresentedDiscardConfirm = true
+        } else {
+            dismiss()
+        }
+    }
 
     func tappedSaveButton() {
         guard draft.canSave(limitPolicy) else { return }
