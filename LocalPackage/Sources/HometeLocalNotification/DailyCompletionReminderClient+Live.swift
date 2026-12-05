@@ -37,15 +37,6 @@ public extension DailyCompletionReminderClient {
             saveCompletedDayIdentifier: { identifier in
                 AppGroup.userDefaults(appGroupIdentifier).set(identifier, forKey: Self.completedDayIdentifierKey)
             },
-            loadCompletedSignalSentDayIdentifier: {
-                AppGroup.userDefaults(appGroupIdentifier).string(forKey: Self.completedSignalSentDayIdentifierKey)
-            },
-            saveCompletedSignalSentDayIdentifier: { identifier in
-                AppGroup.userDefaults(appGroupIdentifier).set(
-                    identifier,
-                    forKey: Self.completedSignalSentDayIdentifierKey
-                )
-            },
             loadIsDailyLimitDisabled: {
                 AppGroup.userDefaults(appGroupIdentifier).bool(forKey: Self.isDailyLimitDisabledKey)
             },
@@ -79,7 +70,6 @@ private extension DailyCompletionReminderClient {
 
     static let settingKey = "dailyCompletionReminderSetting"
     static let completedDayIdentifierKey = "dailyCompletionReminderCompletedDayIdentifier"
-    static let completedSignalSentDayIdentifierKey = "dailyCompletionReminderCompletedSignalSentDayIdentifier"
     static let isDailyLimitDisabledKey = "dailyCompletionReminderIsDailyLimitDisabled"
 
 }
