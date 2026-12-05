@@ -1,15 +1,15 @@
 //
-//  HouseworkDetailView.swift
+//  HouseworkDetailScreen.swift
 //  homete
 //
 //  Created by 佐藤汰一 on 2025/11/08.
 //
 
-import HometeDomainUI
 import HometeAppCore
-import HouseworkFeatureUI
 import HometeDomain
+import HometeDomainUI
 import HometeUI
+import HouseworkFeatureUI
 import SwiftUI
 
 public struct HouseworkDetailScreen: View {
@@ -180,8 +180,6 @@ private extension HouseworkDetailScreen {
             case .redo:
                 try await houseworkListStore.redo(
                     target: item.originalItem,
-                    now: now,
-                    executor: account,
                     cohabitantId: cohabitantId,
                     step: .detail
                 )

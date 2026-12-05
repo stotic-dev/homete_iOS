@@ -68,8 +68,6 @@ enum RecordHouseworkOutcome: Equatable {
     case completed(title: String, point: Int)
     /// その名前の家事は、今日はもう終わっている
     case alreadyCompleted(title: String)
-    /// 通信できず、書き込みを端末に保存した。オンラインになったら反映される
-    case pendingSync(title: String)
 
 }
 

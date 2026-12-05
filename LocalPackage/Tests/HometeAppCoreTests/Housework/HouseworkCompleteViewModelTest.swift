@@ -11,7 +11,6 @@ import Testing
 @MainActor
 struct HouseworkCompleteViewModelTest {
 
-    private let today = Date.previewDate(year: 2026, month: 1, day: 1)
     private let account = Account(id: "own", userName: "たいち", cohabitantId: "cohabitant")
     private let members = CohabitantMemberList(
         value: [.init(id: "own", userName: "たいち"), .init(id: "partner", userName: "はなこ")],
@@ -61,9 +60,9 @@ struct HouseworkCompleteViewModelTest {
     func completeWritesItem() async {
         // Arrange
 
-        let written = TestBox<[HouseworkItem]>(value: [])
-        let viewModel = makeViewModel(houseworkClient: .init(insertOrUpdateItemHandler: { item, _ in
-            written.value.append(item)
+        let written = TestBox<[CompletionCall]>(value: [])
+        let viewModel = makeViewModel(commandClient: .init(complete: { commands, _ in
+            written.value += commands.map { .init(houseworkId: $0.item.id, executors: $0.executors, effort: $0.effort) }
         }))
         viewModel.send(.effortSelected(.hard))
 
@@ -74,16 +73,10 @@ struct HouseworkCompleteViewModelTest {
 
         // Assert
 
-        let expected = HouseworkItem(
-            id: "laundry",
-            indexedDate: .init(value: today),
-            title: "洗濯",
-            point: 10,
-            state: .completed,
+        let expected = CompletionCall(
+            houseworkId: "laundry",
             executors: [.init(userId: "own", percentage: 100, point: 12)],
-            effort: .hard,
-            executedAt: today,
-            templateHouseworkItemId: nil
+            effort: .hard
         )
         #expect(written.value == [expected])
     }
@@ -92,9 +85,9 @@ struct HouseworkCompleteViewModelTest {
     func completeTappedTwiceWritesOnce() async {
         // Arrange
 
-        let written = TestBox<[HouseworkItem]>(value: [])
-        let viewModel = makeViewModel(houseworkClient: .init(insertOrUpdateItemHandler: { item, _ in
-            written.value.append(item)
+        let written = TestBox<[CompletionCall]>(value: [])
+        let viewModel = makeViewModel(commandClient: .init(complete: { commands, _ in
+            written.value += commands.map { .init(houseworkId: $0.item.id, executors: $0.executors, effort: $0.effort) }
         }))
         viewModel.send(.completeTapped)
 
@@ -105,16 +98,10 @@ struct HouseworkCompleteViewModelTest {
 
         // Assert
 
-        let expected = HouseworkItem(
-            id: "laundry",
-            indexedDate: .init(value: today),
-            title: "洗濯",
-            point: 10,
-            state: .completed,
+        let expected = CompletionCall(
+            houseworkId: "laundry",
             executors: [.init(userId: "own", percentage: 100, point: 10)],
-            effort: .normal,
-            executedAt: today,
-            templateHouseworkItemId: nil
+            effort: .normal
         )
         #expect(written.value == [expected])
     }
@@ -147,7 +134,7 @@ struct HouseworkCompleteViewModelTest {
     func completeFailed() async {
         // Arrange
 
-        let viewModel = makeViewModel(houseworkClient: .init(insertOrUpdateItemHandler: { _, _ in
+        let viewModel = makeViewModel(commandClient: .init(complete: { _, _ in
             throw DomainError.noNetwork
         }))
 
@@ -171,7 +158,7 @@ struct HouseworkCompleteViewModelTest {
 
         let viewModel = makeViewModel(
             account: .init(id: "own", userName: "たいち", cohabitantId: nil),
-            houseworkClient: .init(insertOrUpdateItemHandler: { _, _ in
+            commandClient: .init(complete: { _, _ in
                 Issue.record("書き込んではいけない")
             })
         )
@@ -276,20 +263,26 @@ struct HouseworkCompleteViewModelTest {
 
     private func makeViewModel(
         account: Account? = nil,
-        houseworkClient: HouseworkClient = .previewValue,
+        commandClient: HouseworkCommandClient = .previewValue,
         onFinish: @escaping @MainActor (HouseworkCompleteViewModel.Outcome) -> Void = { _ in }
     ) -> HouseworkCompleteViewModel {
-        let today = today
-        return HouseworkCompleteViewModel(
+        HouseworkCompleteViewModel(
             item: item,
             step: .dashboard,
             members: members,
             account: account ?? self.account,
-            houseworkListStore: HouseworkListStore(houseworkClient: houseworkClient),
-            now: { today },
+            houseworkListStore: HouseworkListStore(houseworkCommandClient: commandClient),
             tasks: tasks,
             onFinish: onFinish
         )
     }
+
+}
+
+private struct CompletionCall: Equatable {
+
+    let houseworkId: String
+    let executors: [HouseworkExecutor]
+    let effort: HouseworkEffort
 
 }

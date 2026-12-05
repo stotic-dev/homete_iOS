@@ -91,16 +91,6 @@
         }
       }
     },
-    "おつかれさまでした。通信がつながりにくいため、%@の記録はオンラインになってから反映されます" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nice work! You're offline, so %@ will be recorded once you're back online."
-          }
-        }
-      }
-    },
     "この家事には、ありがとうを伝えられません" : {
       "localizations" : {
         "en" : {
@@ -281,12 +271,12 @@
         }
       }
     },
-    "通信がつながりにくいため、%@へのありがとうはオンラインになってから届きます" : {
+    "通信できなかったため、記録できませんでした。電波のよいところで、もう一度お試しください" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You're offline, so your thanks for %@ will be sent once you're back online."
+            "value" : "Couldn't record it because you're offline. Please try again where you have a better connection."
           }
         }
       }

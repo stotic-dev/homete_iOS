@@ -7,14 +7,12 @@ import Foundation
 @testable import HometeDomain
 import Testing
 
-/// 家事の完了・ありがとうの書き込みと、それに伴うAnalytics・同居人への通知
+/// 家事の完了・ありがとうを関数で書き込み、それに伴うAnalyticsを送る
 struct HouseworkCommandUseCaseTest {
 
     private struct WriteError: Error {}
 
-    private let now = Date.previewDate(year: 2026, month: 10, day: 12, hour: 9)
     private let today = Date.previewDate(year: 2026, month: 10, day: 12)
-    private let own = Account(id: "own", userName: "たろう", cohabitantId: "cohabitant")
 
 }
 
@@ -22,131 +20,83 @@ struct HouseworkCommandUseCaseTest {
 
 extension HouseworkCommandUseCaseTest {
 
-    @Test("通知の送信を待つ指定なら、同居人への完了通知を送り終えてから返す")
-    func complete_awaiting_notifiesBeforeReturning() async throws {
+    @Test("完了の関数に担当者・頑張り度・コメントを渡し、成功のAnalyticsを送る")
+    func complete_success() async throws {
         // Arrange
 
         let inputItem = HouseworkItem.makeForTest(id: "laundry", indexedDate: today, title: "洗濯", point: 20)
-        let expectedContent = PushNotificationContent(
-            message: .completed(executorName: "たろう", houseworkTitle: "洗濯", comment: ""),
-            completedData: .init(houseworkDate: today)
+        let calledCommands = TestBox<[[HouseworkCompletionCommand]]>(value: [])
+        let loggedEvents = TestBox<[AnalyticsEvent]>(value: [])
+        let sut = makeSUT(
+            commandClient: .init(complete: { commands, cohabitantId in
+                #expect(cohabitantId == "cohabitant")
+                calledCommands.value.append(commands)
+            }),
+            log: { loggedEvents.value.append($0) }
+        )
+        let expected = CompletionResult(
+            commands: [[
+                .init(
+                    item: inputItem,
+                    isRegistered: false,
+                    executors: [.init(userId: "partner", percentage: 100, point: 24)],
+                    effort: .hard,
+                    comment: "ありがとう"
+                ),
+            ]],
+            events: [.housework(.complete(step: .board, executorType: .others, effort: .hard, isSuccess: true))]
         )
 
         // Act
 
-        try await confirmation { confirmation in
-            let sut = makeSUT(
-                pushNotificationClient: .init { cohabitantId, content in
-                    // Assert
+        try await sut.complete(
+            current: inputItem,
+            reporterId: "own",
+            executors: [.init(userId: "partner", percentage: 100, point: 24)],
+            effort: .hard,
+            comment: "ありがとう",
+            cohabitantId: "cohabitant",
+            isRegistered: false,
+            step: .board
+        )
 
-                    #expect(cohabitantId == "cohabitant")
-                    #expect(content == expectedContent)
-                    confirmation()
-                }
-            )
-            // 送信を待たずに返すと、confirmationを抜けた後に通知が送られて数に入らない
-            try await sut.complete(
-                current: inputItem,
-                now: now,
-                reporter: own,
-                executors: [.solo(userId: "own", point: 20)],
-                effort: .normal,
-                executorNames: ["たろう"],
-                comment: "",
-                cohabitantId: "cohabitant",
-                isRegistered: true,
-                step: .appIntent,
-                delivery: .awaiting
-            )
-        }
+        // Assert
+
+        let actual = CompletionResult(commands: calledCommands.value, events: loggedEvents.value)
+        #expect(actual == expected)
     }
 
-    @Test("通知を呼び出し側で送る指定なら、書き込みとAnalyticsだけ行い、完了通知は送らない")
-    func complete_withoutNotify() async throws {
+    @Test("関数の呼び出しに失敗したら、失敗のAnalyticsを送ってエラーを投げる")
+    func complete_failure() async {
         // Arrange
 
-        let inputItem = HouseworkItem.makeForTest(id: "laundry", indexedDate: today, title: "洗濯", point: 20)
+        let loggedEvents = TestBox<[AnalyticsEvent]>(value: [])
+        let sut = makeSUT(
+            commandClient: .init(complete: { _, _ in throw DomainError.noNetwork }),
+            log: { loggedEvents.value.append($0) }
+        )
+        let expected: [AnalyticsEvent] = [
+            .housework(.complete(step: .appIntent, executorType: .ownOnly, effort: .normal, isSuccess: false)),
+        ]
 
         // Act
 
-        try await confirmation(expectedCount: 2) { confirmation in
-            let sut = makeSUT(
-                houseworkClient: .init(insertOrUpdateItemHandler: { _, _ in
-                    // Assert
-
-                    confirmation()
-                }),
-                pushNotificationClient: .init { _, _ in Issue.record("通知しない") },
-                log: { event in
-                    // Assert
-
-                    #expect(event == .housework(.complete(
-                        step: .board,
-                        executorType: .ownOnly,
-                        effort: .normal,
-                        isSuccess: true
-                    )))
-                    confirmation()
-                }
-            )
+        await #expect(throws: DomainError.noNetwork) {
             try await sut.complete(
-                current: inputItem,
-                now: now,
-                reporter: own,
+                current: .makeForTest(id: "laundry", indexedDate: today, title: "洗濯", point: 20),
+                reporterId: "own",
                 executors: [.solo(userId: "own", point: 20)],
                 effort: .normal,
-                executorNames: ["たろう"],
                 comment: "",
                 cohabitantId: "cohabitant",
                 isRegistered: true,
-                step: .board,
-                notify: false,
-                delivery: .awaiting
+                step: .appIntent
             )
         }
-    }
 
-    @Test("書き込みに失敗したら、失敗のAnalyticsを送ってエラーを投げ、完了通知は送らない")
-    func complete_writeFailure() async {
-        // Arrange
+        // Assert
 
-        let inputItem = HouseworkItem.makeForTest(id: "laundry", indexedDate: today, title: "洗濯", point: 20)
-
-        await confirmation { confirmation in
-            let sut = makeSUT(
-                houseworkClient: .init(insertOrUpdateItemHandler: { _, _ in throw WriteError() }),
-                pushNotificationClient: .init { _, _ in Issue.record("通知しない") },
-                log: { event in
-                    // Assert
-
-                    #expect(event == .housework(.complete(
-                        step: .appIntent,
-                        executorType: .ownOnly,
-                        effort: .normal,
-                        isSuccess: false
-                    )))
-                    confirmation()
-                }
-            )
-
-            // Act
-
-            await #expect(throws: WriteError.self) {
-                try await sut.complete(
-                    current: inputItem,
-                    now: now,
-                    reporter: own,
-                    executors: [.solo(userId: "own", point: 20)],
-                    effort: .normal,
-                    executorNames: ["たろう"],
-                    comment: "",
-                    cohabitantId: "cohabitant",
-                    isRegistered: true,
-                    step: .appIntent,
-                    delivery: .awaiting
-                )
-            }
-        }
+        #expect(loggedEvents.value == expected)
     }
 
 }
@@ -155,24 +105,25 @@ extension HouseworkCommandUseCaseTest {
 
 extension HouseworkCommandUseCaseTest {
 
-    @Test("未完了に戻された家事には、ありがとうを記録しない")
+    @Test("未完了に戻された家事には、関数を呼ばない")
     func sendThanks_incomplete() async throws {
         // Arrange
 
         let sut = makeSUT(
-            houseworkClient: .init(upsertThanksHandler: { _, _, _, _ in Issue.record("書き込まない") })
+            commandClient: .init(sendThanks: { _, _, _ in
+                Issue.record("呼ばない")
+                return []
+            })
         )
 
         // Act
 
         let actual = try await sut.sendThanks(
             current: .makeForTest(id: "dish", indexedDate: today, title: "皿洗い"),
-            sender: own,
+            senderId: "own",
             comment: "助かった",
-            now: now,
             cohabitantId: "cohabitant",
-            step: .appIntent,
-            delivery: .awaiting
+            step: .appIntent
         )
 
         // Assert
@@ -180,76 +131,156 @@ extension HouseworkCommandUseCaseTest {
         #expect(actual == false)
     }
 
-    @Test("コメントなしで送った後にコメントを書き足したら、最初に送った日時のまま記録し、相手に通知する")
-    func sendThanks_addComment() async throws {
+    @Test("送った家事にコメントなしで送るときは、書いたコメントを消さないよう関数を呼ばない")
+    func sendThanks_alreadySentWithoutComment() async throws {
         // Arrange
 
-        let sentAt = Date.previewDate(year: 2026, month: 10, day: 12, hour: 8)
-        let inputItem = HouseworkItem.makeForTest(
-            id: "dish",
-            indexedDate: today,
-            title: "皿洗い",
-            state: .completed,
-            executorId: "partner",
-            executedAt: sentAt,
-            thanks: ["own": .init(comment: nil, sentAt: sentAt)]
-        )
-        let expectedContent = PushNotificationContent.thanksMessage(
-            senderName: "たろう",
-            houseworkTitle: "皿洗い",
-            houseworkId: "dish",
-            comment: "助かった"
+        let sut = makeSUT(
+            commandClient: .init(sendThanks: { _, _, _ in
+                Issue.record("呼ばない")
+                return []
+            })
         )
 
         // Act
 
-        let actual = try await confirmation(expectedCount: 2) { confirmation in
-            let sut = makeSUT(
-                houseworkClient: .init(upsertThanksHandler: { _, _, thanks, _ in
-                    // Assert
+        let actual = try await sut.sendThanks(
+            current: completedItem(thanks: ["own": .init(comment: "助かった", sentAt: today)]),
+            senderId: "own",
+            comment: nil,
+            cohabitantId: "cohabitant",
+            step: .board
+        )
 
-                    #expect(thanks == HouseworkThanks(comment: "助かった", sentAt: sentAt))
-                    confirmation()
-                }),
-                pushNotificationClient: .init { _, content in
-                    // Assert
+        // Assert
 
-                    #expect(content == expectedContent)
-                    confirmation()
-                }
-            )
-            return try await sut.sendThanks(
-                current: inputItem,
-                sender: own,
+        #expect(actual == false)
+    }
+
+    @Test(
+        "関数の結果から、初めての記録かどうかと送るAnalyticsを決める",
+        arguments: [
+            (HouseworkThanksCommandResult.recorded, true, ThanksEventKind?.some(.send)),
+            (.updated, false, .some(.edit)),
+            (.skipped, false, nil),
+        ]
+    )
+    func sendThanks_result(
+        result: HouseworkThanksCommandResult,
+        expectedIsFirst: Bool,
+        expectedEventKind: ThanksEventKind?
+    ) async throws {
+        // Arrange
+
+        let expectedEvents: [AnalyticsEvent] = switch expectedEventKind {
+        case .send:
+            [.housework(.sendThanks(step: .thanks, isSuccess: true))]
+
+        case .edit:
+            [.housework(.editThanks(step: .thanks, isSuccess: true))]
+
+        case nil:
+            []
+        }
+
+        let loggedEvents = TestBox<[AnalyticsEvent]>(value: [])
+        let sut = makeSUT(
+            commandClient: .init(sendThanks: { houseworkIds, comment, cohabitantId in
+                #expect(houseworkIds == ["dish"])
+                #expect(comment == "助かった")
+                #expect(cohabitantId == "cohabitant")
+                return [result]
+            }),
+            log: { loggedEvents.value.append($0) }
+        )
+        let expected = ThanksResult(isFirst: expectedIsFirst, events: expectedEvents)
+
+        // Act
+
+        let isFirst = try await sut.sendThanks(
+            current: completedItem(),
+            senderId: "own",
+            comment: "助かった",
+            cohabitantId: "cohabitant",
+            step: .thanks
+        )
+
+        // Assert
+
+        let actual = ThanksResult(isFirst: isFirst, events: loggedEvents.value)
+        #expect(actual == expected)
+    }
+
+    @Test("送った家事へのコメントの書き足しに失敗したら、編集の失敗のAnalyticsを送ってエラーを投げる")
+    func sendThanks_editFailure() async {
+        // Arrange
+
+        let loggedEvents = TestBox<[AnalyticsEvent]>(value: [])
+        let sut = makeSUT(
+            commandClient: .init(sendThanks: { _, _, _ in throw WriteError() }),
+            log: { loggedEvents.value.append($0) }
+        )
+        let expected: [AnalyticsEvent] = [.housework(.editThanks(step: .thanks, isSuccess: false))]
+
+        // Act
+
+        await #expect(throws: WriteError.self) {
+            try await sut.sendThanks(
+                current: completedItem(thanks: ["own": .init(comment: nil, sentAt: today)]),
+                senderId: "own",
                 comment: "助かった",
-                now: now,
                 cohabitantId: "cohabitant",
-                step: .thanks,
-                delivery: .awaiting
+                step: .thanks
             )
         }
 
         // Assert
 
-        // 初めての記録ではなく、コメントの書き足し
-        #expect(actual == false)
+        #expect(loggedEvents.value == expected)
     }
+
+}
+
+/// 送るはずのありがとうのAnalytics（`AnalyticsEvent`はSendableでないため、テストの引数には種類だけを渡す）
+enum ThanksEventKind {
+
+    case send
+    case edit
+
+}
+
+private struct CompletionResult: Equatable {
+
+    let commands: [[HouseworkCompletionCommand]]
+    let events: [AnalyticsEvent]
+
+}
+
+private struct ThanksResult: Equatable {
+
+    let isFirst: Bool
+    let events: [AnalyticsEvent]
 
 }
 
 private extension HouseworkCommandUseCaseTest {
 
     func makeSUT(
-        houseworkClient: HouseworkClient = .previewValue,
-        pushNotificationClient: CohabitantPushNotificationClient = .previewValue,
+        commandClient: HouseworkCommandClient = .previewValue,
         log: @escaping @Sendable (AnalyticsEvent) -> Void = { _ in }
     ) -> HouseworkCommandUseCase {
-        .init(
-            houseworkClient: houseworkClient,
-            cohabitantPushNotificationClient: pushNotificationClient,
-            analyticsClient: .init(log: log),
-            dailyCompletionReminderUseCase: .init(client: .previewValue),
-            calendar: .japanese
+        .init(houseworkClient: .previewValue, commandClient: commandClient, analyticsClient: .init(log: log))
+    }
+
+    func completedItem(thanks: [String: HouseworkThanks] = [:]) -> HouseworkItem {
+        .makeForTest(
+            id: "dish",
+            indexedDate: today,
+            title: "皿洗い",
+            state: .completed,
+            executorId: "partner",
+            executedAt: today,
+            thanks: thanks
         )
     }
 

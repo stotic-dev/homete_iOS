@@ -3,9 +3,9 @@
 //  homete
 //
 
-import HometeDomainUI
 import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HouseworkFeatureUI
 import SwiftUI
 
@@ -104,7 +104,6 @@ private extension HouseworkQuickActionMenuComponent {
             try await houseworkListStore.perform(
                 action,
                 on: item,
-                now: now,
                 account: loginContext.account,
                 cohabitantId: cohabitantId,
                 step: step

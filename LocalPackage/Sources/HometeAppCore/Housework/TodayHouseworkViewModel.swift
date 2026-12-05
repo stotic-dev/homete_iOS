@@ -105,7 +105,6 @@ private extension TodayHouseworkViewModel {
             members: context.members,
             account: context.account,
             houseworkListStore: houseworkListStore,
-            now: { [weak self] in self?.context.now ?? .now },
             tasks: tasks,
             onFinish: { [weak self] _ in
                 self?.closeCompletion()

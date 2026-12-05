@@ -3,9 +3,9 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
 import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import HouseworkFeatureUI
 import SwiftUI
@@ -93,7 +93,6 @@ private extension ThanksTargetListScreen {
             let isFirstThanks = try await houseworkListStore.perform(
                 .sendThanks,
                 on: item,
-                now: now,
                 account: loginContext.account,
                 cohabitantId: cohabitantId,
                 step: .commentPrompt
@@ -126,7 +125,6 @@ private extension ThanksTargetListScreen {
                 let hasSentFirstThanks = try await houseworkListStore.performBulk(
                     .sendThanks,
                     on: targets,
-                    now: now,
                     account: loginContext.account,
                     cohabitantId: cohabitantId,
                     step: .commentPrompt

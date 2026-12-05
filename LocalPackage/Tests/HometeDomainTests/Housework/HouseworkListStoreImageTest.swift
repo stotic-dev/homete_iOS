@@ -73,7 +73,6 @@ struct HouseworkListStoreImageTest {
                 }
             ),
             houseworkImageClient: Self.makeImageClient(operations),
-            cohabitantPushNotificationClient: .init { _, _ in Issue.record() },
             analyticsClient: .init(log: { event in logger.value.append(event) }),
             items: [.makeForTest(items: [item])]
         )
@@ -291,7 +290,6 @@ extension HouseworkListStoreImageTest {
                 )
             }),
             houseworkImageClient: Self.makeImageClient(operations),
-            cohabitantPushNotificationClient: .init { _, _ in Issue.record() },
             analyticsClient: .init(log: { event in logger.value.append(event) }),
             items: [.makeForTest(items: [item])]
         )
