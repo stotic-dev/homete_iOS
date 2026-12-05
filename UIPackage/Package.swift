@@ -32,6 +32,8 @@ let package = Package(
         lib("FrequentHouseworkFeatureUI"),
         lib("PaywallFeature"),
         lib("PaywallFeatureUI"),
+        lib("HouseworkMemoFeature"),
+        lib("HouseworkMemoFeatureUI"),
         lib("HometeAppIntentsUI"),
         lib("HometeSnapshotTestSupport"),
     ],
@@ -80,11 +82,13 @@ let package = Package(
         feature(name: "SettingFeature"),
         feature(name: "HomeFeature", extraDeps: ["ContributionFeature", "HouseworkFeature"]),
         feature(name: "CohabitantRegistrationFeature"),
-        feature(name: "HouseworkFeature", extraDeps: ["FrequentHouseworkFeatureUI"]),
+        feature(name: "HouseworkFeature", extraDeps: ["FrequentHouseworkFeatureUI", "HouseworkMemoFeature"]),
         feature(name: "ContributionFeature"),
-        feature(name: "FrequentHouseworkFeature"),
+        feature(name: "FrequentHouseworkFeature", extraDeps: ["HouseworkMemoFeature"]),
         feature(name: "PaywallFeature"),
-        feature(name: "HouseworkTemplateFeature"),
+        feature(name: "HouseworkTemplateFeature", extraDeps: ["HouseworkMemoFeature"]),
+        // 家事・テンプレート・いつもの家事の各画面から使う、家事メモの表示と編集シート
+        feature(name: "HouseworkMemoFeature"),
 
         // MARK: FeatureUI Targets
 
@@ -92,11 +96,12 @@ let package = Package(
         featureUI(name: "SettingFeatureUI"),
         featureUI(name: "HomeFeatureUI", extraDeps: ["ContributionFeatureUI", "HouseworkFeatureUI"]),
         featureUI(name: "CohabitantRegistrationFeatureUI"),
-        featureUI(name: "HouseworkFeatureUI", extraDeps: ["FrequentHouseworkFeatureUI"]),
+        featureUI(name: "HouseworkFeatureUI", extraDeps: ["FrequentHouseworkFeatureUI", "HouseworkMemoFeatureUI"]),
         featureUI(name: "ContributionFeatureUI"),
-        featureUI(name: "FrequentHouseworkFeatureUI"),
+        featureUI(name: "FrequentHouseworkFeatureUI", extraDeps: ["HouseworkMemoFeatureUI"]),
         featureUI(name: "PaywallFeatureUI"),
-        featureUI(name: "HouseworkTemplateFeatureUI"),
+        featureUI(name: "HouseworkTemplateFeatureUI", extraDeps: ["HouseworkMemoFeatureUI"]),
+        featureUI(name: "HouseworkMemoFeatureUI"),
 
         // MARK: Others
 

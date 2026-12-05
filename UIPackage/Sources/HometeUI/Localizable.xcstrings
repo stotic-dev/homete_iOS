@@ -36,22 +36,6 @@
         }
       }
     },
-    "%lld / %@文字" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld / %2$@文字"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld / %2$@"
-          }
-        }
-      }
-    },
     "%lld%%" : {
       "localizations" : {
         "en" : {
@@ -161,16 +145,6 @@
     "Preview: %@" : {
       "shouldTranslate" : false
     },
-    "「%@」を削除" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete “%@”"
-          }
-        }
-      }
-    },
     "「選択」から家事を複数選ぶと、まとめて完了にしたり、ありがとうを伝えたりできます。" : {
       "localizations" : {
         "en" : {
@@ -187,17 +161,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not Now"
-          }
-        }
-      }
-    },
-    "あり" : {
-      "comment" : "メモが書かれているか",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yes"
           }
         }
       }
@@ -298,17 +261,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Under maintenance"
-          }
-        }
-      }
-    },
-    "なし" : {
-      "comment" : "メモが書かれているか",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No"
           }
         }
       }
@@ -426,26 +378,6 @@
         }
       }
     },
-    "チェックリスト" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checklist"
-          }
-        }
-      }
-    },
-    "テキスト" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Text"
-          }
-        }
-      }
-    },
     "パートナーが完了した家事にありがとうを送ると、相手に通知が届きます。小さな家事にも、ひと言添えてみませんか。" : {
       "localizations" : {
         "en" : {
@@ -462,16 +394,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "We'll let you know when your partner finishes a chore or sends “thanks” with a message.\nOn days when chores get done, you'll also get a Daily Recap in the evening. You can change the time in Settings."
-          }
-        }
-      }
-    },
-    "プレミアムプランなら、%@文字まで書けます。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "With Premium, you can write up to %@ characters."
           }
         }
       }
@@ -506,16 +428,6 @@
         }
       }
     },
-    "メモ" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Note"
-          }
-        }
-      }
-    },
     "不明のエラーが発生しました" : {
       "localizations" : {
         "en" : {
@@ -538,16 +450,6 @@
     },
     "今日はもうおしまい。おつかれさま" : {
       "shouldTranslate" : false
-    },
-    "入力した内容を破棄しますか？" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Discard what you’ve written?"
-          }
-        }
-      }
     },
     "全%lldステップ中%lldステップ目" : {
       "comment" : "チュートリアルの何ステップ目か。1つめは全体のステップ数、2つめは今のステップ",
@@ -892,16 +794,6 @@
         }
       }
     },
-    "無料プランでは、メモを%lld文字まで書けます" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On the Free Plan, notes can be up to %lld characters."
-          }
-        }
-      }
-    },
     "画面下の「ダッシュボード」タブから開けます" : {
       "localizations" : {
         "en" : {
@@ -928,16 +820,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Registration complete!"
-          }
-        }
-      }
-    },
-    "破棄する" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Discard"
           }
         }
       }
@@ -974,16 +856,6 @@
     },
     "説明のカード" : {
       "shouldTranslate" : false
-    },
-    "買う物や手順などを書いておけます" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jot down things to buy, steps, and more"
-          }
-        }
-      }
     },
     "通信に失敗しました" : {
       "localizations" : {
@@ -1042,36 +914,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Close"
-          }
-        }
-      }
-    },
-    "項目を入力" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter an item"
-          }
-        }
-      }
-    },
-    "項目を削除" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete Item"
-          }
-        }
-      }
-    },
-    "項目を追加" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add Item"
           }
         }
       }

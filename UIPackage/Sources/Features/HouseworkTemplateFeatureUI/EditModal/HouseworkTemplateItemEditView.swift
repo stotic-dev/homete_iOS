@@ -7,6 +7,7 @@
 
 import HometeModel
 import HometeUI
+import HouseworkMemoFeatureUI
 import SwiftUI
 
 /// 家事追加・編集モーダルの中身（新規・編集兼用）

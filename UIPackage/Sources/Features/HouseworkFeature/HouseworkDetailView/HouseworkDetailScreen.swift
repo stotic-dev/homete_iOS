@@ -1,15 +1,16 @@
 //
-//  HouseworkDetailView.swift
+//  HouseworkDetailScreen.swift
 //  homete
 //
 //  Created by 佐藤汰一 on 2025/11/08.
 //
 
-import HometeDomainUI
 import HometeAppCore
-import HouseworkFeatureUI
 import HometeDomain
+import HometeDomainUI
 import HometeUI
+import HouseworkFeatureUI
+import HouseworkMemoFeature
 import SwiftUI
 
 public struct HouseworkDetailScreen: View {
