@@ -33,7 +33,7 @@
   - アプリがまだ件数を数えていない（`progress`が`nil`）ときは、ロック画面と展開表示にリングを出さず、コンパクト表示は下地だけのリングにする
   - すべて伝え終えたら、リングを一周させてチェックと「完了」を出し、見出し「今日のありがとうを伝えきりました」、本文「おつかれさまでした」に変え、カウントダウンを消す。少し経ったら（数分後）OSに消してもらう（PR2）
 - プログレスリングの件数（「7. プログレスリングの件数」）
-  - 分母は、表示し始めたときにありがとうを伝えていなかった、同居人が完了した今日の家事の数。表示中に同居人が家事を追加で完了したら分母を増やす
+  - 分母（`totalCount`）は、今日の完了済みの家事のうち、担当者に自分以外が含まれるものの数（すでにありがとうを送った分も含む）。残り（`remainingCount`）は、そのうちまだありがとうを送っていないものの数。どちらもその時点の家事のデータだけで決まり、サーバー（#524）と同じ定義にする
   - サーバーが判定するのは21:00の時点だけなので、21:00より後に伝え終えた人にも表示が残る。アプリが前面に来たときに数え直し、0件なら一周したリングにする（PR2）
 - タップすると、ありがとうの対象一覧（`ThanksTargetListScreen`、#453の一括ありがとう）を開く
 - 0:00にサーバーが終了させる。届かなかった場合に備えて、アプリが前面に来たときも前日以前のLive Activityを終了する
@@ -145,17 +145,21 @@ public struct ThanksLiveActivityEligibility: Equatable, Sendable {
 
 ### 7. プログレスリングの件数
 
-`ThanksReminderAttributes.ContentState`に`progress: ThanksReminderProgress?`（`totalCount`・`remainingCount`）を持たせる。サーバーが送る`content-state: {}`もデコードできるよう、Optionalにする。
+`ThanksReminderAttributes.ContentState`に`progress: ThanksReminderProgress?`（`totalCount`・`remainingCount`）を持たせる。0:00の終了でサーバーが送る`content-state: {}`もデコードできるよう、Optionalにする。
+
+件数は、サーバーもアプリも、その時点の家事のデータだけで決める（開始時の数を覚えておかない）。
+
+- `totalCount`: 今日の完了済みの家事のうち、担当者に自分以外が含まれるものの数（すでにありがとうを送った分も含む）
+- `remainingCount`: そのうち、まだ自分がありがとうを送っていないもの（`canSendThanks`）の数
 
 | タイミング | 誰が | どうやって |
 |---|---|---|
-| Live Activityが始まったとき（初回の計算） | アプリ（バックグラウンド） | push-to-startで開始されると、OSがアプリを起こして処理する時間を与える（更新用トークンを受け取るのと同じ起動）。その間に`canSendThanks`な今日の家事を数え、`Activity.update`で`progress`を入れる |
-| 同居人が家事を追加で完了したとき | アプリ（バックグラウンド） | 同居人の完了通知に`content-available: 1`を付けてもらい（#524・homete_backend）、OSに起こされたら数え直す。NSEはActivityKitで更新できないため、アプリ本体を起こす |
-| アプリでありがとうを伝えたとき | アプリ（前面） | 伝えたその場で`remainingCount`を減らす |
-| アプリが前面に来たとき | アプリ（前面） | 数え直す。上の2つで起こしてもらえなかった分（OSの抑制・アプリを上にスワイプして終了していた）をここで取り戻す |
+| Live Activityが始まったとき | サーバー | 21:00のpush-to-startの`content-state`に`progress`を入れる（#524） |
+| 同居人が家事の状態を変えたとき | サーバー | 家事の状態を変える操作（完了・もう一度やる・手伝った人を足す・未完了に戻す・やらない・まわす・ありがとう）をCallableに寄せ、その中でサーバーがLive Activityの更新のpushを送る（homete_backend の ADR-0075・homete_backend#39、iOSは#563） |
+| アプリでありがとうを伝えたとき | アプリ（前面） | 伝えたその場で数え直して`Activity.update`する。#563のあとはサーバーからも更新が届く |
+| アプリが前面に来たとき | アプリ（前面） | 数え直す。古い版のアプリから操作された分（Callableを通らず、更新が届かない）をここで取り戻す |
 
-- 数え直すときは、前の`progress`から伝え終えた数（`totalCount - remainingCount`）を引き継ぎ、`totalCount = 伝え終えた数 + 今の残り`にする。分母が減って進み具合が戻らないようにする
-- 起こしてもらえる時間の長さと、その間に`Activity.update`してよいかはドキュメントに無い。#524と結合したあと、実機で確かめる
+- 当初は同居人の完了通知に`content-available: 1`を付けてアプリを起こす案だったが、完了通知は端末ごとに1日1回しか送らないため、21:00以降の追加の完了で起こせない。サーバーから更新のpushを送る形にした（#524）
 - 残りが0になったら、一周したリングに更新し、`end(_:dismissalPolicy: .after(数分後))`で終える。終えたら`updateToken`を消す
 
 ### ファイル配置
@@ -205,7 +209,7 @@ public struct ThanksLiveActivityEligibility: Equatable, Sendable {
 **PR2: トークン登録・設定・通知の抑止**
 - [ ] `ThanksLiveActivitySetting`と保存（App Group）
 - [ ] `ThanksLiveActivityUseCase`（判定・トークンの登録/削除・前日分の終了）とテスト
-- [ ] プログレスリングの件数を数えて`Activity.update`する（開始時・同居人の完了通知での起動時・ありがとうを伝えたとき・前面に来たとき）とテスト
+- [ ] プログレスリングの件数を数えて`Activity.update`する（ありがとうを伝えたとき・前面に来たとき。件数の定義はサーバーと同じ）とテスト。同居人の操作での更新は#563（Callableへの切り替え）でサーバーが送る
 - [ ] 伝えられる今日の家事が0件になったら、一周したリングにして数分後に終了する
 - [ ] `LiveActivityTokenClient.liveValue`（`Private/liveActivity`）
 - [ ] ログアウトでは`signOut()`の前に、表示中のLive Activityを終了して`Private/liveActivity`を消す（`AccountAuthStore.logOut()`を非同期にする）とテスト

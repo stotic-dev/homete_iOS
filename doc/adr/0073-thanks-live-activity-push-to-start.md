@@ -22,10 +22,10 @@
 * `ActivityAttributes`（`ThanksReminderAttributes`）は、Firebaseに依存しないLocalPackageの`HometeLiveActivity`に置き、アプリとWidget Extensionで共有する。サーバーは型名を`attributes-type`に指定するため、型名は変えない
 * 見た目はUIPackageの`ThanksLiveActivityFeatureUI`にふつうのSwiftUI Viewとして置き、VRTで撮る。Widget Extension（`hometeWidgetExtension`）は`ActivityConfiguration`と`DynamicIsland`でそれを並べるだけにする
 * 今日（日本時間）が終わるまでのカウントダウンを`Text(timerInterval:)`で出す。OSが描き直すので、サーバーから更新を送らなくてよい
-* 伝え終えた割合をプログレスリングで出す（`ContentState.progress`。分母は表示し始めたときに伝えていなかった家事の数で、同居人が追加で完了したら増やす）。件数はアプリが数えて`Activity.update`する。サーバーは`content-state: {}`で開始してよい
-  * 開始時: push-to-startで開始されるとOSがアプリをバックグラウンドで起こすので、その間に数える
-  * 同居人が追加で完了したとき: 完了通知に`content-available: 1`を付けてアプリを起こしてもらう。NSEはActivityKitで更新できない
-  * ありがとうを伝えたとき・前面に来たとき: アプリがその場で数え直す。起こしてもらえなかった分はここで取り戻す
+* 伝え終えた割合をプログレスリングで出す（`ContentState.progress`）。件数はその時点の家事のデータだけで決め、サーバーとアプリで定義をそろえる。分母（`totalCount`）は今日の完了済みで担当者に自分以外が含まれる家事の数（伝え終えた分も含む）、残り（`remainingCount`）はそのうちまだ伝えていない数
+  * 開始時: サーバーがpush-to-startの`content-state`に入れる
+  * 同居人が家事の状態を変えたとき: 状態を変える操作をCallableに寄せ、その中でサーバーが更新のpushを送る（homete_backend の ADR-0075、iOSは#563）
+  * ありがとうを伝えたとき・前面に来たとき: アプリがその場で数え直して`Activity.update`する。古い版から操作されて更新が届かなかった分はここで取り戻す
 * 見出しは「ありがとうを伝えていない家事があります」。サーバーが判定するのは21:00の時点だけなので、その後に伝え終えた人にも出たままになる。伝えられる家事が0件になったら、一周したリングと「今日のありがとうを伝えきりました」に更新し、数分後に終了する
 * Live Activityに出す画像はPNGにする。HEICは実機のWidget Extensionで読み込めず（HEVCのハードウェアデコーダを使えない）、ロック画面全体がスケルトンになる
 * タップすると`widgetURL`（`<カスタムスキーム>://thanks-target-list`）で、ありがとうを伝えられる今日の家事の一覧を開く
@@ -53,7 +53,8 @@
 * Widget Extensionのターゲットと、バンドルID（`taichi.satou.hometekure.dev.LiveActivity` / `taichi.satou.hometekure.LiveActivity`）の登録が増える
 * トークンの登録・削除と、0:00の終了が届かなかったときの後始末（アプリが前面に来たときに前日以前のものを終了する）を端末側で持つ必要がある
 * 開始と終了の確認にはAPNsを使った実機での確認が要る（シミュレータでは確かめきれない）
-* プログレスリングの件数は、OSにバックグラウンドで起こしてもらえたときにしか更新できない。起こしてもらえる時間はドキュメントに無く、OSの抑制やアプリを上にスワイプして終了していると起こされないため、アプリを開くまで件数が出ない・古いことがある
+* プログレスリングを同居人の操作に合わせて更新するには、家事の状態を変える操作をCallableに切り替える必要がある（#563）。切り替わるまでと、古い版のアプリから操作されたときは、アプリを開くまで件数が古いままになる
+* 件数の定義をiOS（`ThanksReminderProgress`を作る側）とサーバーの両方に持つ
 * ありがとうを伝えられるかの判定を、iOS（`HouseworkBoardItem.canSendThanks`）とサーバーの両方に持つ。家事のデータの形や判定を変えるときは、homete_backend も直す
 
 ## 参考
