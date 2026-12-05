@@ -70,6 +70,10 @@ build_settings=(
     "CLANG_OTHER_PREFIX_MAPPINGS=$prefix_mappings"
 )
 
+# どのworktreeのDerivedDataかを残しておく。worktreeが無くなった分を make clean-vrt-derived-data が消すときに使う
+mkdir -p "$DERIVED_DATA"
+printf '%s\n' "$REPO_ROOT" > "$DERIVED_DATA/.worktree-path"
+
 echo "=== build-for-testing ==="
 xcodebuild build-for-testing "${xcodebuild_common[@]}" "${build_settings[@]}" -onlyUsePackageVersionsFromResolvedFile -quiet
 

@@ -1,4 +1,4 @@
-.PHONY: help resolve-packages build-local-package build-ui-package build-infra-package build-cli test-behavior run-cli test-packages test-packages-fast affected build-affected test-affected snapshot-affected check-previews check-translations setup-project install-hooks format copy-xcode-cloud-secret xcode-cloud
+.PHONY: help resolve-packages build-local-package build-ui-package build-infra-package build-cli test-behavior run-cli test-packages test-packages-fast affected build-affected test-affected snapshot-affected clean-vrt-derived-data check-previews check-translations setup-project install-hooks format copy-xcode-cloud-secret xcode-cloud
 
 .DEFAULT_GOAL := setup-project
 
@@ -72,6 +72,9 @@ run-cli: ## CLIを起動する。標準入力の ls / do <JSON> に標準出力�
 
 snapshot-affected: ## 直接変えたHometeUI・FeatureUIのプレビューだけ、ローカルでVRTを流す（BASE=<ref>）。参照スナップショットは更新しない
 	scripts/run-affected-snapshots.sh $(BASE)
+
+clean-vrt-derived-data: ## ローカルVRTがworktreeごとに作るDerivedDataのうち、worktreeがもう無いものを消す
+	scripts/clean-vrt-derived-data.sh --stale
 
 check-previews: ## VRT(Prefire)のビルドが壊れる#Previewを静的に検出
 	python3 scripts/check-prefire-previews.py
