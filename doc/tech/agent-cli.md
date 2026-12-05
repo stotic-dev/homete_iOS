@@ -95,6 +95,8 @@ printf '%s\n' \
 | `houseworkMemoEdit` | `confirmDiscard` / `cancelDiscard`（破棄の確認を出している間だけ。ほかの操作は並ばない） | `.discardConfirmed` / `.discardConfirmDismissed` |
 | `houseworkMemoEdit` | `closePaywall`（ペイウォールを出している間だけ。ほかの操作は並ばない） | `.paywallDismissed` |
 
+シートの上でプレミアムプランを購読して戻る操作は、CLIには無い（購読はペイウォールの中で行われ、ViewModelは`.planChanged`を受け取るだけのため）。上限がその場で変わることは`HometeAppCoreTests`の`HouseworkMemoEditViewModelTest`で確かめている。
+
 ### シナリオ
 
 | 名前 | 開始時点 |
