@@ -26,6 +26,9 @@ enum PendingRouteStoreTest {
     @MainActor
     struct TakeAnnouncementListCase {}
 
+    @MainActor
+    struct TakeThanksTargetListCase {}
+
 }
 
 // MARK: - store / clear
@@ -366,6 +369,44 @@ extension PendingRouteStoreTest.TakeAnnouncementListCase {
 
         #expect(!actual)
         #expect(sut.pendingRoute == .inquiryDetail(inquiryId: "inquiryId"))
+    }
+
+}
+
+// MARK: - takeThanksTargetList
+
+extension PendingRouteStoreTest.TakeThanksTargetListCase {
+
+    @Test("ありがとうを伝えられる家事の一覧を開く場合は、trueを返して保持している画面を破棄する")
+    func takeThanksTargetList_pending_returnsTrueAndClears() {
+        // Arrange
+
+        let sut = PendingRouteStore(pendingRoute: .thanksTargetList)
+
+        // Act
+
+        let actual = sut.takeThanksTargetList()
+
+        // Assert
+
+        #expect(actual)
+        #expect(sut.pendingRoute == nil)
+    }
+
+    @Test("ありがとうを伝えられる家事の一覧以外の画面を保持している場合は、falseを返して画面を残す")
+    func takeThanksTargetList_otherRoute_returnsFalse() {
+        // Arrange
+
+        let sut = PendingRouteStore(pendingRoute: .announcementList)
+
+        // Act
+
+        let actual = sut.takeThanksTargetList()
+
+        // Assert
+
+        #expect(!actual)
+        #expect(sut.pendingRoute == .announcementList)
     }
 
 }

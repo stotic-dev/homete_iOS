@@ -28,5 +28,6 @@ test_configuration:
     - FrequentHouseworkFeatureUI
     - PaywallFeatureUI
     - HouseworkMemoFeatureUI
+    - ThanksLiveActivityFeatureUI
   - draw_hierarchy_in_key_window_default_enabled: true
 

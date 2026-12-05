@@ -19,6 +19,8 @@ public enum PendingRoute: Equatable, Sendable {
     case inquiryDetail(inquiryId: String)
     /// お知らせの一覧（運営からのお知らせの通知のタップ）
     case announcementList
+    /// ありがとうを伝えられる今日の家事の一覧（ありがとうを促すLive Activityのタップ）
+    case thanksTargetList
 
 }
 
@@ -36,6 +38,13 @@ public extension PendingRoute {
         } else {
             return nil
         }
+    }
+
+    /// OSから渡されたURLから開く画面を決める
+    /// - Returns: 開く画面が決まっていないURL（招待リンクなど）の場合は`nil`
+    init?(url: URL) {
+        guard ThanksLiveActivityLink.matches(url) else { return nil }
+        self = .thanksTargetList
     }
 
 }

@@ -51,7 +51,7 @@ INFRA_PATTERNS = [r"InfraPackage/Package\.(swift|resolved)$"]
 # AgentToolsPackage（CLI・行動テスト）が動かすモジュール。変わったら行動テストを流す
 BEHAVIOR_TARGETS = {"HometeModel", "HometeDomain", "HometeAppCore"}
 BEHAVIOR_PATTERNS = [r"AgentToolsPackage/"]
-APP_PATTERNS = [r"homete/", r"hometeNotificationService/", r"homete\.xcodeproj/"]
+APP_PATTERNS = [r"homete/", r"hometeNotificationService/", r"hometeWidgetExtension/", r"homete\.xcodeproj/"]
 # VRTの設定・テンプレート。変わったら全プレビューが対象になる
 VRT_ALL_PATTERNS = [
     r"hometeVRT\.xcodeproj/",
@@ -78,6 +78,7 @@ VRT_MODULES = {
     "FrequentHouseworkFeatureUI",
     "PaywallFeatureUI",
     "HouseworkMemoFeatureUI",
+    "ThanksLiveActivityFeatureUI",
 }
 
 

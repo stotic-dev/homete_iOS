@@ -115,4 +115,15 @@ public final class PendingRouteStore {
         return true
     }
 
+    /// ありがとうを伝えられる今日の家事の一覧を開くかどうかを取り出す
+    ///
+    /// 開くと判断したら、保持している画面を破棄する。
+    /// - Returns: 一覧を開く場合は`true`
+    public func takeThanksTargetList() -> Bool {
+        guard pendingRoute == .thanksTargetList else { return false }
+
+        pendingRoute = nil
+        return true
+    }
+
 }
