@@ -27,7 +27,7 @@
     * 変更があるときにスワイプで閉じさせない判断（`canDismiss`）は、iOSでは`.interactiveDismissDisabled`、CLIでは`AppIntrospector`が`dismiss`を並べないことに頼る。ViewModel自身は`close()`を弾かない
     * 呼び出し側はViewで`[weak self]`を使えず、`onFinish`のクロージャがViewModelを持つ`@State`を捕まえる。ViewModelは閉じたら`onFinish`を手放し、循環を残さない
     * 開く元の画面をViewModelにしたら、そのViewModelが子として`memoEdit`を持ち、`TodayHouseworkViewModel.completionDismissed`と同じ形（スワイプで閉じたことをActionで送り、`canDismiss`を親のViewModelで確かめる）に寄せる
-* 購読の状態・ペイウォール・画面の計測（`.trackScreenView(.houseworkMemoEdit)`）は`HouseworkMemoEditScreen`が扱い、呼び出し側には書かない
+* ペイウォール・画面の計測（`.trackScreenView(.houseworkMemoEdit)`）は`HouseworkMemoEditScreen`が扱い、呼び出し側には書かない。購読の状態は、開いたときの初期値だけを呼び出し側が渡し、その後の変化は`HouseworkMemoEditScreen`が追う（`planChanged`を送る）
 * 家事詳細のメモの保存・チェックの処理は、今回は`HouseworkDetailScreen`に残す（詳細画面をViewModelにするときに移す）
 * CLI・行動テストでは、`AgentSession`の一番下の画面をシナリオごとに選べるようにする（`AgentSession.Root`: `today` / `memoEdit`）
   * メモの編集シートは、開く元の画面の代役（`HometeScenarioSupport`の`FixtureMemoEditHost`。`HometeIntrospection`の`MemoEditHosting`に準拠）が持って出す。代役は、保存されたメモを自分のメモにすることと、シートを開き直すことだけをする
@@ -47,7 +47,7 @@
 ### 決定にあたり考慮したメリット
 
 * 入力・上限・破棄の確認・スワイプで閉じられるか・ペイウォールを、SwiftUIを作らずにテストとCLIで確かめられる
-* 購読の状態・ペイウォール・計測がシートの中にまとまり、開く元の画面を足しても書き漏らさない
+* 購読の状態の追従・ペイウォール・計測がシートの中にまとまり、開く元の画面を足しても書き漏らさない
 * 開く元の画面がまだViewModelでないシートも、同じ形で先にCLIへ載せられる
 
 ### 決定にあたり考慮したデメリット
