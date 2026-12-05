@@ -35,9 +35,7 @@ struct ThanksReminderLiveActivity: Widget {
             } compactLeading: {
                 ThanksReminderIslandIconView()
             } compactTrailing: {
-                ThanksReminderIslandCompactTrailingView {
-                    countdown(for: context.attributes)
-                }
+                ThanksReminderIslandCompactTrailingView()
             } minimal: {
                 ThanksReminderIslandIconView()
             }

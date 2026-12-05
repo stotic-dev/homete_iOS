@@ -11,6 +11,16 @@
         }
       }
     },
+    "感謝を伝えよう" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Say thanks"
+          }
+        }
+      }
+    },
     "今日が終わるまで" : {
       "localizations" : {
         "en" : {
