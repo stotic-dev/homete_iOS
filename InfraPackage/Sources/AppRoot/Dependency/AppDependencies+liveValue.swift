@@ -25,7 +25,6 @@ public extension AppDependencies {
         houseworkClient: .liveValue,
         houseworkCommandClient: .liveValue,
         houseworkImageClient: .liveValue,
-        cohabitantPushNotificationClient: .liveValue,
         signInWithAppleClient: .liveValue,
         purchaseClient: livePurchaseClient,
         houseworkTemplateClient: .liveValue,
