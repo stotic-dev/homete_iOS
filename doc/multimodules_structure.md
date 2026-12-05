@@ -40,7 +40,7 @@ AgentToolsPackageの行動テストは`make test-affected`の対象にならな�
 | `HometeResources`（UIPackage） | アセット（色・画像）・SwiftGen 生成コード | なし |
 | `HometeUI`（UIPackage） | デザインシステム・共通コンポーネント・View ユーティリティ・表示に使うEnvironment（`\.now`・`\.houseworkStoragePolicy`）・プレビュー用の環境の設定。Store・Client・Analyticsには依存させない | `HometeModel`, `HometeResources` |
 | `XxxFeatureUI`（UIPackage） | UIのみのView（`XxxView` / `XxxContent`）とプレビュー。`HometeDomain`には依存させない | `HometeModel`, `HometeUI`, `HometeResources`、必要なら他の`YyyFeatureUI` |
-| `XxxFeature`（UIPackage） | ロジックを持つView（`XxxScreen` / `XxxComponent`）。Environmentから依存を集めてUIのみのViewへ渡し、シート・遷移・Storeの呼び出しを受け持つ。ViewModelにした画面は状態を読んで`send(_:)`するだけにする | `XxxFeatureUI`, `HometeDomain`, `HometeAppCore`, `HometeDomainUI`, `HometeUI`, `HometeResources` |
+| `XxxFeature`（UIPackage） | ロジックを持つView（`XxxScreen` / `XxxComponent`）。Environmentから依存を集めてUIのみのViewへ渡し、シート・遷移・Storeの呼び出しを受け持つ。ViewModelにした画面は状態を読んで`send(_:)`するだけにする | `XxxFeatureUI`, `HometeDomain`, `HometeAppCore`, `HometeDomainUI`, `HometeUI`, `HometeResources`、必要なら他の`YyyFeature` |
 | `HometeAppIntentsUI`（UIPackage） | Siriの結果をSwiftUIで描くApp Intent（`ShowContributionSummaryIntent`）と、ドネーションの liveValue | `HometeAppIntents`, `HometeDomain`, `ContributionFeatureUI` |
 | `HometeSnapshotTestSupport`（UIPackage） | VRT（`hometeSnapshotTests`）が使う SnapshotTesting・Prefire を提供する。アプリ本体からは依存しない | Prefire, swift-snapshot-testing |
 | `HometeInfrastructure`（InfraPackage） | Client liveValue 実装・Services（Firestore / Storage / SignInWithApple）・端末内SQLite（[ADR-0031](adr/0031-housework-entry-history-in-sqlite.md)）・Firebase 依存 | `HometeDomain`, Firebase SDK, GRDB |
@@ -53,7 +53,13 @@ AgentToolsPackageの行動テストは`make test-affected`の対象にならな�
 
 Featureは、Auth（認証・オンボーディング）・Home（ホーム・お知らせ・招待リンクからのグループ参加）・Housework（家事ボード・登録・詳細）・HouseworkTemplate（家事テンプレート）・
 Contribution（がんばりの集計）・FrequentHousework（いつもの家事。[ADR-0020](adr/0020-frequent-housework-as-independent-copy-source.md)）・Setting（設定・問い合わせ）・
-CohabitantRegistration（P2P（Multipeer Connectivity）での同居人登録）・Paywall（プレミアムプランのPaywall。[ADR-0070](adr/0070-custom-paywall-view.md)）の9つ。それぞれ`XxxFeature`と`XxxFeatureUI`の組になっている。
+CohabitantRegistration（P2P（Multipeer Connectivity）での同居人登録）・Paywall（プレミアムプランのPaywall。[ADR-0070](adr/0070-custom-paywall-view.md)）・
+HouseworkMemo（家事メモの表示と編集シート）の10個。それぞれ`XxxFeature`と`XxxFeatureUI`の組になっている。
+
+HouseworkMemoは画面を持たず、家事（Housework）・テンプレート（HouseworkTemplate）・いつもの家事（FrequentHousework）の各画面から使う部品をまとめたもの。
+メモの表示・入力の部品（`HouseworkMemoContent`・`HouseworkMemoRow`・`HouseworkDetailMemoContent`・`HouseworkMemoEditView`）は`HouseworkMemoFeatureUI`、
+編集シート（`HouseworkMemoEditScreen`）は`HouseworkMemoFeature`に置き、使う側の`XxxFeatureUI`・`XxxFeature`がそれぞれに依存する。
+メモの値型（`HouseworkMemo`・`HouseworkMemoDraft`・`HouseworkMemoLimitPolicy`など）は`HometeModel`、保存は各ドメインのStore（`HouseworkListStore`など）にあり、このモジュールには置かない。
 
 外部ライブラリは `UIPackage/Package.swift`・`InfraPackage/Package.swift` からだけ参照し、xcodeproj から直接参照しない。xcodeproj 側にもバージョン指定を持つと、dependabot が `Package.swift` だけを更新したときに指定が食い違い、Xcode Cloud の依存解決が失敗するため。アプリ本体・拡張・テストのターゲットで外部ライブラリが必要になったら、UIPackage・InfraPackage のモジュール経由で使う。
 
