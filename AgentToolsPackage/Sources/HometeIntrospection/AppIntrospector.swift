@@ -24,17 +24,17 @@ public final class AppIntrospector {
         case let .today(today):
             return AppSnapshot(
                 currentScreen: currentScreen,
+                availableActions: actions,
                 todayHousework: TodayHouseworkSnapshot(today.summary),
-                houseworkComplete: today.completion.map(HouseworkCompleteSnapshot.init),
-                availableActions: actions
+                houseworkComplete: today.completion.map(HouseworkCompleteSnapshot.init)
             )
 
         case let .memoEdit(host):
             return AppSnapshot(
                 currentScreen: currentScreen,
+                availableActions: actions,
                 memoEditHost: MemoEditHostSnapshot(host),
-                houseworkMemoEdit: host.memoEdit.map(HouseworkMemoEditSnapshot.init),
-                availableActions: actions
+                houseworkMemoEdit: host.memoEdit.map(HouseworkMemoEditSnapshot.init)
             )
         }
     }

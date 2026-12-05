@@ -37,11 +37,11 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
 
     public init(
         currentScreen: ScreenName,
+        availableActions: [ActionDescriptor],
         todayHousework: TodayHouseworkSnapshot? = nil,
         houseworkComplete: HouseworkCompleteSnapshot? = nil,
         memoEditHost: MemoEditHostSnapshot? = nil,
-        houseworkMemoEdit: HouseworkMemoEditSnapshot? = nil,
-        availableActions: [ActionDescriptor] = []
+        houseworkMemoEdit: HouseworkMemoEditSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework

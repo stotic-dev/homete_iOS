@@ -39,8 +39,8 @@ struct HouseworkMemoEditBehaviorTests {
 
         let expected = AppSnapshot(
             currentScreen: .memoEditHost,
-            memoEditHost: .init(memo: .init(text: "駅前のスーパーで", checklist: [.init(id: "item-1", title: "牛乳")])),
-            availableActions: memoEditHostActions
+            availableActions: memoEditHostActions,
+            memoEditHost: .init(memo: .init(text: "駅前のスーパーで", checklist: [.init(id: "item-1", title: "牛乳")]))
         )
         #expect(driver.snapshot == expected)
     }
@@ -62,9 +62,9 @@ struct HouseworkMemoEditBehaviorTests {
         let savedMemo = HouseworkMemoSnapshot(text: "洗剤")
         let expected = AppSnapshot(
             currentScreen: .houseworkMemoEdit,
+            availableActions: memoEditActions(),
             memoEditHost: .init(memo: savedMemo),
-            houseworkMemoEdit: .init(draft: savedMemo, characterCount: 2, maxCharacterCount: 200, canSave: false),
-            availableActions: memoEditActions()
+            houseworkMemoEdit: .init(draft: savedMemo, characterCount: 2, maxCharacterCount: 200, canSave: false)
         )
         #expect(driver.snapshot == expected)
     }
@@ -79,9 +79,9 @@ struct HouseworkMemoEditBehaviorTests {
 
         let expected = AppSnapshot(
             currentScreen: .houseworkMemoEdit,
+            availableActions: memoEditActions(hasItems: true),
             memoEditHost: .init(memo: shoppingMemo),
-            houseworkMemoEdit: .init(draft: shoppingMemo, characterCount: 11, maxCharacterCount: 200, canSave: false),
-            availableActions: memoEditActions(hasItems: true)
+            houseworkMemoEdit: .init(draft: shoppingMemo, characterCount: 11, maxCharacterCount: 200, canSave: false)
         )
         #expect(driver.snapshot == expected)
     }
@@ -101,11 +101,11 @@ struct HouseworkMemoEditBehaviorTests {
 
         let expected = AppSnapshot(
             currentScreen: .memoEditHost,
+            availableActions: memoEditHostActions,
             memoEditHost: .init(memo: .init(
                 text: "駅前のスーパーで",
                 checklist: [.init(id: "milk", title: "牛乳", isChecked: true)]
-            )),
-            availableActions: memoEditHostActions
+            ))
         )
         #expect(driver.snapshot == expected)
     }
@@ -125,6 +125,7 @@ struct HouseworkMemoEditBehaviorTests {
 
         let expected = AppSnapshot(
             currentScreen: .houseworkMemoEdit,
+            availableActions: discardConfirmActions,
             memoEditHost: .init(memo: nil),
             houseworkMemoEdit: .init(
                 draft: .init(text: "洗剤"),
@@ -132,8 +133,7 @@ struct HouseworkMemoEditBehaviorTests {
                 maxCharacterCount: 200,
                 canSave: true,
                 isPresentedDiscardConfirm: true
-            ),
-            availableActions: discardConfirmActions
+            )
         )
         #expect(driver.snapshot == expected)
     }
@@ -154,8 +154,8 @@ struct HouseworkMemoEditBehaviorTests {
 
         let expected = AppSnapshot(
             currentScreen: .memoEditHost,
-            memoEditHost: .init(memo: shoppingMemo),
-            availableActions: memoEditHostActions
+            availableActions: memoEditHostActions,
+            memoEditHost: .init(memo: shoppingMemo)
         )
         #expect(driver.snapshot == expected)
     }
@@ -196,8 +196,8 @@ struct HouseworkMemoEditBehaviorTests {
 
         let expected = AppSnapshot(
             currentScreen: .memoEditHost,
-            memoEditHost: .init(memo: shoppingMemo),
-            availableActions: memoEditHostActions
+            availableActions: memoEditHostActions,
+            memoEditHost: .init(memo: shoppingMemo)
         )
         #expect(driver.snapshot == expected)
     }
@@ -216,6 +216,7 @@ struct HouseworkMemoEditBehaviorTests {
 
         let expected = AppSnapshot(
             currentScreen: .houseworkMemoEdit,
+            availableActions: memoEditActions(hasChanges: true, showsUpgradeGuide: true),
             memoEditHost: .init(memo: nil),
             houseworkMemoEdit: .init(
                 draft: .init(text: overFreeLimitText),
@@ -223,8 +224,7 @@ struct HouseworkMemoEditBehaviorTests {
                 maxCharacterCount: 200,
                 canSave: false,
                 showsUpgradeGuide: true
-            ),
-            availableActions: memoEditActions(hasChanges: true, showsUpgradeGuide: true)
+            )
         )
         #expect(driver.snapshot == expected)
     }
@@ -244,6 +244,7 @@ struct HouseworkMemoEditBehaviorTests {
 
         let expected = AppSnapshot(
             currentScreen: .houseworkMemoEdit,
+            availableActions: [ActionDescriptor(name: "closePaywall", summary: "ペイウォールを閉じる")],
             memoEditHost: .init(memo: nil),
             houseworkMemoEdit: .init(
                 draft: .init(text: overFreeLimitText),
@@ -252,8 +253,7 @@ struct HouseworkMemoEditBehaviorTests {
                 canSave: false,
                 showsUpgradeGuide: true,
                 isPresentedPaywall: true
-            ),
-            availableActions: [ActionDescriptor(name: "closePaywall", summary: "ペイウォールを閉じる")]
+            )
         )
         #expect(driver.snapshot == expected)
     }
@@ -272,6 +272,7 @@ struct HouseworkMemoEditBehaviorTests {
 
         let expected = AppSnapshot(
             currentScreen: .houseworkMemoEdit,
+            availableActions: memoEditActions(canSave: true, hasChanges: true),
             memoEditHost: .init(memo: nil),
             houseworkMemoEdit: .init(
                 draft: .init(text: overFreeLimitText),
@@ -279,8 +280,7 @@ struct HouseworkMemoEditBehaviorTests {
                 maxCharacterCount: 5000,
                 canSave: true,
                 isPremium: true
-            ),
-            availableActions: memoEditActions(canSave: true, hasChanges: true)
+            )
         )
         #expect(driver.snapshot == expected)
     }
