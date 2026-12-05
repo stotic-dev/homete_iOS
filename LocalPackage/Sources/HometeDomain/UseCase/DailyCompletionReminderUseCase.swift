@@ -28,17 +28,6 @@ public final class DailyCompletionReminderUseCase: Sendable {
         await client.loadSetting()
     }
 
-    /// 1日1回の制限を外しているかを返す（デバッグメニュー用）
-    public func loadIsDailyLimitDisabled() async -> Bool {
-        await client.loadIsDailyLimitDisabled()
-    }
-
-    /// 1日1回の制限を外すかを保存する（デバッグメニュー用）
-    /// - Note: 外している間は、きっかけが届くたびに同じ日の予約を上書きせず別の通知として積む
-    public func updateIsDailyLimitDisabled(_ isDisabled: Bool) async {
-        await client.saveIsDailyLimitDisabled(isDisabled)
-    }
-
     /// 家事の一覧から分かった「今日完了した家事があるか」に合わせて、今日の通知を予約・取消する
     /// - Note: 完了を取り消して0件に戻った場合は、予約済みの通知も取り消す
     public func syncToday(hasCompletedHousework: Bool, now: Date, calendar: Calendar) async {
@@ -50,15 +39,13 @@ public final class DailyCompletionReminderUseCase: Sendable {
         }
 
         await client.saveCompletedDayIdentifier(identifier)
-        await scheduleToday(now: now, calendar: calendar, trigger: .houseworkList)
+        await scheduleToday(now: now, calendar: calendar)
     }
 
     /// 同居人から家事の完了を知らせる通知を受け取ったときに、今日の家事なら今日の通知を予約する
     /// - Note: Notification Service Extensionから呼ぶ
-    /// - Parameter trigger: 呼び出し元の経路。1日1回の制限を外している間だけ通知の本文に載せる
     public func handleCompleted(
         _ data: HouseworkCompletedNotificationData,
-        trigger: DailyCompletionReminderTrigger,
         now: Date,
         calendar: Calendar
     ) async {
@@ -66,7 +53,7 @@ public final class DailyCompletionReminderUseCase: Sendable {
 
         let identifier = DailyCompletionReminderRequest.identifier(for: now, calendar: calendar)
         await client.saveCompletedDayIdentifier(identifier)
-        await scheduleToday(now: now, calendar: calendar, trigger: trigger)
+        await scheduleToday(now: now, calendar: calendar)
     }
 
     /// 通知設定を保存し、今日すでに完了した家事があれば新しい設定で予約し直す
@@ -76,7 +63,7 @@ public final class DailyCompletionReminderUseCase: Sendable {
         let identifier = DailyCompletionReminderRequest.identifier(for: now, calendar: calendar)
         guard await client.loadCompletedDayIdentifier() == identifier else { return }
 
-        await scheduleToday(now: now, calendar: calendar, trigger: .settingChanged)
+        await scheduleToday(now: now, calendar: calendar)
     }
 
 }
@@ -84,16 +71,13 @@ public final class DailyCompletionReminderUseCase: Sendable {
 private extension DailyCompletionReminderUseCase {
 
     /// 現在の設定で今日の通知を予約する。無効・時刻を過ぎている場合は予約を取り消す
-    func scheduleToday(now: Date, calendar: Calendar, trigger: DailyCompletionReminderTrigger) async {
+    func scheduleToday(now: Date, calendar: Calendar) async {
         let setting = await client.loadSetting()
-        let isDailyLimitDisabled = await client.loadIsDailyLimitDisabled()
         guard let request = DailyCompletionReminderRequest.make(
             day: now,
             setting: setting,
             now: now,
-            calendar: calendar,
-            allowsMultiplePerDay: isDailyLimitDisabled,
-            debugTrigger: isDailyLimitDisabled ? trigger : nil
+            calendar: calendar
         ) else {
             await client.cancel(DailyCompletionReminderRequest.identifier(for: now, calendar: calendar))
             return

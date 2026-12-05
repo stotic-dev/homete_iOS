@@ -37,12 +37,6 @@ public extension DailyCompletionReminderClient {
             saveCompletedDayIdentifier: { identifier in
                 AppGroup.userDefaults(appGroupIdentifier).set(identifier, forKey: Self.completedDayIdentifierKey)
             },
-            loadIsDailyLimitDisabled: {
-                AppGroup.userDefaults(appGroupIdentifier).bool(forKey: Self.isDailyLimitDisabledKey)
-            },
-            saveIsDailyLimitDisabled: { isDisabled in
-                AppGroup.userDefaults(appGroupIdentifier).set(isDisabled, forKey: Self.isDailyLimitDisabledKey)
-            },
             schedule: { request in
                 let content = UNMutableNotificationContent()
                 // 予約した時点のアプリの言語で文面を決める
@@ -55,11 +49,7 @@ public extension DailyCompletionReminderClient {
                 )
             },
             cancel: { identifier in
-                let center = UNUserNotificationCenter.current()
-                let identifiers = await center.pendingNotificationRequests()
-                    .map(\.identifier)
-                    .filter { DailyCompletionReminderRequest.isIdentifier($0, ofDay: identifier) }
-                center.removePendingNotificationRequests(withIdentifiers: identifiers)
+                UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier])
             }
         )
     }
@@ -70,6 +60,5 @@ private extension DailyCompletionReminderClient {
 
     static let settingKey = "dailyCompletionReminderSetting"
     static let completedDayIdentifierKey = "dailyCompletionReminderCompletedDayIdentifier"
-    static let isDailyLimitDisabledKey = "dailyCompletionReminderIsDailyLimitDisabled"
 
 }
