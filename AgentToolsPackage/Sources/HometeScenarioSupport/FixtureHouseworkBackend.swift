@@ -56,11 +56,9 @@ public actor FixtureHouseworkBackend {
         } redo: { houseworkId, _ in
             try await self.redo(houseworkId)
         } addHelpers: { houseworkId, executors, _ in
-            try await self.update(houseworkId) { item, _ in item.updateExecutors(executors) }
+            try await self.update([houseworkId]) { item, _ in item.updateExecutors(executors) }
         } returnToIncomplete: { houseworkIds, _ in
-            for houseworkId in houseworkIds {
-                try await self.update(houseworkId) { item, _ in item.updateIncomplete() }
-            }
+            try await self.update(houseworkIds) { item, _ in item.updateIncomplete() }
         } skip: { commands, _ in
             try await self.apply(commands.map { command in
                 FixtureCommand(item: command.item, isRegistered: command.isRegistered) { item, _ in
@@ -92,9 +90,13 @@ private extension FixtureHouseworkBackend {
         })
     }
 
-    func update(_ houseworkId: String, transform: (HouseworkItem, Date) -> HouseworkItem) throws {
-        guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
-        try write([transform(stored, now)])
+    /// 保存している家事を書き換える。本物の関数と同じく、1件でも見つからなければどれも書かない
+    func update(_ houseworkIds: [String], transform: (HouseworkItem, Date) -> HouseworkItem) throws {
+        let written = try houseworkIds.map { houseworkId in
+            guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
+            return transform(stored, now)
+        }
+        try write(written)
     }
 
     func redo(_ houseworkId: String) throws {
