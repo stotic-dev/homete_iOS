@@ -21,6 +21,12 @@
   * 追加する項目のIDを作る`makeItemId`は注入する。既定引数のクロージャにはしない（Xcode 26でクラッシュしたため）。iOSは`HouseworkMemoEditViewModel.make`でUUIDを渡す
   * 購読の状態の変化は`planChanged(isPremium:)`で受け取り、シートの上でプレミアムプランを購読したら上限をその場で変える
 * 呼び出し側はシートの表示を`memoEdit: HouseworkMemoEditViewModel?`で持ち、`.houseworkMemoEditSheet(_:)`（`.sheet(item:)`）で出す。下へのスワイプで閉じたら、ViewModelを`close()`してから`nil`にする
+  * これは[ADR-0072](0072-app-core-view-models-and-behavior-cli.md)の「シートを出すかは親のViewModelを唯一の正にし、下へのスワイプで閉じたこともActionとして送る」からの例外にする。開く元の画面がまだViewModelになっておらず、表示を持てる親のViewModelが無いため
+    * シートの表示は、親のViewModelではなく呼び出し側のViewの`@State`（`memoEdit`）で持つ
+    * 下へのスワイプで閉じたときは、Actionを送らず、呼び出し側（`.houseworkMemoEditSheet(_:)`）がViewModelの`close()`を直接呼ぶ
+    * 変更があるときにスワイプで閉じさせない判断（`canDismiss`）は、iOSでは`.interactiveDismissDisabled`、CLIでは`AppIntrospector`が`dismiss`を並べないことに頼る。ViewModel自身は`close()`を弾かない
+    * 呼び出し側はViewで`[weak self]`を使えず、`onFinish`のクロージャがViewModelを持つ`@State`を捕まえる。ViewModelは閉じたら`onFinish`を手放し、循環を残さない
+    * 開く元の画面をViewModelにしたら、そのViewModelが子として`memoEdit`を持ち、`TodayHouseworkViewModel.completionDismissed`と同じ形（スワイプで閉じたことをActionで送り、`canDismiss`を親のViewModelで確かめる）に寄せる
 * 購読の状態・ペイウォール・画面の計測（`.trackScreenView(.houseworkMemoEdit)`）は`HouseworkMemoEditScreen`が扱い、呼び出し側には書かない
 * 家事詳細のメモの保存・チェックの処理は、今回は`HouseworkDetailScreen`に残す（詳細画面をViewModelにするときに移す）
 * CLI・行動テストでは、`AgentSession`の一番下の画面をシナリオごとに選べるようにする（`AgentSession.Root`: `today` / `memoEdit`）
