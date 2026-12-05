@@ -773,6 +773,29 @@ struct AnalyticsEventTest {
     }
 
     @Test(
+        "ありがとうを促すLive Activityに関する行動を、actionのパラメータを持つthanks_live_activityイベントに変換する",
+        arguments: [
+            (ThanksLiveActivityAnalyticsAction.opened, ["action": "open"]),
+            (
+                ThanksLiveActivityAnalyticsAction.settingChanged(isEnabled: true),
+                ["action": "setting_change", "is_enabled": "true"]
+            ),
+            (
+                ThanksLiveActivityAnalyticsAction.settingChanged(isEnabled: false),
+                ["action": "setting_change", "is_enabled": "false"]
+            ),
+        ]
+    )
+    func thanksLiveActivity(
+        action: ThanksLiveActivityAnalyticsAction,
+        expectedParameters: [String: String]
+    ) {
+        let actual = AnalyticsEvent.thanksLiveActivity(action)
+
+        #expect(actual == AnalyticsEvent(name: "thanks_live_activity", parameters: expectedParameters))
+    }
+
+    @Test(
         "App Intentの実行を、action/resultのパラメータを持つapp_intentイベントに変換する",
         arguments: [
             (

@@ -179,6 +179,15 @@ public final actor FirestoreService {
         try await batch.commit()
     }
 
+    /// 複数のドキュメントへの書き込みをまとめてコミットし、サーバーに届くまで待つ（全件成功か全件失敗のどちらかになる）
+    /// - Note: オフラインではサーバーに届くまで返らない。待ちきれない場面では呼び出し側で上限の時間を決める
+    /// - Parameter writes: 書き込みを`WriteBatch`へ積む
+    public func commitBatch(_ writes: (Firestore, WriteBatch) -> Void) async throws {
+        let batch = firestore.batch()
+        writes(firestore, batch)
+        try await batch.commit()
+    }
+
     /// 複数のドキュメントへの書き込みをまとめてコミットし、サーバーの応答を待たずに返す（全件成功か全件失敗のどちらかになる）
     ///
     /// 書き込みは端末内に積まれ、オフラインならつながったときに送られる。

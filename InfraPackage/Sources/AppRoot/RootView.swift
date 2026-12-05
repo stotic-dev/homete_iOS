@@ -18,6 +18,7 @@ public struct RootView: View {
 
     @Environment(\.appDependencies.analyticsClient) var analyticsClient
     @Environment(\.appDependencies.houseworkImageClient) var houseworkImageClient
+    @Environment(\.appDependencies.thanksLiveActivityUseCase) var thanksLiveActivityUseCase
     @Environment(\.scenePhase) var scenePhase
     @Environment(AccountAuthStore.self) var accountAuthStore
     @Environment(AccountStore.self) var accountStore
@@ -215,6 +216,9 @@ private extension RootView {
         if let route = PendingRoute(url: url) {
             // ログアウトした後に残ったLive Activityから開いた場合は、次にログインしたときに急に画面が開かないよう受け取らない
             guard launchStateStore.launchState != .notLoggedIn else { return }
+            if ThanksLiveActivityLink.matches(url) {
+                analyticsClient.log(.thanksLiveActivity(.opened))
+            }
             pendingRouteStore.store(route)
             return
         }
@@ -225,6 +229,7 @@ private extension RootView {
     }
 
     /// バックグラウンドから復帰したときに、Remote Configの最新の値を取得する
+    /// ありがとうを促すLive Activityも、受け取れるかを判定し直し、0:00の終了が届かなかった前日以前のものを終了する
     /// - Note: 起動直後のinactive → activeで`setupOnLaunch`と二重に取得しないよう、一度backgroundに入った後の復帰に限る。
     ///         復帰はbackground → inactive → activeと遷移するため、直前のフェーズではなくフラグで判定する
     func onChangeScenePhase() {
@@ -236,17 +241,31 @@ private extension RootView {
             Task {
                 await remoteConfigSyncUseCase.refresh()
             }
+            Task {
+                await thanksLiveActivityUseCase.refresh(now: .now)
+            }
         default:
             break
         }
     }
 
+    /// ログインしたら、Live Activityのトークンをそのアカウントに登録する
     /// ログアウトしたら、前のアカウントで受け取った通知から画面を開かないよう破棄する
-    /// 前のアカウントの家事に添えた画像も、端末に残さないよう消す
+    /// 前のアカウントの家事に添えた画像・Live Activityも、端末に残さないよう消す
     /// - Note: 起動時はログイン済みなら`launching`から直接`loggedIn`になるため、起動のきっかけになった通知は消さない
     func onChangeLaunchState() {
+        if case .loggedIn = launchStateStore.launchState {
+            // ログインしたアカウントにLive Activityのトークンを登録する。起動時に受け取ったトークンはここで初めて書ける
+            Task {
+                await thanksLiveActivityUseCase.refresh(now: .now)
+            }
+        }
         guard case .notLoggedIn = launchStateStore.launchState else { return }
         pendingRouteStore.clear()
+        // 退会・アカウントの取得失敗などでサインアウトしたときも、前のアカウントのLive Activityを残さない
+        Task {
+            await thanksLiveActivityUseCase.handleSignedOut(now: .now)
+        }
         Task {
             await houseworkImageClient.clearCache()
         }
