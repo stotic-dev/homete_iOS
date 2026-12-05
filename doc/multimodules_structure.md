@@ -34,7 +34,7 @@ AgentToolsPackageの行動テストは`make test-affected`の対象にならな�
 |---|---|---|
 | `HometeModel` | UIが使う値型のドメインモデル（`HouseworkItem`・`LoginContext`・`DomainError`、Featureが表示に使う`HouseworkBoardItem`・`TemplateItemEditInput`など）。Store・UseCase・Clientは置かない | なし（最下層） |
 | `HometeDomain` | UIが使わない値型（AnalyticsLog・RemoteConfigなど）・Clientプロトコル・Store・UseCase・AppRoute。`HometeModel`を再公開する。SwiftUIはimportしない | `HometeModel` |
-| `HometeAppCore` | 画面単位のViewModel（`TodayHouseworkViewModel`・`HouseworkCompleteViewModel`）と、Feature固有のStore（`ContributionStore`・`PaywallStore`・`HouseworkTemplateEditStore`など）・`HouseworkListStore`の画面向けの拡張。非同期の処理を追跡する`TaskTracker`。SwiftUIはimportしない | `HometeDomain` |
+| `HometeAppCore` | 画面単位のViewModel（`TodayHouseworkViewModel`・`HouseworkCompleteViewModel`・`HouseworkMemoEditViewModel`）と、Feature固有のStore（`ContributionStore`・`PaywallStore`・`HouseworkTemplateEditStore`など）・`HouseworkListStore`の画面向けの拡張。非同期の処理を追跡する`TaskTracker`。SwiftUIはimportしない | `HometeDomain` |
 | `HometeLocalNotification` | ふりかえり通知（ローカル通知・App Group の設定保存）と、メンテナンス中かどうかの共有（`MaintenanceStateClient`、[ADR-0055](adr/0055-maintenance-mode-with-remote-config.md)）の liveValue 実装。Notification Service Extension からも使うため Firebase に依存させない（[ADR-0021](adr/0021-daily-completion-reminder-on-device.md)） | `HometeDomain` |
 | `HometeAppIntents` | Siri・Spotlight・ショートカットAppから実行するApp Intent・Entity。Firebase の実装はアプリから`AppDependencyManager`経由で受け取るため`HometeInfrastructure`に依存させない（[ADR-0044](adr/0044-app-intents-headless-usecase-and-title-keyed-entity.md)） | `HometeDomain`, `HometeAppCore` |
 | `HometeDomainUI`（UIPackage） | `HometeDomain`をSwiftUIにつなぐ部分。`\.appDependencies`などのEnvironmentへの登録・`DependenciesInjectLayer`・`RouteResolver`・`.trackScreenView` | `HometeDomain` |
@@ -47,7 +47,7 @@ AgentToolsPackageの行動テストは`make test-affected`の対象にならな�
 | `HometeInfrastructure`（InfraPackage） | Client liveValue 実装・Services（Firestore / Storage / SignInWithApple）・端末内SQLite（[ADR-0031](adr/0031-housework-entry-history-in-sqlite.md)）・Firebase 依存 | `HometeDomain`, Firebase SDK, GRDB |
 | `AppRoot`（InfraPackage） | RootView・AppTabView・依存の注入（`HometeDomainUI`の`DependenciesInjectLayer`を使う）・RouteResolverInjection | `HometeDomain`, `HometeAppCore`, `HometeDomainUI`, `HometeUI`, 全 Feature, `HometeInfrastructure`, `HometeLocalNotification`, `HometeAppIntents`, `HometeAppIntentsUI` |
 | `HometeIntrospection`（AgentToolsPackage） | ViewModelの今の画面・状態・実行できる操作をJSONにし、JSONの操作をViewModelの`send(_:)`へ渡す | `HometeAppCore`, `HometeDomain` |
-| `HometeScenarioSupport`（AgentToolsPackage） | シナリオごとの保存先のfixture（`FixtureHouseworkBackend`）と`Scenario` | `HometeIntrospection`, `HometeAppCore`, `HometeDomain` |
+| `HometeScenarioSupport`（AgentToolsPackage） | シナリオごとの保存先のfixture（`FixtureHouseworkBackend`）、メモの編集シートを開く元の画面の代役（`FixtureMemoEditHost`）と`Scenario` | `HometeIntrospection`, `HometeAppCore`, `HometeDomain` |
 | `HometeCLI`（AgentToolsPackage） | `homete-cli`。標準入力のコマンドを受け、標準出力へJSONを返す | `HometeIntrospection`, `HometeScenarioSupport` |
 | `homete`（メインターゲット） | アプリエントリーポイント（`HometeApp.swift`）・App Shortcuts（`AppShortcutsProvider`はアプリ本体に置く必要がある） | `AppRoot`, `HometeInfrastructure`, `HometeAppIntents`, `HometeAppIntentsUI` |
 | `hometeNotificationService`（拡張ターゲット） | 古いアプリから届く家事の完了通知を受けて、今日のふりかえり通知を予約する Notification Service Extension（メンテナンス中は予約しない） | `HometeLocalNotification` |
@@ -60,6 +60,7 @@ HouseworkMemo（家事メモの表示と編集シート）の10個。それぞ�
 HouseworkMemoは単独の遷移先（Route）を持たず、家事（Housework）・テンプレート（HouseworkTemplate）・いつもの家事（FrequentHousework）の各画面から使う部品をまとめたもの。
 メモの表示・入力の部品（`HouseworkMemoContent`・`HouseworkMemoRow`・`HouseworkDetailMemoContent`・`HouseworkMemoEditView`）は`HouseworkMemoFeatureUI`、
 編集シート（`HouseworkMemoEditScreen`）は`HouseworkMemoFeature`に置き、使う側の`XxxFeatureUI`・`XxxFeature`がそれぞれに依存する。
+編集シートの状態と判断は`HometeAppCore`の`HouseworkMemoEditViewModel`にあり、使う側はViewModelを持って`.houseworkMemoEditSheet(_:)`でシートを出し、保存の結果を自分の入力へ反映する。購読の状態・ペイウォール・画面の計測は`HouseworkMemoEditScreen`が扱う。
 メモの値型（`HouseworkMemo`・`HouseworkMemoDraft`・`HouseworkMemoLimitPolicy`など）は`HometeModel`、保存は各ドメインのStore（`HouseworkListStore`など）にあり、このモジュールには置かない。
 
 外部ライブラリは `UIPackage/Package.swift`・`InfraPackage/Package.swift` からだけ参照し、xcodeproj から直接参照しない。xcodeproj 側にもバージョン指定を持つと、dependabot が `Package.swift` だけを更新したときに指定が食い違い、Xcode Cloud の依存解決が失敗するため。アプリ本体・拡張・テストのターゲットで外部ライブラリが必要になったら、UIPackage・InfraPackage のモジュール経由で使う。
