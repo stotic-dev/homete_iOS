@@ -6,6 +6,7 @@
 //
 
 import FrequentHouseworkFeatureUI
+import HometeAppCore
 import HometeDomain
 import HometeDomainUI
 import HometeResources
@@ -45,7 +46,7 @@ public struct RegisterHouseworkScreen: View {
     @State var isPresentingFrequentSaveFailure = false
     @State var isShowPaywall = false
     @State var isShowFrequentManagement = false
-    @State var isPresentingMemoEditSheet = false
+    @State var memoEdit: HouseworkMemoEditViewModel?
     @State var imagePickSource: HouseworkImagePickSource?
     @State var isShowImagePaywall = false
     /// 外す前の確認で確かめている、入力中の家事の画像
@@ -81,7 +82,7 @@ public struct RegisterHouseworkScreen: View {
                 onTapManageFrequent: { isShowFrequentManagement = true },
                 onTapHistory: { item in tappedEntryHistoryRow(item) },
                 onTapSaveAsFrequentWhenLimitReached: { tappedSaveAsFrequentWhenLimitReached() },
-                onTapMemo: { isPresentingMemoEditSheet = true },
+                onTapMemo: { tappedMemo() },
                 onTapAddImage: { source in imagePickSource = source },
                 onTapImagePremium: { isShowImagePaywall = true },
                 onTapImage: { imageId in removingImageId = imageId }
@@ -109,15 +110,7 @@ public struct RegisterHouseworkScreen: View {
                 onTapClose: { isPresentingPendingList = false }
             )
         }
-        .sheet(isPresented: $isPresentingMemoEditSheet) {
-            HouseworkMemoEditScreen(memo: draft.input.memo, isPremium: subscriptionStore.isPremium) { memo in
-                // まだ保存していない家事なので、すべて消したメモは「メモなし」に戻す
-                draft.input.memo = memo.isEmpty ? nil : memo
-            } paywall: {
-                router.resolve(.paywall(step: .houseworkMemoLimit))
-            }
-            .trackScreenView(.houseworkMemoEdit)
-        }
+        .houseworkMemoEditSheet($memoEdit)
         .houseworkImagePicker(source: $imagePickSource, maxSelectionCount: remainingImageCount) { originals in
             pickedImages(originals)
         }
@@ -260,6 +253,16 @@ private extension RegisterHouseworkScreen {
 // MARK: - プレゼンテーションロジック
 
 private extension RegisterHouseworkScreen {
+
+    func tappedMemo() {
+        memoEdit = .make(memo: draft.input.memo, isPremium: subscriptionStore.isPremium) { outcome in
+            memoEdit = nil
+            // まだ保存していない家事なので、すべて消したメモは「メモなし」に戻す
+            if case let .saved(memo) = outcome {
+                draft.input.memo = memo.isEmpty ? nil : memo
+            }
+        }
+    }
 
     func onAppear() {
         // 繰り返しの各種類の初期値は、登録しようとしている日の曜日・日付にしておく
