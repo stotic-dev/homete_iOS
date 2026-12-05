@@ -68,6 +68,8 @@
 
 - 本人だけが読み書きできるよう、`Private`配下に置く（FCMトークンと同じ）。ルールは#524で足す
 - 設定OFF・OSで不許可・タイムゾーンが外れた・ログアウトしたら、`Private/liveActivity`のドキュメントごと消す
+  - ログアウトでは、**`signOut()`の前に**消す。ルールで本人しか消せないため、サインアウトした後では拒否される（#524の追記）。今の`AccountAuthStore.logOut()`は同期で`signOut()`を呼ぶだけなので、非同期にして「表示中のLive Activityを終了→`Private/liveActivity`を消す→`signOut()`」の順にする。消すのに失敗しても（オフラインなど）ログアウトは止めない。残っても配信には影響しない
+  - 匿名のアカウントから既存のアカウントへの切り替えと退会では、サーバー（`deleteanonymousaccount`・`deleteuserdata`）が消すので、iOSは何もしない
 - 送る相手は、サーバーが`Cohabitant/{id}/Houseworks`から決める。当初は「家事の完了があった最後の日」（`Cohabitant/{id}.lastCompletedDay`）をiOSが書く案だったが、伝えられる家事が無い人にも届くため、サーバーの判定に寄せた（homete_backend の ADR-0074）
 
 push-to-startのペイロード（#524が送る形）:
@@ -206,6 +208,7 @@ public struct ThanksLiveActivityEligibility: Equatable, Sendable {
 - [ ] プログレスリングの件数を数えて`Activity.update`する（開始時・同居人の完了通知での起動時・ありがとうを伝えたとき・前面に来たとき）とテスト
 - [ ] 伝えられる今日の家事が0件になったら、一周したリングにして数分後に終了する
 - [ ] `LiveActivityTokenClient.liveValue`（`Private/liveActivity`）
+- [ ] ログアウトでは`signOut()`の前に、表示中のLive Activityを終了して`Private/liveActivity`を消す（`AccountAuthStore.logOut()`を非同期にする）とテスト
 - [ ] `DailyCompletionReminderUseCase`で受け取れる端末は予約しないこととテスト
 - [ ] 通知設定画面のLive Activityの項目・注意書き
 - [ ] Analytics（`thanks_live_activity`）と`doc/analytics_events.md`
