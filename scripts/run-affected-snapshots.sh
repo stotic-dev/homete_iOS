@@ -51,8 +51,27 @@ xcodebuild_common=(
     -derivedDataPath "$DERIVED_DATA"
 )
 
+# DerivedDataをworktreeごとに分けたぶん、新しいworktreeでは差分ビルドが効かないので、Compilation Cache
+# （中身で判定するキャッシュ）で補う。保存先は、-derivedDataPath をworktreeごとに変えても全worktreeで同じ場所に
+# なるよう、Xcodeの既定のDerivedDataの直下（Xcodeから開いたビルドと同じ場所）を明示する。
+# キャッシュのキーには絶対パスが入るので、worktreeのルートとDerivedDataを仮想パスに置き換えて
+# worktreeが違ってもキーがそろうようにする。SwiftPMのターゲットはカレントディレクトリがPROJECT_DIRの外にあり、
+# *_ENABLE_PROJECT_PREFIX_MAPPING だけでは置き換わらないので *_OTHER_PREFIX_MAPPINGS でも渡す（doc/adr/0073）
+# xcodeprojに書かずコマンドラインで渡すのは、ローカルVRTだけに効かせ、Xcode CloudのVRTを変えないため
+prefix_mappings="$REPO_ROOT=/^workspace $DERIVED_DATA=/^dd"
+build_settings=(
+    COMPILATION_CACHE_ENABLE_CACHING=YES
+    "COMPILATION_CACHE_CAS_PATH=$HOME/Library/Developer/Xcode/DerivedData/CompilationCache.noindex"
+    SWIFT_ENABLE_PREFIX_MAPPING=YES
+    CLANG_ENABLE_PREFIX_MAPPING=YES
+    SWIFT_ENABLE_PROJECT_PREFIX_MAPPING=YES
+    CLANG_ENABLE_PROJECT_PREFIX_MAPPING=YES
+    "SWIFT_OTHER_PREFIX_MAPPINGS=$prefix_mappings"
+    "CLANG_OTHER_PREFIX_MAPPINGS=$prefix_mappings"
+)
+
 echo "=== build-for-testing ==="
-xcodebuild build-for-testing "${xcodebuild_common[@]}" -onlyUsePackageVersionsFromResolvedFile -quiet
+xcodebuild build-for-testing "${xcodebuild_common[@]}" "${build_settings[@]}" -onlyUsePackageVersionsFromResolvedFile -quiet
 
 # Prefireが実際に生成したテストと突き合わせる（.prefireIgnored() などで対象外のプレビューもあるため）
 generated="$(find "$DERIVED_DATA/Build/Intermediates.noindex/BuildToolPluginIntermediates" \
