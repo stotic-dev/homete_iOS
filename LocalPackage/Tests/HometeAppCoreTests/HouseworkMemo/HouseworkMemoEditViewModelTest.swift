@@ -296,6 +296,42 @@ extension HouseworkMemoEditViewModelTest.CloseCase {
         #expect(viewModel.state == expected)
     }
 
+    @Test("結果を返した後は、onFinishのクロージャを手放す")
+    func releasesOnFinishAfterFinish() {
+        // Arrange
+
+        var owner: OnFinishOwner? = OnFinishOwner()
+        weak let weakOwner = owner
+        let viewModel = makeViewModel(memo: existingMemo) { [owner] _ in _ = owner }
+        owner = nil
+
+        // Act
+
+        viewModel.send(.closeTapped)
+
+        // Assert
+
+        #expect(weakOwner == nil)
+    }
+
+    @Test("呼び出し側がシートを閉じた後は、onFinishのクロージャを手放す")
+    func releasesOnFinishAfterClose() {
+        // Arrange
+
+        var owner: OnFinishOwner? = OnFinishOwner()
+        weak let weakOwner = owner
+        let viewModel = makeViewModel(memo: existingMemo) { [owner] _ in _ = owner }
+        owner = nil
+
+        // Act
+
+        viewModel.close()
+
+        // Assert
+
+        #expect(weakOwner == nil)
+    }
+
 }
 
 // MARK: - 上限
@@ -405,6 +441,9 @@ private let existingMemo = HouseworkMemo(
 
 /// 無料プランの上限（200文字）を1文字だけ超えるテキスト
 private let overFreeLimitText = String(repeating: "あ", count: HouseworkMemoLimitPolicy.freeMaxCharacterCount + 1)
+
+/// onFinishのクロージャが捕まえているかを、弱参照で確かめるためのクラス
+private final class OnFinishOwner {}
 
 /// 上限にかかわる、状態から求める値
 private struct LimitState: Equatable {

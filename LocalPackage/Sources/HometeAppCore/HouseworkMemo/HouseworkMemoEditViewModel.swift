@@ -112,13 +112,15 @@ public final class HouseworkMemoEditViewModel: Identifiable {
     public private(set) var isClosed = false
 
     @ObservationIgnored private let makeItemId: @MainActor () -> String
-    @ObservationIgnored private let onFinish: @MainActor (Outcome) -> Void
+    /// 閉じたら手放す。iOSの呼び出し側はViewで、`[weak self]`で受け取れず、このViewModelを持つ`@State`ごとクロージャに捕まえるため。
+    /// 持ち続けると、ViewModel → クロージャ → `@State` → ViewModel の循環になる
+    @ObservationIgnored private var onFinish: (@MainActor (Outcome) -> Void)?
 
     /// - Parameters:
     ///   - memo: 編集前のメモ。新しく書く場合は`nil`
     ///   - isPremium: プレミアムプランを購読中か
     ///   - makeItemId: 追加するチェックリストの項目のID。iOSではUUID、CLI・テストでは決まった値にする
-    ///   - onFinish: 保存・キャンセルの結果を受け取る。呼び出し側はシートを閉じ、保存なら自分の入力へ反映する
+    ///   - onFinish: 保存・キャンセルの結果を受け取る。呼び出し側はシートを閉じ、保存なら自分の入力へ反映する。閉じた後は呼ばず、手放す
     public init(
         memo: HouseworkMemo?,
         isPremium: Bool,
@@ -137,6 +139,7 @@ public final class HouseworkMemoEditViewModel: Identifiable {
     /// 呼び出し側がシートを閉じたときに呼ぶ。以降の操作を反映しない
     public func close() {
         isClosed = true
+        onFinish = nil
     }
 
 }
@@ -209,8 +212,9 @@ private extension HouseworkMemoEditViewModel {
 
     /// 結果を返す。続けて届いた操作（保存ボタンの連打など）で結果を2度返さないよう、先に閉じる
     func finish(_ outcome: Outcome) {
-        isClosed = true
-        onFinish(outcome)
+        let onFinish = onFinish
+        close()
+        onFinish?(outcome)
     }
 
 }
