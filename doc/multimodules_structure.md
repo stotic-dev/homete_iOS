@@ -155,6 +155,7 @@ graph TD
 1. `UIPackage/Sources/Features/XxxFeatureUI/` と `XxxFeature/` を作り、それぞれに `Localizable.xcstrings` を置く
 2. `UIPackage/Package.swift` に `featureUI(name: "XxxFeatureUI")`・`feature(name: "XxxFeature")` とプロダクトを足す（`feature`は同じ名前の`XxxFeatureUI`に自動で依存する）
 3. `InfraPackage/Package.swift` の `AppRoot` の依存に `uiPackage("XxxFeature")` を足す
+   - 単独の遷移先を持たず部品だけを持つFeature（`HouseworkMemoFeature`など。[ADR-0076](adr/0076-housework-memo-feature-as-shared-parts.md)）は足さない。使う側のFeatureを通して入る
 4. VRTの対象にするため、次の3か所をそろえる
    - `.prefire.yml` の `testable_imports` に `XxxFeatureUI`
    - `hometeVRT.xcodeproj` のテストターゲット（`hometeSnapshotTests`）のFrameworksに `XxxFeatureUI`
