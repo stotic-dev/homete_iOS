@@ -11,12 +11,15 @@ import SwiftUI
 /// 家事メモの編集画面の中身
 public struct HouseworkMemoEditView: View {
 
-    @Binding var draft: HouseworkMemoDraft
     @FocusState var focusedField: Field?
     /// スクロール領域の高さ。中身が短くても、余白のタップで入力を終えられるよう画面いっぱいに広げるのに使う
     @State var viewportHeight: CGFloat = .zero
 
+    let draft: HouseworkMemoDraft
     let limitPolicy: HouseworkMemoLimitPolicy
+    let onChangeText: (String) -> Void
+    let onChangeItemTitle: (HouseworkMemoDraft.Item.ID, String) -> Void
+    let onTapRemoveItem: (HouseworkMemoDraft.Item.ID) -> Void
     let onTapClose: () -> Void
     let onTapSave: () -> Void
     let onTapAddItem: () -> Void
@@ -30,15 +33,21 @@ public struct HouseworkMemoEditView: View {
     }
 
     public init(
-        draft: Binding<HouseworkMemoDraft>,
+        draft: HouseworkMemoDraft,
         limitPolicy: HouseworkMemoLimitPolicy,
+        onChangeText: @escaping (String) -> Void,
+        onChangeItemTitle: @escaping (HouseworkMemoDraft.Item.ID, String) -> Void,
+        onTapRemoveItem: @escaping (HouseworkMemoDraft.Item.ID) -> Void,
         onTapClose: @escaping () -> Void,
         onTapSave: @escaping () -> Void,
         onTapAddItem: @escaping () -> Void,
         onTapUpgrade: @escaping () -> Void
     ) {
-        _draft = draft
+        self.draft = draft
         self.limitPolicy = limitPolicy
+        self.onChangeText = onChangeText
+        self.onChangeItemTitle = onChangeItemTitle
+        self.onTapRemoveItem = onTapRemoveItem
         self.onTapClose = onTapClose
         self.onTapSave = onTapSave
         self.onTapAddItem = onTapAddItem
@@ -97,7 +106,7 @@ private extension HouseworkMemoEditView {
 
     func textSection() -> some View {
         SectionCard(.localized("テキスト")) {
-            TextField(text: $draft.text, axis: .vertical) {
+            TextField(text: textBinding, axis: .vertical) {
                 Text("買う物や手順などを書いておけます", bundle: #bundle)
             }
             .font(with: .body)
@@ -143,7 +152,7 @@ private extension HouseworkMemoEditView {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button {
-                draft.removeItem(id: item.id)
+                onTapRemoveItem(item.id)
             } label: {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundStyle(.textSecondary)
@@ -200,11 +209,19 @@ private extension HouseworkMemoEditView {
         focusedField = nil
     }
 
+    var textBinding: Binding<String> {
+        Binding {
+            draft.text
+        } set: { newValue in
+            onChangeText(newValue)
+        }
+    }
+
     func titleBinding(of id: HouseworkMemoDraft.Item.ID) -> Binding<String> {
         Binding {
             draft.checklist.first { $0.id == id }?.title ?? ""
         } set: { newValue in
-            draft.updateTitle(newValue, of: id)
+            onChangeItemTitle(id, newValue)
         }
     }
 
@@ -214,8 +231,11 @@ private extension HouseworkMemoEditView {
 #Preview("HouseworkMemoEditView_新規") {
     NavigationStack {
         HouseworkMemoEditView(
-            draft: .constant(.init(original: nil)),
+            draft: .init(original: nil),
             limitPolicy: .free,
+            onChangeText: { _ in },
+            onChangeItemTitle: { _, _ in },
+            onTapRemoveItem: { _ in },
             onTapClose: {},
             onTapSave: {},
             onTapAddItem: {},
@@ -227,15 +247,18 @@ private extension HouseworkMemoEditView {
 #Preview("HouseworkMemoEditView_入力済み") {
     NavigationStack {
         HouseworkMemoEditView(
-            draft: .constant(.init(original: .init(
+            draft: .init(original: .init(
                 text: "駅前のスーパーで。卵は特売日に",
                 checklist: [
                     .init(id: "1", title: "牛乳", isChecked: true),
                     .init(id: "2", title: "卵", isChecked: false),
                     .init(id: "3", title: "食パン", isChecked: false),
                 ]
-            ))),
+            )),
             limitPolicy: .free,
+            onChangeText: { _ in },
+            onChangeItemTitle: { _, _ in },
+            onTapRemoveItem: { _ in },
             onTapClose: {},
             onTapSave: {},
             onTapAddItem: {},
@@ -250,8 +273,11 @@ private extension HouseworkMemoEditView {
     draft.text = String(repeating: "買い物メモ", count: 41)
     return NavigationStack {
         HouseworkMemoEditView(
-            draft: .constant(draft),
+            draft: draft,
             limitPolicy: .free,
+            onChangeText: { _ in },
+            onChangeItemTitle: { _, _ in },
+            onTapRemoveItem: { _ in },
             onTapClose: {},
             onTapSave: {},
             onTapAddItem: {},

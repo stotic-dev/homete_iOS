@@ -11,19 +11,35 @@ import HometeIntrospection
 /// CLI・行動テストの開始時点
 public struct Scenario: Sendable {
 
+    /// 一番下に出す画面
+    public enum Root: Sendable {
+
+        /// ダッシュボードの「今日の家事」
+        case today
+        /// 家事メモの編集シートを開く元の画面。編集シートを出した状態から始める
+        /// - Parameters:
+        ///   - memo: 開く元の画面のメモ。新しく書く場合は`nil`
+        ///   - isPremium: プレミアムプランを購読中か
+        case memoEdit(memo: HouseworkMemo?, isPremium: Bool)
+
+    }
+
     public let name: String
     public let summary: String
+    private let root: Root
     private let items: @Sendable (_ today: Date) -> [HouseworkItem]
     private let writeFailures: Int
 
     public init(
         name: String,
         summary: String,
+        root: Root = .today,
         writeFailures: Int = 0,
         items: @escaping @Sendable (_ today: Date) -> [HouseworkItem] = { _ in [] }
     ) {
         self.name = name
         self.summary = summary
+        self.root = root
         self.writeFailures = writeFailures
         self.items = items
     }
@@ -49,15 +65,13 @@ public struct Scenario: Sendable {
             items: StoredAllHouseworkList.makeMultiDateList(items: items).value
         )
         let tasks = TaskTracker()
-        let todayViewModel = TodayHouseworkViewModel(
-            context: .init(now: Self.now, template: nil, members: Self.members, account: Self.account),
-            houseworkListStore: houseworkListStore,
-            calendar: calendar,
-            tasks: tasks
-        )
         return ScenarioEnvironment(
             backend: backend,
-            session: AgentSession(today: todayViewModel, houseworkListStore: houseworkListStore, tasks: tasks)
+            session: AgentSession(
+                root: makeRoot(houseworkListStore: houseworkListStore, calendar: calendar, tasks: tasks),
+                houseworkListStore: houseworkListStore,
+                tasks: tasks
+            )
         )
     }
 
@@ -97,7 +111,25 @@ public extension Scenario {
         items: todayItems
     )
 
-    static let all: [Scenario] = [.empty, .today, .completeFailsOnce]
+    static let memoNew = Scenario(
+        name: "memo-new",
+        summary: "メモの編集シート。メモが無い家事に新しく書く（無料プラン）",
+        root: .memoEdit(memo: nil, isPremium: false)
+    )
+
+    static let memoEdit = Scenario(
+        name: "memo-edit",
+        summary: "メモの編集シート。書いてあるメモ（テキストと、チェック済みの牛乳・未チェックの卵）を直す（無料プラン）",
+        root: .memoEdit(memo: shoppingMemo, isPremium: false)
+    )
+
+    static let memoNewPremium = Scenario(
+        name: "memo-new-premium",
+        summary: "memo-newと同じ。プレミアムプランを購読中",
+        root: .memoEdit(memo: nil, isPremium: true)
+    )
+
+    static let all: [Scenario] = [.empty, .today, .completeFailsOnce, .memoNew, .memoEdit, .memoNewPremium]
 
     static func named(_ name: String) -> Scenario? {
         all.first { $0.name == name }
@@ -106,6 +138,32 @@ public extension Scenario {
 }
 
 private extension Scenario {
+
+    static let shoppingMemo = HouseworkMemo(
+        text: "駅前のスーパーで",
+        checklist: [
+            .init(id: "milk", title: "牛乳", isChecked: true),
+            .init(id: "egg", title: "卵", isChecked: false),
+        ]
+    )
+
+    @MainActor
+    func makeRoot(houseworkListStore: HouseworkListStore, calendar: Calendar, tasks: TaskTracker) -> AgentSession.Root {
+        switch root {
+        case .today:
+            return .today(TodayHouseworkViewModel(
+                context: .init(now: Self.now, template: nil, members: Self.members, account: Self.account),
+                houseworkListStore: houseworkListStore,
+                calendar: calendar,
+                tasks: tasks
+            ))
+
+        case let .memoEdit(memo, isPremium):
+            let host = FixtureMemoEditHost(memo: memo, isPremium: isPremium)
+            host.openMemoEdit()
+            return .memoEdit(host)
+        }
+    }
 
     static func todayItems(today: Date) -> [HouseworkItem] {
         [

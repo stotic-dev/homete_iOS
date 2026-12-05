@@ -3,71 +3,64 @@
 //  UIPackage
 //
 
-import HometeModel
+import HometeAppCore
+import HometeDomain
+import HometeDomainUI
 import HometeUI
 import HouseworkMemoFeatureUI
 import SwiftUI
 
 /// 家事メモの編集シート
 ///
-/// 家事・テンプレート・いつもの家事の各画面から開く。保存は呼び出し側が行う。
-/// プランとペイウォールは呼び出し側から受け取り、`.trackScreenView(.houseworkMemoEdit)`も呼び出し側で付ける
-public struct HouseworkMemoEditScreen<Paywall: View>: View {
+/// 家事・テンプレート・いつもの家事の各画面から開く。状態と判断は`HouseworkMemoEditViewModel`にあり、ここでは状態を読んで`send(_:)`するだけにする。
+/// シートを出すかと保存は呼び出し側が持つ。購読の状態・ペイウォール・画面の計測はここで扱い、呼び出し側ごとに書かない
+public struct HouseworkMemoEditScreen: View {
 
-    @Environment(\.dismiss) var dismiss
+    @Environment(SubscriptionStore.self) var subscriptionStore
+    @Environment(\.routeResolver) var router
 
-    @State var draft: HouseworkMemoDraft
-    @State var isShowPaywall = false
-    @State var isPresentedDiscardConfirm = false
+    let viewModel: HouseworkMemoEditViewModel
 
-    let isPremium: Bool
-    let onSave: (HouseworkMemo) -> Void
-    let paywall: () -> Paywall
-
-    /// - Parameters:
-    ///   - memo: 編集前のメモ。新しく書く場合は`nil`
-    ///   - isPremium: プレミアムプランを購読中か。書ける文字数の上限が変わる
-    ///   - onSave: 保存ボタンで確定したメモを受け取る。シートは閉じてから呼ぶ
-    ///   - paywall: 上限の案内からプレミアムプランを見るときに出すペイウォール
-    public init(
-        memo: HouseworkMemo?,
-        isPremium: Bool,
-        onSave: @escaping (HouseworkMemo) -> Void,
-        @ViewBuilder paywall: @escaping () -> Paywall
-    ) {
-        _draft = State(initialValue: HouseworkMemoDraft(original: memo))
-        self.isPremium = isPremium
-        self.onSave = onSave
-        self.paywall = paywall
+    /// - Parameter viewModel: 呼び出し側が作り、シートを出している間持っておくViewModel
+    public init(viewModel: HouseworkMemoEditViewModel) {
+        self.viewModel = viewModel
     }
 
     public var body: some View {
         NavigationStack {
             HouseworkMemoEditView(
-                draft: $draft,
-                limitPolicy: limitPolicy,
-                onTapClose: { tappedCloseButton() },
-                onTapSave: { tappedSaveButton() },
-                onTapAddItem: { draft.addItem(id: UUID().uuidString) },
-                onTapUpgrade: { showPaywall() }
+                draft: state.draft,
+                limitPolicy: state.limitPolicy,
+                onChangeText: { viewModel.send(.textChanged($0)) },
+                onChangeItemTitle: { id, title in viewModel.send(.itemTitleChanged(id: id, title: title)) },
+                onTapRemoveItem: { viewModel.send(.itemRemoveTapped(id: $0)) },
+                onTapClose: { viewModel.send(.closeTapped) },
+                onTapSave: { viewModel.send(.saveTapped) },
+                onTapAddItem: { viewModel.send(.itemAddTapped) },
+                onTapUpgrade: { viewModel.send(.upgradeTapped) }
             )
         }
         .presentationDetents([.large])
         // 書きかけのメモをスワイプで閉じて失わないようにする
-        .interactiveDismissDisabled(draft.hasChanges)
+        .interactiveDismissDisabled(!state.canDismiss)
         .confirmationDialog(
             Text("入力した内容を破棄しますか？", bundle: #bundle),
-            isPresented: $isPresentedDiscardConfirm,
+            isPresented: isPresentedDiscardConfirm,
             titleVisibility: .visible
         ) {
             Button(.localized("破棄する"), role: .destructive) {
-                dismiss()
+                viewModel.send(.discardConfirmed)
             }
         }
         .fullScreenCoverOnIOS(
-            isPresented: $isShowPaywall,
-            content: { paywall() }
+            isPresented: isPresentedPaywall,
+            content: { router.resolve(.paywall(step: .houseworkMemoLimit)) }
         )
+        // シートの上でプレミアムプランを購読したら、上限をその場で変える
+        .onChange(of: subscriptionStore.isPremium, initial: true) { _, isPremium in
+            viewModel.send(.planChanged(isPremium: isPremium))
+        }
+        .trackScreenView(.houseworkMemoEdit)
     }
 
 }
@@ -76,33 +69,30 @@ public struct HouseworkMemoEditScreen<Paywall: View>: View {
 
 private extension HouseworkMemoEditScreen {
 
-    var limitPolicy: HouseworkMemoLimitPolicy {
-        .init(isPremium: isPremium)
+    var state: HouseworkMemoEditViewModel.State {
+        viewModel.state
     }
 
-}
-
-// MARK: - プレゼンテーションロジック
-
-private extension HouseworkMemoEditScreen {
-
-    func tappedCloseButton() {
-        if draft.hasChanges {
-            isPresentedDiscardConfirm = true
-        } else {
-            dismiss()
-        }
+    var isPresentedDiscardConfirm: Binding<Bool> {
+        .init(
+            get: { state.isPresentedDiscardConfirm },
+            set: { isPresented in
+                if !isPresented {
+                    viewModel.send(.discardConfirmDismissed)
+                }
+            }
+        )
     }
 
-    func tappedSaveButton() {
-        guard draft.canSave(limitPolicy) else { return }
-        let memo = draft.memo
-        dismiss()
-        onSave(memo)
-    }
-
-    func showPaywall() {
-        isShowPaywall = true
+    var isPresentedPaywall: Binding<Bool> {
+        .init(
+            get: { state.isPresentedPaywall },
+            set: { isPresented in
+                if !isPresented {
+                    viewModel.send(.paywallDismissed)
+                }
+            }
+        )
     }
 
 }
