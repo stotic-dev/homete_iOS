@@ -16,13 +16,13 @@
 
 * Live Activityは、サーバー（homete_backend）がFCM（`apns.liveActivityToken`）でpush-to-startして開始し、0:00に`event: end`で終了する
 * 表示は21:00〜0:00の日本時間固定にし、端末のタイムゾーンが`Asia/Tokyo`の端末だけを対象にする。サーバーの処理は1日2回のスケジュール実行で済む
-* 対象は、その日に家事の完了があったグループのメンバー。iOSが家事の完了時に`Cohabitant/{id}.lastCompletedDay`（日本時間の`yyyy-MM-dd`）を書き、21:00のジョブはそれで絞り込む
+* 対象は、21:00の時点で今日の家事にありがとうを伝えられるものがある人（完了済みで担当者に自分以外が含まれ、まだ自分が送っていない家事がある人）。判定はサーバーが`Cohabitant/{id}/Houseworks`から行い、iOSは何も書かない（homete_backend の ADR-0074）
 * push-to-startのトークンと、開始されたLive Activityの更新用トークンは、本人だけが読める`Account/{uid}/Private/liveActivity`に置く（FCMトークンと同じ扱い）
 * Live Activityを受け取れる端末では、ふりかえりのローカル通知を予約しない。受け取れない端末（設定OFF、OSで未許可、iOS 17.2未満、日本以外のタイムゾーン、トークン未登録）には従来どおり通知を出す。これがADR-0021を一部覆す点
 * `ActivityAttributes`（`ThanksReminderAttributes`）は、Firebaseに依存しないLocalPackageの`HometeLiveActivity`に置き、アプリとWidget Extensionで共有する。サーバーは型名を`attributes-type`に指定するため、型名は変えない
 * 見た目はUIPackageの`ThanksLiveActivityFeatureUI`にふつうのSwiftUI Viewとして置き、VRTで撮る。Widget Extension（`hometeWidgetExtension`）は`ActivityConfiguration`と`DynamicIsland`でそれを並べるだけにする
 * 件数はアプリの外で更新できず表示がずれるため出さない。代わりに、今日（日本時間）が終わるまでのカウントダウンを`Text(timerInterval:)`で出す。OSが描き直すので、サーバーから更新を送らなくてよい
-* 見出しは「ありがとうを伝えていない家事があります」。サーバーはグループで完了があったかしか見ないため、伝え終えた人にも出ることがある。アプリが前面に来たときに伝えられる家事が0件なら、アプリ側でLive Activityを終了する
+* 見出しは「ありがとうを伝えていない家事があります」。サーバーが判定するのは21:00の時点だけなので、その後に伝え終えた人にも出たままになる。アプリが前面に来たときに伝えられる家事が0件なら、アプリ側でLive Activityを終了する
 * タップすると`widgetURL`（`<カスタムスキーム>://thanks-target-list`）で、ありがとうを伝えられる今日の家事の一覧を開く
 
 ## 考慮した選択肢
@@ -36,7 +36,7 @@
 
 ### 決定にあたり考慮したメリット
 
-* アプリを開かない日でも、家事の完了があればロック画面に出せる
+* アプリを開かない日でも、ありがとうを伝えられる家事があればロック画面に出せる
 * 時刻を固定したので、サーバーの定期実行は1日2回（開始と終了）で済む。ADR-0021で見送った15分おきの実行のコストは発生しない。Cloud Schedulerの無料枠（3ジョブ）に収まる
 * FCMのHTTP v1がLive Activityのトークンに対応しているので、既存のFCMの送信とAPNsキーをそのまま使える
 * 見た目をFeatureUIに置くことで、Widget ExtensionをVRTの対象に加えずに見た目の崩れに気づける
@@ -48,6 +48,7 @@
 * Widget Extensionのターゲットと、バンドルID（`taichi.satou.hometekure.dev.LiveActivity` / `taichi.satou.hometekure.LiveActivity`）の登録が増える
 * トークンの登録・削除と、0:00の終了が届かなかったときの後始末（アプリが前面に来たときに前日以前のものを終了する）を端末側で持つ必要がある
 * 開始と終了の確認にはAPNsを使った実機での確認が要る（シミュレータでは確かめきれない）
+* ありがとうを伝えられるかの判定を、iOS（`HouseworkBoardItem.canSendThanks`）とサーバーの両方に持つ。家事のデータの形や判定を変えるときは、homete_backend も直す
 
 ## 参考
 

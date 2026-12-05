@@ -16,21 +16,21 @@
 
 ## 概要
 
-ふりかえり通知（ADR-0021）は設定時刻に1回出すだけで見逃されやすい。その日に家事の完了があったグループのメンバーに、21:00〜0:00（日本時間）の間、ロック画面とDynamic Islandへ「ありがとうを伝えませんか」を出し続け、ありがとうを伝え合う習慣を後押しする。開始と終了はサーバー（#524）がpush-to-startで行う。
+ふりかえり通知（ADR-0021）は設定時刻に1回出すだけで見逃されやすい。今日の家事にありがとうを伝えられるものがある人に、21:00〜0:00（日本時間）の間、ロック画面とDynamic Islandへ「ありがとうを伝えませんか」を出し続け、ありがとうを伝え合う習慣を後押しする。開始と終了はサーバー（#524）がpush-to-startで行う。
 
 ## 要件
 
 ### 機能要件
 
 - 表示は21:00〜0:00（日本時間固定）。端末のタイムゾーンが`Asia/Tokyo`の端末だけを対象にする
-- その日に家事の完了があったグループ（`Cohabitant`）のメンバーにだけ出す。誰が完了したかは問わない
+- 21:00の時点で、今日の家事にありがとうを伝えられるものがある人にだけ出す。今日（家事の日付）の完了済みの家事のうち、担当者に自分以外が含まれ、まだ自分がありがとうを送っていないものがある人（`HouseworkBoardItem.canSendThanks`と同じ判定）。判定はサーバー（#524）が家事のデータから行い、iOSは何も書かない
 - 文言（件数は出さない。アプリの外では件数を更新できず表示がずれるため）
   - ロック画面: ほめっと（ハートをわたす）、見出し「ありがとうを伝えていない家事があります」、本文「今日のうちに伝えませんか？」、「今日が終わるまで 2:34:10」のカウントダウン（時:分:秒）
     - ほめっとの画像は、Live Activityが表示サイズを超える画像を描けない（グレーの四角になる）ため、表示サイズ（60×64pt）に縮めた`homette_holdHeart_small`を使う
     - カウントダウンは`Text(timerInterval:)`でOSが1秒ごとに描き直す。終わりの時刻は`attributes.day`の翌日0:00（日本時間）
   - Dynamic Island（コンパクト）: ハートの記号 ＋ カウントダウン。最小表示はハートの記号だけ（ほめっとの絵は小さすぎて潰れるため）
   - Dynamic Island（展開）: ロック画面と同じ見出し・本文・カウントダウン
-  - サーバーは「グループで今日家事の完了があったか」しか見ないため、伝え終えた人にも見出しの文言が出ることがある。アプリが前面に来たときに、ありがとうを伝えられる今日の家事が0件なら、表示中のLive Activityを終了する（PR2）
+  - サーバーが判定するのは21:00の時点だけなので、21:00より後に伝え終えた人にも見出しの文言が残る。アプリが前面に来たときに、ありがとうを伝えられる今日の家事が0件なら、表示中のLive Activityを終了する（PR2）
 - タップすると、ありがとうの対象一覧（`ThanksTargetListScreen`、#453の一括ありがとう）を開く
 - 0:00にサーバーが終了させる。届かなかった場合に備えて、アプリが前面に来たときも前日以前のLive Activityを終了する
 - 設定
@@ -61,11 +61,10 @@
 | `Account/{uid}/Private/liveActivity` | `pushToStartToken` | string（16進） | iOS | `Activity<ThanksReminderAttributes>.pushToStartTokenUpdates`の最新値 |
 | 同上 | `updateToken` | string（16進）/ 無し | iOS | 開始されたLive Activityの`pushTokenUpdates`。0:00の終了に使う。終了したら消す |
 | 同上 | `updatedAt` | timestamp | iOS | 最後に書いた時刻（古いトークンの掃除用） |
-| `Cohabitant/{id}` | `lastCompletedDay` | string（`yyyy-MM-dd`、日本時間） | iOS | 家事の完了があった最後の日。21:00のジョブはこれが今日（JST）のグループだけを対象にする |
 
 - 本人だけが読み書きできるよう、`Private`配下に置く（FCMトークンと同じ）。ルールは#524で足す
 - 設定OFF・OSで不許可・タイムゾーンが外れた・ログアウトしたら、`Private/liveActivity`のドキュメントごと消す
-- `lastCompletedDay`は、既存の「同居人への完了通知を1日1回だけ送る」判定（`DailyCompletionReminderUseCase.notifyCompletedIfNeeded`）と同じタイミングで書く。この端末からは1日1回だけの書き込みになる。日付は端末のタイムゾーンではなく日本時間で作る
+- 送る相手は、サーバーが`Cohabitant/{id}/Houseworks`から決める。当初は「家事の完了があった最後の日」（`Cohabitant/{id}.lastCompletedDay`）をiOSが書く案だったが、伝えられる家事が無い人にも届くため、サーバーの判定に寄せた（homete_backend の ADR-0074）
 
 push-to-startのペイロード（#524が送る形）:
 
@@ -94,7 +93,7 @@ push-to-startのペイロード（#524が送る形）:
 | `HometeDomain` | LocalPackage | `ThanksLiveActivityClient`（トークンの購読・OSの許可・実行中のActivityの終了）、`LiveActivityTokenClient`（Firestoreへの保存・削除）、`ThanksLiveActivityUseCase`（受け取れるかの判定・トークンの登録/削除・前日分の終了）、`ThanksLiveActivityEligibility`（判定の値型） |
 | `HometeLiveActivity`（新規） | LocalPackage | `ThanksReminderAttributes: ActivityAttributes`と`ThanksLiveActivityClient.liveValue`。Firebaseに依存しない。アプリ・Widget Extension・NSEから使える |
 | `ThanksLiveActivityFeatureUI`（新規） | UIPackage | ロック画面・Dynamic Island各部の見た目（ふつうのSwiftUI View）とプレビュー。VRTの対象 |
-| `HometeInfrastructure` | InfraPackage | `LiveActivityTokenClient.liveValue`（`Private/liveActivity`）と、`CohabitantClient`への`lastCompletedDay`の書き込み |
+| `HometeInfrastructure` | InfraPackage | `LiveActivityTokenClient.liveValue`（`Private/liveActivity`） |
 | `hometeWidgetExtension`（新規ターゲット） | homete.xcodeproj | `WidgetBundle`と`ActivityConfiguration`。見た目は`ThanksLiveActivityFeatureUI`を並べ、`widgetURL`でディープリンクを付ける |
 
 `doc/multimodules_structure.md`、`.prefire.yml`の`testable_imports`、`hometeVRT.xcodeproj`のリンク設定、`scripts/affected-modules.py`の`VRT_MODULES`を更新する。
@@ -146,7 +145,6 @@ public struct ThanksLiveActivityEligibility: Equatable, Sendable {
 | 新規ドメイン | `LocalPackage/Sources/HometeDomain/ThanksLiveActivity/` | 判定の値型・UseCase |
 | 新規Client | `LocalPackage/Sources/HometeDomain/Dependencies/ThanksLiveActivityClient.swift`・`LiveActivityTokenClient.swift` | プロトコルと`previewValue` |
 | 修正ドメイン | `LocalPackage/Sources/HometeDomain/UseCase/DailyCompletionReminderUseCase.swift` | `canReceive`なら予約しない |
-| 修正ドメイン | `LocalPackage/Sources/HometeDomain/Cohabitant/Housework/HouseworkCommandUseCase.swift` | 完了時に`lastCompletedDay`を書く |
 | 修正ドメイン | `LocalPackage/Sources/HometeDomain/PendingRoute/PendingRoute.swift` | `.thanksTargetList`とURLの解析 |
 | 修正ドメイン | `LocalPackage/Sources/HometeDomain/AppLaunch/LaunchStateStore.swift` | ログイン後にトークン購読を始める |
 | 新規モジュール | `LocalPackage/Sources/HometeLiveActivity/` | `ThanksReminderAttributes`、`ThanksLiveActivityClient.liveValue` |
@@ -186,7 +184,6 @@ public struct ThanksLiveActivityEligibility: Equatable, Sendable {
 - [ ] `ThanksLiveActivityUseCase`（判定・トークンの登録/削除・前日分の終了）とテスト
 - [ ] アプリが前面に来たとき、ありがとうを伝えられる今日の家事が0件なら、表示中のLive Activityを終了する
 - [ ] `LiveActivityTokenClient.liveValue`（`Private/liveActivity`）
-- [ ] 完了時の`Cohabitant/{id}.lastCompletedDay`の書き込みとテスト
 - [ ] `DailyCompletionReminderUseCase`で受け取れる端末は予約しないこととテスト
 - [ ] 通知設定画面のLive Activityの項目・注意書き
 - [ ] Analytics（`thanks_live_activity`）と`doc/analytics_events.md`
