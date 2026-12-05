@@ -5,6 +5,7 @@
 
 #if os(iOS)
 import ActivityKit
+import HometeDomain
 
 /// ありがとうを促すLive Activityの属性
 ///
@@ -15,10 +16,19 @@ import ActivityKit
 public struct ThanksReminderAttributes: ActivityAttributes, Sendable {
 
     /// 表示中に変わる値
-    /// - Note: 件数はアプリの外で更新できず表示がずれるため、今は何も持たない
+    ///
+    /// サーバーはpush-to-startで空の`content-state`（`{}`）を送り、件数はアプリが数えて`Activity.update`で入れる。
+    /// アプリが数えるのは、開始したときにシステムがアプリをバックグラウンドで起こしたとき、
+    /// 同居人の家事の完了通知（`content-available`付き）で起こされたとき、アプリでありがとうを伝えたとき。
     public struct ContentState: Codable, Hashable, Sendable {
 
-        public init() {}
+        /// プログレスリングに出す進み具合。アプリがまだ数えていなければ`nil`
+        /// - Note: サーバーが送る`{}`をデコードできるよう、Optionalにしておく
+        public var progress: ThanksReminderProgress?
+
+        public init(progress: ThanksReminderProgress? = nil) {
+            self.progress = progress
+        }
 
     }
 

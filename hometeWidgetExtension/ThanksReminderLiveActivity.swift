@@ -19,7 +19,7 @@ struct ThanksReminderLiveActivity: Widget {
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ThanksReminderAttributes.self) { context in
-            ThanksReminderLockScreenView {
+            ThanksReminderLockScreenView(progress: context.state.progress) {
                 countdown(for: context.attributes)
             }
             .activityBackgroundTint(ThanksReminderStyle.backgroundColor)
@@ -28,14 +28,14 @@ struct ThanksReminderLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) {
-                    ThanksReminderIslandExpandedView {
+                    ThanksReminderIslandExpandedView(progress: context.state.progress) {
                         countdown(for: context.attributes)
                     }
                 }
             } compactLeading: {
                 ThanksReminderIslandIconView()
             } compactTrailing: {
-                ThanksReminderIslandCompactTrailingView()
+                ThanksReminderIslandCompactTrailingView(progress: context.state.progress)
             } minimal: {
                 ThanksReminderIslandIconView()
             }

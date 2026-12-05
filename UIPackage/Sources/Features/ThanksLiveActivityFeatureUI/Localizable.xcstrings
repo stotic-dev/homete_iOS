@@ -11,12 +11,42 @@
         }
       }
     },
-    "感謝を伝えよう" : {
+    "あと%lld件" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Say thanks"
+            "value" : "%lld left"
+          }
+        }
+      }
+    },
+    "おつかれさまでした" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Great job today"
+          }
+        }
+      }
+    },
+    "完了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "今日のありがとうを伝えきりました" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You've said all your thanks for today"
           }
         }
       }
