@@ -5,6 +5,7 @@
 
 import HometeModel
 import HometeUI
+import HouseworkMemoFeatureUI
 import SwiftUI
 
 /// 家事の登録シートの「新しく入力」タブ

@@ -5,6 +5,7 @@
 > UIが使う値型を`HometeModel`に分け、`HometeUI`・`XxxFeatureUI`を`HometeDomain`から切り離している経緯は [ADR-0063](adr/0063-split-ui-modules-from-domain-for-affected-vrt.md) を参照。
 > SwiftUIで描くモジュールを`UIPackage`に分けている経緯は [ADR-0071](adr/0071-split-ui-package.md) を参照。
 > 画面単位のViewModelを`HometeAppCore`に置き、CLIと行動テストから動かしている経緯は [ADR-0072](adr/0072-app-core-view-models-and-behavior-cli.md) を参照。
+> 家事メモの部品を、単独の遷移先を持たない`HouseworkMemoFeature`にまとめ、Feature間の依存の例外にしている経緯は [ADR-0076](adr/0076-housework-memo-feature-as-shared-parts.md) を参照。
 
 ## パッケージ構成
 
@@ -55,8 +56,14 @@ AgentToolsPackageの行動テストは`make test-affected`の対象にならな�
 
 Featureは、Auth（認証・オンボーディング）・Home（ホーム・お知らせ・招待リンクからのグループ参加）・Housework（家事ボード・登録・詳細）・HouseworkTemplate（家事テンプレート）・
 Contribution（がんばりの集計）・FrequentHousework（いつもの家事。[ADR-0020](adr/0020-frequent-housework-as-independent-copy-source.md)）・Setting（設定・問い合わせ）・
-CohabitantRegistration（P2P（Multipeer Connectivity）での同居人登録）・Paywall（プレミアムプランのPaywall。[ADR-0070](adr/0070-custom-paywall-view.md)）の9つ。それぞれ`XxxFeature`と`XxxFeatureUI`の組になっている。
+CohabitantRegistration（P2P（Multipeer Connectivity）での同居人登録）・Paywall（プレミアムプランのPaywall。[ADR-0070](adr/0070-custom-paywall-view.md)）・
+HouseworkMemo（家事メモの表示と編集シート）の10個。それぞれ`XxxFeature`と`XxxFeatureUI`の組になっている。
 ありがとうを促すLive Activityの見た目（`ThanksLiveActivityFeatureUI`）だけは、Widget Extensionが並べるだけでロジックを持たないため、`XxxFeature`を持たない。
+
+HouseworkMemoは単独の遷移先（Route）を持たず、家事（Housework）・テンプレート（HouseworkTemplate）・いつもの家事（FrequentHousework）の各画面から使う部品をまとめたもの。
+メモの表示・入力の部品（`HouseworkMemoContent`・`HouseworkMemoRow`・`HouseworkDetailMemoContent`・`HouseworkMemoEditView`）は`HouseworkMemoFeatureUI`、
+編集シート（`HouseworkMemoEditScreen`）は`HouseworkMemoFeature`に置き、使う側の`XxxFeatureUI`・`XxxFeature`がそれぞれに依存する。
+メモの値型（`HouseworkMemo`・`HouseworkMemoDraft`・`HouseworkMemoLimitPolicy`など）は`HometeModel`、保存は各ドメインのStore（`HouseworkListStore`など）にあり、このモジュールには置かない。
 
 外部ライブラリは `UIPackage/Package.swift`・`InfraPackage/Package.swift` からだけ参照し、xcodeproj から直接参照しない。xcodeproj 側にもバージョン指定を持つと、dependabot が `Package.swift` だけを更新したときに指定が食い違い、Xcode Cloud の依存解決が失敗するため。アプリ本体・拡張・テストのターゲットで外部ライブラリが必要になったら、UIPackage・InfraPackage のモジュール経由で使う。
 
@@ -148,7 +155,7 @@ graph TD
 > - `HometeUI`・`XxxFeatureUI` は `HometeDomain` に依存させない。Store・Client・`routeResolver`・Analyticsが要るViewは `XxxFeature`（または `AppRoot`）側に置き、UIのみのViewには値とクロージャを渡す
 > - プレビューは `HometeUI` と `XxxFeatureUI` にだけ置く
 > - LocalPackage（`HometeModel`・`HometeDomain`・`HometeAppCore`）は SwiftUI・UIKit・外部SDKに依存させない。CLI（AgentToolsPackage）は UIPackage・InfraPackage に依存させない
-> - Feature モジュール間の直接依存は原則禁止（`HomeFeature`は今日の家事・がんばりの部品を使うため`HouseworkFeature`・`ContributionFeature`に依存する）。Feature 間の画面遷移は RouteResolver パターンを使用する
+> - Feature モジュール間の直接依存は原則禁止（`HomeFeature`は今日の家事・がんばりの部品を使うため`HouseworkFeature`・`ContributionFeature`に依存する。`HouseworkMemoFeature`（単独の遷移先を持たず、各画面から使うメモの部品だけを持つFeature）には依存してよい。[ADR-0076](adr/0076-housework-memo-feature-as-shared-parts.md)）。Feature 間の画面遷移は RouteResolver パターンを使用する
 > - Feature 内部の画面遷移は RouteResolver を使用しない。Feature 専用のルート enum を定義して管理する
 
 ## 新しいFeatureを足す手順
@@ -156,6 +163,7 @@ graph TD
 1. `UIPackage/Sources/Features/XxxFeatureUI/` と `XxxFeature/` を作り、それぞれに `Localizable.xcstrings` を置く
 2. `UIPackage/Package.swift` に `featureUI(name: "XxxFeatureUI")`・`feature(name: "XxxFeature")` とプロダクトを足す（`feature`は同じ名前の`XxxFeatureUI`に自動で依存する）
 3. `InfraPackage/Package.swift` の `AppRoot` の依存に `uiPackage("XxxFeature")` を足す
+   - 単独の遷移先を持たず部品だけを持つFeature（`HouseworkMemoFeature`など。[ADR-0076](adr/0076-housework-memo-feature-as-shared-parts.md)）は足さない。使う側のFeatureを通して入る
 4. VRTの対象にするため、次の3か所をそろえる
    - `.prefire.yml` の `testable_imports` に `XxxFeatureUI`
    - `hometeVRT.xcodeproj` のテストターゲット（`hometeSnapshotTests`）のFrameworksに `XxxFeatureUI`
