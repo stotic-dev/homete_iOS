@@ -23,6 +23,7 @@
   * 設定はxcodeprojに書かず、スクリプトからxcodebuildのコマンドラインで渡す。ローカルVRTにだけ効かせ、Xcode CloudのVRT（DerivedDataは毎回まっさら）を変えないため
 * 古いDerivedDataは`wt remove`の`pre-remove`フック（`.config/wt.toml`）でworktreeと一緒に消す。フックを通さずに消した分は`make clean-vrt-derived-data`（`.worktree-path`のworktreeが無いものを消す）で掃除する
   * `wt`はフックを、コマンドを実行したworktreeの`.config/wt.toml`から読む。この設定を持たないブランチのworktree（例えばmainに取り込まれる前のメインのチェックアウト）から`wt remove`すると、フックは走らない。その分も`make clean-vrt-derived-data`で拾う
+  * これまで共有していた`~/Library/Developer/Xcode/DerivedData/hometeVRT-affected`（サフィックスなし）は、移行の時点で別のworktreeが使っているかもしれないので自動では消さない。移行後、各自が手で消す
   * Compilation Cacheは共有しているので消さない。大きさはXcodeの既定の上限（`COMPILATION_CACHE_LIMIT_*`）に任せる
 
 ## 考慮した選択肢
