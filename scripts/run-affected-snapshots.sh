@@ -58,7 +58,8 @@ xcodebuild_common=(
 # worktreeが違ってもキーがそろうようにする。SwiftPMのターゲットはカレントディレクトリがPROJECT_DIRの外にあり、
 # *_ENABLE_PROJECT_PREFIX_MAPPING だけでは置き換わらないので *_OTHER_PREFIX_MAPPINGS でも渡す（doc/adr/0075）
 # xcodeprojに書かずコマンドラインで渡すのは、ローカルVRTだけに効かせ、Xcode CloudのVRTを変えないため
-prefix_mappings="$REPO_ROOT=/^workspace $DERIVED_DATA=/^dd"
+# ビルド設定のリストは空白で区切られるので、パスに空白があっても1つの要素になるよう、要素ごとに二重引用符で囲む
+prefix_mappings="\"$REPO_ROOT=/^workspace\" \"$DERIVED_DATA=/^dd\""
 build_settings=(
     COMPILATION_CACHE_ENABLE_CACHING=YES
     "COMPILATION_CACHE_CAS_PATH=$HOME/Library/Developer/Xcode/DerivedData/CompilationCache.noindex"
