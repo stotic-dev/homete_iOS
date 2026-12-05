@@ -46,6 +46,8 @@ public struct AppDependencies: Sendable {
     public let debugAuthClient: DebugAuthClient
     /// デバッグメニュー専用。リリースビルドでは何もしない実装が入る
     public let debugLocalDataClient: DebugLocalDataClient
+    /// デバッグメニュー専用。リリースビルドでは何もしない実装が入る
+    public let debugLiveActivityClient: DebugLiveActivityClient
     public let houseworkManager: HouseworkManager
     /// 広告の同意取得（ATT含む）とMobileAdsの初期化を行うUseCase
     public let adsSetupUseCase: AdsSetupUseCase
@@ -91,7 +93,8 @@ public struct AppDependencies: Sendable {
         announcementClient: AnnouncementClient = .previewValue,
         announcementTopicClient: AnnouncementTopicClient = .previewValue,
         debugAuthClient: DebugAuthClient = .previewValue,
-        debugLocalDataClient: DebugLocalDataClient = .previewValue
+        debugLocalDataClient: DebugLocalDataClient = .previewValue,
+        debugLiveActivityClient: DebugLiveActivityClient = .previewValue
     ) {
         self.nonceGeneratorClient = nonceGeneratorClient
         self.accountAuthClient = accountAuthClient
@@ -128,6 +131,7 @@ public struct AppDependencies: Sendable {
         self.announcementTopicClient = announcementTopicClient
         self.debugAuthClient = debugAuthClient
         self.debugLocalDataClient = debugLocalDataClient
+        self.debugLiveActivityClient = debugLiveActivityClient
         houseworkManager = .init(houseworkClient: houseworkClient)
         adsSetupUseCase = .init(consentClient: consentClient, mobileAdsClient: mobileAdsClient)
         notificationPermissionUseCase = .init(

@@ -6,6 +6,7 @@ import HometeAppIntents
 import HometeAppIntentsUI
 import HometeDomain
 import HometeDomainUI
+import HometeLiveActivity
 import HometeLocalNotification
 
 // MARK: Live用の定義
@@ -47,7 +48,8 @@ public extension AppDependencies {
         announcementClient: .liveValue,
         announcementTopicClient: .liveValue,
         debugAuthClient: liveDebugAuthClient,
-        debugLocalDataClient: liveDebugLocalDataClient
+        debugLocalDataClient: liveDebugLocalDataClient,
+        debugLiveActivityClient: liveDebugLiveActivityClient
     )
 
 }
@@ -71,4 +73,11 @@ private let liveDebugLocalDataClient: DebugLocalDataClient = .liveValue
 #else
 private let liveDebugAuthClient: DebugAuthClient = .previewValue
 private let liveDebugLocalDataClient: DebugLocalDataClient = .previewValue
+#endif
+
+// ActivityKitはiOSにしか無いため、デバッグビルドかつiOSのときだけ実装を渡す
+#if DEBUG && os(iOS)
+private let liveDebugLiveActivityClient: DebugLiveActivityClient = .liveValue
+#else
+private let liveDebugLiveActivityClient: DebugLiveActivityClient = .previewValue
 #endif
