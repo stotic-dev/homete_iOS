@@ -12,11 +12,13 @@
 
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# シンボリックリンクを解決した実パスにする。DerivedDataの名前のハッシュ（vrt-derived-data-path.sh）・目印・Prefix Mappingの基準をそろえるため
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$REPO_ROOT"
 
 BASE="${1:-origin/main}"
-DERIVED_DATA="$HOME/Library/Developer/Xcode/DerivedData/hometeVRT-affected"
+# DerivedDataはworktreeごとに分ける（doc/adr/0075）
+DERIVED_DATA="$(scripts/vrt-derived-data-path.sh "$REPO_ROOT")"
 ARTIFACTS_DIR="$DERIVED_DATA/SnapshotFailures"
 SNAPSHOT_DIR="hometeSnapshotTests/__Snapshots__/PreviewTests.generated"
 candidates="$(python3 scripts/affected-modules.py vrt-tests --base "$BASE")"
@@ -50,8 +52,32 @@ xcodebuild_common=(
     -derivedDataPath "$DERIVED_DATA"
 )
 
+# DerivedDataをworktreeごとに分けたぶん、新しいworktreeでは差分ビルドが効かないので、Compilation Cache
+# （中身で判定するキャッシュ）で補う。保存先は、-derivedDataPath をworktreeごとに変えても全worktreeで同じ場所に
+# なるよう、Xcodeの既定のDerivedDataの直下（Xcodeから開いたビルドと同じ場所）を明示する。
+# キャッシュのキーには絶対パスが入るので、worktreeのルートとDerivedDataを仮想パスに置き換えて
+# worktreeが違ってもキーがそろうようにする。SwiftPMのターゲットはカレントディレクトリがPROJECT_DIRの外にあり、
+# *_ENABLE_PROJECT_PREFIX_MAPPING だけでは置き換わらないので *_OTHER_PREFIX_MAPPINGS でも渡す（doc/adr/0075）
+# xcodeprojに書かずコマンドラインで渡すのは、ローカルVRTだけに効かせ、Xcode CloudのVRTを変えないため
+# ビルド設定のリストは空白で区切られるので、パスに空白があっても1つの要素になるよう、要素ごとに二重引用符で囲む
+prefix_mappings="\"$REPO_ROOT=/^workspace\" \"$DERIVED_DATA=/^dd\""
+build_settings=(
+    COMPILATION_CACHE_ENABLE_CACHING=YES
+    "COMPILATION_CACHE_CAS_PATH=$HOME/Library/Developer/Xcode/DerivedData/CompilationCache.noindex"
+    SWIFT_ENABLE_PREFIX_MAPPING=YES
+    CLANG_ENABLE_PREFIX_MAPPING=YES
+    SWIFT_ENABLE_PROJECT_PREFIX_MAPPING=YES
+    CLANG_ENABLE_PROJECT_PREFIX_MAPPING=YES
+    "SWIFT_OTHER_PREFIX_MAPPINGS=$prefix_mappings"
+    "CLANG_OTHER_PREFIX_MAPPINGS=$prefix_mappings"
+)
+
+# どのworktreeのDerivedDataかを残しておく。worktreeが無くなった分を make clean-vrt-derived-data が消すときに使う
+mkdir -p "$DERIVED_DATA"
+printf '%s\n' "$REPO_ROOT" > "$DERIVED_DATA/.worktree-path"
+
 echo "=== build-for-testing ==="
-xcodebuild build-for-testing "${xcodebuild_common[@]}" -onlyUsePackageVersionsFromResolvedFile -quiet
+xcodebuild build-for-testing "${xcodebuild_common[@]}" "${build_settings[@]}" -onlyUsePackageVersionsFromResolvedFile -quiet
 
 # Prefireが実際に生成したテストと突き合わせる（.prefireIgnored() などで対象外のプレビューもあるため）
 generated="$(find "$DERIVED_DATA/Build/Intermediates.noindex/BuildToolPluginIntermediates" \
