@@ -147,7 +147,9 @@ public final class HouseworkListStore {
         do {
             try await houseworkCommandClient.addHelpers(current.id, executors, cohabitantId)
         } catch HouseworkCommandError.stateChanged {
-            // 手元の記録がリスナーに追いつく前に同居人が変えていた。上の判定で弾くときと同じく何もしない
+            // 手元の記録がリスナーに追いつく前に同居人が変えていた。上の判定で弾くときと同じくエラーにはしない。
+            // 手元が古いので、リスナーで届かない日なら取り直しておく（取り直さないと何度試しても同じ結果になる）
+            await reloadUnobservedDays(of: [current], cohabitantId: cohabitantId)
             return
         } catch {
             analyticsClient.log(.housework(.addHelper(step: step, isSuccess: false)))

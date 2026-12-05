@@ -287,6 +287,61 @@ extension HouseworkListStoreTest.UpdateStatusCase {
         )
     }
 
+    @Test("関数が受け付けなかった家事がリスナーで届かない日なら、その日の家事を取り直す")
+    func addHelpers_stateChanged_reloadsUnobservedDay() async throws {
+        // Arrange
+
+        let now = Date.previewDate(year: 2026, month: 10, day: 12)
+        let oldDate = Date.previewDate(year: 2026, month: 9, day: 1)
+        let staleItem = HouseworkItem.makeForTest(
+            id: 1,
+            indexedDate: oldDate,
+            point: 20,
+            state: .completed,
+            executorId: "own"
+        )
+        let latestItem = HouseworkItem.makeForTest(id: 1, indexedDate: oldDate, point: 20, state: .incomplete)
+        let fetched = TestBox<[Date]>(value: [])
+        let manager = HouseworkManager(
+            houseworkClient: .init(
+                snapshotListenerHandler: { _, _, _, _ in AsyncThrowingStream { _ in } },
+                fetchItemsHandler: { _, start, end in
+                    // 最初の読み込みでは古い記録を返し、その日だけを取り直したときに最新の記録を返す
+                    guard start == oldDate, end == oldDate else { return [staleItem] }
+                    fetched.value.append(start)
+                    return [latestItem]
+                }
+            )
+        )
+        await manager.setupObserver(
+            currentTime: now,
+            cohabitantId: inputCohabitantId,
+            calendar: .japanese,
+            storagePolicy: .premium
+        )
+        let store = HouseworkListStore(
+            houseworkCommandClient: .init(addHelpers: { _, _, _ in throw HouseworkCommandError.stateChanged }),
+            houseworkManager: manager,
+            calendar: .japanese
+        )
+
+        // Act
+
+        try await store.addHelpers(
+            target: staleItem,
+            executors: [
+                .init(userId: "own", percentage: 50, point: 10),
+                .init(userId: "partner", percentage: 50, point: 10),
+            ],
+            cohabitantId: inputCohabitantId,
+            step: .detail
+        )
+
+        // Assert
+
+        #expect(fetched.value == [oldDate])
+    }
+
     @Test("未完了に戻すと、未完了に戻す関数を呼び、Analyticsを送る")
     func returnToIncomplete() async throws {
         // Arrange
