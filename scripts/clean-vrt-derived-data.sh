@@ -27,9 +27,11 @@ case "${1:-}" in
     for dir in "$DERIVED_DATA_ROOT"/hometeVRT-affected-*; do
         [ -d "$dir" ] || continue
         marker="$dir/.worktree-path"
-        # 目印が無いのは、ビルドの途中で止めたなどでどのworktreeのものか分からないもの。使っている最中かもしれないので残す
+        # 目印は run-affected-snapshots.sh がビルドの前に書く。目印が無い・空のものはどのworktreeのものか分からず、
+        # 使っている最中かもしれないので残す
         [ -f "$marker" ] || continue
         worktree="$(cat "$marker")"
+        [ -n "$worktree" ] || continue
         [ -d "$worktree" ] || remove "$dir"
     done
     ;;
