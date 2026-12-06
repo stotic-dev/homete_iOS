@@ -15,7 +15,7 @@
 
 見た目（レイアウト・文言）は確かめられない。それはVRTとシミュレーターで確かめる（`swift-code-verification`・`simulator-e2e-check` スキル）。
 
-いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・まわす日のカレンダー）。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
+いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
 
 一番下の画面はシナリオで決まる。メモの編集シートは家事・テンプレート・いつもの家事のどこからでも開く共通のシートなので、開く元の画面は代役（`FixtureMemoEditHost`。画面名 `memoEditHost`）にしている。代役は、保存されたメモを自分のメモにして `memoEditHost.memo` に出すことと、シートを開き直すことだけをする。
 
@@ -109,10 +109,18 @@ printf '%s\n' \
 | `houseworkPostponeDatePicker` | `close` / `dismiss` | `.sheetDismissed` と `.sheetDisappeared` |
 | `houseworkThanks`・`houseworkAddHelper` | `dismiss` | `.sheetDismissed` と `.sheetDisappeared` |
 | `houseworkComplete`・`houseworkMemoEdit`（家事詳細から開いたとき） | 上と同じ。`dismiss` だけ送り先が変わる | `HouseworkDetailViewModel.Action.completionDismissed` / `.memoEditDismissed` |
+| `houseworkDetail` | `addImage`（`source`: `library`・`camera`。プレミアムプランで画像を足せる未完了の家事だけ） | `HouseworkDetailImageViewModel.Action.addTapped` |
+| `houseworkDetail` | `showPremium`（無料プランの未完了の家事だけ） | `.premiumTapped` |
+| `houseworkDetail` | `openImage`（`id`。画像があるときだけ） | `.imageTapped` |
+| `houseworkDetail` | `closePaywall`（ペイウォールを出している間だけ。ほかの操作は並ばない） | `.paywallDismissed` |
+| `houseworkDetail` | `closeImageAlert` / `dismissImageError`（画像を添えられなかったアラート・エラーを出している間だけ） | `.imageErrorDismissed` / `.errorDismissed` |
+| `houseworkImagePicker` | `pickImages`（`count`: 1〜あと選べる枚数。フォトライブラリのとき） / `takePhoto`（カメラのとき） | `.imagesPicked`（画像として読める決まったデータを、選んだ枚数だけ渡す） |
+| `houseworkImagePicker` | `cancel` | `.pickerDismissed` |
+| `houseworkImageViewer` | `close` | `.viewerDismissed` |
 
 シートの上でプレミアムプランを購読して戻る操作は、CLIには無い（購読はペイウォールの中で行われ、ViewModelは`.planChanged`を受け取るだけのため）。上限がその場で変わることは`HometeAppCoreTests`の`HouseworkMemoEditViewModelTest`で確かめている。
 
-家事詳細から開く、ありがとうを伝えるシート・手伝った人を足すシートの中身は、まだViewModelになっていないのでCLIでは動かせない（閉じる操作だけが並ぶ）。初めてありがとうを伝えた後の演出（`thanksFeedbackCount`）は`HouseworkDetailViewModelTest`で確かめている。画像の欄も、まだCLIには出ない。
+家事詳細から開く、ありがとうを伝えるシート・手伝った人を足すシートの中身は、まだViewModelになっていないのでCLIでは動かせない（閉じる操作だけが並ぶ）。初めてありがとうを伝えた後の演出（`thanksFeedbackCount`）は`HouseworkDetailViewModelTest`で確かめている。画像の拡大表示で画像を消す操作は、消す前の確認と失敗の表示を拡大表示の画面がまだ自分で持つため、CLIには無い（`HouseworkDetailViewModelImageTest`で確かめている）。カメラが使えない端末ではiOSに「カメラ」が出ないが、CLIでは `addImage` の `source` に `camera` を選べる。画像を上げている途中は、iOSの全画面の通信中の表示と同じく操作が並ばない。
 
 ### シナリオ
 
@@ -127,6 +135,7 @@ printf '%s\n' \
 | `detail` | 家事詳細を開いた状態。今日の未完了の洗濯 `laundry`（メモ: チェック済みの洗剤 `detergent`・未チェックの柔軟剤 `softener`）。ほかにパートナーが完了にした料理 `cooking` がある |
 | `detail-completed` | `detail` と同じ家事で、パートナーが完了にした料理 `cooking` の詳細を開く |
 | `detail-postpone-same-title` | `detail` と同じ。明日にも洗濯 `laundry-tomorrow` があり、明日へまわすと確認のアラートを出す |
+| `detail-images` | 家事詳細を開いた状態。プレミアムプランで、自分の画像 `own-image` と同居人の画像 `partner-image` を添えた今日の未完了の洗濯 `laundry`。足した画像のIDは `image-1` から順に振る |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 
