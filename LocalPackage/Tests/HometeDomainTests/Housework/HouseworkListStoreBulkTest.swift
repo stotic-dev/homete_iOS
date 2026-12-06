@@ -89,9 +89,16 @@ extension HouseworkListStoreBulkTest.CompleteBulkCase {
                     effort: .normal
                 ),
             ]],
-            events: [.housework(
-                .complete(step: .board, executorType: .ownOnly, effort: .normal, isSuccess: true),
-                itemCount: 2
+            events: [AnalyticsEvent(
+                name: "housework",
+                parameters: [
+                    "action": "complete",
+                    "step": "board",
+                    "executor_type": "self",
+                    "effort": "normal",
+                    "result": "success",
+                ],
+                numericParameters: ["item_count": 2]
             )]
         )
 
@@ -124,9 +131,16 @@ extension HouseworkListStoreBulkTest.CompleteBulkCase {
             analyticsClient: .init(log: { events.value.append($0) }),
             items: [.makeForTest(items: inputItems)]
         )
-        let expected: [AnalyticsEvent] = [.housework(
-            .complete(step: .board, executorType: .ownOnly, effort: .normal, isSuccess: false),
-            itemCount: 2
+        let expected: [AnalyticsEvent] = [AnalyticsEvent(
+            name: "housework",
+            parameters: [
+                "action": "complete",
+                "step": "board",
+                "executor_type": "self",
+                "effort": "normal",
+                "result": "failure",
+            ],
+            numericParameters: ["item_count": 2]
         )]
 
         // Act
@@ -186,7 +200,15 @@ extension HouseworkListStoreBulkTest.RemoveBulkCase {
                 HouseworkSkipCommand(item: registeredItem, isRegistered: true),
                 HouseworkSkipCommand(item: unregisteredItem, isRegistered: false),
             ]],
-            events: [.housework(.delete(step: .board, isSuccess: true), itemCount: 2)]
+            events: [AnalyticsEvent(
+                name: "housework",
+                parameters: [
+                    "action": "delete",
+                    "step": "board",
+                    "result": "success",
+                ],
+                numericParameters: ["item_count": 2]
+            )]
         )
 
         // Act
@@ -226,7 +248,15 @@ extension HouseworkListStoreBulkTest.ReturnToIncompleteBulkCase {
         )
         let expected = BulkResult(
             calls: [inputItems.map(\.id)],
-            events: [.housework(.returnIncomplete(step: .board, isSuccess: true), itemCount: 2)]
+            events: [AnalyticsEvent(
+                name: "housework",
+                parameters: [
+                    "action": "return_incomplete",
+                    "step": "board",
+                    "result": "success",
+                ],
+                numericParameters: ["item_count": 2]
+            )]
         )
 
         // Act
@@ -274,7 +304,15 @@ extension HouseworkListStoreBulkTest.SendThanksBulkCase {
         )
         let expected = BulkResult(
             calls: [[thankableItem.id, returnedItem.id]],
-            events: [.housework(.sendThanks(step: .thanks, isSuccess: true), itemCount: 1)]
+            events: [AnalyticsEvent(
+                name: "housework",
+                parameters: [
+                    "action": "send_thanks",
+                    "step": "thanks",
+                    "result": "success",
+                ],
+                numericParameters: ["item_count": 1]
+            )]
         )
 
         // Act
@@ -360,7 +398,15 @@ extension HouseworkListStoreBulkTest.SendThanksBulkCase {
             analyticsClient: .init(log: { events.value.append($0) }),
             items: [.makeForTest(items: inputItems)]
         )
-        let expected: [AnalyticsEvent] = [.housework(.sendThanks(step: .thanks, isSuccess: false), itemCount: 2)]
+        let expected: [AnalyticsEvent] = [AnalyticsEvent(
+            name: "housework",
+            parameters: [
+                "action": "send_thanks",
+                "step": "thanks",
+                "result": "failure",
+            ],
+            numericParameters: ["item_count": 2]
+        )]
 
         // Act
 

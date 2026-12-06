@@ -173,7 +173,14 @@ extension HouseworkListStoreTest.UpdateStatusCase {
             houseworkCommandClient: .init(redo: { houseworkId, _ in calls.value.append(houseworkId) }),
             analyticsClient: .init(log: { logged.value.append($0) })
         )
-        let expected = CallResult(calls: ["id1"], events: [.housework(.redo(step: .detail, isSuccess: true))])
+        let expected = CallResult(calls: ["id1"], events: [AnalyticsEvent(
+            name: "housework",
+            parameters: [
+                "action": "redo",
+                "step": "detail",
+                "result": "success",
+            ]
+        )])
 
         // Act
 
@@ -216,7 +223,14 @@ extension HouseworkListStoreTest.UpdateStatusCase {
         // Assert
 
         #expect(calls.value == [executors])
-        #expect(logged.value == [.housework(.addHelper(step: .detail, isSuccess: true))])
+        #expect(logged.value == [AnalyticsEvent(
+            name: "housework",
+            parameters: [
+                "action": "add_helper",
+                "step": "detail",
+                "result": "success",
+            ]
+        )])
     }
 
     @Test(
@@ -355,7 +369,14 @@ extension HouseworkListStoreTest.UpdateStatusCase {
         )
         let expected = CallResult(
             calls: ["id1"],
-            events: [.housework(.returnIncomplete(step: .detail, isSuccess: true))]
+            events: [AnalyticsEvent(
+                name: "housework",
+                parameters: [
+                    "action": "return_incomplete",
+                    "step": "detail",
+                    "result": "success",
+                ]
+            )]
         )
 
         // Act
@@ -391,7 +412,14 @@ extension HouseworkListStoreTest.UpdateStatusCase {
         // Assert
 
         #expect(calls.value == [[.init(item: inputItem, isRegistered: isRegistered)]])
-        #expect(logged.value == [.housework(.delete(step: .detail, isSuccess: true))])
+        #expect(logged.value == [AnalyticsEvent(
+            name: "housework",
+            parameters: [
+                "action": "delete",
+                "step": "detail",
+                "result": "success",
+            ]
+        )])
     }
 
     @Test("関数の呼び出しに失敗したら、失敗のAnalyticsを送ってエラーを投げる")
@@ -416,7 +444,14 @@ extension HouseworkListStoreTest.UpdateStatusCase {
 
         // Assert
 
-        #expect(logged.value == [.housework(.returnIncomplete(step: .detail, isSuccess: false))])
+        #expect(logged.value == [AnalyticsEvent(
+            name: "housework",
+            parameters: [
+                "action": "return_incomplete",
+                "step": "detail",
+                "result": "failure",
+            ]
+        )])
     }
 
     @Test("初めてありがとうを記録したら、trueを返してドネーションする")
