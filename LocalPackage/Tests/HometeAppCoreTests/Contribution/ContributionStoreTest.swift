@@ -5,8 +5,8 @@
 //  Created by Taichi Sato on 2026/04/27.
 //
 
-@testable import HometeAppCore
 import Foundation
+@testable import HometeAppCore
 import HometeDomain
 import Testing
 
@@ -98,6 +98,63 @@ extension ContributionStoreTest {
             await Task.yield()
         }
         #expect(store.loadState == .failed(.noNetwork))
+    }
+
+    @Test("購読した家事を最初に反映するまで、waitUntilLoadedは戻らない")
+    func waitUntilLoaded_returnsAfterFirstReflection() async {
+        // Arrange
+        let jan10 = Date.previewDate(year: 2026, month: 1, day: 10)
+        let items: [HouseworkItem] = [
+            .makeForTest(id: 1, indexedDate: jan10, point: 30, state: .completed, executorId: "alice"),
+        ]
+        // 初回のフェッチを終えた状態から始め、購読の直後に家事が流れるようにする
+        let manager = HouseworkManager(
+            houseworkClient: .init(),
+            allItems: items,
+            fetchedRange: jan10 ... jan10
+        )
+        let store = ContributionStore(houseworkManager: manager, calendar: calendar)
+
+        // Act
+        await store.waitUntilLoaded()
+
+        // Assert
+        let expectedContribution = HouseworkContribution.makeForTest(
+            list: ["alice": [.init(indexedDay: jan10, point: .init(value: 30))]],
+            calendar: calendar
+        )
+        #expect(store.contiribution == expectedContribution)
+        #expect(store.loadState == .loaded)
+    }
+
+    @Test("取得済みより前を追加でフェッチすると、フェッチした家事をcontributionに反映してから戻る")
+    func fetchIfNeeded_reflectsFetchedItemsBeforeReturning() async {
+        // Arrange
+        let dec10 = Date.previewDate(year: 2025, month: 12, day: 10)
+        let jan10 = Date.previewDate(year: 2026, month: 1, day: 10)
+        let olderItems: [HouseworkItem] = [
+            .makeForTest(id: 1, indexedDate: dec10, point: 20, state: .completed, executorId: "alice"),
+        ]
+        let manager = HouseworkManager(
+            houseworkClient: .init(fetchItemsHandler: { _, _, _ in olderItems }),
+            allItems: [.makeForTest(id: 2, indexedDate: jan10, point: 30, state: .completed, executorId: "alice")],
+            fetchedRange: jan10 ... jan10
+        )
+        let store = ContributionStore(houseworkManager: manager, calendar: calendar)
+        await store.waitUntilLoaded()
+
+        // Act
+        await store.fetchIfNeeded(until: dec10, cohabitantId: inputCohabitantId, calendar: calendar)
+
+        // Assert
+        let expectedContribution = HouseworkContribution.makeForTest(
+            list: ["alice": [
+                .init(indexedDay: dec10, point: .init(value: 20)),
+                .init(indexedDay: jan10, point: .init(value: 30)),
+            ]],
+            calendar: calendar
+        )
+        #expect(store.contiribution == expectedContribution)
     }
 
 }
