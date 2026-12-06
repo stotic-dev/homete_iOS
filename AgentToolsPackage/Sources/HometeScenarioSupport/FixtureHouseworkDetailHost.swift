@@ -54,6 +54,11 @@ public final class FixtureHouseworkDetailHost: HouseworkDetailHosting {
         }
     }
 
+    public func pickedImages(count: Int) -> [@Sendable () async -> Data?] {
+        let data = FixtureImageData.png
+        return (0 ..< count).map { _ in { data } }
+    }
+
     public func openDetail() {
         guard detail == nil, let storedItem else { return }
         lastOutcome = nil
