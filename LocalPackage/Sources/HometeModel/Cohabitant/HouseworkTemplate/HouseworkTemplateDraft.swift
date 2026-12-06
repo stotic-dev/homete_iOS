@@ -57,6 +57,19 @@ public struct HouseworkTemplateDraft: Equatable, Sendable {
         }
     }
 
+    /// あるアイテムを返す。毎週の家事は表示順で最初に見つかった曜日のもの。どこにも登録されていない場合は`nil`
+    public func item(for itemId: HouseworkTemplateItem.ItemId) -> HouseworkTemplateItem? {
+        if let monthlyItem = monthlyItems.first(where: { $0.id == itemId }) {
+            return monthlyItem.item
+        }
+        for day in DayOfWeek.displayOrdered {
+            if let item = days[day]?.first(where: { $0.id == itemId }) {
+                return item
+            }
+        }
+        return nil
+    }
+
     /// あるアイテムの繰り返し方を返す。どこにも登録されていない場合は`nil`
     public func recurrence(for itemId: HouseworkTemplateItem.ItemId) -> HouseworkRecurrence? {
         if let monthlyItem = monthlyItems.first(where: { $0.id == itemId }) {
