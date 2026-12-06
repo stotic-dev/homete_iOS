@@ -2,6 +2,7 @@
 
 > この仕組みを入れた背景は [ADR-0072](../adr/0072-app-core-view-models-and-behavior-cli.md) を参照。
 > いくつもの画面から開くシートを、開く元の画面の代役から動かしている経緯は [ADR-0077](../adr/0077-housework-memo-edit-view-model-and-host-fixture.md) を参照。
+> 家事詳細を、開く元の画面の代役から動かしている経緯は [ADR-0078](../adr/0078-housework-detail-view-model-and-host-fixture.md) を参照。
 
 `AgentToolsPackage` の `homete-cli` と行動テストは、`HometeAppCore` のViewModel（iOSのアプリが使うものと同じ）を、
 シミュレーターを起動せずに動かす。ViewModelにした画面の振る舞いを短い周期で確かめるときは、まずここで確かめる。
@@ -14,9 +15,11 @@
 
 見た目（レイアウト・文言）は確かめられない。それはVRTとシミュレーターで確かめる（`swift-code-verification`・`simulator-e2e-check` スキル）。
 
-いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
+いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・まわす日のカレンダー）。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
 
 一番下の画面はシナリオで決まる。メモの編集シートは家事・テンプレート・いつもの家事のどこからでも開く共通のシートなので、開く元の画面は代役（`FixtureMemoEditHost`。画面名 `memoEditHost`）にしている。代役は、保存されたメモを自分のメモにして `memoEditHost.memo` に出すことと、シートを開き直すことだけをする。
+
+家事詳細も、今日の家事・家事ボードなどいくつもの画面から開くので、開く元の画面は代役（`FixtureHouseworkDetailHost`。画面名 `houseworkDetailHost`）にしている。代役は、家事の一覧にある最新の記録で詳細を開くことと、「やらない」にした・別の日へまわして詳細が閉じた結果を `houseworkDetailHost.outcome` に出すことだけをする。`houseworkDetailHost.housework` には、家事の一覧にあるその家事の最新の記録が入る。
 
 ## CLIを動かす
 
@@ -94,8 +97,22 @@ printf '%s\n' \
 | `houseworkMemoEdit` | `dismiss`（変更が無いときだけ） | 代役がViewModelを閉じてシートを外す（シートを下へスワイプ） |
 | `houseworkMemoEdit` | `confirmDiscard` / `cancelDiscard`（破棄の確認を出している間だけ。ほかの操作は並ばない） | `.discardConfirmed` / `.discardConfirmDismissed` |
 | `houseworkMemoEdit` | `closePaywall`（ペイウォールを出している間だけ。ほかの操作は並ばない） | `.paywallDismissed` |
+| `houseworkDetailHost` | `openDetail` | 代役が`HouseworkDetailViewModel`を作って詳細を開く |
+| `houseworkDetail` | `complete`・`sendThanks`・`addThanksMessage`・`editThanksMessage`・`addHelper`・`redo`・`returnToIncomplete`・`postpone`・`remove`（家事の状態で出しているものだけ。`houseworkDetail.primaryAction`・`menuActions` と同じ） | `HouseworkDetailViewModel.Action.actionTapped` |
+| `houseworkDetail` | `editMemo`（メモを編集できる未完了の家事だけ） | `.editMemoTapped` |
+| `houseworkDetail` | `toggleMemoItem`（`id`。チェックリストがあり、チェックの保存中でないときだけ） | `.memoChecklistItemToggled` |
+| `houseworkDetail` | `back` | 代役がViewModelを閉じて詳細を外す（戻るボタン） |
+| `houseworkDetail` | `confirmPostpone` / `cancelPostpone`（確認のアラートを出している間だけ。ほかの操作は並ばない） | `.postponeConfirmed` / `.postponeConfirmationDismissed` |
+| `houseworkDetail` | `closeMemoAlert`（メモを保存できなかったことを伝えるアラートを出している間だけ） | `.memoNotEditableAlertDismissed` |
+| `houseworkDetail` | `dismissError`（エラーが出ているときだけ） | `.errorDismissed` |
+| `houseworkPostponeDatePicker` | `selectPostponeDate`（`date`: `yyyy-MM-dd`。`houseworkDetail.postponeDateRange` の範囲で、今の日以外） | `.postponeDateSelected` と、カレンダーが閉じきった `.sheetDisappeared` |
+| `houseworkPostponeDatePicker` | `close` / `dismiss` | `.sheetDismissed` と `.sheetDisappeared` |
+| `houseworkThanks`・`houseworkAddHelper` | `dismiss` | `.sheetDismissed` と `.sheetDisappeared` |
+| `houseworkComplete`・`houseworkMemoEdit`（家事詳細から開いたとき） | 上と同じ。`dismiss` だけ送り先が変わる | `HouseworkDetailViewModel.Action.completionDismissed` / `.memoEditDismissed` |
 
 シートの上でプレミアムプランを購読して戻る操作は、CLIには無い（購読はペイウォールの中で行われ、ViewModelは`.planChanged`を受け取るだけのため）。上限がその場で変わることは`HometeAppCoreTests`の`HouseworkMemoEditViewModelTest`で確かめている。
+
+家事詳細から開く、ありがとうを伝えるシート・手伝った人を足すシートの中身は、まだViewModelになっていないのでCLIでは動かせない（閉じる操作だけが並ぶ）。初めてありがとうを伝えた後の演出（`thanksFeedbackCount`）は`HouseworkDetailViewModelTest`で確かめている。画像の欄も、まだCLIには出ない。
 
 ### シナリオ
 
@@ -107,6 +124,9 @@ printf '%s\n' \
 | `memo-new` | メモの編集シートを出した状態。メモが無い家事に新しく書く（無料プラン。上限200文字） |
 | `memo-edit` | `memo-new` と同じ画面で、書いてあるメモ（テキスト「駅前のスーパーで」と、チェック済みの牛乳 `milk`・未チェックの卵 `egg`）を直す（無料プラン） |
 | `memo-new-premium` | `memo-new` と同じ。プレミアムプランを購読中（上限5,000文字） |
+| `detail` | 家事詳細を開いた状態。今日の未完了の洗濯 `laundry`（メモ: チェック済みの洗剤 `detergent`・未チェックの柔軟剤 `softener`）。ほかにパートナーが完了にした料理 `cooking` がある |
+| `detail-completed` | `detail` と同じ家事で、パートナーが完了にした料理 `cooking` の詳細を開く |
+| `detail-postpone-same-title` | `detail` と同じ。明日にも洗濯 `laundry-tomorrow` があり、明日へまわすと確認のアラートを出す |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 
@@ -129,6 +149,7 @@ try await driver.performAndSettle("save")
 
 - 非同期の処理の完了は `performAndSettle` / `introspector.settle()` で待つ。固定時間のsleepは使わない
 - 書き込んだ家事は `driver.backend.items` で確かめる
+- iOSでは家事のリスナーが書き込んだ家事を届けるが、CLI・行動テストにはリスナーが無い。`settle()` は処理が終わった後に保存先から家事の一覧を取り直してStoreへ届ける（メモの保存・別の日へまわすのように、書いた後に一覧を取り直さない操作も反映するため）
 - CLIのプロセスそのもの（JSONの入出力）は `CLIProcessTests` で確かめている。操作を足しただけなら、行動テストはIntrospection経由で書けばよい
 
 ## 画面・操作・シナリオを足す
