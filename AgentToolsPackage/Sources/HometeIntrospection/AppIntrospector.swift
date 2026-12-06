@@ -109,7 +109,7 @@ private extension AppIntrospector {
             guard let completion = today.completion else {
                 return todayActions(today)
             }
-            return completionActions(completion, today: today)
+            return completionActions(completion) { today.send(.completionDismissed) }
 
         case let .memoEdit(host):
             guard let memoEdit = host.memoEdit else {
@@ -119,7 +119,7 @@ private extension AppIntrospector {
                     },
                 ]
             }
-            return memoEditActions(memoEdit, host: host)
+            return memoEditActions(memoEdit) { host.dismissMemoEdit() }
         }
     }
 
@@ -133,9 +133,10 @@ private extension AppIntrospector {
         ]
     }
 
+    /// - Parameter dismiss: シートを下へスワイプして閉じたことを、シートを出している親へ伝える
     func completionActions(
         _ completion: HouseworkCompleteViewModel,
-        today: TodayHouseworkViewModel
+        dismiss: @escaping @MainActor () -> Void
     ) -> [AvailableAction] {
         let state = completion.state
         var actions: [AvailableAction] = []
@@ -171,7 +172,7 @@ private extension AppIntrospector {
         }
         if state.canDismiss {
             actions.append(AvailableAction("dismiss", summary: "シートを下へスワイプして閉じる") { _ in
-                today.send(.completionDismissed)
+                dismiss()
             })
         }
         if state.isPraising {
@@ -187,7 +188,11 @@ private extension AppIntrospector {
         return actions
     }
 
-    func memoEditActions(_ memoEdit: HouseworkMemoEditViewModel, host: any MemoEditHosting) -> [AvailableAction] {
+    /// - Parameter dismiss: シートを下へスワイプして閉じたことを、シートを出している親へ伝える
+    func memoEditActions(
+        _ memoEdit: HouseworkMemoEditViewModel,
+        dismiss: @escaping @MainActor () -> Void
+    ) -> [AvailableAction] {
         let state = memoEdit.state
         // ペイウォールは全画面で出るので、閉じるまでシートの操作はできない
         if state.isPresentedPaywall {
@@ -207,7 +212,7 @@ private extension AppIntrospector {
                 },
             ]
         }
-        return memoInputActions(memoEdit) + memoClosingActions(memoEdit, host: host)
+        return memoInputActions(memoEdit) + memoClosingActions(memoEdit, dismiss: dismiss)
     }
 
     /// テキスト・チェックリストの入力と、上限の案内
@@ -253,7 +258,10 @@ private extension AppIntrospector {
     }
 
     /// 保存・閉じる
-    func memoClosingActions(_ memoEdit: HouseworkMemoEditViewModel, host: any MemoEditHosting) -> [AvailableAction] {
+    func memoClosingActions(
+        _ memoEdit: HouseworkMemoEditViewModel,
+        dismiss: @escaping @MainActor () -> Void
+    ) -> [AvailableAction] {
         let state = memoEdit.state
         var actions: [AvailableAction] = []
         if state.canSave {
@@ -266,7 +274,7 @@ private extension AppIntrospector {
         })
         if state.canDismiss {
             actions.append(AvailableAction("dismiss", summary: "シートを下へスワイプして閉じる") { _ in
-                host.dismissMemoEdit()
+                dismiss()
             })
         }
         return actions
