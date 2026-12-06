@@ -146,6 +146,12 @@ public final class ContributionAnalyticsViewModel: Identifiable {
         return !storagePolicy.isViewable(range.lowerBound, currentDate: context.now, calendar: calendar)
     }
 
+    /// 記録が無いときの案内と「直近のデータがある期間を表示」を出すか。
+    /// 集計を終えていて、期間中に記録が無く、保存期間の案内を出していないときだけ出す
+    public var showsLatestAchievedPeriodButton: Bool {
+        !isOverStoragePeriod && state.analytics?.isEmpty == true
+    }
+
     /// 広告を出すか
     public var isShowAd: Bool {
         AdDisplayPolicy.shouldShowAds(isPremium: context.isPremium, isEnabled: context.isAdsEnabled)

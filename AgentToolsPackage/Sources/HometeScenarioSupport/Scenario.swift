@@ -21,6 +21,9 @@ public struct Scenario: Sendable {
         ///   - memo: 開く元の画面のメモ。新しく書く場合は`nil`
         ///   - isPremium: プレミアムプランを購読中か
         case memoEdit(memo: HouseworkMemo?, isPremium: Bool)
+        /// ダッシュボードの貢献度のサマリーカード
+        /// - Parameter isPremium: プレミアムプランを購読中か。閲覧できる期間と広告の表示が変わる
+        case contribution(isPremium: Bool)
 
     }
 
@@ -52,23 +55,31 @@ public struct Scenario: Sendable {
         let items = items(today)
         let backend = FixtureHouseworkBackend(items: items, writeFailures: writeFailures)
         let client = backend.client
+        // 起動時のフェッチは今日の分までを終えた状態から始める。それより前の家事は、遡ったときに追加でフェッチする
+        let fetchedRange = today ... Self.now
+        let fetchedItems = items.filter { fetchedRange.contains($0.indexedDate.value) }
         let houseworkManager = HouseworkManager(
             houseworkClient: client,
-            allItems: items,
-            fetchedRange: today ... Self.now
+            allItems: fetchedItems,
+            fetchedRange: fetchedRange
         )
         let houseworkListStore = HouseworkListStore(
             houseworkClient: client,
             houseworkManager: houseworkManager,
             calendar: calendar,
             now: { Self.now },
-            items: StoredAllHouseworkList.makeMultiDateList(items: items).value
+            items: StoredAllHouseworkList.makeMultiDateList(items: fetchedItems).value
         )
         let tasks = TaskTracker()
         return ScenarioEnvironment(
             backend: backend,
             session: AgentSession(
-                root: makeRoot(houseworkListStore: houseworkListStore, calendar: calendar, tasks: tasks),
+                root: makeRoot(
+                    houseworkListStore: houseworkListStore,
+                    houseworkManager: houseworkManager,
+                    calendar: calendar,
+                    tasks: tasks
+                ),
                 houseworkListStore: houseworkListStore,
                 tasks: tasks
             )
@@ -129,7 +140,24 @@ public extension Scenario {
         root: .memoEdit(memo: nil, isPremium: true)
     )
 
-    static let all: [Scenario] = [.empty, .today, .completeFailsOnce, .memoNew, .memoEdit, .memoNewPremium]
+    static let contribution = Scenario(
+        name: "contribution",
+        summary: "貢献度のサマリーカード。今日・40日前・半年前に記録がある（無料プラン）",
+        root: .contribution(isPremium: false),
+        items: contributionItems
+    )
+
+    static let contributionPremium = Scenario(
+        name: "contribution-premium",
+        summary: "contributionと同じ。プレミアムプランを購読中",
+        root: .contribution(isPremium: true),
+        items: contributionItems
+    )
+
+    static let all: [Scenario] = [
+        .empty, .today, .completeFailsOnce, .memoNew, .memoEdit, .memoNewPremium,
+        .contribution, .contributionPremium,
+    ]
 
     static func named(_ name: String) -> Scenario? {
         all.first { $0.name == name }
@@ -148,7 +176,12 @@ private extension Scenario {
     )
 
     @MainActor
-    func makeRoot(houseworkListStore: HouseworkListStore, calendar: Calendar, tasks: TaskTracker) -> AgentSession.Root {
+    func makeRoot(
+        houseworkListStore: HouseworkListStore,
+        houseworkManager: HouseworkManager,
+        calendar: Calendar,
+        tasks: TaskTracker
+    ) -> AgentSession.Root {
         switch root {
         case .today:
             return .today(TodayHouseworkViewModel(
@@ -162,7 +195,73 @@ private extension Scenario {
             let host = FixtureMemoEditHost(memo: memo, isPremium: isPremium)
             host.openMemoEdit()
             return .memoEdit(host)
+
+        case let .contribution(isPremium):
+            let summary = ContributionSummaryViewModel(
+                context: .init(
+                    now: Self.now,
+                    members: Self.members,
+                    account: Self.account,
+                    isPremium: isPremium,
+                    isAdsEnabled: true
+                ),
+                contributionStore: ContributionStore(houseworkManager: houseworkManager, calendar: calendar),
+                analyticsClient: .init(),
+                intentDonationClient: .init(),
+                calendar: calendar,
+                tasks: tasks
+            )
+            // iOSでカードが出たときと同じく、集計を始める
+            summary.send(.contributionChanged)
+            return .contribution(summary, calendar: calendar)
         }
+    }
+
+    /// 今日に自分とパートナーが1件ずつ、40日前に自分が1件、半年前にパートナーが1件終えた家事
+    ///
+    /// 40日前の家事は、最初に表示する直近1ヶ月の外で、1つ前の月に入る。起動時のフェッチの外なので、前の月へ戻ると追加でフェッチする
+    static func contributionItems(today: Date) -> [HouseworkItem] {
+        let calendar = calendar
+        let fortyDaysAgo = calendar.date(byAdding: .day, value: -40, to: today) ?? today
+        let halfYearAgo = calendar.date(byAdding: .month, value: -6, to: today) ?? today
+        return [
+            item(
+                id: "laundry",
+                title: "洗濯",
+                point: 10,
+                today: today,
+                createdOrder: 0,
+                state: .completed,
+                executors: [.init(userId: "own", percentage: 100, point: 10)]
+            ),
+            item(
+                id: "cooking",
+                title: "料理",
+                point: 30,
+                today: today,
+                createdOrder: 1,
+                state: .completed,
+                executors: [.init(userId: "partner", percentage: 100, point: 30)]
+            ),
+            item(
+                id: "cleaning",
+                title: "掃除",
+                point: 20,
+                today: fortyDaysAgo,
+                createdOrder: 2,
+                state: .completed,
+                executors: [.init(userId: "own", percentage: 100, point: 20)]
+            ),
+            item(
+                id: "shopping",
+                title: "買い物",
+                point: 15,
+                today: halfYearAgo,
+                createdOrder: 3,
+                state: .completed,
+                executors: [.init(userId: "partner", percentage: 100, point: 15)]
+            ),
+        ]
     }
 
     static func todayItems(today: Date) -> [HouseworkItem] {

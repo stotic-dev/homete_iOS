@@ -166,6 +166,31 @@ struct ContributionAnalyticsViewModelTest {
         #expect(viewModel.state == expected)
     }
 
+    @Test("集計を終えて期間中に記録が無いときだけ、「直近のデータがある期間を表示」を出す")
+    func showsLatestAchievedPeriodButtonOnlyWhenEmpty() async {
+        // Arrange
+
+        let store = await makeLoadedStore(items: [januaryItem])
+        let tasks = TaskTracker()
+        let viewModel = makeViewModel(store: store, tasks: tasks)
+        let beforeCalculation = viewModel.showsLatestAchievedPeriodButton
+        viewModel.send(.contributionChanged)
+        await tasks.waitUntilIdle()
+        let withRecords = viewModel.showsLatestAchievedPeriodButton
+
+        // Act
+
+        // 記録の無い前の月へ戻る
+        viewModel.send(.previousPeriodTapped)
+        await tasks.waitUntilIdle()
+
+        // Assert
+
+        #expect(!beforeCalculation)
+        #expect(!withRecords)
+        #expect(viewModel.showsLatestAchievedPeriodButton)
+    }
+
     @Test("家事を達成した記録が無ければ、「直近のデータがある期間を表示」を押しても期間を変えない")
     func latestAchievedPeriodTappedIsIgnoredWithoutRecords() async {
         // Arrange
