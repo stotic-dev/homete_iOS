@@ -30,11 +30,22 @@ public final class AgentSession {
     public let houseworkListStore: HouseworkListStore
     /// ViewModelが始めた非同期の処理
     public let tasks: TaskTracker
+    /// 保存先に書いた家事を、Storeへ届ける
+    ///
+    /// iOSでは家事のリスナーが届けるが、CLI・行動テストにはリスナーが無い。書いた後に一覧を取り直さない操作
+    /// （メモの保存・別の日へまわす）も反映されるよう、`settle()`で保存先から取り直す
+    private let refreshStore: @MainActor () async -> Void
 
-    public init(root: Root, houseworkListStore: HouseworkListStore, tasks: TaskTracker) {
+    public init(
+        root: Root,
+        houseworkListStore: HouseworkListStore,
+        tasks: TaskTracker,
+        refreshStore: @escaping @MainActor () async -> Void
+    ) {
         self.root = root
         self.houseworkListStore = houseworkListStore
         self.tasks = tasks
+        self.refreshStore = refreshStore
     }
 
     /// ViewModelが始めた非同期の処理がすべて終わり、書き込んだ家事がStoreに届くまで待つ
@@ -44,6 +55,7 @@ public final class AgentSession {
     ///         通知の経路にactorの移り先が増えて行動テストが不安定になったら、`yieldCountForStoreUpdates`を増やす
     public func settle() async {
         await tasks.waitUntilIdle()
+        await refreshStore()
         for _ in 0 ..< Self.yieldCountForStoreUpdates {
             await Task.yield()
         }

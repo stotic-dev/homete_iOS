@@ -38,6 +38,9 @@ public actor FixtureHouseworkBackend {
             insertOrUpdateItemsHandler: { items, _ in
                 try await self.write(items)
             },
+            updateMemoHandler: { houseworkId, memo, _ in
+                try await self.updateMemo(houseworkId, memo: memo)
+            },
             fetchItemsHandler: { _, _, _ in
                 await self.items
             }
@@ -97,6 +100,12 @@ private extension FixtureHouseworkBackend {
             return transform(stored, now)
         }
         try write(written)
+    }
+
+    /// メモを書き換える。上限はアプリが確かめるので、ここではプレミアムプランの上限で受け付ける
+    func updateMemo(_ houseworkId: String, memo: HouseworkMemo) throws {
+        guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
+        try write([stored.updateMemo(memo, limitPolicy: .init(isPremium: true))])
     }
 
     func redo(_ houseworkId: String) throws {

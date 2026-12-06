@@ -76,7 +76,15 @@ public struct Scenario: Sendable {
             session: AgentSession(
                 root: makeRoot(houseworkListStore: houseworkListStore, calendar: calendar, tasks: tasks),
                 houseworkListStore: houseworkListStore,
-                tasks: tasks
+                tasks: tasks,
+                refreshStore: {
+                    let dates = await backend.items.map(\.indexedDate.value)
+                    await houseworkManager.reloadUnobservedDays(
+                        dates,
+                        cohabitantId: Self.account.cohabitantId ?? "",
+                        calendar: calendar
+                    )
+                }
             )
         )
     }
