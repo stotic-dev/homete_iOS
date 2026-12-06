@@ -14,7 +14,7 @@ public extension HouseworkDetailViewModel {
         /// 操作している本人
         public var account: Account
         public var members: CohabitantMemberList
-        /// プレミアムプランを購読中か。メモの上限が変わる
+        /// プレミアムプランを購読中か。メモの上限と、画像を添えられるかが変わる
         public var isPremium: Bool
         /// 家事を別の日へまわすときに、まわす先のテンプレートの家事を見るのに使う
         public var templateContext: HouseworkTemplateContext
@@ -155,6 +155,39 @@ extension HouseworkDetailViewModel {
         case memoCheckSaveFinished(target: HouseworkBoardItem, Result<Void, any Error>)
         case postponeFinished(Result<HouseworkPostponeResult, any Error>)
 
+    }
+
+}
+
+// MARK: - 状態から求める値
+
+public extension HouseworkDetailViewModel {
+
+    /// この家事に対して行えるアクション（ナビゲーションバーとメニューに出す順番）
+    var actions: [HouseworkDetailAction] {
+        HouseworkDetailAction.actions(
+            for: state.item,
+            ownUserId: context.account.id,
+            canAddHelper: state.item.canAddHelper(members: context.members)
+        )
+    }
+
+    /// ナビゲーションバーに単独のボタンとして出すアクション
+    var primaryAction: HouseworkDetailAction? {
+        actions.first(where: \.isPrimary)
+    }
+
+    /// 「その他」のメニューに入れるアクション
+    var menuActions: [HouseworkDetailAction] {
+        actions.filter { !$0.isPrimary }
+    }
+
+}
+
+extension HouseworkDetailViewModel {
+
+    var memoLimitPolicy: HouseworkMemoLimitPolicy {
+        .init(isPremium: context.isPremium)
     }
 
 }

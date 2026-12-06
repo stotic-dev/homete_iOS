@@ -195,6 +195,7 @@ private struct HouseworkDetailLoader: View {
             ),
             houseworkListStore: houseworkListStore,
             makeMemoItemId: { UUID().uuidString },
+            makeImageId: { UUID().uuidString },
             // 「やらない」にした・別の日へまわした家事はこの日の一覧から消えるため、詳細を閉じて元の画面へ戻る
             onFinish: { [dismiss] _ in dismiss() }
         ))
