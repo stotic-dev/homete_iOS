@@ -36,13 +36,16 @@ public final class AppIntrospector {
                 memoEditHost: MemoEditHostSnapshot(host),
                 houseworkMemoEdit: host.memoEdit.map(HouseworkMemoEditSnapshot.init)
             )
+
+        case let .houseworkTemplate(template):
+            return houseworkTemplateSnapshot(template, actions: actions)
         }
     }
 
     /// 操作を実行する。非同期の処理の完了は待たないので、結果を見るときは`settle()`を待つ
     public func perform(_ request: ActionRequest) throws(IntrospectionError) {
         guard let action = availableActions().first(where: { $0.descriptor.name == request.action }) else {
-            if Self.allActionNames.contains(request.action) {
+            if Self.allActionNames.union(Self.houseworkTemplateActionNames).contains(request.action) {
                 throw IntrospectionError(
                     code: .actionNotAvailable,
                     message: "\(request.action) は今の画面（\(currentScreen.rawValue)）では実行できません"
@@ -68,7 +71,8 @@ public final class AppIntrospector {
 
 }
 
-private extension AppIntrospector {
+/// 画面ごとの操作を別のファイル（`AppIntrospector+HouseworkTemplate.swift`など）にも書くため、モジュール内に開く
+extension AppIntrospector {
 
     struct AvailableAction {
 
@@ -100,6 +104,9 @@ private extension AppIntrospector {
 
         case let .memoEdit(host):
             host.memoEdit == nil ? .memoEditHost : .houseworkMemoEdit
+
+        case let .houseworkTemplate(template):
+            houseworkTemplateScreen(template)
         }
     }
 
@@ -120,6 +127,9 @@ private extension AppIntrospector {
                 ]
             }
             return memoEditActions(memoEdit, host: host)
+
+        case let .houseworkTemplate(template):
+            return houseworkTemplateActions(template)
         }
     }
 

@@ -23,6 +23,8 @@ public final class AgentSession {
         case today(TodayHouseworkViewModel)
         /// 家事メモの編集シートを開く元の画面
         case memoEdit(any MemoEditHosting)
+        /// 家事テンプレートの画面
+        case houseworkTemplate(HouseworkTemplateViewModel)
 
     }
 
