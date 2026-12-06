@@ -5,6 +5,7 @@
 //  Created by Taichi Sato on 2026/05/15.
 //
 
+import HometeAppCore
 import HometeDomain
 import HometeDomainUI
 import HometeUI
@@ -16,10 +17,9 @@ import SwiftUI
 struct HouseworkTemplateItemEditModalScreen: View {
 
     @Environment(\.dismiss) var dismiss
-    @Environment(\.routeResolver) var router
     @Environment(SubscriptionStore.self) var subscriptionStore
 
-    @State var isPresentedMemoEditSheet = false
+    @State var memoEdit: HouseworkMemoEditViewModel?
     @State var input: TemplateItemEditInput = .initial(UUID())
     @FocusState var isShowingKeyboard: Bool
 
@@ -33,18 +33,10 @@ struct HouseworkTemplateItemEditModalScreen: View {
                 isShowingKeyboard: _isShowingKeyboard,
                 mode: mode,
                 onTapClose: { dismiss() },
-                onTapMemo: { isPresentedMemoEditSheet = true },
+                onTapMemo: { tappedMemo() },
                 onTapConfirm: { tappedConfirmButton() }
             )
-            .sheet(isPresented: $isPresentedMemoEditSheet) {
-                // すべて消したメモも空のまま残す。旧バージョンのアプリによる上書きを防ぐため（ADR-0034）
-                HouseworkMemoEditScreen(memo: input.memo, isPremium: subscriptionStore.isPremium) { memo in
-                    input.memo = memo
-                } paywall: {
-                    router.resolve(.paywall(step: .houseworkMemoLimit))
-                }
-                .trackScreenView(.houseworkMemoEdit)
-            }
+            .houseworkMemoEditSheet($memoEdit)
             .trackScreenView(.houseworkTemplateEdit)
         }
         .background {
@@ -68,6 +60,16 @@ struct HouseworkTemplateItemEditModalScreen: View {
 // MARK: - プレゼンテーションロジック
 
 private extension HouseworkTemplateItemEditModalScreen {
+
+    func tappedMemo() {
+        memoEdit = .make(memo: input.memo, isPremium: subscriptionStore.isPremium) { outcome in
+            memoEdit = nil
+            // すべて消したメモも空のまま残す。旧バージョンのアプリによる上書きを防ぐため（ADR-0034）
+            if case let .saved(memo) = outcome {
+                input.memo = memo
+            }
+        }
+    }
 
     func onAppear() {
         if case let .edit(before) = mode {

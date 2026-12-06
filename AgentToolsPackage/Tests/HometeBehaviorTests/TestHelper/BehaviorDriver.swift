@@ -63,3 +63,47 @@ func completionActions(completed: Bool = false, hasError: Bool = false) -> [Acti
     }
     return actions
 }
+
+/// メモの編集シートを開く元の画面（代役）で実行できる操作
+let memoEditHostActions = [ActionDescriptor(name: "openMemo", summary: "「メモ」を押す（メモの編集シートを出す）")]
+
+/// メモの編集シートで、確認・ペイウォールを出していないときに実行できる操作
+/// - Parameters:
+///   - hasItems: チェックリストに項目があるか
+///   - canSave: 保存できるか（変更があり、上限を超えていない）
+///   - hasChanges: 編集前から変わっているか。変わっていれば下へのスワイプで閉じられない
+///   - showsUpgradeGuide: 無料プランで上限を超えているか
+func memoEditActions(
+    hasItems: Bool = false,
+    canSave: Bool = false,
+    hasChanges: Bool = false,
+    showsUpgradeGuide: Bool = false
+) -> [ActionDescriptor] {
+    var actions = [
+        ActionDescriptor(name: "inputText", summary: "テキストを入力する（入力欄の内容を置き換える）", arguments: ["text"]),
+        ActionDescriptor(name: "addItem", summary: "「項目を追加」を押す（空の項目を末尾に足す）"),
+    ]
+    if hasItems {
+        actions += [
+            ActionDescriptor(name: "editItem", summary: "チェックリストの項目名を入力する", arguments: ["id", "title"]),
+            ActionDescriptor(name: "removeItem", summary: "チェックリストの項目を削除する", arguments: ["id"]),
+        ]
+    }
+    if showsUpgradeGuide {
+        actions.append(ActionDescriptor(name: "showPremium", summary: "上限の案内で「プレミアムプランを見る」を押す"))
+    }
+    if canSave {
+        actions.append(ActionDescriptor(name: "save", summary: "保存ボタンを押す"))
+    }
+    actions.append(ActionDescriptor(name: "close", summary: "閉じるボタンを押す（変更があれば破棄の確認を出す）"))
+    if !hasChanges {
+        actions.append(ActionDescriptor(name: "dismiss", summary: "シートを下へスワイプして閉じる"))
+    }
+    return actions
+}
+
+/// メモの編集シートで、破棄の確認を出しているときに実行できる操作
+let discardConfirmActions = [
+    ActionDescriptor(name: "confirmDiscard", summary: "破棄の確認で「破棄する」を押す"),
+    ActionDescriptor(name: "cancelDiscard", summary: "破棄の確認を、破棄せずに閉じる"),
+]
