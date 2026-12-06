@@ -3,9 +3,9 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
 import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import HouseworkFeatureUI
 import SwiftUI
@@ -13,15 +13,64 @@ import SwiftUI
 /// 家事を別の日へまわす前の確認のアラートを出し、了承されたらまわす
 ///
 /// クイックアクションのメニュー（`.contextMenu`の中）からはアラートを出せないため、メニューを置いた画面に付ける。
-/// 家事ボード・ホームの今日の家事・未完了の家事・家事詳細のどこから確かめても同じ文言と処理にするため、
+/// 家事ボード・ホームの今日の家事・未完了の家事のどこから確かめても同じ文言と処理にするため、
 /// 1つのModifierにまとめている。
 ///
-/// Storeを呼んでまわすため、UIのみのViewではなく、ロジックを持つView（`XxxScreen`・`XxxComponent`・家事詳細）に付ける。
+/// Storeを呼んでまわすため、UIのみのViewではなく、ロジックを持つView（`XxxScreen`・`XxxComponent`）に付ける。
+/// まわす処理を画面のViewModelが持つとき（家事詳細）は、`PostponeConfirmationAlertContent`だけを使う。
 struct HouseworkPostponeConfirmationAlert: ViewModifier {
 
     @Environment(HouseworkListStore.self) var houseworkListStore
     @Environment(\.loginContext) var loginContext
     @Environment(\.houseworkTemplateContext) var templateContext
+
+    @Binding var confirmation: HouseworkPostponeConfirmation?
+    let step: HouseworkAnalyticsStep
+    let onPostponed: () -> Void
+    let onError: (Error) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(
+                PostponeConfirmationAlertContent(
+                    confirmation: confirmation,
+                    onConfirm: { confirmation in
+                        Task {
+                            await postpone(confirmation)
+                        }
+                    },
+                    onDismiss: { confirmation = nil }
+                )
+            )
+    }
+
+}
+
+private extension HouseworkPostponeConfirmationAlert {
+
+    func postpone(_ confirmation: HouseworkPostponeConfirmation) async {
+        guard let cohabitantId = loginContext.cohabitantId else { return }
+
+        do {
+            let result = try await houseworkListStore.postpone(
+                confirmation,
+                templateContext: templateContext,
+                cohabitantId: cohabitantId,
+                step: step
+            )
+            if result == .postponed {
+                onPostponed()
+            }
+        } catch {
+            onError(error)
+        }
+    }
+
+}
+
+/// 家事を別の日へまわす前の確認のアラートの見た目。了承されたことを返すだけで、まわさない
+struct PostponeConfirmationAlertContent: ViewModifier {
+
     @Environment(\.calendar) var calendar
     @Environment(\.locale) var locale
     @Environment(\.timeZone) var timeZone
@@ -29,10 +78,10 @@ struct HouseworkPostponeConfirmationAlert: ViewModifier {
     /// 最後に出した確認の理由。閉じている途中に`confirmation`が`nil`になっても、タイトルを変えないために持つ
     @State var lastReason: HouseworkPostponeConfirmation.Reason?
 
-    @Binding var confirmation: HouseworkPostponeConfirmation?
-    let step: HouseworkAnalyticsStep
-    let onPostponed: () -> Void
-    let onError: (Error) -> Void
+    let confirmation: HouseworkPostponeConfirmation?
+    let onConfirm: (HouseworkPostponeConfirmation) -> Void
+    /// 了承・キャンセルのどちらで閉じても呼ぶ
+    let onDismiss: () -> Void
 
     func body(content: Content) -> some View {
         content
@@ -42,9 +91,7 @@ struct HouseworkPostponeConfirmationAlert: ViewModifier {
                 presenting: confirmation
             ) { confirmation in
                 Button(confirmButtonTitle(confirmation.reason)) {
-                    Task {
-                        await postpone(confirmation)
-                    }
+                    onConfirm(confirmation)
                 }
                 Button(.localized("キャンセル"), role: .cancel) {}
             } message: { confirmation in
@@ -59,14 +106,14 @@ struct HouseworkPostponeConfirmationAlert: ViewModifier {
 
 }
 
-private extension HouseworkPostponeConfirmationAlert {
+private extension PostponeConfirmationAlertContent {
 
     var isPresented: Binding<Bool> {
         .init(
             get: { confirmation != nil },
             set: { isPresented in
                 if !isPresented {
-                    confirmation = nil
+                    onDismiss()
                 }
             }
         )
@@ -118,24 +165,6 @@ private extension HouseworkPostponeConfirmationAlert {
         return destination.formatted(format)
     }
 
-    func postpone(_ confirmation: HouseworkPostponeConfirmation) async {
-        guard let cohabitantId = loginContext.cohabitantId else { return }
-
-        do {
-            let result = try await houseworkListStore.postpone(
-                confirmation,
-                templateContext: templateContext,
-                cohabitantId: cohabitantId,
-                step: step
-            )
-            if result == .postponed {
-                onPostponed()
-            }
-        } catch {
-            onError(error)
-        }
-    }
-
 }
 
 public extension View {
@@ -143,7 +172,7 @@ public extension View {
     /// 家事を別の日へまわす前の確認のアラートを出し、了承されたらまわす
     /// - Parameters:
     ///   - confirmation: 確かめる内容。`nil`以外にするとアラートを出す
-    ///   - onPostponed: まわし終えたときに呼ぶ（家事詳細を閉じるのに使う）
+    ///   - onPostponed: まわし終えたときに呼ぶ
     func houseworkPostponeConfirmation(
         _ confirmation: Binding<HouseworkPostponeConfirmation?>,
         step: HouseworkAnalyticsStep,
@@ -156,6 +185,25 @@ public extension View {
                 step: step,
                 onPostponed: onPostponed,
                 onError: onError
+            )
+        )
+    }
+
+    /// 家事を別の日へまわす前の確認のアラートを出す。まわす処理は呼び出し側（画面のViewModel）が受け持つ
+    /// - Parameters:
+    ///   - confirmation: 確かめる内容。`nil`以外にするとアラートを出す
+    ///   - onConfirm: 「まわす」「まとめる」を押したときに呼ぶ
+    ///   - onDismiss: 了承・キャンセルのどちらで閉じても呼ぶ
+    func houseworkPostponeConfirmation(
+        _ confirmation: HouseworkPostponeConfirmation?,
+        onConfirm: @escaping (HouseworkPostponeConfirmation) -> Void,
+        onDismiss: @escaping () -> Void
+    ) -> some View {
+        modifier(
+            PostponeConfirmationAlertContent(
+                confirmation: confirmation,
+                onConfirm: onConfirm,
+                onDismiss: onDismiss
             )
         )
     }
