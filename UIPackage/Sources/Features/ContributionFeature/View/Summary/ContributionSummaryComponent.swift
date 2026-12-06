@@ -5,10 +5,10 @@
 //  Created by Taichi Sato on 2026/04/25.
 //
 
-import HometeDomainUI
 import ContributionFeatureUI
 import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import SwiftUI
 
@@ -52,7 +52,7 @@ public struct ContributionSummaryComponent: View {
             }
         }
         .navigationDestination(isPresented: $isShowAnalytics) {
-            ContributionAnalyticsScreen.make()
+            ContributionAnalyticsScreen.make(now: now)
                 .environment(contributionStore)
         }
     }

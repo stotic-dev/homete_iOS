@@ -5,10 +5,10 @@
 //  Created by Taichi Sato on 2026/04/29.
 //
 
-import HometeDomainUI
 import ContributionFeatureUI
 import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import SwiftUI
 
@@ -26,14 +26,19 @@ public struct ContributionAnalyticsScreen: View {
     @Environment(\.houseworkStoragePolicy) var storagePolicy
     @LoadingState var loadingState
 
-    @State var selectedPeriod: DisplayPointPeriod = .init(type: .month, anchor: .now)
+    @State var selectedPeriod: DisplayPointPeriod
     @State var analytics: ContributionAnalytics?
     @State var isShowPaywall = false
     /// 表示中のPaywallがどの導線から開かれたか。閉じたときのpaywallイベント送信で使う
     @State var paywallStep: PaywallAnalyticsStep = .boardAd
 
-    public static func make() -> some View {
-        ContributionAnalyticsScreen()
+    /// - Parameter now: 最初に表示する期間（直近1ヶ月）の基準日。環境の現在日時を渡す
+    init(now: Date) {
+        _selectedPeriod = State(initialValue: .init(type: .month, anchor: now))
+    }
+
+    public static func make(now: Date) -> some View {
+        ContributionAnalyticsScreen(now: now)
     }
 
     public var body: some View {
