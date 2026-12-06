@@ -40,6 +40,46 @@
         }
       }
     },
+    "Live Activityを表示する" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Live Activity"
+          }
+        }
+      }
+    },
+    "Live Activityを表示する日は、ふりかえりの通知は届きません。通知の時刻に関係なく、21:00からLive Activityでお知らせします。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On days the Live Activity appears, you won't get the Daily Recap notification. The Live Activity shows from 9:00 PM, regardless of your notification time."
+          }
+        }
+      }
+    },
+    "iPhoneの設定でLive Activityがオフになっているため、表示されません。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Activities are turned off in your iPhone settings, so it won't appear."
+          }
+        }
+      }
+    },
+    "ありがとうのLive Activity" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thanks Live Activity"
+          }
+        }
+      }
+    },
     "お問い合わせ" : {
       "localizations" : {
         "en" : {
@@ -442,6 +482,16 @@
         }
       }
     },
+    "同居人がやってくれた家事にありがとうを伝えていない日に、21:00から0:00までロック画面とDynamic Islandでお知らせします。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On days you haven't said thanks for chores your housemates did, we'll remind you on the Lock Screen and in the Dynamic Island from 9:00 PM to midnight."
+          }
+        }
+      }
+    },
     "問い合わせる" : {
       "localizations" : {
         "en" : {
@@ -668,6 +718,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Settings"
+          }
+        }
+      }
+    },
+    "設定を開く" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
           }
         }
       }

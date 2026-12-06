@@ -193,7 +193,7 @@ public struct ThanksLiveActivityEligibility: Equatable, Sendable {
 - [x] 文言は「ありがとうを伝えていない家事があります」「今日のうちに伝えませんか？」と、今日が終わるまでのカウントダウン（時:分:秒）
 - [x] 伝え終えた割合をプログレスリングで出す。Dynamic Islandのコンパクト表示はほめっと＋リング。件数はアプリがバックグラウンドで数える
 - [x] 見た目はFeatureUIに置いてVRTの対象にする
-- [ ] #524とデータの形（上の表とペイロード）を合わせる
+- [x] #524とデータの形（上の表とペイロード）を合わせる（homete_backend#38）
 - [ ] Widget ExtensionのバンドルID（`taichi.satou.hometekure.dev.LiveActivity` / `taichi.satou.hometekure.LiveActivity`）をApple Developerに登録し、Xcode Cloudの署名を確認する
 
 ### Phase 2: 実装（PRを分ける）
@@ -207,15 +207,15 @@ public struct ThanksLiveActivityEligibility: Equatable, Sendable {
 - [x] ADR-0073、`doc/multimodules_structure.md`
 
 **PR2: トークン登録・設定・通知の抑止**
-- [ ] `ThanksLiveActivitySetting`と保存（App Group）
-- [ ] `ThanksLiveActivityUseCase`（判定・トークンの登録/削除・前日分の終了）とテスト
-- [ ] プログレスリングの件数を数えて`Activity.update`する（ありがとうを伝えたとき・前面に来たとき。件数の定義はサーバーと同じ）とテスト。同居人の操作での更新は#563（Callableへの切り替え）でサーバーが送る
-- [ ] 伝えられる今日の家事が0件になったら、一周したリングにして数分後に終了する
-- [ ] `LiveActivityTokenClient.liveValue`（`Private/liveActivity`）
-- [ ] ログアウトでは`signOut()`の前に、表示中のLive Activityを終了して`Private/liveActivity`を消す（`AccountAuthStore.logOut()`を非同期にする）とテスト
-- [ ] `DailyCompletionReminderUseCase`で受け取れる端末は予約しないこととテスト
-- [ ] 通知設定画面のLive Activityの項目・注意書き
-- [ ] Analytics（`thanks_live_activity`）と`doc/analytics_events.md`
+- [x] `ThanksLiveActivitySetting`と保存（App Group）（`ThanksLiveActivityPreferenceClient`）
+- [x] `ThanksLiveActivityUseCase`（判定・トークンの登録/削除・前日分の終了）とテスト
+- [x] プログレスリングの件数を数えて`Activity.update`する（ありがとうを伝えたとき・前面に来たとき。件数の定義はサーバーと同じ）とテスト。同居人の操作での更新は#563（Callableへの切り替え）でサーバーが送る
+- [x] 伝えられる今日の家事が0件になったら、一周したリングにして数分後に終了する
+- [x] `LiveActivityTokenClient.liveValue`（`Private/liveActivity`）
+- [x] ログアウトでは`signOut()`の前に、表示中のLive Activityを終了して`Private/liveActivity`を消す（`AccountAuthStore`は変えず、設定画面のログアウトで`ThanksLiveActivityUseCase.prepareForLogOut`を待ってから`logOut()`する）とテスト
+- [x] `DailyCompletionReminderUseCase`で受け取れる端末は予約しないこととテスト
+- [x] 通知設定画面のLive Activityの項目・注意書き
+- [x] Analytics（`thanks_live_activity`）と`doc/analytics_events.md`
 
 ### Phase 3: 検証
 
