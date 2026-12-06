@@ -28,13 +28,18 @@
   * これらのシートをViewModelにしたら、完了にするシートと同じく子のViewModelとして持つ形に寄せる
 * 先送りの確認のアラートは、家事詳細では見た目だけを使い、了承されたことを`postponeConfirmed(HouseworkPostponeConfirmation)`で送る。ほかの4画面（家事ボード・今日の家事・未完了・クイックアクション）は、Storeを呼ぶ今のModifierのまま使う
   * 了承と、アラートが閉じたこと（`postponeConfirmationDismissed`）のどちらが先に届いてもまわせるよう、確かめた内容をActionに載せる
-* 画像の欄（`HouseworkDetailImageComponent`）は、このADRの範囲では今のまま残し、続くPRでViewModelへ移す
+* 画像の欄は、子のViewModel（`HouseworkDetailImageViewModel`。`image`）として持つ
+  * 表示している家事とプランは、家事詳細のViewModelが変わるたびに子へ渡す。画像を上げている途中は、詳細と同じ全画面の通信中の表示を出す
+  * 上げる画像のIDを作る`makeImageId`は注入する。縮小は呼び出し元のアクターの外で行うため、IDは先に作り、読み込めた画像に順に振る
+  * 画像を選ぶ元の種類（`HouseworkImagePickSource`）は、ViewModelから使えるよう`HometeModel`へ移す
+  * 拡大表示の画面（`HouseworkImageViewerScreen`）は、消す前の確認と通信中・エラーの表示をまだ自分で持つため、消す処理だけを`deleteImage(_:)`（`async throws`）で渡す。拡大表示をViewModelにしたら、Actionで送る形に寄せる
+  * CLI・行動テストでは、フォトライブラリ・カメラが渡す画像を読み込む処理だけを、画像として読める決まったデータを返す処理に置き換える。消す操作はCLIには無い
 * CLI・行動テストでは、家事詳細を開く元の画面を代役にする（`HometeIntrospection`の`HouseworkDetailHosting`、`HometeScenarioSupport`の`FixtureHouseworkDetailHost`。`AgentSession.Root.houseworkDetail`）
   * 代役は、家事の一覧にある最新の記録で詳細を開くことと、閉じた結果を覚えることだけをする。開く元の画面の遷移（今日の家事のpushなど）はViewModelにしない
   * ありがとう・手伝った人の追加のシートは、閉じる操作（`dismiss`）だけを並べる。中身を動かす操作はiOSにあってもCLIには無い
   * iOSでシートが閉じきったときに届く`sheetDisappeared`は、CLIでは閉じる操作・日を選ぶ操作に続けて送る
   * まわす日は、iOSのカレンダーで選べる範囲（`HouseworkPostponeDateRange`）だけを受け付ける
-  * シナリオ`detail`・`detail-completed`・`detail-postpone-same-title`を足す
+  * シナリオ`detail`・`detail-completed`・`detail-postpone-same-title`・`detail-images`を足す
 * CLI・行動テストの`AgentSession.settle()`は、処理が終わった後に保存先から家事の一覧を取り直してStoreへ届ける
   * iOSでは家事のリスナーが届けるが、CLIにはリスナーが無い。メモの保存・別の日へまわすのように、書いた後に一覧を取り直さない操作も反映するため
 
@@ -51,12 +56,13 @@
 
 ### 決定にあたり考慮したメリット
 
-* 家事詳細の操作（やり直し・「やらない」・まわす・メモ・チェック）と、子のシートの出し入れを、SwiftUIを作らずにテストとCLIで確かめられる
+* 家事詳細の操作（やり直し・「やらない」・まわす・メモ・チェック・画像の追加）と、子のシートの出し入れを、SwiftUIを作らずにテストとCLIで確かめられる
 * メモの編集シートの表示を家事詳細のViewModelが持つようになり、ADR-0077の例外が1つ減る
 * ありがとう・手伝った人の追加のシートを後からViewModelにしても、家事詳細の側は持ち方を寄せるだけで済む
 
 ### 決定にあたり考慮したデメリット
 
+* 拡大表示の画面で画像を消す操作は、CLIでは確かめられない。`HometeAppCoreTests`でだけ確かめる
 * ありがとう・手伝った人の追加のシートの中身は、CLIでは確かめられない。初めてありがとうを伝えた後の演出は`HometeAppCoreTests`でだけ確かめる
 * 代役はiOSの開く元の画面そのものではない。未登録のテンプレートの家事から詳細を開く場合など、開く元の画面ごとの違いは代役では確かめられない
 * 先送りの確認のアラートに、Storeを呼ぶ形と了承を返すだけの形の2つの入口ができる
