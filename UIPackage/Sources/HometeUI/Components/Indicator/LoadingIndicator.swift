@@ -27,9 +27,14 @@ struct LoadingIndicator: View {
 public extension View {
 
     func fullScreenLoadingIndicator(_ loadingState: LoadingStateStore) -> some View {
+        fullScreenLoadingIndicator(isLoading: loadingState.isLoading)
+    }
+
+    /// 通信中かどうかを画面のViewModelが持つときに使う
+    func fullScreenLoadingIndicator(isLoading: Bool) -> some View {
         ZStack {
             self
-            if loadingState.isLoading {
+            if isLoading {
                 LoadingIndicator()
             }
         }
