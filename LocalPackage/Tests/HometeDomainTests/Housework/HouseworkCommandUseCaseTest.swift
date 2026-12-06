@@ -44,7 +44,16 @@ extension HouseworkCommandUseCaseTest {
                     comment: "ありがとう"
                 ),
             ]],
-            events: [.housework(.complete(step: .board, executorType: .others, effort: .hard, isSuccess: true))]
+            events: [AnalyticsEvent(
+                name: "housework",
+                parameters: [
+                    "action": "complete",
+                    "step": "board",
+                    "executor_type": "others",
+                    "effort": "hard",
+                    "result": "success",
+                ]
+            )]
         )
 
         // Act
@@ -76,7 +85,16 @@ extension HouseworkCommandUseCaseTest {
             log: { loggedEvents.value.append($0) }
         )
         let expected: [AnalyticsEvent] = [
-            .housework(.complete(step: .appIntent, executorType: .ownOnly, effort: .normal, isSuccess: false)),
+            AnalyticsEvent(
+                name: "housework",
+                parameters: [
+                    "action": "complete",
+                    "step": "app_intent",
+                    "executor_type": "self",
+                    "effort": "normal",
+                    "result": "failure",
+                ]
+            ),
         ]
 
         // Act
@@ -174,10 +192,24 @@ extension HouseworkCommandUseCaseTest {
 
         let expectedEvents: [AnalyticsEvent] = switch expectedEventKind {
         case .send:
-            [.housework(.sendThanks(step: .thanks, isSuccess: true))]
+            [AnalyticsEvent(
+                name: "housework",
+                parameters: [
+                    "action": "send_thanks",
+                    "step": "thanks",
+                    "result": "success",
+                ]
+            )]
 
         case .edit:
-            [.housework(.editThanks(step: .thanks, isSuccess: true))]
+            [AnalyticsEvent(
+                name: "housework",
+                parameters: [
+                    "action": "edit_thanks",
+                    "step": "thanks",
+                    "result": "success",
+                ]
+            )]
 
         case nil:
             []
@@ -220,7 +252,14 @@ extension HouseworkCommandUseCaseTest {
             commandClient: .init(sendThanks: { _, _, _ in throw WriteError() }),
             log: { loggedEvents.value.append($0) }
         )
-        let expected: [AnalyticsEvent] = [.housework(.editThanks(step: .thanks, isSuccess: false))]
+        let expected: [AnalyticsEvent] = [AnalyticsEvent(
+            name: "housework",
+            parameters: [
+                "action": "edit_thanks",
+                "step": "thanks",
+                "result": "failure",
+            ]
+        )]
 
         // Act
 
