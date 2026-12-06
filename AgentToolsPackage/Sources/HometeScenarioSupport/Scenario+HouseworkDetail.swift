@@ -13,21 +13,21 @@ public extension Scenario {
     static let houseworkDetail = Scenario(
         name: "detail",
         summary: "家事詳細。今日の未完了の洗濯（メモ: 洗剤はチェック済み・柔軟剤は未チェック）を開く",
-        root: .houseworkDetail(houseworkId: "laundry"),
+        root: .houseworkDetail(houseworkId: "laundry", isPremium: false),
         items: houseworkDetailItems
     )
 
     static let houseworkDetailCompleted = Scenario(
         name: "detail-completed",
         summary: "家事詳細。パートナーが今日完了にした料理を開く",
-        root: .houseworkDetail(houseworkId: "cooking"),
+        root: .houseworkDetail(houseworkId: "cooking", isPremium: false),
         items: houseworkDetailItems
     )
 
     static let houseworkDetailPostponeSameTitle = Scenario(
         name: "detail-postpone-same-title",
         summary: "detailと同じ。明日にも洗濯があり、明日へまわすと確認のアラートを出す",
-        root: .houseworkDetail(houseworkId: "laundry"),
+        root: .houseworkDetail(houseworkId: "laundry", isPremium: false),
         items: { today in
             houseworkDetailItems(today: today) + [
                 houseworkDetailItem(
@@ -40,6 +40,31 @@ public extension Scenario {
         }
     )
 
+    static let houseworkDetailImages = Scenario(
+        name: "detail-images",
+        summary: "家事詳細。プレミアムプランで、自分と同居人が画像を1枚ずつ添えた今日の未完了の洗濯を開く",
+        root: .houseworkDetail(houseworkId: "laundry", isPremium: true),
+        items: { today in
+            [
+                houseworkDetailItem(
+                    id: "laundry",
+                    title: "洗濯",
+                    point: 10,
+                    day: today,
+                    images: [
+                        .make(id: "own-image", houseworkId: "laundry", cohabitantId: cohabitantId, uploaderId: "own"),
+                        .make(
+                            id: "partner-image",
+                            houseworkId: "laundry",
+                            cohabitantId: cohabitantId,
+                            uploaderId: "partner"
+                        ),
+                    ]
+                ),
+            ]
+        }
+    )
+
 }
 
 extension Scenario {
@@ -47,6 +72,7 @@ extension Scenario {
     @MainActor
     static func makeHouseworkDetailRoot(
         houseworkId: String,
+        isPremium: Bool,
         houseworkListStore: HouseworkListStore,
         calendar: Calendar,
         tasks: TaskTracker
@@ -56,7 +82,7 @@ extension Scenario {
             context: .init(
                 account: account,
                 members: members,
-                isPremium: false,
+                isPremium: isPremium,
                 templateContext: .init(metadata: nil, houseworkTemplate: [])
             ),
             houseworkListStore: houseworkListStore,
@@ -71,6 +97,10 @@ extension Scenario {
 }
 
 private extension Scenario {
+
+    static var cohabitantId: String {
+        account.cohabitantId ?? ""
+    }
 
     static func houseworkDetailItems(today: Date) -> [HouseworkItem] {
         [
@@ -105,7 +135,8 @@ private extension Scenario {
         day: Date,
         state: HouseworkState = .incomplete,
         executors: [HouseworkExecutor] = [],
-        memo: HouseworkMemo? = nil
+        memo: HouseworkMemo? = nil,
+        images: [HouseworkImage]? = nil // swiftlint:disable:this discouraged_optional_collection
     ) -> HouseworkItem {
         HouseworkItem(
             id: id,
@@ -118,7 +149,8 @@ private extension Scenario {
             executedAt: state == .completed ? day : nil,
             templateHouseworkItemId: nil,
             createdAt: day,
-            memo: memo
+            memo: memo,
+            images: images
         )
     }
 

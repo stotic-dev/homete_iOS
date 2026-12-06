@@ -3,40 +3,32 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
+import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import HouseworkFeatureUI
 import SwiftUI
 
-/// 家事詳細の画像の欄（追加・拡大表示・削除と、無料プランのプレミアムプランへの案内を受け持つ）
+/// 家事詳細の画像の欄
+///
+/// 状態と操作は`HouseworkDetailImageViewModel`が持ち、ここでは画像を選ぶ画面・拡大表示・ペイウォール・アラートの表示をつなぐ。
 struct HouseworkDetailImageComponent: View {
 
-    @Environment(HouseworkListStore.self) var houseworkListStore
-    @Environment(SubscriptionStore.self) var subscriptionStore
-    @Environment(\.loginContext.account) var account
     @Environment(\.routeResolver) var router
 
-    let item: HouseworkBoardItem
-    /// 詳細画面と同じ通信中の表示を使う
-    let loadingState: LoadingStateStore
-    let onError: (any Error) -> Void
-
-    @State var pickSource: HouseworkImagePickSource?
-    @State var viewerInitialId: HouseworkImage.ID?
-    @State var isPresentedPaywall = false
-    @State var imageError: HouseworkImageError?
+    let viewModel: HouseworkDetailImageViewModel
 
     var body: some View {
         HouseworkImageSectionContent(
-            images: images,
-            addState: addState,
+            images: viewModel.images,
+            addState: viewModel.addState,
             isCameraAvailable: CameraPicker.isAvailable,
             thumbnailAccessibilityLabel: .localized("画像を拡大して見る"),
             layout: .carousel,
-            onTapImage: { imageId in viewerInitialId = imageId },
-            onTapAdd: { source in pickSource = source },
-            onTapPremium: { isPresentedPaywall = true },
+            onTapImage: { viewModel.send(.imageTapped($0)) },
+            onTapAdd: { viewModel.send(.addTapped($0)) },
+            onTapPremium: { viewModel.send(.premiumTapped) },
             thumbnail: { image in
                 HouseworkImageComponent(
                     source: .stored(image),
@@ -45,25 +37,23 @@ struct HouseworkDetailImageComponent: View {
                 )
             }
         )
-        .houseworkImagePicker(source: $pickSource, maxSelectionCount: remainingCount) { originals in
-            picked(originals)
+        .houseworkImagePicker(source: pickSource, maxSelectionCount: viewModel.remainingCount) { originals in
+            viewModel.send(.imagesPicked(originals))
         }
-        .fullScreenCoverOnIOS(
-            isPresented: .init(get: { viewerInitialId != nil }, set: { if !$0 { viewerInitialId = nil } })
-        ) {
-            if let viewerInitialId {
+        .fullScreenCoverOnIOS(isPresented: isPresentedViewer) {
+            if let viewerImageId = viewModel.state.viewerImageId {
                 HouseworkImageViewerScreen(
-                    images: images,
-                    initialId: viewerInitialId,
-                    deletableIds: deletableIds,
-                    onDelete: { image in try await delete(image) }
+                    images: viewModel.images,
+                    initialId: viewerImageId,
+                    deletableIds: viewModel.deletableIds,
+                    onDelete: { image in try await viewModel.deleteImage(image) }
                 )
             }
         }
-        .fullScreenCoverOnIOS(isPresented: $isPresentedPaywall) {
+        .fullScreenCoverOnIOS(isPresented: isPresentedPaywall) {
             router.resolve(.paywall(step: .houseworkImage))
         }
-        .houseworkImageErrorAlert($imageError)
+        .houseworkImageErrorAlert(imageError)
     }
 
 }
@@ -77,76 +67,49 @@ private extension HouseworkDetailImageComponent {
         1000
     }
 
-    var images: [HouseworkImage] {
-        item.originalItem.images ?? []
-    }
-
-    var policy: HouseworkImagePolicy {
-        .init(isPremium: subscriptionStore.isPremium)
-    }
-
-    var addState: HouseworkImageAddState {
-        .make(canAdd: item.originalItem.canAddImages, policy: policy, currentCount: images.count)
-    }
-
-    var remainingCount: Int {
-        policy.addableCount(currentCount: images.count)
-    }
-
-    var deletableIds: Set<HouseworkImage.ID> {
-        Set(images.filter { policy.canDelete($0, userId: account.id) }.map(\.id))
-    }
-
-}
-
-// MARK: - プレゼンテーションロジック
-
-private extension HouseworkDetailImageComponent {
-
-    func picked(_ originals: [@Sendable () async -> Data?]) {
-        guard let cohabitantId = account.cohabitantId else { return }
-
-        let target = item
-        let uploaderId = account.id
-        let policy = policy
-        loadingState.task {
-            do {
-                let uploads = try await HouseworkImageUpload.make(loading: originals)
-                guard !uploads.isEmpty else { return }
-                try await houseworkListStore.addImages(
-                    uploads,
-                    target: target.originalItem,
-                    cohabitantId: cohabitantId,
-                    isRegistered: target.isRegistered,
-                    uploaderId: uploaderId,
-                    policy: policy,
-                    step: .detail
-                )
-            } catch {
-                handleError(error)
+    /// 画像を選ぶ画面の表示状態。閉じたこともViewModelへ伝える
+    var pickSource: Binding<HouseworkImagePickSource?> {
+        .init(
+            get: { viewModel.state.pickSource },
+            set: { source in
+                if source == nil {
+                    viewModel.send(.pickerDismissed)
+                }
             }
-        }
-    }
-
-    func delete(_ image: HouseworkImage) async throws {
-        guard let cohabitantId = account.cohabitantId else { return }
-
-        try await houseworkListStore.removeImage(
-            image.id,
-            target: item.originalItem,
-            cohabitantId: cohabitantId,
-            userId: account.id,
-            policy: policy,
-            step: .detail
         )
     }
 
-    func handleError(_ error: any Error) {
-        if let error = error as? HouseworkImageError {
-            imageError = error
-        } else {
-            onError(error)
-        }
+    var isPresentedViewer: Binding<Bool> {
+        .init(
+            get: { viewModel.state.viewerImageId != nil },
+            set: { isPresented in
+                if !isPresented {
+                    viewModel.send(.viewerDismissed)
+                }
+            }
+        )
+    }
+
+    var isPresentedPaywall: Binding<Bool> {
+        .init(
+            get: { viewModel.state.isPresentedPaywall },
+            set: { isPresented in
+                if !isPresented {
+                    viewModel.send(.paywallDismissed)
+                }
+            }
+        )
+    }
+
+    var imageError: Binding<HouseworkImageError?> {
+        .init(
+            get: { viewModel.state.imageError },
+            set: { error in
+                if error == nil {
+                    viewModel.send(.imageErrorDismissed)
+                }
+            }
+        )
     }
 
 }

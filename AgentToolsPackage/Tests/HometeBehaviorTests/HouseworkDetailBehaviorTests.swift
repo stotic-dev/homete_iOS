@@ -27,7 +27,12 @@ struct HouseworkDetailBehaviorTests {
             currentScreen: .houseworkDetail,
             availableActions: incompleteDetailActions,
             houseworkDetailHost: .init(housework: laundry),
-            houseworkDetail: .init(housework: laundry, primaryAction: "complete", menuActions: ["postpone", "remove"])
+            houseworkDetail: .init(
+                housework: laundry,
+                image: freePlanImage,
+                primaryAction: "complete",
+                menuActions: ["postpone", "remove"]
+            )
         )
         #expect(driver.snapshot == expected)
     }
@@ -51,7 +56,12 @@ struct HouseworkDetailBehaviorTests {
             currentScreen: .houseworkDetail,
             availableActions: incompleteDetailActions,
             houseworkDetailHost: .init(housework: laundry),
-            houseworkDetail: .init(housework: laundry, primaryAction: "complete", menuActions: ["postpone", "remove"])
+            houseworkDetail: .init(
+                housework: laundry,
+                image: freePlanImage,
+                primaryAction: "complete",
+                menuActions: ["postpone", "remove"]
+            )
         )
         #expect(driver.snapshot == expected)
     }
@@ -77,6 +87,7 @@ struct HouseworkDetailBehaviorTests {
             houseworkDetailHost: .init(housework: laundry),
             houseworkDetail: .init(
                 housework: laundry,
+                image: hiddenImage,
                 primaryAction: nil,
                 menuActions: ["addHelper", "redo", "returnToIncomplete", "remove"]
             )
@@ -126,6 +137,7 @@ struct HouseworkDetailBehaviorTests {
             houseworkDetailHost: .init(housework: laundry()),
             houseworkDetail: .init(
                 housework: laundry(),
+                image: freePlanImage,
                 primaryAction: "complete",
                 menuActions: ["postpone", "remove"],
                 postponeConfirmation: .init(destination: "2026-01-02", reason: "sameTitle")
@@ -203,6 +215,7 @@ struct HouseworkDetailBehaviorTests {
             houseworkDetailHost: .init(housework: cooking),
             houseworkDetail: .init(
                 housework: cooking,
+                image: hiddenImage,
                 primaryAction: "sendThanks",
                 menuActions: ["addHelper", "redo", "returnToIncomplete", "remove"]
             )
@@ -222,8 +235,15 @@ struct HouseworkDetailBehaviorTests {
         ActionDescriptor(name: "remove", summary: "「やらない」を押す"),
         ActionDescriptor(name: "editMemo", summary: "メモの「編集」を押す（メモの編集シートを出す）"),
         ActionDescriptor(name: "toggleMemoItem", summary: "メモのチェックリストの項目のチェックを切り替える", arguments: ["id"]),
+        ActionDescriptor(name: "showPremium", summary: "画像の欄の追加ボタンを押す（ペイウォールを出す）"),
         ActionDescriptor(name: "back", summary: "戻るボタンを押す（家事詳細を閉じる）"),
     ]
+
+    /// 無料プランの、未完了で画像が無い家事の画像の欄
+    private let freePlanImage = HouseworkDetailImageSnapshot(addState: "premiumRequired")
+
+    /// 完了した家事の画像の欄（追加ボタンを出さない）
+    private let hiddenImage = HouseworkDetailImageSnapshot(addState: "hidden")
 
     /// 完了した家事の詳細で実行できる操作
     private func completedDetailActions(thanksAction: ActionDescriptor?) -> [ActionDescriptor] {
