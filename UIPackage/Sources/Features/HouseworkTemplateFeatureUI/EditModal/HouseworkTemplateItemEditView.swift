@@ -11,29 +11,42 @@ import HouseworkMemoFeatureUI
 import SwiftUI
 
 /// 家事追加・編集モーダルの中身（新規・編集兼用）
-/// - Note: メモの編集シート・閉じる操作は`HouseworkTemplateItemEditModalScreen`が受け持つ。
+/// - Note: 入力の状態は`HouseworkTemplateItemEditModalScreen`のViewModelが持ち、ここでは値を受け取って変更をクロージャで返す。
+///         メモの編集シート・閉じる操作も`HouseworkTemplateItemEditModalScreen`が受け持つ。
 ///         `NavigationStack`の中に置かれる前提でツールバーの項目を並べる
 public struct HouseworkTemplateItemEditView: View {
 
-    @Binding var input: TemplateItemEditInput
     @FocusState var isShowingKeyboard: Bool
 
+    let input: TemplateItemEditInput
+    let canConfirm: Bool
     let mode: HouseworkTemplateEditMode
+    let onChangeTitle: (String) -> Void
+    let onChangePoint: (Int?) -> Void
+    let onChangeRecurrence: (HouseworkRecurrenceInput) -> Void
     let onTapClose: () -> Void
     let onTapMemo: () -> Void
     let onTapConfirm: () -> Void
 
     public init(
-        input: Binding<TemplateItemEditInput>,
-        isShowingKeyboard: FocusState<Bool> = .init(),
+        input: TemplateItemEditInput,
+        canConfirm: Bool,
         mode: HouseworkTemplateEditMode,
+        isShowingKeyboard: FocusState<Bool> = .init(),
+        onChangeTitle: @escaping (String) -> Void = { _ in },
+        onChangePoint: @escaping (Int?) -> Void = { _ in },
+        onChangeRecurrence: @escaping (HouseworkRecurrenceInput) -> Void = { _ in },
         onTapClose: @escaping () -> Void = {},
         onTapMemo: @escaping () -> Void = {},
         onTapConfirm: @escaping () -> Void
     ) {
-        _input = input
+        self.input = input
+        self.canConfirm = canConfirm
         _isShowingKeyboard = isShowingKeyboard
         self.mode = mode
+        self.onChangeTitle = onChangeTitle
+        self.onChangePoint = onChangePoint
+        self.onChangeRecurrence = onChangeRecurrence
         self.onTapClose = onTapClose
         self.onTapMemo = onTapMemo
         self.onTapConfirm = onTapConfirm
@@ -81,7 +94,7 @@ private extension HouseworkTemplateItemEditView {
             Text("家事の名前", bundle: #bundle)
                 .font(with: .headLineS)
             ClearableTextField(
-                text: $input.title,
+                text: titleBinding,
                 placeholder: .localized("家事の名前を入力"),
                 focus: $isShowingKeyboard
             )
@@ -92,13 +105,37 @@ private extension HouseworkTemplateItemEditView {
         VStack(alignment: .leading, spacing: .space8) {
             Text("ポイント", bundle: #bundle)
                 .font(with: .headLineS)
-            PointWheelPickerField(point: $input.point)
+            PointWheelPickerField(point: pointBinding)
                 .font(with: .headLineM)
         }
     }
 
     func inputRecurrenceSelector() -> some View {
-        RecurrenceSelector(input: $input.recurrence)
+        RecurrenceSelector(input: recurrenceBinding)
+    }
+
+    var titleBinding: Binding<String> {
+        Binding {
+            input.title
+        } set: { newValue in
+            onChangeTitle(newValue)
+        }
+    }
+
+    var pointBinding: Binding<Int?> {
+        Binding {
+            input.point
+        } set: { newValue in
+            onChangePoint(newValue)
+        }
+    }
+
+    var recurrenceBinding: Binding<HouseworkRecurrenceInput> {
+        Binding {
+            input.recurrence
+        } set: { newValue in
+            onChangeRecurrence(newValue)
+        }
     }
 
     func trailingNavigationItem() -> some View {
@@ -106,7 +143,7 @@ private extension HouseworkTemplateItemEditView {
             onTapConfirm()
         }
         .foregroundStyle(.textOnAccent)
-        .disabled(!input.canConfirm(mode))
+        .disabled(!canConfirm)
     }
 
 }
@@ -114,7 +151,8 @@ private extension HouseworkTemplateItemEditView {
 #if DEBUG
 #Preview("HouseworkTemplateItemEditModal_未入力") {
     HouseworkTemplateItemEditView(
-        input: .constant(.initial(UUID())),
+        input: .initial(UUID()),
+        canConfirm: false,
         mode: .create
     ) {}
 }
@@ -127,7 +165,8 @@ private extension HouseworkTemplateItemEditView {
         recurrence: .init(kind: .weekly, weekdays: [.monday, .friday])
     )
     HouseworkTemplateItemEditView(
-        input: .constant(beforeInput),
+        input: beforeInput,
+        canConfirm: false,
         mode: .edit(before: beforeInput)
     ) {}
 }
@@ -140,7 +179,8 @@ private extension HouseworkTemplateItemEditView {
         recurrence: .init(kind: .monthly, dayOfMonth: 25)
     )
     HouseworkTemplateItemEditView(
-        input: .constant(beforeInput),
+        input: beforeInput,
+        canConfirm: false,
         mode: .edit(before: beforeInput)
     ) {}
 }
