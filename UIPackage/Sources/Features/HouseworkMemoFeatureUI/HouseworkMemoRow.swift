@@ -4,6 +4,7 @@
 //
 
 import HometeResources
+import HometeUI
 import SwiftUI
 
 /// 家事・テンプレート・いつもの家事の入力画面に置く、メモの編集シートを開く行

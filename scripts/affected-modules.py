@@ -77,6 +77,7 @@ VRT_MODULES = {
     "ContributionFeatureUI",
     "FrequentHouseworkFeatureUI",
     "PaywallFeatureUI",
+    "HouseworkMemoFeatureUI",
     "ThanksLiveActivityFeatureUI",
 }
 
