@@ -1,0 +1,230 @@
+//
+//  AppIntrospector+HouseworkDetail.swift
+//  AgentToolsPackage
+//
+
+import Foundation
+import HometeAppCore
+import HometeDomain
+
+/// 家事詳細と、そこから開くシートの状態・操作
+///
+/// ここではActionへ渡すだけにし、判断は`HouseworkDetailViewModel`に任せる。
+/// ありがとう・手伝った人の追加のシートは中身のViewModelがまだ無いので、閉じる操作だけを並べる。
+extension AppIntrospector {
+
+    static let houseworkDetailActionNames: Set<String> = Set(SnapshotName.detailActions.map(\.name)).union([
+        "openDetail", "back", "editMemo", "toggleMemoItem", "selectPostponeDate", "confirmPostpone",
+        "cancelPostpone", "closeMemoAlert",
+    ])
+
+    func houseworkDetailSnapshot(
+        _ host: any HouseworkDetailHosting,
+        availableActions: [ActionDescriptor]
+    ) -> AppSnapshot {
+        let detail = host.detail
+        return AppSnapshot(
+            currentScreen: houseworkDetailScreen(host),
+            availableActions: availableActions,
+            houseworkComplete: detail?.completion.map(HouseworkCompleteSnapshot.init),
+            houseworkMemoEdit: detail?.memoEdit.map(HouseworkMemoEditSnapshot.init),
+            houseworkDetailHost: HouseworkDetailHostSnapshot(host),
+            houseworkDetail: detail.map { HouseworkDetailSnapshot($0, host: host) }
+        )
+    }
+
+    func houseworkDetailScreen(_ host: any HouseworkDetailHosting) -> ScreenName {
+        guard let detail = host.detail else { return .houseworkDetailHost }
+        if detail.completion != nil {
+            return .houseworkComplete
+        }
+        if detail.memoEdit != nil {
+            return .houseworkMemoEdit
+        }
+        switch detail.state.presentedSheet {
+        case .thanks:
+            return .houseworkThanks
+
+        case .addHelper:
+            return .houseworkAddHelper
+
+        case .postponeDatePicker:
+            return .houseworkPostponeDatePicker
+
+        case nil:
+            return .houseworkDetail
+        }
+    }
+
+    func houseworkDetailActions(_ host: any HouseworkDetailHosting) -> [AvailableAction] {
+        guard let detail = host.detail else {
+            return [
+                AvailableAction("openDetail", summary: "家事を押す（家事詳細を開く）") { _ in
+                    host.openDetail()
+                },
+            ]
+        }
+        if let completion = detail.completion {
+            return completionActions(completion) { detail.send(.completionDismissed) }
+        }
+        if let memoEdit = detail.memoEdit {
+            return memoEditActions(memoEdit) { detail.send(.memoEditDismissed) }
+        }
+        if let sheet = detail.state.presentedSheet {
+            return detailSheetActions(sheet, detail: detail, host: host)
+        }
+        let state = detail.state
+        if state.isProcessing || state.postponeConfirmation != nil || state.isPresentedMemoNotEditableAlert
+            || state.error != nil {
+            return detailModalActions(detail)
+        }
+        return detailScreenActions(detail, host: host)
+    }
+
+}
+
+private extension AppIntrospector {
+
+    /// ありがとう・手伝った人の追加・カレンダーのシートの操作
+    ///
+    /// iOSではシートを閉じ始めた後、閉じきると`sheetDisappeared`が届くので、続けて送る
+    func detailSheetActions(
+        _ sheet: HouseworkDetailViewModel.Sheet,
+        detail: HouseworkDetailViewModel,
+        host: any HouseworkDetailHosting
+    ) -> [AvailableAction] {
+        let dismiss = AvailableAction("dismiss", summary: "シートを下へスワイプして閉じる") { _ in
+            detail.send(.sheetDismissed)
+            detail.send(.sheetDisappeared(sheet))
+        }
+        guard sheet == .postponeDatePicker else { return [dismiss] }
+        return [
+            AvailableAction(
+                "selectPostponeDate",
+                summary: "まわす日を選ぶ（yyyy-MM-dd。カレンダーが閉じきってからまわす）",
+                arguments: ["date"]
+            ) { arguments throws(IntrospectionError) in
+                let date = try Self.postponeDate(arguments, host: host)
+                detail.send(.postponeDateSelected(date))
+                detail.send(.sheetDisappeared(.postponeDatePicker))
+            },
+            AvailableAction("close", summary: "閉じるボタンを押す") { _ in
+                detail.send(.sheetDismissed)
+                detail.send(.sheetDisappeared(.postponeDatePicker))
+            },
+            dismiss,
+        ]
+    }
+
+    /// 全画面の通信中の表示・アラートを出している間の操作。通信中は何も操作できない
+    func detailModalActions(_ detail: HouseworkDetailViewModel) -> [AvailableAction] {
+        let state = detail.state
+        if state.isProcessing {
+            return []
+        }
+        if let confirmation = state.postponeConfirmation {
+            return [
+                AvailableAction("confirmPostpone", summary: "確認のアラートで「まわす」「まとめる」を押す") { _ in
+                    detail.send(.postponeConfirmed(confirmation))
+                },
+                AvailableAction("cancelPostpone", summary: "確認のアラートで「キャンセル」を押す") { _ in
+                    detail.send(.postponeConfirmationDismissed)
+                },
+            ]
+        }
+        if state.isPresentedMemoNotEditableAlert {
+            return [
+                AvailableAction("closeMemoAlert", summary: "メモを保存できなかったことを伝えるアラートを閉じる") { _ in
+                    detail.send(.memoNotEditableAlertDismissed)
+                },
+            ]
+        }
+        return [
+            AvailableAction("dismissError", summary: "エラーのアラートを閉じる") { _ in
+                detail.send(.errorDismissed)
+            },
+        ]
+    }
+
+    /// 家事詳細の画面の操作
+    func detailScreenActions(
+        _ detail: HouseworkDetailViewModel,
+        host: any HouseworkDetailHosting
+    ) -> [AvailableAction] {
+        let item = detail.state.item.originalItem
+        var actions = detail.actions.map { action in
+            AvailableAction(SnapshotName.detailAction(action), summary: Self.summary(of: action)) { _ in
+                detail.send(.actionTapped(action))
+            }
+        }
+        if item.canEditMemo {
+            actions.append(AvailableAction("editMemo", summary: "メモの「編集」を押す（メモの編集シートを出す）") { _ in
+                detail.send(.editMemoTapped)
+            })
+            let itemIds = Set(item.memo?.checklist.map(\.id) ?? [])
+            if !itemIds.isEmpty, !detail.state.isSavingMemoCheck {
+                actions.append(AvailableAction(
+                    "toggleMemoItem",
+                    summary: "メモのチェックリストの項目のチェックを切り替える",
+                    arguments: ["id"]
+                ) { arguments throws(IntrospectionError) in
+                    let id = try Self.checklistItemId(arguments, in: itemIds)
+                    detail.send(.memoChecklistItemToggled(id))
+                })
+            }
+        }
+        actions.append(AvailableAction("back", summary: "戻るボタンを押す（家事詳細を閉じる）") { _ in
+            host.closeDetail()
+        })
+        return actions
+    }
+
+    static func summary(of action: HouseworkDetailAction) -> String {
+        switch action {
+        case .complete:
+            "「完了にする」を押す（完了にするシートを出す）"
+
+        case .sendThanks:
+            "「ありがとうを伝える」を押す（ありがとうを伝えるシートを出す）"
+
+        case .addThanksMessage:
+            "「メッセージを添える」を押す（ありがとうを伝えるシートを出す）"
+
+        case .editThanksMessage:
+            "「送ったメッセージを編集」を押す（ありがとうを伝えるシートを出す）"
+
+        case .addHelper:
+            "「手伝った人を追加」を押す（手伝った人を足すシートを出す）"
+
+        case .redo:
+            "「もう一度やった」を押す"
+
+        case .returnToIncomplete:
+            "「未完了に戻す」を押す"
+
+        case .postpone:
+            "「別の日にまわす…」を押す（まわす日を選ぶカレンダーを出す）"
+
+        case .remove:
+            "「やらない」を押す"
+        }
+    }
+
+    /// iOSのカレンダーで選べる日だけを受け付ける
+    static func postponeDate(
+        _ arguments: [String: String],
+        host: any HouseworkDetailHosting
+    ) throws(IntrospectionError) -> Date {
+        let name = arguments["date", default: ""]
+        guard let date = SnapshotName.day(named: name, calendar: host.calendar),
+              let range = host.postponeDateRange,
+              range.canPostpone(to: date, calendar: host.calendar) else {
+            throw IntrospectionError(
+                code: .invalidArguments,
+                message: "date \(name) はカレンダーで選べません（houseworkDetail.postponeDateRange の範囲で、今の日以外）"
+            )
+        }
+        return date
+    }
+
+}

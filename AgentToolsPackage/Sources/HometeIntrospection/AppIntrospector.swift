@@ -36,6 +36,9 @@ public final class AppIntrospector {
                 memoEditHost: MemoEditHostSnapshot(host),
                 houseworkMemoEdit: host.memoEdit.map(HouseworkMemoEditSnapshot.init)
             )
+
+        case let .houseworkDetail(host):
+            return houseworkDetailSnapshot(host, availableActions: actions)
         }
     }
 
@@ -68,7 +71,7 @@ public final class AppIntrospector {
 
 }
 
-private extension AppIntrospector {
+extension AppIntrospector {
 
     struct AvailableAction {
 
@@ -87,11 +90,11 @@ private extension AppIntrospector {
 
     }
 
-    static let allActionNames: Set<String> = [
+    static let allActionNames: Set<String> = Set([
         "complete", "selectEffort", "toggleMember", "save", "close", "dismiss", "finishPraise", "dismissError",
         "openMemo", "inputText", "addItem", "editItem", "removeItem", "confirmDiscard", "cancelDiscard",
         "showPremium", "closePaywall",
-    ]
+    ]).union(houseworkDetailActionNames)
 
     var currentScreen: ScreenName {
         switch session.root {
@@ -100,6 +103,9 @@ private extension AppIntrospector {
 
         case let .memoEdit(host):
             host.memoEdit == nil ? .memoEditHost : .houseworkMemoEdit
+
+        case let .houseworkDetail(host):
+            houseworkDetailScreen(host)
         }
     }
 
@@ -120,6 +126,9 @@ private extension AppIntrospector {
                 ]
             }
             return memoEditActions(memoEdit) { host.dismissMemoEdit() }
+
+        case let .houseworkDetail(host):
+            return houseworkDetailActions(host)
         }
     }
 

@@ -16,6 +16,16 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case memoEditHost
     /// 家事メモの編集シート
     case houseworkMemoEdit
+    /// 家事詳細を開く元の画面（代役）。詳細を閉じた後に出る
+    case houseworkDetailHost
+    /// 家事詳細
+    case houseworkDetail
+    /// 家事詳細から開く、ありがとうを伝えるシート（中身はCLIでは動かせない）
+    case houseworkThanks
+    /// 家事詳細から開く、手伝った人を足すシート（中身はCLIでは動かせない）
+    case houseworkAddHelper
+    /// 家事詳細から開く、まわす日を選ぶカレンダー
+    case houseworkPostponeDatePicker
 
 }
 
@@ -32,6 +42,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var memoEditHost: MemoEditHostSnapshot?
     /// メモの編集シートを出していなければ`nil`
     public var houseworkMemoEdit: HouseworkMemoEditSnapshot?
+    /// 一番下が家事詳細を開く元の画面でなければ`nil`
+    public var houseworkDetailHost: HouseworkDetailHostSnapshot?
+    /// 家事詳細を開いていなければ`nil`
+    public var houseworkDetail: HouseworkDetailSnapshot?
     /// 今の画面で実行できる操作
     public var availableActions: [ActionDescriptor]
 
@@ -41,13 +55,17 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         todayHousework: TodayHouseworkSnapshot? = nil,
         houseworkComplete: HouseworkCompleteSnapshot? = nil,
         memoEditHost: MemoEditHostSnapshot? = nil,
-        houseworkMemoEdit: HouseworkMemoEditSnapshot? = nil
+        houseworkMemoEdit: HouseworkMemoEditSnapshot? = nil,
+        houseworkDetailHost: HouseworkDetailHostSnapshot? = nil,
+        houseworkDetail: HouseworkDetailSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
         self.houseworkComplete = houseworkComplete
         self.memoEditHost = memoEditHost
         self.houseworkMemoEdit = houseworkMemoEdit
+        self.houseworkDetailHost = houseworkDetailHost
+        self.houseworkDetail = houseworkDetail
         self.availableActions = availableActions
     }
 
