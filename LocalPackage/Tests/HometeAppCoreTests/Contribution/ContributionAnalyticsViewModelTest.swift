@@ -228,6 +228,49 @@ struct ContributionAnalyticsViewModelTest {
         #expect(viewModel.state == .init(selectedPeriod: period, analytics: expectedAnalytics))
     }
 
+    @Test("基準日を変えずに種別を変えたときも、追加でフェッチした家事を入れて集計し直す")
+    func periodTypeSelectedRecalculatesWithFetchedItems() async {
+        // Arrange
+
+        let decemberItem = HouseworkItem.makeForTest(
+            id: "december",
+            indexedDate: .previewDate(year: 2025, month: 12, day: 20),
+            point: 20,
+            state: .completed,
+            executorId: "partner"
+        )
+        let store = await makeLoadedStore(items: [januaryItem], olderItems: [decemberItem])
+        let tasks = TaskTracker()
+        let viewModel = makeViewModel(store: store, isPremium: true, tasks: tasks)
+        viewModel.send(.contributionChanged)
+        await tasks.waitUntilIdle()
+
+        // Act
+
+        viewModel.send(.periodTypeSelected(.year))
+        await tasks.waitUntilIdle()
+
+        // Assert
+
+        let period = DisplayPointPeriod(type: .year, anchor: now)
+        let expectedAnalytics = await ContributionAnalytics.make(
+            contribution: .makeForTest(
+                list: [
+                    "own": [.init(indexedDay: .previewDate(year: 2026, month: 1, day: 10), point: .init(value: 30))],
+                    "partner": [.init(
+                        indexedDay: .previewDate(year: 2025, month: 12, day: 20),
+                        point: .init(value: 20)
+                    )],
+                ],
+                calendar: calendar
+            ),
+            members: members,
+            displayPeriod: period,
+            calendar: calendar
+        )
+        #expect(viewModel.state == .init(selectedPeriod: period, analytics: expectedAnalytics))
+    }
+
     @Test("無料プランで閲覧できる期間より前へ戻ると、フェッチせず保存期間を超えたと判定する")
     func previousPeriodTappedBeyondStoragePeriodForFree() async {
         // Arrange

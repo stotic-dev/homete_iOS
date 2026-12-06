@@ -268,10 +268,13 @@ private extension ContributionAnalyticsViewModel {
         let calendar = calendar
         tasks.run { [weak self] in
             guard let self else { return }
+            let contributionBeforeFetch = contributionStore.contiribution
             await fetchIfNeeded(for: period)
             let contribution = contributionStore.contiribution
-            // 画面が出た直後の集計を終える前に期間を変えたら、その集計は反映しないので、ここで初めから集計する
-            let analytics = if let analytics = state.analytics {
+            // 次のときは前の集計を使い回せないので、初めから集計する。
+            // - 画面が出た直後の集計を終える前に期間を変えた（その集計は反映しない）
+            // - 追加でフェッチして貢献度が変わった（`updatePeriod`は基準日が同じなら前の集計を使い回す）
+            let analytics = if let analytics = state.analytics, contribution == contributionBeforeFetch {
                 await analytics.updatePeriod(
                     displayPeriod: period,
                     members: context.members,
