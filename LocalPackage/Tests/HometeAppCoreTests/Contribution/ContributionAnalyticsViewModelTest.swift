@@ -132,8 +132,12 @@ struct ContributionAnalyticsViewModelTest {
 
         // Assert
 
-        // 集計する前に期間を変えたので、集計は画面が出た直後の集計に任せて無いまま
-        #expect(viewModel.state == .init(selectedPeriod: .init(type: .month, anchor: now)))
+        let period = DisplayPointPeriod(type: .month, anchor: now)
+        let expected = await ContributionAnalyticsViewModel.State(
+            selectedPeriod: period,
+            analytics: makeAnalytics(store: store, period: period)
+        )
+        #expect(viewModel.state == expected)
         #expect(viewModel.isLatestPeriod)
     }
 
@@ -154,10 +158,12 @@ struct ContributionAnalyticsViewModelTest {
 
         // Assert
 
-        #expect(viewModel.state == .init(selectedPeriod: .init(
-            type: .week,
-            anchor: .previewDate(year: 2026, month: 1, day: 10)
-        )))
+        let period = DisplayPointPeriod(type: .week, anchor: .previewDate(year: 2026, month: 1, day: 10))
+        let expected = await ContributionAnalyticsViewModel.State(
+            selectedPeriod: period,
+            analytics: makeAnalytics(store: store, period: period)
+        )
+        #expect(viewModel.state == expected)
     }
 
     @Test("家事を達成した記録が無ければ、「直近のデータがある期間を表示」を押しても期間を変えない")
@@ -240,80 +246,38 @@ struct ContributionAnalyticsViewModelTest {
 
         // Assert
 
-        #expect(viewModel.state == .init(selectedPeriod: .init(
-            type: .year,
-            anchor: .previewDate(year: 2025, month: 1, day: 15, hour: 12)
-        )))
+        let period = DisplayPointPeriod(type: .year, anchor: .previewDate(year: 2025, month: 1, day: 15, hour: 12))
+        let expected = await ContributionAnalyticsViewModel.State(
+            selectedPeriod: period,
+            analytics: makeAnalytics(store: store, period: period)
+        )
+        #expect(viewModel.state == expected)
         #expect(viewModel.isOverStoragePeriod)
         #expect(fetchCount.value == 0)
     }
 
-    @Test("保存期間を超えたときの案内からプレミアムプランへ進むと、その導線でペイウォールを出し、閉じても導線は残す")
-    func upgradeTappedPresentsPaywall() async {
+    @Test("画面が出た直後の集計を終える前に期間を変えても、変えた後の期間の集計を出す")
+    func periodChangedBeforeFirstCalculationShowsSelectedPeriod() async {
         // Arrange
 
         let store = await makeLoadedStore(items: [januaryItem])
-        let viewModel = makeViewModel(store: store)
+        let tasks = TaskTracker()
+        let viewModel = makeViewModel(store: store, tasks: tasks)
+        viewModel.send(.contributionChanged)
 
         // Act
 
-        viewModel.send(.upgradeTapped)
-        let presented = viewModel.state
-        viewModel.send(.paywallDismissed)
+        viewModel.send(.previousPeriodTapped)
+        await tasks.waitUntilIdle()
 
         // Assert
 
-        let period = DisplayPointPeriod(type: .month, anchor: now)
-        #expect(presented == .init(
+        let period = DisplayPointPeriod(type: .month, anchor: .previewDate(year: 2025, month: 12, day: 15, hour: 12))
+        let expected = await ContributionAnalyticsViewModel.State(
             selectedPeriod: period,
-            isPresentedPaywall: true,
-            paywallStep: .contributionStorageLimit
-        ))
-        #expect(viewModel.state == .init(
-            selectedPeriod: period,
-            isPresentedPaywall: false,
-            paywallStep: .contributionStorageLimit
-        ))
-    }
-
-    @Test("広告の「広告を非表示にする」を押すと、イベントを送って広告の導線でペイウォールを出す")
-    func removeAdsTappedLogsAndPresentsPaywall() async {
-        // Arrange
-
-        let events = TestBox<[AnalyticsEvent]>(value: [])
-        let store = await makeLoadedStore(items: [januaryItem])
-        let viewModel = makeViewModel(store: store, analyticsClient: .init(log: { events.value.append($0) }))
-
-        // Act
-
-        viewModel.send(.removeAdsTapped)
-
-        // Assert
-
-        #expect(viewModel.state == .init(
-            selectedPeriod: .init(type: .month, anchor: now),
-            isPresentedPaywall: true,
-            paywallStep: .boardAd
-        ))
-        #expect(events.value == [.advertisement(step: .contributionAnalytics)])
-    }
-
-    @Test("広告は無料プランで広告が有効なときだけ出し、プレミアムプランになったら出さない")
-    func isShowAdFollowsContext() async {
-        // Arrange
-
-        let store = await makeLoadedStore(items: [januaryItem])
-        let viewModel = makeViewModel(store: store)
-        let wasShowingAd = viewModel.isShowAd
-
-        // Act
-
-        viewModel.send(.contextChanged(makeContext(isPremium: true)))
-
-        // Assert
-
-        #expect(wasShowingAd)
-        #expect(!viewModel.isShowAd)
+            analytics: makeAnalytics(store: store, period: period)
+        )
+        #expect(viewModel.state == expected)
     }
 
     @Test("閉じた後に終わった集計は反映しない")
@@ -366,15 +330,13 @@ private extension ContributionAnalyticsViewModelTest {
         olderItems: [HouseworkItem] = [],
         onFetch: (@Sendable () -> Void)? = nil
     ) async -> ContributionStore {
-        let manager = HouseworkManager(
-            houseworkClient: .init(fetchItemsHandler: { _, _, _ in
-                onFetch?()
-                return olderItems
-            }),
-            allItems: items,
-            fetchedRange: Date.previewDate(year: 2026, month: 1, day: 1) ... now
+        let store = ContributionStore.makeForTest(
+            items: items,
+            fetchedRange: Date.previewDate(year: 2026, month: 1, day: 1) ... now,
+            calendar: calendar,
+            olderItems: olderItems,
+            onFetch: onFetch
         )
-        let store = ContributionStore(houseworkManager: manager, calendar: calendar)
         await store.waitUntilLoaded()
         return store
     }

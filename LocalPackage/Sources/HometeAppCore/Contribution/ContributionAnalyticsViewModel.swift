@@ -95,8 +95,8 @@ public final class ContributionAnalyticsViewModel: Identifiable {
     enum Message {
 
         case action(Action)
-        /// 集計を終えた
-        case analyticsCalculated(ContributionAnalytics?)
+        /// 集計を終えた。`number`は始めた順の番号
+        case analyticsCalculated(ContributionAnalytics, number: Int)
 
     }
 
@@ -110,6 +110,8 @@ public final class ContributionAnalyticsViewModel: Identifiable {
     @ObservationIgnored private let analyticsClient: AnalyticsClient
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private let tasks: TaskTracker
+    /// 始めた集計の数。最後に始めた集計の結果だけを反映するために使う
+    @ObservationIgnored private var startedCalculationCount = 0
 
     /// - Parameter context: 最初に表示する期間は、`context.now`を基準日にした直近1ヶ月にする
     public init(
@@ -172,7 +174,9 @@ private extension ContributionAnalyticsViewModel {
         case let .action(action):
             handle(action)
 
-        case let .analyticsCalculated(analytics):
+        case let .analyticsCalculated(analytics, number):
+            // 期間を続けて切り替えると集計が並んで走る。先に始めた（前の期間・前の貢献度の）集計が後から終わっても反映しない
+            guard number == startedCalculationCount else { return }
             state.analytics = analytics
         }
     }
@@ -234,6 +238,7 @@ private extension ContributionAnalyticsViewModel {
 
     /// 今の貢献度を、表示している期間で集計し直す
     func recalculate() {
+        let number = startCalculation()
         let contribution = contributionStore.contiribution
         let members = context.members
         let period = state.selectedPeriod
@@ -245,26 +250,43 @@ private extension ContributionAnalyticsViewModel {
                 displayPeriod: period,
                 calendar: calendar
             )
-            self?.update(.analyticsCalculated(analytics))
+            self?.update(.analyticsCalculated(analytics, number: number))
         }
+    }
+
+    /// 集計を始める。始めた順の番号を返す
+    func startCalculation() -> Int {
+        startedCalculationCount += 1
+        return startedCalculationCount
     }
 
     /// 表示する期間を変え、取得済みより過去に遡ったなら不足分をフェッチしてから集計し直す
     func changePeriod(to period: DisplayPointPeriod) {
         guard period != state.selectedPeriod else { return }
         state.selectedPeriod = period
+        let number = startCalculation()
         let calendar = calendar
         tasks.run { [weak self] in
             guard let self else { return }
             await fetchIfNeeded(for: period)
-            // 集計していなければ（画面が出た直後の集計が終わっていなければ）、その集計に任せる
-            let analytics = await state.analytics?.updatePeriod(
-                displayPeriod: period,
-                members: context.members,
-                contribution: contributionStore.contiribution,
-                calendar: calendar
-            )
-            update(.analyticsCalculated(analytics))
+            let contribution = contributionStore.contiribution
+            // 画面が出た直後の集計を終える前に期間を変えたら、その集計は反映しないので、ここで初めから集計する
+            let analytics = if let analytics = state.analytics {
+                await analytics.updatePeriod(
+                    displayPeriod: period,
+                    members: context.members,
+                    contribution: contribution,
+                    calendar: calendar
+                )
+            } else {
+                await ContributionAnalytics.make(
+                    contribution: contribution,
+                    members: context.members,
+                    displayPeriod: period,
+                    calendar: calendar
+                )
+            }
+            update(.analyticsCalculated(analytics, number: number))
         }
     }
 

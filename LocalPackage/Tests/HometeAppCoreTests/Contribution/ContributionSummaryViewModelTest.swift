@@ -81,6 +81,28 @@ struct ContributionSummaryViewModelTest {
         #expect(viewModel.state == expected)
     }
 
+    @Test("集計を終える前にメンバーが変わっても、変わった後のメンバーの集計を出す")
+    func contextChangedDuringCalculationShowsLatestMembers() async {
+        // Arrange
+
+        let tasks = TaskTracker()
+        let viewModel = makeViewModel(store: makeStore(items: items), tasks: tasks)
+        let onlyOwn = CohabitantMemberList(value: [.init(id: "own", userName: "たいち")], ownId: "own")
+        viewModel.send(.contributionChanged)
+
+        // Act
+
+        viewModel.send(.contextChanged(makeContext(members: onlyOwn)))
+        await tasks.waitUntilIdle()
+
+        // Assert
+
+        let expected = ContributionSummaryViewModel.State(summary: .init(items: [
+            .init(userId: "own", userName: "たいち", isMe: true, monthlyPoint: .init(value: 30), achievedCount: 1),
+        ]))
+        #expect(viewModel.state == expected)
+    }
+
     @Test("「もっと詳しく見る」を押すと、ドネーションして分析画面を出し、出した時点の貢献度で集計を始める")
     func analyticsTappedPresentsAnalytics() async {
         // Arrange
@@ -218,12 +240,11 @@ private extension ContributionSummaryViewModelTest {
 
     /// 1/1〜今日を取得済みにし、`items`を購読で流す`ContributionStore`を作る
     func makeStore(items: [HouseworkItem]) -> ContributionStore {
-        let manager = HouseworkManager(
-            houseworkClient: .init(),
-            allItems: items,
-            fetchedRange: Date.previewDate(year: 2025, month: 12, day: 1) ... now
+        .makeForTest(
+            items: items,
+            fetchedRange: Date.previewDate(year: 2025, month: 12, day: 1) ... now,
+            calendar: calendar
         )
-        return ContributionStore(houseworkManager: manager, calendar: calendar)
     }
 
 }

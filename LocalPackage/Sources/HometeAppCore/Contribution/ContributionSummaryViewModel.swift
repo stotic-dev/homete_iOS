@@ -49,8 +49,8 @@ public final class ContributionSummaryViewModel {
     enum Message {
 
         case action(Action)
-        /// 集計を終えた
-        case summaryCalculated(AllUserPointSummary)
+        /// 集計を終えた。`number`は始めた順の番号
+        case summaryCalculated(AllUserPointSummary, number: Int)
 
     }
 
@@ -64,6 +64,8 @@ public final class ContributionSummaryViewModel {
     @ObservationIgnored private let intentDonationClient: IntentDonationClient
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private let tasks: TaskTracker
+    /// 始めた集計の数。最後に始めた集計の結果だけを反映するために使う
+    @ObservationIgnored private var startedCalculationCount = 0
 
     public init(
         context: Context,
@@ -94,7 +96,9 @@ private extension ContributionSummaryViewModel {
         case let .action(action):
             handle(action)
 
-        case let .summaryCalculated(summary):
+        case let .summaryCalculated(summary, number):
+            // 貢献度・メンバーが続けて変わると集計が並んで走る。先に始めた集計が後から終わっても反映しない
+            guard number == startedCalculationCount else { return }
             state.summary = summary
         }
     }
@@ -148,6 +152,8 @@ private extension ContributionSummaryViewModel {
 
     /// 今の貢献度を、今月の分で集計し直す
     func recalculate() {
+        startedCalculationCount += 1
+        let number = startedCalculationCount
         let contributionStore = contributionStore
         let context = context
         let calendar = calendar
@@ -163,7 +169,7 @@ private extension ContributionSummaryViewModel {
                     myUserId: context.account.id
                 )
             }.value
-            self?.update(.summaryCalculated(summary))
+            self?.update(.summaryCalculated(summary, number: number))
         }
     }
 
