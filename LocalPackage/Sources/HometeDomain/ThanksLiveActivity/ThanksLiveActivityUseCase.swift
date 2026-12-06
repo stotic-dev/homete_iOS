@@ -250,8 +250,10 @@ private extension ThanksLiveActivityUseCase {
         } else {
             isReceivable = false
             await endAllActivities()
-            // 一度も登録していない端末で、前面に来るたびに削除を書かないようにする
-            if wasReceivable || savedPushToStartToken != nil, let accountId {
+            // 一度も登録していない端末で、前面に来るたびに削除を書かないようにする。
+            // 待ちきれなかった書き込みも後から届くため、書き込もうとしたことがあれば消す
+            let mayHaveStoredTokens = await preferenceClient.loadMayHaveStoredTokens()
+            if wasReceivable || savedPushToStartToken != nil || mayHaveStoredTokens, let accountId {
                 await deleteTokens(accountId: accountId, timeout: writeTimeout)
             }
         }
@@ -262,6 +264,7 @@ private extension ThanksLiveActivityUseCase {
     func performReceiveUpdateToken(_ updateToken: ThanksLiveActivityUpdateToken, now: Date) async {
         guard await canRegisterToken(), let accountId = accountAuthClient.currentAuth()?.id else { return }
 
+        await preferenceClient.saveMayHaveStoredTokens(true)
         let tokenClient = tokenClient
         do {
             try await withTimeout(writeTimeout) {
@@ -299,6 +302,8 @@ private extension ThanksLiveActivityUseCase {
         let saving = SavedToken(accountId: accountId, token: token)
         guard saving != savedPushToStartToken else { return true }
 
+        // 待ちきれずに諦めても書き込みは後から届くため、書き込む前に「残っているかもしれない」を残す
+        await preferenceClient.saveMayHaveStoredTokens(true)
         let tokenClient = tokenClient
         do {
             try await withTimeout(writeTimeout) {
@@ -322,6 +327,8 @@ private extension ThanksLiveActivityUseCase {
         } catch {
             print("failed to delete live activity tokens: \(error)")
         }
+        // 削除も待ちきれなければ後から届き、先に溜まった書き込みの後に消すので、待てたかに関係なく消したものとする
+        await preferenceClient.saveMayHaveStoredTokens(false)
     }
 
     func deleteUpdateToken(accountId: String?) async {

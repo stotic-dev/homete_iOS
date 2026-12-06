@@ -46,6 +46,8 @@ actor LiveActivityFake {
     nonisolated let accountId: TestBox<String?>
     private var isEnabled: Bool
     private var isReceivable: Bool
+    /// サーバーにトークンが残っているかもしれないか。呼び出しの順番は問わないため`entries`には記録しない
+    private var mayHaveStoredTokens = false
     private var activities: [ThanksLiveActivitySnapshot]
     private nonisolated let isSupported: Bool
     private nonisolated let areActivitiesEnabled: Bool
@@ -115,6 +117,10 @@ actor LiveActivityFake {
         entries.append(.saveIsEnabled(isEnabled))
     }
 
+    private func saveMayHaveStoredTokens(_ mayHaveStoredTokens: Bool) {
+        self.mayHaveStoredTokens = mayHaveStoredTokens
+    }
+
     private func saveIsReceivable(_ isReceivable: Bool) {
         self.isReceivable = isReceivable
         entries.append(.saveIsReceivable(isReceivable))
@@ -167,7 +173,9 @@ private extension LiveActivityFake {
             loadIsEnabled: { await self.isEnabled },
             saveIsEnabled: { await self.saveIsEnabled($0) },
             loadIsReceivable: { await self.isReceivable },
-            saveIsReceivable: { await self.saveIsReceivable($0) }
+            saveIsReceivable: { await self.saveIsReceivable($0) },
+            loadMayHaveStoredTokens: { await self.mayHaveStoredTokens },
+            saveMayHaveStoredTokens: { await self.saveMayHaveStoredTokens($0) }
         )
     }
 

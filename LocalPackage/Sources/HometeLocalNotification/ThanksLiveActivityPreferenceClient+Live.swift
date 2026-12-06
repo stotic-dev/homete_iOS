@@ -30,6 +30,12 @@ public extension ThanksLiveActivityPreferenceClient {
             },
             saveIsReceivable: { isReceivable in
                 AppGroup.userDefaults(appGroupIdentifier).set(isReceivable, forKey: Self.isReceivableKey)
+            },
+            loadMayHaveStoredTokens: {
+                AppGroup.userDefaults(appGroupIdentifier).bool(forKey: Self.mayHaveStoredTokensKey)
+            },
+            saveMayHaveStoredTokens: { mayHaveStoredTokens in
+                AppGroup.userDefaults(appGroupIdentifier).set(mayHaveStoredTokens, forKey: Self.mayHaveStoredTokensKey)
             }
         )
     }
@@ -40,5 +46,6 @@ private extension ThanksLiveActivityPreferenceClient {
 
     static let isEnabledKey = "thanksLiveActivityIsEnabled"
     static let isReceivableKey = "thanksLiveActivityIsReceivable"
+    static let mayHaveStoredTokensKey = "thanksLiveActivityMayHaveStoredTokens"
 
 }

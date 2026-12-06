@@ -275,6 +275,52 @@ extension ThanksLiveActivityUseCaseTest.RefreshCase {
         #expect(actual == expected)
     }
 
+    @Test("保存できたと分からなかったトークンも、設定をOFFにしたら消す")
+    func updateIsEnabled_disabledAfterUnconfirmedSave_deletesTokens() async {
+        // Arrange
+        // 保存を待ちきれなかった書き込みは取り消されず、通信が戻るとサーバーに届く
+
+        let fake = LiveActivityFake(failsToSavePushToStartToken: true)
+        let sut = fake.makeUseCase()
+        await sut.receivePushToStartToken("start-token", now: thanksReminderNight)
+        await fake.clearEntries()
+        let expected: [LiveActivityFake.Entry] = [
+            .saveIsEnabled(false),
+            .delete(accountId: "me"),
+            .saveIsReceivable(false),
+        ]
+
+        // Act
+
+        _ = await sut.updateIsEnabled(false, now: thanksReminderNight)
+
+        // Assert
+
+        let actual = await fake.entries
+        #expect(actual == expected)
+    }
+
+    @Test("消した後は、判定し直しても削除を書き直さない")
+    func refresh_afterDeletingUnconfirmedTokens_doesNotDeleteAgain() async {
+        // Arrange
+
+        let fake = LiveActivityFake(failsToSavePushToStartToken: true)
+        let sut = fake.makeUseCase()
+        await sut.receivePushToStartToken("start-token", now: thanksReminderNight)
+        _ = await sut.updateIsEnabled(false, now: thanksReminderNight)
+        await fake.clearEntries()
+        let expected: [LiveActivityFake.Entry] = [.saveIsReceivable(false)]
+
+        // Act
+
+        await sut.refresh(now: thanksReminderNight)
+
+        // Assert
+
+        let actual = await fake.entries
+        #expect(actual == expected)
+    }
+
     @Test("日本時間でない端末は、一度も登録していなければ削除も書かない")
     func refresh_outsideJapanNeverRegistered_doesNotDelete() async {
         // Arrange
