@@ -17,6 +17,10 @@ public final class HouseworkTemplateEditStore {
     public private(set) var currentVersion: Int
     /// 編集モード開始（Editor登録・リスナー設定）の状態
     public private(set) var loadState: ListenerLoadState = .loading
+    /// 編集中のメンバーが変わったときに呼ぶ。自分は除いた編集者を渡す
+    @ObservationIgnored public var onEditorsChange: (@MainActor ([HouseworkTemplateEditor]) -> Void)?
+    /// テンプレートのバージョンが変わったとき（自分や他のメンバーが保存したとき）に呼ぶ
+    @ObservationIgnored public var onVersionChange: (@MainActor (Int) -> Void)?
 
     private var editorsObserveTask: Task<Void, Never>?
     private var metaVersionObserveTask: Task<Void, Never>?
@@ -76,6 +80,7 @@ public final class HouseworkTemplateEditStore {
             for await currentEditors in editorsStream {
                 // 自分以外のユーザーを現在の編集者として保存する
                 self.editors = currentEditors.filter { $0.userId != userId }
+                self.onEditorsChange?(self.editors)
             }
         }
 
@@ -87,6 +92,7 @@ public final class HouseworkTemplateEditStore {
         metaVersionObserveTask = Task {
             for await version in metaVersionStream {
                 self.currentVersion = version
+                self.onVersionChange?(version)
             }
         }
 

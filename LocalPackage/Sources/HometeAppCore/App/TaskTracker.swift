@@ -20,7 +20,8 @@ public final class TaskTracker {
     }
 
     /// 処理を始める。終わったら追跡から外す
-    func run(_ operation: @escaping @MainActor () async -> Void) {
+    /// - Note: CLI・行動テストのシナリオが、アプリの起動時の処理（Storeの初期設定など）を追跡付きで流すために公開している
+    public func run(_ operation: @escaping @MainActor () async -> Void) {
         let id = nextID
         nextID += 1
         tasks[id] = Task {

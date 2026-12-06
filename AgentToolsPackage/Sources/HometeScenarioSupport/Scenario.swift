@@ -21,6 +21,8 @@ public struct Scenario: Sendable {
         ///   - memo: 開く元の画面のメモ。新しく書く場合は`nil`
         ///   - isPremium: プレミアムプランを購読中か
         case memoEdit(memo: HouseworkMemo?, isPremium: Bool)
+        /// 家事テンプレートの画面。画面を開いて、編集を始めた状態から始める
+        case houseworkTemplate(HouseworkTemplateSetup)
 
     }
 
@@ -129,7 +131,10 @@ public extension Scenario {
         root: .memoEdit(memo: nil, isPremium: true)
     )
 
-    static let all: [Scenario] = [.empty, .today, .completeFailsOnce, .memoNew, .memoEdit, .memoNewPremium]
+    static let all: [Scenario] = [
+        .empty, .today, .completeFailsOnce, .memoNew, .memoEdit, .memoNewPremium,
+        .templateNone, .templateWeekly, .templateOtherEditor, .templateConflict,
+    ]
 
     static func named(_ name: String) -> Scenario? {
         all.first { $0.name == name }
@@ -162,6 +167,9 @@ private extension Scenario {
             let host = FixtureMemoEditHost(memo: memo, isPremium: isPremium)
             host.openMemoEdit()
             return .memoEdit(host)
+
+        case let .houseworkTemplate(setup):
+            return makeHouseworkTemplateRoot(setup, tasks: tasks)
         }
     }
 

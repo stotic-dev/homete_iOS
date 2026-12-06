@@ -18,6 +18,10 @@ public final class HouseworkTemplateListStore {
     public private(set) var selectedTemplateId: String?
     /// テンプレートの初回ロードの状態
     public private(set) var loadState: ListenerLoadState = .loading
+    /// 選んでいるテンプレートが変わったときに呼ぶ（変わる前と後のID）。
+    /// テンプレートが無い状態で、自分や他のメンバーがテンプレートを作ったことを、テンプレートの画面が知るために使う
+    @ObservationIgnored public var onSelectedTemplateIdChange: (@MainActor (_ oldValue: String?, _ newValue: String?)
+        -> Void)?
 
     private var daysObserveTask: Task<Void, Never>?
     private var monthlyItemsObserveTask: Task<Void, Never>?
@@ -71,7 +75,7 @@ public final class HouseworkTemplateListStore {
             try await loadTemplates(cohabitantId: cohabitantId)
 
             if let selectedTemplateId = templates.first?.templateId {
-                self.selectedTemplateId = selectedTemplateId
+                selectTemplate(selectedTemplateId)
                 try await loadDays(templateId: selectedTemplateId, cohabitantId: cohabitantId)
                 await loadMonthlyItems(templateId: selectedTemplateId, cohabitantId: cohabitantId)
                 await startObservingItems(templateId: selectedTemplateId, cohabitantId: cohabitantId)
@@ -243,7 +247,7 @@ public final class HouseworkTemplateListStore {
         } else {
             templateId = newTemplateId()
             try await createTemplate(templateId: templateId, name: "default", cohabitantId: cohabitantId)
-            selectedTemplateId = templateId
+            selectTemplate(templateId)
             await startObservingItems(templateId: templateId, cohabitantId: cohabitantId)
         }
         try await appendItem(
@@ -389,6 +393,14 @@ private extension HouseworkTemplateListStore {
 
 private extension HouseworkTemplateListStore {
 
+    func selectTemplate(_ templateId: String) {
+        let oldValue = selectedTemplateId
+        selectedTemplateId = templateId
+        if oldValue != templateId {
+            onSelectedTemplateIdChange?(oldValue, templateId)
+        }
+    }
+
     func startObservingTemplates(_ cohabitantId: String) async {
         let stream = await houseworkTemplateClient.addTemplatesSnapshotListener(
             templatesListenerKey,
@@ -402,7 +414,7 @@ private extension HouseworkTemplateListStore {
 
                 // テンプレートが設定されたことを検知したら選択テンプレートを更新して、テンプレートの監視を終了する
                 self.templates = templates
-                self.selectedTemplateId = selectedTemplate.templateId
+                self.selectTemplate(selectedTemplate.templateId)
                 await stopObservingTemplates()
             }
         }

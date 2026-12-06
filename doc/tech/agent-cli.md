@@ -94,6 +94,21 @@ printf '%s\n' \
 | `houseworkMemoEdit` | `dismiss`（変更が無いときだけ） | 代役がViewModelを閉じてシートを外す（シートを下へスワイプ） |
 | `houseworkMemoEdit` | `confirmDiscard` / `cancelDiscard`（破棄の確認を出している間だけ。ほかの操作は並ばない） | `.discardConfirmed` / `.discardConfirmDismissed` |
 | `houseworkMemoEdit` | `closePaywall`（ペイウォールを出している間だけ。ほかの操作は並ばない） | `.paywallDismissed` |
+| `houseworkTemplate` | `addHousework` / `createTemplate`（テンプレートが無いときは `createTemplate` だけ。テンプレートのIDは `new-1` から順に振る） | `HouseworkTemplateViewModel.Action.addTapped` / `.createTemplateTapped` |
+| `houseworkTemplate` | `openHousework` / `editHousework`（`id`。家事があるときだけ） | `.itemTapped` / `.editTapped` |
+| `houseworkTemplate` | `deleteFromDay` / `moveToDay`（`id`・`day`: `monday`〜`sunday`。曜日の家事があるときだけ） | `.deleteTapped(_, day:)` / `.itemDropped` |
+| `houseworkTemplate` | `deleteMonthly`（`id`。毎月の家事があるときだけ） | `.deleteTapped(_, day: nil)` |
+| `houseworkTemplate` | `reset` / `save`（未保存の変更があるときだけ） | `.resetTapped` / `.saveTapped` |
+| `houseworkTemplate` | `retry`（読み込みに失敗したときだけ） | `.retryTapped` |
+| `houseworkTemplate` | `close`（未保存の変更があれば確認を出す） / `removeAds`（広告を出しているときだけ） | `.closeTapped` / `.removeAdsTapped` |
+| `houseworkTemplate` | `confirmDiscard` / `cancelDiscard`（競合の確認を出している間だけ） | `.conflictDiscardConfirmed` / `.conflictAlertDismissed` |
+| `houseworkTemplate` | `confirmClose` / `cancelClose`、`confirmReset` / `cancelReset`、`dismissError`（確認・エラーを出している間だけ。ほかの操作は並ばない） | `.closeConfirmed` / `.closeConfirmDismissed` など |
+| `houseworkTemplate` | `closePaywall`（ペイウォールを出している間だけ） | `.paywallDismissed` |
+| `houseworkTemplateDetail` | `edit` / `delete` / `back` | `.detailEditTapped` / `.detailDeleteTapped` / `.detailDismissed` |
+| `houseworkTemplateItemEdit` | `inputTitle`（`title`） / `selectPoint`（`point`: 1〜100） | `HouseworkTemplateItemEditViewModel.Action.titleChanged` / `.pointChanged` |
+| `houseworkTemplateItemEdit` | `selectRecurrence`（`kind`: `daily`・`weekly`・`monthly`）、`toggleWeekday`（`day`。毎週のときだけ）、`selectDayOfMonth`（`day`: 1〜31。毎月のときだけ） | `.recurrenceChanged` |
+| `houseworkTemplateItemEdit` | `openMemo`（メモの編集シートを出す。シートの操作は `houseworkMemoEdit` と同じ） / `confirm`（確定できるときだけ。追加する家事のIDは `new-1` から順に振る） / `close` | `.memoTapped` / `.confirmTapped` / `.closeTapped` |
+| `houseworkTemplateItemEdit` | `dismiss` | `HouseworkTemplateViewModel.Action.itemEditDismissed`（モーダルを下へスワイプ） |
 
 シートの上でプレミアムプランを購読して戻る操作は、CLIには無い（購読はペイウォールの中で行われ、ViewModelは`.planChanged`を受け取るだけのため）。上限がその場で変わることは`HometeAppCoreTests`の`HouseworkMemoEditViewModelTest`で確かめている。
 
@@ -107,6 +122,10 @@ printf '%s\n' \
 | `memo-new` | メモの編集シートを出した状態。メモが無い家事に新しく書く（無料プラン。上限200文字） |
 | `memo-edit` | `memo-new` と同じ画面で、書いてあるメモ（テキスト「駅前のスーパーで」と、チェック済みの牛乳 `milk`・未チェックの卵 `egg`）を直す（無料プラン） |
 | `memo-new-premium` | `memo-new` と同じ。プレミアムプランを購読中（上限5,000文字） |
+| `template-none` | 家事テンプレートの画面。テンプレートをまだ作っていない（無料プラン・広告あり） |
+| `template-weekly` | 家事テンプレートの画面。月曜に洗濯 `laundry`・掃除 `cleaning`、木曜に洗濯、毎月1日に排水口の掃除 `drain`（無料プラン・広告あり。バージョン1） |
+| `template-other-editor` | `template-weekly` と同じ。パートナー `partner` も1分前から編集している |
+| `template-conflict` | `template-weekly` と同じ。最初に保存しようとすると、先にパートナーが金曜に料理 `cooking` を足して保存していて、バージョンの競合になる |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 
@@ -136,6 +155,7 @@ try await driver.performAndSettle("save")
 1. 画面の状態と操作を `HometeAppCore` のViewModel（`State`・`Action`・`Message`・`update`）に足し、`HometeAppCoreTests` でテストする。
    UIPackageの `XxxScreen` は状態を読んで `send(_:)` するだけにする（[multimodules_structure.md](../multimodules_structure.md)）
 2. `HometeIntrospection` の `AppSnapshot` に状態を、`AppIntrospector` の `availableActions()` と `allActionNames` に操作を足す。ここではActionへ渡すだけにし、判断はViewModelに置く
+   操作が多い画面は `AppIntrospector+HouseworkTemplate.swift` のようにファイルを分け、操作の名前は画面ごとの集合（`houseworkTemplateActionNames`）にまとめてよい
 3. 外部依存の振る舞いを変えたいなら、`HometeScenarioSupport` のfixture（`FixtureHouseworkBackend` など）に制御を足し、`Scenario` に名前付きのシナリオを足す（CLIから選べるのは `Scenario.all` に入れたものだけ）。
    いくつもの画面から開くシートのように、開く元の画面がViewModelになっていない画面は、`AgentSession.Root` に一番下の画面を足し、開く元の画面の代役（`FixtureMemoEditHost` など）から始める
 4. 一連の振る舞いを `HometeBehaviorTests` に足し、このドキュメントの「今ある操作」「シナリオ」の表を更新する
