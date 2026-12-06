@@ -60,8 +60,8 @@ public final class HouseworkTemplateViewModel {
         public var editingDraft: HouseworkTemplateDraft
         /// 同時に編集しているメンバーと、保存の楽観ロックに使うバージョン
         public var editorContext: TemplateEditorContext
-        /// pushで開いている家事の詳細。開いていなければ`nil`
-        public var detail: Detail?
+        /// pushで開いている詳細の家事のID。開いていなければ`nil`
+        public var detailItemId: HouseworkTemplateItem.ItemId?
         /// 他のメンバーの保存と競合したので、変更を破棄するかの確認を出しているか
         public var isPresentedConflictAlert: Bool
         /// 未保存の変更があるのに閉じようとしたので、閉じるかの確認を出しているか
@@ -81,7 +81,7 @@ public final class HouseworkTemplateViewModel {
             initialDraft: HouseworkTemplateDraft? = nil,
             editingDraft: HouseworkTemplateDraft = .init(),
             editorContext: TemplateEditorContext = .init(currentActiveEditors: [], currentTemplateVersion: .zero),
-            detail: Detail? = nil,
+            detailItemId: HouseworkTemplateItem.ItemId? = nil,
             isPresentedConflictAlert: Bool = false,
             isPresentedCloseConfirm: Bool = false,
             isPresentedResetConfirm: Bool = false,
@@ -93,7 +93,7 @@ public final class HouseworkTemplateViewModel {
             self.initialDraft = initialDraft
             self.editingDraft = editingDraft
             self.editorContext = editorContext
-            self.detail = detail
+            self.detailItemId = detailItemId
             self.isPresentedConflictAlert = isPresentedConflictAlert
             self.isPresentedCloseConfirm = isPresentedCloseConfirm
             self.isPresentedResetConfirm = isPresentedResetConfirm
@@ -101,6 +101,15 @@ public final class HouseworkTemplateViewModel {
             self.isRetrying = isRetrying
             self.error = error
             self.isDismissed = isDismissed
+        }
+
+        /// pushで開いている家事の詳細。編集中の下書きから引くので、詳細から編集した内容もそのまま出る。
+        /// 開いていないか、家事が下書きから消えていれば`nil`
+        public var detail: Detail? {
+            guard let detailItemId,
+                  let item = editingDraft.item(for: detailItemId),
+                  let recurrence = editingDraft.recurrence(for: detailItemId) else { return nil }
+            return .init(item: item, recurrence: recurrence)
         }
 
         /// 保存していない変更があるか
@@ -177,8 +186,6 @@ public final class HouseworkTemplateViewModel {
 
         case create
         case edit
-        /// 詳細から編集する。確定したら詳細の表示も変える
-        case editFromDetail
 
     }
 

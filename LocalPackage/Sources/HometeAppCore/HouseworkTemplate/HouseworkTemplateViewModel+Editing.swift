@@ -19,7 +19,7 @@ extension HouseworkTemplateViewModel {
         case .detailDeleteTapped:
             guard let detail = state.detail else { return }
             state.editingDraft.removeItem(detail.item.id, from: nil)
-            state.detail = nil
+            state.detailItemId = nil
 
         case let .itemDropped(itemId, day):
             state.editingDraft.addDay(to: itemId, destination: day, now: now())
@@ -118,19 +118,13 @@ extension HouseworkTemplateViewModel {
 
     /// 追加・編集モーダルで確定した内容を下書きへ反映する
     func applyItemEdit(_ input: TemplateItemEditInput, purpose: ItemEditPurpose) {
-        if purpose == .editFromDetail, let detail = state.detail {
-            state.detail = .init(
-                item: .init(id: input.itemId, title: input.title, point: input.point ?? 0, updatedAt: now()),
-                recurrence: detail.recurrence
-            )
-        }
         guard let recurrence = input.recurrence.recurrence else { return }
         let item = input.createTemplate(now: now())
         switch purpose {
         case .create:
             state.editingDraft.addItem(item, recurrence: recurrence)
 
-        case .edit, .editFromDetail:
+        case .edit:
             state.editingDraft.replaceItem(item, recurrence: recurrence)
         }
     }

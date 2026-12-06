@@ -174,9 +174,14 @@ extension HouseworkTemplateViewModelEditingTest.DetailCase {
         let expected = HouseworkTemplateViewModel.State(
             initialDraft: templateTestInitialDraft,
             editingDraft: templateTestInitialDraft,
-            detail: .init(item: templateTestLaundry, recurrence: .weekly([.monday, .thursday]))
+            detailItemId: templateTestLaundry.id
         )
         #expect(fixture.viewModel.state == expected)
+        let expectedDetail = HouseworkTemplateViewModel.Detail(
+            item: templateTestLaundry,
+            recurrence: .weekly([.monday, .thursday])
+        )
+        #expect(fixture.viewModel.state.detail == expectedDetail)
     }
 
     @Test("詳細から戻ると、詳細を閉じる")
@@ -200,7 +205,7 @@ extension HouseworkTemplateViewModelEditingTest.DetailCase {
         #expect(fixture.viewModel.state == expected)
     }
 
-    @Test("詳細から編集して確定すると、下書きを置き換え、詳細の家事の内容を変える（繰り返し方は開いたときのまま）")
+    @Test("詳細から編集して確定すると、下書きを置き換え、詳細に編集後の内容と繰り返し方を出す")
     func detailEditConfirmed() async {
         // Arrange
 
@@ -227,9 +232,39 @@ extension HouseworkTemplateViewModelEditingTest.DetailCase {
         let expected = HouseworkTemplateViewModel.State(
             initialDraft: templateTestInitialDraft,
             editingDraft: HouseworkTemplateDraft(days: [.monday: [templateTestCleaning, edited], .thursday: []]),
-            detail: .init(item: edited, recurrence: .weekly([.monday, .thursday]))
+            detailItemId: templateTestLaundry.id
         )
         #expect(fixture.viewModel.state == expected)
+        #expect(fixture.viewModel.state.detail == .init(item: edited, recurrence: .weekly([.monday])))
+    }
+
+    @Test("詳細から編集してメモを書いて確定すると、詳細にメモを出す")
+    func detailEditKeepsMemo() async {
+        // Arrange
+
+        let fixture = HouseworkTemplateViewModelFixture()
+        await fixture.appear()
+        fixture.viewModel.send(.itemTapped(templateTestLaundry.id))
+        fixture.viewModel.send(.detailEditTapped)
+        let itemEdit = fixture.viewModel.itemEdit
+        itemEdit?.send(.memoTapped)
+        itemEdit?.memoEdit?.send(.textChanged("柔軟剤は少なめ"))
+        itemEdit?.memoEdit?.send(.saveTapped)
+
+        // Act
+
+        itemEdit?.send(.confirmTapped)
+
+        // Assert
+
+        let edited = HouseworkTemplateItem(
+            id: templateTestLaundry.id,
+            title: "洗濯",
+            point: 10,
+            updatedAt: templateTestNow,
+            memo: .init(text: "柔軟剤は少なめ", checklist: [])
+        )
+        #expect(fixture.viewModel.state.detail == .init(item: edited, recurrence: .weekly([.monday, .thursday])))
     }
 
     @Test("詳細で削除すると、家事ごと消して詳細を閉じる")

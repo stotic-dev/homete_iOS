@@ -136,11 +136,11 @@ extension HouseworkTemplateViewModel {
     func handleNavigation(_ action: Action) {
         switch action {
         case let .itemTapped(itemId):
-            guard let item = state.editingDraft.item(for: itemId) else { return }
-            state.detail = .init(item: item, recurrence: recurrence(for: itemId))
+            guard state.editingDraft.item(for: itemId) != nil else { return }
+            state.detailItemId = itemId
 
         case .detailDismissed:
-            state.detail = nil
+            state.detailItemId = nil
 
         case .addTapped:
             presentItemEdit(mode: .create, purpose: .create)
@@ -156,7 +156,7 @@ extension HouseworkTemplateViewModel {
             guard let detail = state.detail else { return }
             presentItemEdit(
                 mode: .edit(before: .init(item: detail.item, recurrence: detail.recurrence)),
-                purpose: .editFromDetail
+                purpose: .edit
             )
 
         case .itemEditDismissed:
