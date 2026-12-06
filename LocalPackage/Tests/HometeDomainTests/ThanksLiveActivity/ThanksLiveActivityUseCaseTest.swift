@@ -173,6 +173,55 @@ extension ThanksLiveActivityUseCaseTest.TokenCase {
         #expect(actual == expected)
     }
 
+    @Test("バックグラウンドに入った後に開始されたら、数えておいた件数を出さず終了もしない")
+    func receiveUpdateToken_afterEnteringBackground_doesNotApplyStaleProgress() async {
+        // Arrange
+        // ありがとうを伝え終えてからバックグラウンドに入り、その間に同居人が別の家事を完了して21:00に開始された
+
+        let fake = LiveActivityFake()
+        let sut = fake.makeUseCase()
+        await sut.syncProgress(.init(totalCount: 2, remainingCount: 0), now: thanksReminderNight)
+        await sut.enterBackground()
+        await fake.setActivities([.init(id: "a", day: "2026-12-05", progress: nil)])
+        let expected: [LiveActivityFake.Entry] = [
+            .saveUpdateToken(accountId: "me", token: "update-token"),
+        ]
+
+        // Act
+
+        await sut.receiveUpdateToken(
+            .init(activity: .init(id: "a", day: "2026-12-05", progress: nil), token: "update-token"),
+            now: thanksReminderNight
+        )
+
+        // Assert
+
+        let actual = await fake.entries
+        #expect(actual == expected)
+    }
+
+    @Test("バックグラウンドから前面に戻って判定し直しても、バックグラウンドに入る前の件数は出さない")
+    func refresh_afterEnteringBackground_doesNotApplyStaleProgress() async {
+        // Arrange
+
+        let fake = LiveActivityFake()
+        let sut = fake.makeUseCase()
+        await sut.syncProgress(.init(totalCount: 2, remainingCount: 0), now: thanksReminderNight)
+        await sut.enterBackground()
+        await fake.setActivities([.init(id: "a", day: "2026-12-05", progress: nil)])
+        await fake.clearEntries()
+        let expected: [LiveActivityFake.Entry] = [.saveIsReceivable(false)]
+
+        // Act
+
+        await sut.refresh(now: thanksReminderNight)
+
+        // Assert
+
+        let actual = await fake.entries
+        #expect(actual == expected)
+    }
+
     @Test("設定がOFFなら、更新用トークンを受け取っても保存しない")
     func receiveUpdateToken_settingDisabled_doesNotSave() async {
         // Arrange

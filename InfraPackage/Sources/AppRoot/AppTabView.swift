@@ -20,6 +20,7 @@ struct AppTabView: View {
     @Environment(\.loginContext) var loginContext
     @Environment(\.calendar) var calendar
     @Environment(\.now) var now
+    @Environment(\.scenePhase) var scenePhase
     @Environment(SubscriptionStore.self) var subscriptionStore
     @Environment(PendingInvitationStore.self) var pendingInvitationStore
     @Environment(PendingRouteStore.self) var pendingRouteStore
@@ -130,9 +131,10 @@ struct AppTabView: View {
             )
             .environment(frequentHouseworkStore)
             .appReviewRequest(houseworkItems: houseworkListStore?.items)
-            // ありがとうを伝えたときや同居人の操作で件数が変わったら、表示中のLive Activityのリングを合わせる
+            // ありがとうを伝えたときや同居人の操作で件数が変わったら、表示中のLive Activityのリングを合わせる。
+            // バックグラウンドでは同居人の操作が一覧に届かず件数が古いため、前面にいる間に変わったときだけ合わせる
             .task(id: thanksReminderProgress) {
-                guard let thanksReminderProgress else { return }
+                guard let thanksReminderProgress, scenePhase == .active else { return }
                 await thanksLiveActivityUseCase.syncProgress(thanksReminderProgress, now: .now)
             }
     }

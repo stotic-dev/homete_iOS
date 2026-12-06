@@ -236,6 +236,10 @@ private extension RootView {
         switch scenePhase {
         case .background:
             hasEnteredBackground = true
+            // バックグラウンドの間は家事の一覧が古くなるため、Live Activityに当てる件数を捨てる
+            Task {
+                await thanksLiveActivityUseCase.enterBackground()
+            }
         case .active where hasEnteredBackground:
             hasEnteredBackground = false
             Task {

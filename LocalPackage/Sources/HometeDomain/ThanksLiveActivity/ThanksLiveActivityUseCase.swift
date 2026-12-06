@@ -40,6 +40,8 @@ public actor ThanksLiveActivityUseCase {
     /// 最後にサーバーへ保存できたアカウントとpush-to-startのトークン。同じものを前面に来るたびに書かないようにする
     private var savedPushToStartToken: SavedToken?
     /// 最後に家事の一覧から数えた、今日の進み具合
+    /// - Note: アプリを開いている間の家事の一覧で数えたものだけを持つ。バックグラウンドに入ると同居人の操作が一覧に届かず
+    ///         古くなるため、`enterBackground`で捨てる（古い「伝え終えた」で、後から開始されたものを終了させないため）
     private var latestProgress: DatedProgress?
     /// トークンの購読。アプリが動いている間は止めないが、止める導線として`stopObserving`を用意している
     private var observationTasks: [Task<Void, Never>] = []
@@ -112,6 +114,15 @@ public actor ThanksLiveActivityUseCase {
             useCase.latestProgress = .init(day: ThanksReminderDay(containing: now), progress: progress)
             await useCase.apply(progress, now: now, accountId: useCase.accountAuthClient.currentAuth()?.id)
         }
+    }
+
+    /// バックグラウンドに入ったら、数えておいた進み具合を捨てる
+    ///
+    /// バックグラウンドの間は家事のリスナーが止まり、同居人が完了した家事が件数に入らない。数えておいた件数のまま、
+    /// 後から開始されたLive Activity（21:00のpush-to-start）に当てると、まだ伝えていない家事があるのに終了してしまう。
+    /// 次に前面で件数が変わったときに数え直したものだけを使う。
+    public func enterBackground() async {
+        await serialized { $0.latestProgress = nil }
     }
 
     /// 通知設定画面に出す状態を返す
