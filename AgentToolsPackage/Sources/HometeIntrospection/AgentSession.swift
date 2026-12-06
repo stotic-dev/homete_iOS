@@ -10,17 +10,29 @@ import HometeDomain
 ///
 /// iOSでは`AppTabView`がStoreを組み立て、各画面がViewModelを作る。ここでは同じViewModelを
 /// fixtureの依存で組み立てる（`HometeScenarioSupport`の`Scenario`）。
+///
+/// 一番下の画面はシナリオごとに選ぶ。家事・テンプレート・いつもの家事から開く共通のシートは、
+/// 開く元の画面を代役（`MemoEditHosting`）にして動かす。
 @MainActor
 public final class AgentSession {
 
-    /// ダッシュボードの「今日の家事」
-    public let today: TodayHouseworkViewModel
+    /// 一番下に出している画面
+    public enum Root {
+
+        /// ダッシュボードの「今日の家事」
+        case today(TodayHouseworkViewModel)
+        /// 家事メモの編集シートを開く元の画面
+        case memoEdit(any MemoEditHosting)
+
+    }
+
+    public let root: Root
     public let houseworkListStore: HouseworkListStore
     /// ViewModelが始めた非同期の処理
     public let tasks: TaskTracker
 
-    public init(today: TodayHouseworkViewModel, houseworkListStore: HouseworkListStore, tasks: TaskTracker) {
-        self.today = today
+    public init(root: Root, houseworkListStore: HouseworkListStore, tasks: TaskTracker) {
+        self.root = root
         self.houseworkListStore = houseworkListStore
         self.tasks = tasks
     }

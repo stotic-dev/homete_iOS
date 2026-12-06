@@ -20,6 +20,7 @@
 		0AA7C003000000000000000B /* FrequentHouseworkFeatureUI in Frameworks */ = {isa = PBXBuildFile; productRef = 0AA7C002000000000000000B /* FrequentHouseworkFeatureUI */; };
 		0AA7C003000000000000000D /* PaywallFeatureUI in Frameworks */ = {isa = PBXBuildFile; productRef = 0AA7C002000000000000000D /* PaywallFeatureUI */; };
 		0AA7C003000000000000000E /* ThanksLiveActivityFeatureUI in Frameworks */ = {isa = PBXBuildFile; productRef = 0AA7C002000000000000000E /* ThanksLiveActivityFeatureUI */; };
+		0AA7C003000000000000000F /* HouseworkMemoFeatureUI in Frameworks */ = {isa = PBXBuildFile; productRef = 0AA7C002000000000000000F /* HouseworkMemoFeatureUI */; };
 		0AA7C003000000000000000C /* HometeSnapshotTestSupport in Frameworks */ = {isa = PBXBuildFile; productRef = 0AA7C002000000000000000C /* HometeSnapshotTestSupport */; };
 /* End PBXBuildFile section */
 
@@ -103,6 +104,7 @@
 				0AA7C003000000000000000B /* FrequentHouseworkFeatureUI in Frameworks */,
 				0AA7C003000000000000000D /* PaywallFeatureUI in Frameworks */,
 				0AA7C003000000000000000E /* ThanksLiveActivityFeatureUI in Frameworks */,
+				0AA7C003000000000000000F /* HouseworkMemoFeatureUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -188,6 +190,7 @@
 				0AA7C002000000000000000B /* FrequentHouseworkFeatureUI */,
 				0AA7C002000000000000000D /* PaywallFeatureUI */,
 				0AA7C002000000000000000E /* ThanksLiveActivityFeatureUI */,
+				0AA7C002000000000000000F /* HouseworkMemoFeatureUI */,
 			);
 			productName = hometeSnapshotTests;
 			productReference = BC1BB2682E909B8C001D168F /* hometeSnapshotTests.xctest */;
@@ -749,6 +752,10 @@
 		0AA7C002000000000000000E /* ThanksLiveActivityFeatureUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ThanksLiveActivityFeatureUI;
+		};
+		0AA7C002000000000000000F /* HouseworkMemoFeatureUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HouseworkMemoFeatureUI;
 		};
 		0AA7C002000000000000000C /* HometeSnapshotTestSupport */ = {
 			isa = XCSwiftPackageProductDependency;

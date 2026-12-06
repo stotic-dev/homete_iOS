@@ -10,6 +10,7 @@ import HometeDomain
 import HometeDomainUI
 import HometeUI
 import HouseworkFeatureUI
+import HouseworkMemoFeature
 import SwiftUI
 
 public struct HouseworkDetailScreen: View {
@@ -22,14 +23,13 @@ public struct HouseworkDetailScreen: View {
     @Environment(HouseworkListStore.self) var houseworkListStore
     @Environment(CohabitantStore.self) var cohabitantStore
     @Environment(SubscriptionStore.self) var subscriptionStore
-    @Environment(\.routeResolver) var router
     @LoadingState var loadingState
 
     @State var item: HouseworkBoardItem
     @State var isPresentedCompleteSheet = false
     @State var isPresentedThanksView = false
     @State var isPresentedAddHelperSheet = false
-    @State var isPresentedMemoEditSheet = false
+    @State var memoEdit: HouseworkMemoEditViewModel?
     @State var isPresentedMemoNotEditableAlert = false
     @State var isPresentedPostponeDatePicker = false
     /// カレンダーで選んだ、まわす先の日。カレンダーが閉じきるのを待ってからまわす
@@ -59,7 +59,7 @@ public struct HouseworkDetailScreen: View {
             isSavingMemoCheck: isSavingMemoCheck,
             isLoading: loadingState.isLoading,
             onTapAction: tappedAction,
-            onTapEditMemo: { isPresentedMemoEditSheet = true },
+            onTapEditMemo: { tappedEditMemo() },
             onToggleMemoChecklistItem: { checklistItemId in tappedMemoChecklistItem(checklistItemId) },
             imageSection: {
                 HouseworkDetailImageComponent(
@@ -94,14 +94,7 @@ public struct HouseworkDetailScreen: View {
             onError: { commonErrorContent = .init(error: $0) }
         )
         .commonError(content: $commonErrorContent)
-        .sheet(isPresented: $isPresentedMemoEditSheet) {
-            HouseworkMemoEditScreen(memo: item.originalItem.memo, isPremium: subscriptionStore.isPremium) { memo in
-                savedMemo(memo)
-            } paywall: {
-                router.resolve(.paywall(step: .houseworkMemoLimit))
-            }
-            .trackScreenView(.houseworkMemoEdit)
-        }
+        .houseworkMemoEditSheet($memoEdit)
         .alert(.localized("メモを保存できませんでした"), isPresented: $isPresentedMemoNotEditableAlert) {
             Button(.localized("閉じる"), role: .cancel) {}
         } message: {
@@ -214,6 +207,15 @@ private extension HouseworkDetailScreen {
         guard hasPendingThanksFeedback else { return }
         hasPendingThanksFeedback = false
         thanksFeedbackCount += 1
+    }
+
+    func tappedEditMemo() {
+        memoEdit = .make(memo: item.originalItem.memo, isPremium: subscriptionStore.isPremium) { outcome in
+            memoEdit = nil
+            if case let .saved(memo) = outcome {
+                savedMemo(memo)
+            }
+        }
     }
 
     func savedMemo(_ memo: HouseworkMemo) {

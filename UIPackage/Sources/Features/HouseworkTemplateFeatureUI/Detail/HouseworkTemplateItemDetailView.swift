@@ -7,6 +7,7 @@
 
 import HometeModel
 import HometeUI
+import HouseworkMemoFeatureUI
 import SwiftUI
 
 /// テンプレートの家事の詳細画面

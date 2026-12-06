@@ -37,9 +37,9 @@ struct HouseworkCompleteBehaviorTests {
 
         let expected = AppSnapshot(
             currentScreen: .todayHousework,
+            availableActions: todayActions(hasIncomplete: true),
             todayHousework: .init(incomplete: [cleaning], completedCount: 2, totalCount: 3),
-            houseworkComplete: nil,
-            availableActions: todayActions(hasIncomplete: true)
+            houseworkComplete: nil
         )
         #expect(driver.snapshot == expected)
         let written = await driver.backend.items.first { $0.id == "laundry" }
@@ -77,6 +77,7 @@ struct HouseworkCompleteBehaviorTests {
 
         let expected = AppSnapshot(
             currentScreen: .houseworkComplete,
+            availableActions: completionActions(completed: true),
             todayHousework: .init(incomplete: [cleaning], completedCount: 2, totalCount: 3),
             houseworkComplete: .init(
                 houseworkId: "laundry",
@@ -86,8 +87,7 @@ struct HouseworkCompleteBehaviorTests {
                 executors: [.init(userId: "own", percentage: 100)],
                 totalPoint: 10,
                 completedPoint: 10
-            ),
-            availableActions: completionActions(completed: true)
+            )
         )
         #expect(driver.snapshot == expected)
     }
@@ -107,6 +107,7 @@ struct HouseworkCompleteBehaviorTests {
 
         let expected = AppSnapshot(
             currentScreen: .houseworkComplete,
+            availableActions: completionActions(hasError: true),
             todayHousework: .init(incomplete: [cleaning, laundry], completedCount: 1, totalCount: 3),
             houseworkComplete: .init(
                 houseworkId: "laundry",
@@ -116,8 +117,7 @@ struct HouseworkCompleteBehaviorTests {
                 executors: [.init(userId: "own", percentage: 100)],
                 totalPoint: 10,
                 error: "noNetwork"
-            ),
-            availableActions: completionActions(hasError: true)
+            )
         )
         #expect(driver.snapshot == expected)
     }
@@ -137,9 +137,9 @@ struct HouseworkCompleteBehaviorTests {
 
         let expected = AppSnapshot(
             currentScreen: .todayHousework,
+            availableActions: todayActions(hasIncomplete: true),
             todayHousework: .init(incomplete: [cleaning, laundry], completedCount: 1, totalCount: 3),
-            houseworkComplete: nil,
-            availableActions: todayActions(hasIncomplete: true)
+            houseworkComplete: nil
         )
         #expect(driver.snapshot == expected)
     }
@@ -176,9 +176,9 @@ struct HouseworkCompleteBehaviorTests {
 
         let expected = AppSnapshot(
             currentScreen: .todayHousework,
+            availableActions: [],
             todayHousework: .init(incomplete: [], completedCount: 0, totalCount: 0),
-            houseworkComplete: nil,
-            availableActions: []
+            houseworkComplete: nil
         )
         #expect(driver.snapshot == expected)
     }

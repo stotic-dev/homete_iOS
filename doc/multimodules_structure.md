@@ -5,6 +5,7 @@
 > UIが使う値型を`HometeModel`に分け、`HometeUI`・`XxxFeatureUI`を`HometeDomain`から切り離している経緯は [ADR-0063](adr/0063-split-ui-modules-from-domain-for-affected-vrt.md) を参照。
 > SwiftUIで描くモジュールを`UIPackage`に分けている経緯は [ADR-0071](adr/0071-split-ui-package.md) を参照。
 > 画面単位のViewModelを`HometeAppCore`に置き、CLIと行動テストから動かしている経緯は [ADR-0072](adr/0072-app-core-view-models-and-behavior-cli.md) を参照。
+> 家事メモの部品を、単独の遷移先を持たない`HouseworkMemoFeature`にまとめ、Feature間の依存の例外にしている経緯は [ADR-0076](adr/0076-housework-memo-feature-as-shared-parts.md) を参照。
 
 ## パッケージ構成
 
@@ -33,7 +34,7 @@ AgentToolsPackageの行動テストは`make test-affected`の対象にならな�
 |---|---|---|
 | `HometeModel` | UIが使う値型のドメインモデル（`HouseworkItem`・`LoginContext`・`DomainError`、Featureが表示に使う`HouseworkBoardItem`・`TemplateItemEditInput`など）。Store・UseCase・Clientは置かない | なし（最下層） |
 | `HometeDomain` | UIが使わない値型（AnalyticsLog・RemoteConfigなど）・Clientプロトコル・Store・UseCase・AppRoute。`HometeModel`を再公開する。SwiftUIはimportしない | `HometeModel` |
-| `HometeAppCore` | 画面単位のViewModel（`TodayHouseworkViewModel`・`HouseworkCompleteViewModel`）と、Feature固有のStore（`ContributionStore`・`PaywallStore`・`HouseworkTemplateEditStore`など）・`HouseworkListStore`の画面向けの拡張。非同期の処理を追跡する`TaskTracker`。SwiftUIはimportしない | `HometeDomain` |
+| `HometeAppCore` | 画面単位のViewModel（`TodayHouseworkViewModel`・`HouseworkCompleteViewModel`・`HouseworkMemoEditViewModel`）と、Feature固有のStore（`ContributionStore`・`PaywallStore`・`HouseworkTemplateEditStore`など）・`HouseworkListStore`の画面向けの拡張。非同期の処理を追跡する`TaskTracker`。SwiftUIはimportしない | `HometeDomain` |
 | `HometeLocalNotification` | ふりかえり通知（ローカル通知・App Group の設定保存）と、メンテナンス中かどうかの共有（`MaintenanceStateClient`、[ADR-0055](adr/0055-maintenance-mode-with-remote-config.md)）の liveValue 実装。Notification Service Extension からも使うため Firebase に依存させない（[ADR-0021](adr/0021-daily-completion-reminder-on-device.md)） | `HometeDomain` |
 | `HometeLiveActivity` | ありがとうを促すLive Activityの`ActivityAttributes`（`ThanksReminderAttributes`）。アプリ本体とWidget Extensionで共有するため Firebase に依存させない。ActivityKitはmacOSで使えないため、中身は`#if os(iOS)`で囲む（[ADR-0073](adr/0073-thanks-live-activity-push-to-start.md)） | なし |
 | `HometeAppIntents` | Siri・Spotlight・ショートカットAppから実行するApp Intent・Entity。Firebase の実装はアプリから`AppDependencyManager`経由で受け取るため`HometeInfrastructure`に依存させない（[ADR-0044](adr/0044-app-intents-headless-usecase-and-title-keyed-entity.md)） | `HometeDomain`, `HometeAppCore` |
@@ -47,7 +48,7 @@ AgentToolsPackageの行動テストは`make test-affected`の対象にならな�
 | `HometeInfrastructure`（InfraPackage） | Client liveValue 実装・Services（Firestore / Storage / SignInWithApple）・端末内SQLite（[ADR-0031](adr/0031-housework-entry-history-in-sqlite.md)）・Firebase 依存 | `HometeDomain`, Firebase SDK, GRDB |
 | `AppRoot`（InfraPackage） | RootView・AppTabView・依存の注入（`HometeDomainUI`の`DependenciesInjectLayer`を使う）・RouteResolverInjection | `HometeDomain`, `HometeAppCore`, `HometeDomainUI`, `HometeUI`, 全 Feature, `HometeInfrastructure`, `HometeLocalNotification`, `HometeAppIntents`, `HometeAppIntentsUI` |
 | `HometeIntrospection`（AgentToolsPackage） | ViewModelの今の画面・状態・実行できる操作をJSONにし、JSONの操作をViewModelの`send(_:)`へ渡す | `HometeAppCore`, `HometeDomain` |
-| `HometeScenarioSupport`（AgentToolsPackage） | シナリオごとの保存先のfixture（`FixtureHouseworkBackend`）と`Scenario` | `HometeIntrospection`, `HometeAppCore`, `HometeDomain` |
+| `HometeScenarioSupport`（AgentToolsPackage） | シナリオごとの保存先のfixture（`FixtureHouseworkBackend`）、メモの編集シートを開く元の画面の代役（`FixtureMemoEditHost`）と`Scenario` | `HometeIntrospection`, `HometeAppCore`, `HometeDomain` |
 | `HometeCLI`（AgentToolsPackage） | `homete-cli`。標準入力のコマンドを受け、標準出力へJSONを返す | `HometeIntrospection`, `HometeScenarioSupport` |
 | `homete`（メインターゲット） | アプリエントリーポイント（`HometeApp.swift`）・App Shortcuts（`AppShortcutsProvider`はアプリ本体に置く必要がある） | `AppRoot`, `HometeInfrastructure`, `HometeAppIntents`, `HometeAppIntentsUI` |
 | `hometeNotificationService`（拡張ターゲット） | 古いアプリから届く家事の完了通知を受けて、今日のふりかえり通知を予約する Notification Service Extension（メンテナンス中は予約しない） | `HometeLocalNotification` |
@@ -55,8 +56,15 @@ AgentToolsPackageの行動テストは`make test-affected`の対象にならな�
 
 Featureは、Auth（認証・オンボーディング）・Home（ホーム・お知らせ・招待リンクからのグループ参加）・Housework（家事ボード・登録・詳細）・HouseworkTemplate（家事テンプレート）・
 Contribution（がんばりの集計）・FrequentHousework（いつもの家事。[ADR-0020](adr/0020-frequent-housework-as-independent-copy-source.md)）・Setting（設定・問い合わせ）・
-CohabitantRegistration（P2P（Multipeer Connectivity）での同居人登録）・Paywall（プレミアムプランのPaywall。[ADR-0070](adr/0070-custom-paywall-view.md)）の9つ。それぞれ`XxxFeature`と`XxxFeatureUI`の組になっている。
+CohabitantRegistration（P2P（Multipeer Connectivity）での同居人登録）・Paywall（プレミアムプランのPaywall。[ADR-0070](adr/0070-custom-paywall-view.md)）・
+HouseworkMemo（家事メモの表示と編集シート）の10個。それぞれ`XxxFeature`と`XxxFeatureUI`の組になっている。
 ありがとうを促すLive Activityの見た目（`ThanksLiveActivityFeatureUI`）だけは、Widget Extensionが並べるだけでロジックを持たないため、`XxxFeature`を持たない。
+
+HouseworkMemoは単独の遷移先（Route）を持たず、家事（Housework）・テンプレート（HouseworkTemplate）・いつもの家事（FrequentHousework）の各画面から使う部品をまとめたもの。
+メモの表示・入力の部品（`HouseworkMemoContent`・`HouseworkMemoRow`・`HouseworkDetailMemoContent`・`HouseworkMemoEditView`）は`HouseworkMemoFeatureUI`、
+編集シート（`HouseworkMemoEditScreen`）は`HouseworkMemoFeature`に置き、使う側の`XxxFeatureUI`・`XxxFeature`がそれぞれに依存する。
+編集シートの状態と判断は`HometeAppCore`の`HouseworkMemoEditViewModel`にあり、使う側はViewModelを持って`.houseworkMemoEditSheet(_:)`でシートを出し、保存の結果を自分の入力へ反映する。購読の状態・ペイウォール・画面の計測は`HouseworkMemoEditScreen`が扱う。
+メモの値型（`HouseworkMemo`・`HouseworkMemoDraft`・`HouseworkMemoLimitPolicy`など）は`HometeModel`、保存は各ドメインのStore（`HouseworkListStore`など）にあり、このモジュールには置かない。
 
 外部ライブラリは `UIPackage/Package.swift`・`InfraPackage/Package.swift` からだけ参照し、xcodeproj から直接参照しない。xcodeproj 側にもバージョン指定を持つと、dependabot が `Package.swift` だけを更新したときに指定が食い違い、Xcode Cloud の依存解決が失敗するため。アプリ本体・拡張・テストのターゲットで外部ライブラリが必要になったら、UIPackage・InfraPackage のモジュール経由で使う。
 
@@ -148,7 +156,7 @@ graph TD
 > - `HometeUI`・`XxxFeatureUI` は `HometeDomain` に依存させない。Store・Client・`routeResolver`・Analyticsが要るViewは `XxxFeature`（または `AppRoot`）側に置き、UIのみのViewには値とクロージャを渡す
 > - プレビューは `HometeUI` と `XxxFeatureUI` にだけ置く
 > - LocalPackage（`HometeModel`・`HometeDomain`・`HometeAppCore`）は SwiftUI・UIKit・外部SDKに依存させない。CLI（AgentToolsPackage）は UIPackage・InfraPackage に依存させない
-> - Feature モジュール間の直接依存は原則禁止（`HomeFeature`は今日の家事・がんばりの部品を使うため`HouseworkFeature`・`ContributionFeature`に依存する）。Feature 間の画面遷移は RouteResolver パターンを使用する
+> - Feature モジュール間の直接依存は原則禁止（`HomeFeature`は今日の家事・がんばりの部品を使うため`HouseworkFeature`・`ContributionFeature`に依存する。`HouseworkMemoFeature`（単独の遷移先を持たず、各画面から使うメモの部品だけを持つFeature）には依存してよい。[ADR-0076](adr/0076-housework-memo-feature-as-shared-parts.md)）。Feature 間の画面遷移は RouteResolver パターンを使用する
 > - Feature 内部の画面遷移は RouteResolver を使用しない。Feature 専用のルート enum を定義して管理する
 
 ## 新しいFeatureを足す手順
@@ -156,6 +164,7 @@ graph TD
 1. `UIPackage/Sources/Features/XxxFeatureUI/` と `XxxFeature/` を作り、それぞれに `Localizable.xcstrings` を置く
 2. `UIPackage/Package.swift` に `featureUI(name: "XxxFeatureUI")`・`feature(name: "XxxFeature")` とプロダクトを足す（`feature`は同じ名前の`XxxFeatureUI`に自動で依存する）
 3. `InfraPackage/Package.swift` の `AppRoot` の依存に `uiPackage("XxxFeature")` を足す
+   - 単独の遷移先を持たず部品だけを持つFeature（`HouseworkMemoFeature`など。[ADR-0076](adr/0076-housework-memo-feature-as-shared-parts.md)）は足さない。使う側のFeatureを通して入る
 4. VRTの対象にするため、次の3か所をそろえる
    - `.prefire.yml` の `testable_imports` に `XxxFeatureUI`
    - `hometeVRT.xcodeproj` のテストターゲット（`hometeSnapshotTests`）のFrameworksに `XxxFeatureUI`

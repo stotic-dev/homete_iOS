@@ -3,17 +3,18 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
 import FrequentHouseworkFeatureUI
+import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
+import HouseworkMemoFeature
 import SwiftUI
 
 /// いつもの家事の追加・編集モーダル（ハーフモーダル / 新規・編集兼用）
 struct FrequentHouseworkEditModal: View {
 
     @Environment(\.dismiss) var dismiss
-    @Environment(\.routeResolver) var router
     @Environment(SubscriptionStore.self) var subscriptionStore
 
     @LoadingState var loadingState
@@ -23,7 +24,7 @@ struct FrequentHouseworkEditModal: View {
     /// このモーダルから追加したカテゴリ
     /// - Note: 追加直後は購読が届くまで`context`に入らないため、選択肢と名前の重複の判定に足す
     @State var addedCategories: [FrequentHouseworkCustomCategory] = []
-    @State var isPresentedMemoEditSheet = false
+    @State var memoEdit: HouseworkMemoEditViewModel?
 
     let target: FrequentHouseworkEditTarget
     let context: FrequentHouseworkContext
@@ -41,20 +42,12 @@ struct FrequentHouseworkEditModal: View {
                 addedCategories: addedCategories,
                 onTapClose: { dismiss() },
                 onTapConfirm: { tappedConfirmButton() },
-                onTapMemo: { isPresentedMemoEditSheet = true },
+                onTapMemo: { tappedMemo() },
                 onConfirmNewCategory: { confirmedNewCategory(name: $0) }
             )
         }
         .presentationDetents([.medium, .large])
-        .sheet(isPresented: $isPresentedMemoEditSheet) {
-            // すべて消したメモも空のまま残す。旧バージョンのアプリによる上書きを防ぐため（ADR-0034）
-            HouseworkMemoEditScreen(memo: input.memo, isPremium: subscriptionStore.isPremium) { memo in
-                input.memo = memo
-            } paywall: {
-                router.resolve(.paywall(step: .houseworkMemoLimit))
-            }
-            .trackScreenView(.houseworkMemoEdit)
-        }
+        .houseworkMemoEditSheet($memoEdit)
         .commonError(content: $commonErrorContent)
         .fullScreenLoadingIndicator(loadingState)
         .trackScreenView(.frequentHouseworkEdit)
@@ -92,6 +85,16 @@ extension FrequentHouseworkEditModal {
 // MARK: - プレゼンテーションロジック
 
 private extension FrequentHouseworkEditModal {
+
+    func tappedMemo() {
+        memoEdit = .make(memo: input.memo, isPremium: subscriptionStore.isPremium) { outcome in
+            memoEdit = nil
+            // すべて消したメモも空のまま残す。旧バージョンのアプリによる上書きを防ぐため（ADR-0034）
+            if case let .saved(memo) = outcome {
+                input.memo = memo
+            }
+        }
+    }
 
     func tappedConfirmButton() {
         onConfirm(input)

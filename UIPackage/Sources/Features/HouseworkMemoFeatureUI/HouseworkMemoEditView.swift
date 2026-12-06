@@ -1,121 +1,25 @@
 //
-//  HouseworkMemoEditScreen.swift
+//  HouseworkMemoEditView.swift
 //  LocalPackage
 //
 
 import HometeModel
 import HometeResources
+import HometeUI
 import SwiftUI
 
-/// 家事メモの編集シート
-///
-/// 家事・テンプレート・いつもの家事の各画面から開く。保存は呼び出し側が行う。
-/// HometeUIはStoreに依存させないため（doc/adr/0063）、プランとペイウォールは呼び出し側から受け取る。
-/// `.trackScreenView(.houseworkMemoEdit)`も呼び出し側で付ける
-public struct HouseworkMemoEditScreen<Paywall: View>: View {
-
-    @Environment(\.dismiss) var dismiss
-
-    @State var draft: HouseworkMemoDraft
-    @State var isShowPaywall = false
-    @State var isPresentedDiscardConfirm = false
-
-    let isPremium: Bool
-    let onSave: (HouseworkMemo) -> Void
-    let paywall: () -> Paywall
-
-    /// - Parameters:
-    ///   - memo: 編集前のメモ。新しく書く場合は`nil`
-    ///   - isPremium: プレミアムプランを購読中か。書ける文字数の上限が変わる
-    ///   - onSave: 保存ボタンで確定したメモを受け取る。シートは閉じてから呼ぶ
-    ///   - paywall: 上限の案内からプレミアムプランを見るときに出すペイウォール
-    public init(
-        memo: HouseworkMemo?,
-        isPremium: Bool,
-        onSave: @escaping (HouseworkMemo) -> Void,
-        @ViewBuilder paywall: @escaping () -> Paywall
-    ) {
-        _draft = State(initialValue: HouseworkMemoDraft(original: memo))
-        self.isPremium = isPremium
-        self.onSave = onSave
-        self.paywall = paywall
-    }
-
-    public var body: some View {
-        NavigationStack {
-            HouseworkMemoEditView(
-                draft: $draft,
-                limitPolicy: limitPolicy,
-                onTapClose: { tappedCloseButton() },
-                onTapSave: { tappedSaveButton() },
-                onTapAddItem: { draft.addItem(id: UUID().uuidString) },
-                onTapUpgrade: { showPaywall() }
-            )
-        }
-        .presentationDetents([.large])
-        // 書きかけのメモをスワイプで閉じて失わないようにする
-        .interactiveDismissDisabled(draft.hasChanges)
-        .confirmationDialog(
-            Text("入力した内容を破棄しますか？", bundle: #bundle),
-            isPresented: $isPresentedDiscardConfirm,
-            titleVisibility: .visible
-        ) {
-            Button(.localized("破棄する"), role: .destructive) {
-                dismiss()
-            }
-        }
-        .fullScreenCoverOnIOS(
-            isPresented: $isShowPaywall,
-            content: { paywall() }
-        )
-    }
-
-}
-
-// MARK: - 表示内容
-
-private extension HouseworkMemoEditScreen {
-
-    var limitPolicy: HouseworkMemoLimitPolicy {
-        .init(isPremium: isPremium)
-    }
-
-}
-
-// MARK: - プレゼンテーションロジック
-
-private extension HouseworkMemoEditScreen {
-
-    func tappedCloseButton() {
-        if draft.hasChanges {
-            isPresentedDiscardConfirm = true
-        } else {
-            dismiss()
-        }
-    }
-
-    func tappedSaveButton() {
-        guard draft.canSave(limitPolicy) else { return }
-        let memo = draft.memo
-        dismiss()
-        onSave(memo)
-    }
-
-    func showPaywall() {
-        isShowPaywall = true
-    }
-
-}
-
 /// 家事メモの編集画面の中身
-struct HouseworkMemoEditView: View {
+public struct HouseworkMemoEditView: View {
 
-    @Binding var draft: HouseworkMemoDraft
     @FocusState var focusedField: Field?
     /// スクロール領域の高さ。中身が短くても、余白のタップで入力を終えられるよう画面いっぱいに広げるのに使う
     @State var viewportHeight: CGFloat = .zero
 
+    let draft: HouseworkMemoDraft
     let limitPolicy: HouseworkMemoLimitPolicy
+    let onChangeText: (String) -> Void
+    let onChangeItemTitle: (HouseworkMemoDraft.Item.ID, String) -> Void
+    let onTapRemoveItem: (HouseworkMemoDraft.Item.ID) -> Void
     let onTapClose: () -> Void
     let onTapSave: () -> Void
     let onTapAddItem: () -> Void
@@ -128,7 +32,29 @@ struct HouseworkMemoEditView: View {
 
     }
 
-    var body: some View {
+    public init(
+        draft: HouseworkMemoDraft,
+        limitPolicy: HouseworkMemoLimitPolicy,
+        onChangeText: @escaping (String) -> Void,
+        onChangeItemTitle: @escaping (HouseworkMemoDraft.Item.ID, String) -> Void,
+        onTapRemoveItem: @escaping (HouseworkMemoDraft.Item.ID) -> Void,
+        onTapClose: @escaping () -> Void,
+        onTapSave: @escaping () -> Void,
+        onTapAddItem: @escaping () -> Void,
+        onTapUpgrade: @escaping () -> Void
+    ) {
+        self.draft = draft
+        self.limitPolicy = limitPolicy
+        self.onChangeText = onChangeText
+        self.onChangeItemTitle = onChangeItemTitle
+        self.onTapRemoveItem = onTapRemoveItem
+        self.onTapClose = onTapClose
+        self.onTapSave = onTapSave
+        self.onTapAddItem = onTapAddItem
+        self.onTapUpgrade = onTapUpgrade
+    }
+
+    public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: .space24) {
                 textSection()
@@ -180,7 +106,7 @@ private extension HouseworkMemoEditView {
 
     func textSection() -> some View {
         SectionCard(.localized("テキスト")) {
-            TextField(text: $draft.text, axis: .vertical) {
+            TextField(text: textBinding, axis: .vertical) {
                 Text("買う物や手順などを書いておけます", bundle: #bundle)
             }
             .font(with: .body)
@@ -226,7 +152,7 @@ private extension HouseworkMemoEditView {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button {
-                draft.removeItem(id: item.id)
+                onTapRemoveItem(item.id)
             } label: {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundStyle(.textSecondary)
@@ -283,11 +209,19 @@ private extension HouseworkMemoEditView {
         focusedField = nil
     }
 
+    var textBinding: Binding<String> {
+        Binding {
+            draft.text
+        } set: { newValue in
+            onChangeText(newValue)
+        }
+    }
+
     func titleBinding(of id: HouseworkMemoDraft.Item.ID) -> Binding<String> {
         Binding {
             draft.checklist.first { $0.id == id }?.title ?? ""
         } set: { newValue in
-            draft.updateTitle(newValue, of: id)
+            onChangeItemTitle(id, newValue)
         }
     }
 
@@ -297,8 +231,11 @@ private extension HouseworkMemoEditView {
 #Preview("HouseworkMemoEditView_新規") {
     NavigationStack {
         HouseworkMemoEditView(
-            draft: .constant(.init(original: nil)),
+            draft: .init(original: nil),
             limitPolicy: .free,
+            onChangeText: { _ in },
+            onChangeItemTitle: { _, _ in },
+            onTapRemoveItem: { _ in },
             onTapClose: {},
             onTapSave: {},
             onTapAddItem: {},
@@ -310,15 +247,18 @@ private extension HouseworkMemoEditView {
 #Preview("HouseworkMemoEditView_入力済み") {
     NavigationStack {
         HouseworkMemoEditView(
-            draft: .constant(.init(original: .init(
+            draft: .init(original: .init(
                 text: "駅前のスーパーで。卵は特売日に",
                 checklist: [
                     .init(id: "1", title: "牛乳", isChecked: true),
                     .init(id: "2", title: "卵", isChecked: false),
                     .init(id: "3", title: "食パン", isChecked: false),
                 ]
-            ))),
+            )),
             limitPolicy: .free,
+            onChangeText: { _ in },
+            onChangeItemTitle: { _, _ in },
+            onTapRemoveItem: { _ in },
             onTapClose: {},
             onTapSave: {},
             onTapAddItem: {},
@@ -333,8 +273,11 @@ private extension HouseworkMemoEditView {
     draft.text = String(repeating: "買い物メモ", count: 41)
     return NavigationStack {
         HouseworkMemoEditView(
-            draft: .constant(draft),
+            draft: draft,
             limitPolicy: .free,
+            onChangeText: { _ in },
+            onChangeItemTitle: { _, _ in },
+            onTapRemoveItem: { _ in },
             onTapClose: {},
             onTapSave: {},
             onTapAddItem: {},

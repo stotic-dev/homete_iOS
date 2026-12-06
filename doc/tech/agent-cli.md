@@ -1,6 +1,7 @@
 # CLIと行動テストでアプリの振る舞いを確かめる
 
 > この仕組みを入れた背景は [ADR-0072](../adr/0072-app-core-view-models-and-behavior-cli.md) を参照。
+> いくつもの画面から開くシートを、開く元の画面の代役から動かしている経緯は [ADR-0077](../adr/0077-housework-memo-edit-view-model-and-host-fixture.md) を参照。
 
 `AgentToolsPackage` の `homete-cli` と行動テストは、`HometeAppCore` のViewModel（iOSのアプリが使うものと同じ）を、
 シミュレーターを起動せずに動かす。ViewModelにした画面の振る舞いを短い周期で確かめるときは、まずここで確かめる。
@@ -13,13 +14,16 @@
 
 見た目（レイアウト・文言）は確かめられない。それはVRTとシミュレーターで確かめる（`swift-code-verification`・`simulator-e2e-check` スキル）。
 
-いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」だけ。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
+いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
+
+一番下の画面はシナリオで決まる。メモの編集シートは家事・テンプレート・いつもの家事のどこからでも開く共通のシートなので、開く元の画面は代役（`FixtureMemoEditHost`。画面名 `memoEditHost`）にしている。代役は、保存されたメモを自分のメモにして `memoEditHost.memo` に出すことと、シートを開き直すことだけをする。
 
 ## CLIを動かす
 
 ```bash
 make run-cli                                  # シナリオ today（今日の家事が3件）で起動
 make run-cli SCENARIO=complete-fails-once     # シナリオを選ぶ
+make run-cli SCENARIO=memo-edit               # メモの編集シートから始める
 ```
 
 標準入力から1行に1つのコマンドを受け取り、標準出力へ1行に1つのJSONを返す。ビルドのログ・Storeの`print`などの診断は標準エラー出力に出るので、
@@ -56,6 +60,7 @@ printf '%s\n' \
 
 - `currentScreen` は一番上に出ている画面。`availableActions` はその画面（と、それを出している親のシートを閉じる操作）で実行できる操作だけが並ぶ
 - iOSの画面で押せない・出ていない操作も並ばない。完了にしている途中は `save`・`close`・`dismiss` が無く、完了にした後は入力と `close` が無く `finishPraise` が並ぶ。`dismissError` はエラーが出ているときだけ並ぶ
+- 一番下の画面に関係ない項目は出ない。メモのシナリオでは `todayHousework` が無く、`memoEditHost`（とシートを出している間は `houseworkMemoEdit`）が入る
 - 未完了の家事は、iOSと同じくポイントの大きい順に並ぶ
 - 受け付けられない操作は `{"ok":false,"error":{"code":"…","message":"…"}}` で返り、続くコマンドも受け付ける
 
@@ -78,6 +83,19 @@ printf '%s\n' \
 | `houseworkComplete` | `dismiss`（完了にしている途中は無い） | `TodayHouseworkViewModel.Action.completionDismissed`（シートを下へスワイプ） |
 | `houseworkComplete` | `finishPraise`（完了にした後だけ） | `.praiseFinished` |
 | `houseworkComplete` | `dismissError`（エラーが出ているときだけ） | `.errorDismissed` |
+| `memoEditHost` | `openMemo` | 代役が`HouseworkMemoEditViewModel`を作ってシートを出す |
+| `houseworkMemoEdit` | `inputText`（`text`。入力欄の内容を置き換える） | `HouseworkMemoEditViewModel.Action.textChanged` |
+| `houseworkMemoEdit` | `addItem`（項目を足せるときだけ。IDは `item-1` から順に振る） | `.itemAddTapped` |
+| `houseworkMemoEdit` | `editItem`（`id`・`title`。項目があるときだけ） | `.itemTitleChanged` |
+| `houseworkMemoEdit` | `removeItem`（`id`。項目があるときだけ） | `.itemRemoveTapped` |
+| `houseworkMemoEdit` | `showPremium`（無料プランで上限を超えたときだけ） | `.upgradeTapped` |
+| `houseworkMemoEdit` | `save`（変更があり、上限を超えていないときだけ） | `.saveTapped` |
+| `houseworkMemoEdit` | `close`（変更があれば破棄の確認を出す） | `.closeTapped` |
+| `houseworkMemoEdit` | `dismiss`（変更が無いときだけ） | 代役がViewModelを閉じてシートを外す（シートを下へスワイプ） |
+| `houseworkMemoEdit` | `confirmDiscard` / `cancelDiscard`（破棄の確認を出している間だけ。ほかの操作は並ばない） | `.discardConfirmed` / `.discardConfirmDismissed` |
+| `houseworkMemoEdit` | `closePaywall`（ペイウォールを出している間だけ。ほかの操作は並ばない） | `.paywallDismissed` |
+
+シートの上でプレミアムプランを購読して戻る操作は、CLIには無い（購読はペイウォールの中で行われ、ViewModelは`.planChanged`を受け取るだけのため）。上限がその場で変わることは`HometeAppCoreTests`の`HouseworkMemoEditViewModelTest`で確かめている。
 
 ### シナリオ
 
@@ -86,6 +104,9 @@ printf '%s\n' \
 | `empty` | 今日の家事が無い |
 | `today` | 今日の家事が3件（洗濯 `laundry`・掃除 `cleaning` が未完了、料理 `cooking` が完了済み）。自分 `own` とパートナー `partner` の2人 |
 | `complete-fails-once` | `today` と同じ。最初の書き込みだけ失敗する |
+| `memo-new` | メモの編集シートを出した状態。メモが無い家事に新しく書く（無料プラン。上限200文字） |
+| `memo-edit` | `memo-new` と同じ画面で、書いてあるメモ（テキスト「駅前のスーパーで」と、チェック済みの牛乳 `milk`・未チェックの卵 `egg`）を直す（無料プラン） |
+| `memo-new-premium` | `memo-new` と同じ。プレミアムプランを購読中（上限5,000文字） |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 
@@ -115,7 +136,8 @@ try await driver.performAndSettle("save")
 1. 画面の状態と操作を `HometeAppCore` のViewModel（`State`・`Action`・`Message`・`update`）に足し、`HometeAppCoreTests` でテストする。
    UIPackageの `XxxScreen` は状態を読んで `send(_:)` するだけにする（[multimodules_structure.md](../multimodules_structure.md)）
 2. `HometeIntrospection` の `AppSnapshot` に状態を、`AppIntrospector` の `availableActions()` と `allActionNames` に操作を足す。ここではActionへ渡すだけにし、判断はViewModelに置く
-3. 外部依存の振る舞いを変えたいなら、`HometeScenarioSupport` のfixture（`FixtureHouseworkBackend` など）に制御を足し、`Scenario` に名前付きのシナリオを足す（CLIから選べるのは `Scenario.all` に入れたものだけ）
+3. 外部依存の振る舞いを変えたいなら、`HometeScenarioSupport` のfixture（`FixtureHouseworkBackend` など）に制御を足し、`Scenario` に名前付きのシナリオを足す（CLIから選べるのは `Scenario.all` に入れたものだけ）。
+   いくつもの画面から開くシートのように、開く元の画面がViewModelになっていない画面は、`AgentSession.Root` に一番下の画面を足し、開く元の画面の代役（`FixtureMemoEditHost` など）から始める
 4. 一連の振る舞いを `HometeBehaviorTests` に足し、このドキュメントの「今ある操作」「シナリオ」の表を更新する
 
 Introspectionに業務ロジックや画面ごとの分岐を書き足さない。CLIからDomainのStoreを直接呼んでViewModelを迂回しない。

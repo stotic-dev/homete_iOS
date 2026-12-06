@@ -31,6 +31,7 @@ struct CLIProcessTests {
         let expected = [
             CLIResponse(snapshot: AppSnapshot(
                 currentScreen: .houseworkComplete,
+                availableActions: completionActions(),
                 todayHousework: .init(
                     incomplete: [
                         .init(id: "cleaning", title: "掃除", point: 20),
@@ -46,8 +47,7 @@ struct CLIProcessTests {
                     selectableMemberIds: ["own", "partner"],
                     executors: [.init(userId: "own", percentage: 100)],
                     totalPoint: 10
-                ),
-                availableActions: completionActions()
+                )
             )),
             CLIResponse(error: .init(code: .unknownAction, message: "unknown という操作はありません")),
         ]
