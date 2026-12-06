@@ -12,7 +12,6 @@ enum HouseworkTemplateItemEditViewModelTest {
 
     @MainActor struct InputCase {}
     @MainActor struct ConfirmCase {}
-    @MainActor struct MemoCase {}
 
 }
 
@@ -24,13 +23,13 @@ extension HouseworkTemplateItemEditViewModelTest.InputCase {
     func initialStateForCreate() {
         // Act
 
-        let viewModel = makeViewModel(mode: .create)
+        let viewModel = makeItemEditTestViewModel(mode: .create)
 
         // Assert
 
         let expected = HouseworkTemplateItemEditViewModel.State(
             mode: .create,
-            input: emptyInput,
+            input: itemEditTestEmptyInput,
             isPremium: false
         )
         #expect(viewModel.state == expected)
@@ -40,13 +39,13 @@ extension HouseworkTemplateItemEditViewModelTest.InputCase {
     func initialStateForEdit() {
         // Act
 
-        let viewModel = makeViewModel(mode: .edit(before: laundryInput))
+        let viewModel = makeItemEditTestViewModel(mode: .edit(before: itemEditTestLaundryInput))
 
         // Assert
 
         let expected = HouseworkTemplateItemEditViewModel.State(
-            mode: .edit(before: laundryInput),
-            input: laundryInput,
+            mode: .edit(before: itemEditTestLaundryInput),
+            input: itemEditTestLaundryInput,
             isPremium: false
         )
         #expect(viewModel.state == expected)
@@ -56,7 +55,7 @@ extension HouseworkTemplateItemEditViewModelTest.InputCase {
     func inputChanged() {
         // Arrange
 
-        let viewModel = makeViewModel(mode: .create)
+        let viewModel = makeItemEditTestViewModel(mode: .create)
 
         // Act
 
@@ -69,7 +68,7 @@ extension HouseworkTemplateItemEditViewModelTest.InputCase {
         let expected = HouseworkTemplateItemEditViewModel.State(
             mode: .create,
             input: .init(
-                itemId: newItemId,
+                itemId: itemEditTestNewItemId,
                 title: "掃除",
                 point: 20,
                 recurrence: .init(kind: .monthly, dayOfMonth: 25)
@@ -83,7 +82,7 @@ extension HouseworkTemplateItemEditViewModelTest.InputCase {
     func planChanged() {
         // Arrange
 
-        let viewModel = makeViewModel(mode: .create)
+        let viewModel = makeItemEditTestViewModel(mode: .create)
 
         // Act
 
@@ -93,7 +92,7 @@ extension HouseworkTemplateItemEditViewModelTest.InputCase {
 
         let expected = HouseworkTemplateItemEditViewModel.State(
             mode: .create,
-            input: emptyInput,
+            input: itemEditTestEmptyInput,
             isPremium: true
         )
         #expect(viewModel.state == expected)
@@ -110,7 +109,7 @@ extension HouseworkTemplateItemEditViewModelTest.ConfirmCase {
         // Arrange
 
         let outcomes = TestBox<[HouseworkTemplateItemEditViewModel.Outcome]>(value: [])
-        let viewModel = makeViewModel(mode: .create) { outcomes.value.append($0) }
+        let viewModel = makeItemEditTestViewModel(mode: .create) { outcomes.value.append($0) }
         viewModel.send(.titleChanged("掃除"))
         viewModel.send(.pointChanged(20))
         viewModel.send(.recurrenceChanged(.init(kind: .weekly, weekdays: [.monday])))
@@ -123,7 +122,7 @@ extension HouseworkTemplateItemEditViewModelTest.ConfirmCase {
 
         let expected: [HouseworkTemplateItemEditViewModel.Outcome] = [
             .confirmed(.init(
-                itemId: newItemId,
+                itemId: itemEditTestNewItemId,
                 title: "掃除",
                 point: 20,
                 recurrence: .init(kind: .weekly, weekdays: [.monday])
@@ -138,7 +137,7 @@ extension HouseworkTemplateItemEditViewModelTest.ConfirmCase {
         // Arrange
 
         let outcomes = TestBox<[HouseworkTemplateItemEditViewModel.Outcome]>(value: [])
-        let viewModel = makeViewModel(mode: .create) { outcomes.value.append($0) }
+        let viewModel = makeItemEditTestViewModel(mode: .create) { outcomes.value.append($0) }
         viewModel.send(.titleChanged("掃除"))
 
         // Act
@@ -155,7 +154,9 @@ extension HouseworkTemplateItemEditViewModelTest.ConfirmCase {
         // Arrange
 
         let outcomes = TestBox<[HouseworkTemplateItemEditViewModel.Outcome]>(value: [])
-        let viewModel = makeViewModel(mode: .edit(before: laundryInput)) { outcomes.value.append($0) }
+        let viewModel = makeItemEditTestViewModel(mode: .edit(before: itemEditTestLaundryInput)) {
+            outcomes.value.append($0)
+        }
 
         // Act
 
@@ -171,7 +172,9 @@ extension HouseworkTemplateItemEditViewModelTest.ConfirmCase {
         // Arrange
 
         let outcomes = TestBox<[HouseworkTemplateItemEditViewModel.Outcome]>(value: [])
-        let viewModel = makeViewModel(mode: .edit(before: laundryInput)) { outcomes.value.append($0) }
+        let viewModel = makeItemEditTestViewModel(mode: .edit(before: itemEditTestLaundryInput)) {
+            outcomes.value.append($0)
+        }
         viewModel.send(.titleChanged("洗濯物をたたむ"))
         viewModel.send(.confirmTapped)
 
@@ -181,7 +184,7 @@ extension HouseworkTemplateItemEditViewModelTest.ConfirmCase {
 
         // Assert
 
-        var edited = laundryInput
+        var edited = itemEditTestLaundryInput
         edited.title = "洗濯物をたたむ"
         let expected: [HouseworkTemplateItemEditViewModel.Outcome] = [.confirmed(edited)]
         #expect(outcomes.value == expected)
@@ -192,7 +195,9 @@ extension HouseworkTemplateItemEditViewModelTest.ConfirmCase {
         // Arrange
 
         let outcomes = TestBox<[HouseworkTemplateItemEditViewModel.Outcome]>(value: [])
-        let viewModel = makeViewModel(mode: .edit(before: laundryInput)) { outcomes.value.append($0) }
+        let viewModel = makeItemEditTestViewModel(mode: .edit(before: itemEditTestLaundryInput)) {
+            outcomes.value.append($0)
+        }
 
         // Act
 
@@ -208,7 +213,7 @@ extension HouseworkTemplateItemEditViewModelTest.ConfirmCase {
     func actionIgnoredAfterClose() {
         // Arrange
 
-        let viewModel = makeViewModel(mode: .create)
+        let viewModel = makeItemEditTestViewModel(mode: .create)
         viewModel.close()
 
         // Act
@@ -219,199 +224,10 @@ extension HouseworkTemplateItemEditViewModelTest.ConfirmCase {
 
         let expected = HouseworkTemplateItemEditViewModel.State(
             mode: .create,
-            input: emptyInput,
+            input: itemEditTestEmptyInput,
             isPremium: false
         )
         #expect(viewModel.state == expected)
     }
 
-}
-
-// MARK: - メモの編集シート
-
-extension HouseworkTemplateItemEditViewModelTest.MemoCase {
-
-    @Test("「メモ」を押すと、入力中のメモとプランでメモの編集シートを出す")
-    func memoTappedPresentsMemoEdit() {
-        // Arrange
-
-        let viewModel = makeViewModel(mode: .edit(before: laundryInput), isPremium: true)
-
-        // Act
-
-        viewModel.send(.memoTapped)
-
-        // Assert
-
-        let expected = HouseworkMemoEditViewModel.State(
-            draft: HouseworkMemoDraft(original: laundryMemo),
-            isPremium: true
-        )
-        #expect(viewModel.memoEdit?.state == expected)
-    }
-
-    @Test("メモの編集シートで追加する項目には、注入したIDを使う")
-    func memoItemIdInjected() {
-        // Arrange
-
-        let viewModel = makeViewModel(mode: .create, memoItemIds: ["memo-item"])
-        viewModel.send(.memoTapped)
-
-        // Act
-
-        viewModel.memoEdit?.send(.itemAddTapped)
-
-        // Assert
-
-        let expected = HouseworkMemoEditViewModel.State(
-            draft: HouseworkMemoDraft(
-                original: nil,
-                text: "",
-                checklist: [.init(id: "memo-item", title: "", isChecked: false)]
-            ),
-            isPremium: false
-        )
-        #expect(viewModel.memoEdit?.state == expected)
-    }
-
-    @Test("メモを保存すると、入力中のメモに反映し、シートを閉じる")
-    func memoSavedUpdatesInput() {
-        // Arrange
-
-        let viewModel = makeViewModel(mode: .create)
-        viewModel.send(.memoTapped)
-        let memoEdit = viewModel.memoEdit
-        memoEdit?.send(.textChanged("柔軟剤を入れる"))
-
-        // Act
-
-        memoEdit?.send(.saveTapped)
-
-        // Assert
-
-        var expectedInput = emptyInput
-        expectedInput.memo = .init(text: "柔軟剤を入れる", checklist: [])
-        let expected = HouseworkTemplateItemEditViewModel.State(mode: .create, input: expectedInput, isPremium: false)
-        #expect(viewModel.state == expected)
-        #expect(viewModel.memoEdit == nil)
-    }
-
-    @Test("メモの編集をキャンセルすると、入力中のメモを変えずにシートを閉じる")
-    func memoCancelledKeepsInput() {
-        // Arrange
-
-        let viewModel = makeViewModel(mode: .edit(before: laundryInput))
-        viewModel.send(.memoTapped)
-
-        // Act
-
-        viewModel.memoEdit?.send(.closeTapped)
-
-        // Assert
-
-        let expected = HouseworkTemplateItemEditViewModel.State(
-            mode: .edit(before: laundryInput),
-            input: laundryInput,
-            isPremium: false
-        )
-        #expect(viewModel.state == expected)
-        #expect(viewModel.memoEdit == nil)
-    }
-
-    @Test("変更の無いメモの編集シートは、下へスワイプすると閉じる")
-    func memoDismissedWithoutChanges() {
-        // Arrange
-
-        let viewModel = makeViewModel(mode: .create)
-        viewModel.send(.memoTapped)
-        let memoEdit = viewModel.memoEdit
-
-        // Act
-
-        viewModel.send(.memoDismissed)
-
-        // Assert
-
-        #expect(viewModel.memoEdit == nil)
-        #expect(memoEdit?.isClosed == true)
-    }
-
-    @Test("書きかけのメモの編集シートは、下へスワイプしても閉じない")
-    func memoDismissIgnoredWithChanges() {
-        // Arrange
-
-        let viewModel = makeViewModel(mode: .create)
-        viewModel.send(.memoTapped)
-        let memoEdit = viewModel.memoEdit
-        memoEdit?.send(.textChanged("柔軟剤を入れる"))
-
-        // Act
-
-        viewModel.send(.memoDismissed)
-
-        // Assert
-
-        #expect(viewModel.memoEdit === memoEdit)
-        #expect(memoEdit?.isClosed == false)
-    }
-
-    @Test("呼び出し側がモーダルを閉じると、出しているメモの編集シートも閉じる")
-    func closeClosesMemoEdit() {
-        // Arrange
-
-        let viewModel = makeViewModel(mode: .create)
-        viewModel.send(.memoTapped)
-        let memoEdit = viewModel.memoEdit
-
-        // Act
-
-        viewModel.close()
-
-        // Assert
-
-        #expect(viewModel.memoEdit == nil)
-        #expect(memoEdit?.isClosed == true)
-    }
-
-}
-
-// MARK: - Helper
-
-private let newItemId = HouseworkTemplateItem.ItemId(id: "new-item")
-
-/// 追加で開いたときの、何も入力していない状態
-private let emptyInput = TemplateItemEditInput(
-    itemId: newItemId,
-    title: "",
-    point: nil,
-    recurrence: .init(kind: .weekly)
-)
-
-private let laundryMemo = HouseworkMemo(text: "柔軟剤は少なめ", checklist: [])
-
-private let laundryInput = TemplateItemEditInput(
-    itemId: .init(id: "laundry"),
-    title: "洗濯",
-    point: 10,
-    recurrence: .init(kind: .weekly, weekdays: [.monday, .thursday]),
-    memo: laundryMemo
-)
-
-@MainActor
-private func makeViewModel(
-    mode: HouseworkTemplateEditMode,
-    isPremium: Bool = false,
-    memoItemIds: [String] = [],
-    onFinish: @escaping @MainActor (HouseworkTemplateItemEditViewModel.Outcome) -> Void = { _ in }
-) -> HouseworkTemplateItemEditViewModel {
-    let remainingIds = TestBox(value: memoItemIds)
-    return HouseworkTemplateItemEditViewModel(
-        mode: mode,
-        newItemId: newItemId,
-        isPremium: isPremium,
-        makeMemoItemId: {
-            remainingIds.value.isEmpty ? "unexpected" : remainingIds.value.removeFirst()
-        },
-        onFinish: onFinish
-    )
 }
