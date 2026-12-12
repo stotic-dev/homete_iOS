@@ -36,6 +36,22 @@ public extension AnalyticsEvent {
         )
     }
 
+    /// Sign in with AppleがFirebaseへのサインインに進む前に、キャンセル・失敗したとき
+    /// - Note: キャンセルは`result: cancel`、それ以外は`result: failure`に失敗の種類（`kind`）を付けて送る。
+    ///         Firebaseへのサインインの失敗（`login(isSuccess: false)`）には`kind`を付けないので、`kind`の有無で切り分けられる
+    static func login(signInWithAppleFailure failure: SignInWithAppleFailure) -> Self {
+        var parameters = ["method": LoginMethod.apple.rawValue]
+        switch failure {
+        case .canceled:
+            parameters["result"] = "cancel"
+
+        case let .failed(reason):
+            parameters["result"] = "failure"
+            parameters["kind"] = reason.analyticsValue
+        }
+        return .init(name: "login", parameters: parameters)
+    }
+
     static func logout() -> Self {
         .init(
             name: "logout",

@@ -50,6 +50,12 @@ public final class AccountAuthStore {
         }
     }
 
+    /// Sign in with AppleがFirebaseへのサインインに進む前に、キャンセル・失敗したことを記録する
+    /// - Note: Appleのシートでの失敗は`login(_:)`を通らないため、ログイン画面で何が起きて離脱したかが分かるよう別に送る
+    public func recordSignInWithAppleFailure(_ failure: SignInWithAppleFailure) {
+        analyticsClient.log(.login(signInWithAppleFailure: failure))
+    }
+
     /// 匿名認証で始める
     /// - Note: サインインした結果は、認証状態のリスナーから`currentAuth`に届く
     public func startAnonymously() async throws {

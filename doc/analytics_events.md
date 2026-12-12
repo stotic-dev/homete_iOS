@@ -154,13 +154,37 @@ Firebase Analyticsの自動収集`screen_view`は`UIViewController`単位で動�
 
 | 項目 | 内容 |
 |---|---|
-| 送信タイミング | Sign in with Apple、または説明画面の「はじめる」での匿名サインインが完了したとき（成功・失敗とも） |
-| 実装 | `AccountAuthStore`、`LoginMethod` |
+| 送信タイミング | Sign in with Apple、または説明画面の「はじめる」での匿名サインインが完了したとき（成功・失敗とも）。ログイン画面でAppleのシートをキャンセルした・シートが失敗したとき |
+| 実装 | `AccountAuthStore`、`LoginMethod`、`SignInWithAppleFailure` |
 
-| パラメータ | 値 | 説明 |
+| パラメータ | 必須 | 値 | 説明 |
+|---|---|---|---|
+| `result` | ○ | `success` / `failure` / `cancel` | 認証に成功したかどうか。`cancel`はログイン画面でAppleのシートを閉じたとき |
+| `method` | ○ | `apple` / `anonymous` | サインインの方法。匿名で始めた人とAppleでログインした人を分けて見る（[ADR-0054](adr/0054-start-with-anonymous-auth-and-link-apple-later.md)） |
+| `kind` | — | 下表 | Appleのシートでの失敗の種類。Firebaseへのサインインに進む前に失敗した`failure`のみ付与。`encouragement_comment`・`housework`の`kind`と同じキーを使い回し、カスタムディメンションを増やさない |
+
+送信されるパターンと、その送信タイミング:
+
+| `result` | `kind` | 送信タイミング |
 |---|---|---|
-| `result` | `success` / `failure` | 認証に成功したかどうか |
-| `method` | `apple` / `anonymous` | サインインの方法。匿名で始めた人とAppleでログインした人を分けて見る（[ADR-0054](adr/0054-start-with-anonymous-auth-and-link-apple-later.md)） |
+| `success` | — | Firebaseへのサインインに成功した |
+| `failure` | — | Firebaseへのサインインに失敗した（Appleのシートは通った、または匿名サインイン） |
+| `failure` | あり | ログイン画面で、Appleのシートがキャンセル以外のエラーで失敗した、または受け取った資格情報からトークンを取り出せなかった |
+| `cancel` | — | ログイン画面で、Appleのシートを閉じた（エラーのアラートは出さない） |
+
+| `kind` | 意味 |
+|---|---|
+| `unknown` | `ASAuthorizationError.unknown`（Appleアカウントにサインインしていない端末などで返る） |
+| `invalid_response` / `not_handled` / `failed` / `not_interactive` | 同名の`ASAuthorizationError`のコード |
+| `code_<数値>` | 上のどれでもない`ASAuthorizationError`のコード（新しいOSで増えたものなど） |
+| `other_error` | `ASAuthorizationError`ではないエラー |
+| `invalid_credential` | 認証は通ったが、受け取った資格情報からトークンを取り出せなかった |
+
+Apple連携の画面（`AccountLinkScreen`）でのシートの失敗は`login`ではなく`account_link`の`failure`で見る（シートのキャンセルはこれまでどおり送らない）。
+
+**分析での使い方:** ログイン画面の`screen_view`に対して`login`の`result`の内訳を見ると、ログイン画面で離脱した人が
+Appleのシートを開いたのか、開いて閉じたのか、失敗し続けたのかが分かる。`failure`を`kind`で分けると、アプリの不具合か
+ユーザーの端末の状態（`unknown`の多さなど）かを切り分けられる（[#588](https://github.com/stotic-dev/homete_iOS/issues/588)）。
 
 ### `account_link`
 

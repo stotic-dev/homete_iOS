@@ -33,6 +33,36 @@ struct AnalyticsEventTest {
     }
 
     @Test(
+        "Sign in with Appleのシートで失敗したら、失敗の種類をkindに持つresult: failureのloginイベントに変換する",
+        arguments: [
+            (SignInWithAppleFailureReason.unknown, "unknown"),
+            (.invalidResponse, "invalid_response"),
+            (.notHandled, "not_handled"),
+            (.failed, "failed"),
+            (.notInteractive, "not_interactive"),
+            (.otherCode(1006), "code_1006"),
+            (.otherError, "other_error"),
+            (.invalidCredential, "invalid_credential"),
+        ]
+    )
+    func login_signInWithAppleFailed(reason: SignInWithAppleFailureReason, expectedKind: String) {
+        let actual = AnalyticsEvent.login(signInWithAppleFailure: .failed(reason))
+
+        let expected = AnalyticsEvent(
+            name: "login",
+            parameters: ["result": "failure", "method": "apple", "kind": expectedKind]
+        )
+        #expect(actual == expected)
+    }
+
+    @Test("Sign in with Appleのシートを閉じたら、kindを持たないresult: cancelのloginイベントに変換する")
+    func login_signInWithAppleCanceled() {
+        let actual = AnalyticsEvent.login(signInWithAppleFailure: .canceled)
+
+        #expect(actual == AnalyticsEvent(name: "login", parameters: ["result": "cancel", "method": "apple"]))
+    }
+
+    @Test(
         "Apple連携の起点と結果を、entry/resultのパラメータを持つaccount_linkイベントに変換する",
         arguments: [
             (
