@@ -104,6 +104,7 @@ printf '%s\n' \
 | `empty` | 今日の家事が無い |
 | `today` | 今日の家事が3件（洗濯 `laundry`・掃除 `cleaning` が未完了、料理 `cooking` が完了済み）。自分 `own` とパートナー `partner` の2人 |
 | `complete-fails-once` | `today` と同じ。最初の書き込みだけ失敗する |
+| `completed-by-partner` | `today` と同じ画面。サーバーでは、洗濯をパートナーが先に完了にしている（画面はまだ未完了のまま） |
 | `memo-new` | メモの編集シートを出した状態。メモが無い家事に新しく書く（無料プラン。上限200文字） |
 | `memo-edit` | `memo-new` と同じ画面で、書いてあるメモ（テキスト「駅前のスーパーで」と、チェック済みの牛乳 `milk`・未チェックの卵 `egg`）を直す（無料プラン） |
 | `memo-new-premium` | `memo-new` と同じ。プレミアムプランを購読中（上限5,000文字） |
@@ -137,6 +138,7 @@ try await driver.performAndSettle("save")
    UIPackageの `XxxScreen` は状態を読んで `send(_:)` するだけにする（[multimodules_structure.md](../multimodules_structure.md)）
 2. `HometeIntrospection` の `AppSnapshot` に状態を、`AppIntrospector` の `availableActions()` と `allActionNames` に操作を足す。ここではActionへ渡すだけにし、判断はViewModelに置く
 3. 外部依存の振る舞いを変えたいなら、`HometeScenarioSupport` のfixture（`FixtureHouseworkBackend` など）に制御を足し、`Scenario` に名前付きのシナリオを足す（CLIから選べるのは `Scenario.all` に入れたものだけ）。
+   `FixtureHouseworkBackend` の家事の状態を変える関数は、サーバー（homete_backend の `docs/api.md`）と同じ規則（`expectedState`・担当者の割合の検査とポイントの計算・テンプレートの家事の重複・ありがとうの判定）で検査する。サーバーの規則を変えたら、fixtureもそろえる
    いくつもの画面から開くシートのように、開く元の画面がViewModelになっていない画面は、`AgentSession.Root` に一番下の画面を足し、開く元の画面の代役（`FixtureMemoEditHost` など）から始める
 4. 一連の振る舞いを `HometeBehaviorTests` に足し、このドキュメントの「今ある操作」「シナリオ」の表を更新する
 
