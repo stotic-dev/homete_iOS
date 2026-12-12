@@ -28,6 +28,7 @@ let package = Package(
     platforms: [.iOS(.v17), .macOS(.v26)],
     products: [
         lib("HometePersistence"),
+        lib("HometeFirebaseClients"),
         lib("HometeInfrastructure"),
         lib("AppRoot")
     ],
@@ -45,6 +46,18 @@ let package = Package(
         grdbPackage(),
     ],
     targets: persistenceTargets() + [
+        // Firestore・Functions（とAuth）を使うClientの実装。AppRootを通さず、CLI・行動テストからエミュレーターに向けて使えるよう、
+        // 広告・RevenueCat・UIPackageに依存させない（ADR-0081）
+        .target(
+            name: "HometeFirebaseClients",
+            dependencies: [
+                localPackage("HometeDomain"),
+                .product(name: "FirebaseAuth", package: "firebase-ios-sdk"),
+                .product(name: "FirebaseFirestore", package: "firebase-ios-sdk"),
+                .product(name: "FirebaseFunctions", package: "firebase-ios-sdk")
+            ],
+            plugins: lintPlugins()
+        ),
         .target(
             name: "HometeInfrastructure",
             dependencies: [
@@ -72,6 +85,7 @@ let package = Package(
         .target(
             name: "AppRoot",
             dependencies: [
+                "HometeFirebaseClients",
                 "HometeInfrastructure",
                 "HometePersistence",
                 localPackage("HometeDomain"),

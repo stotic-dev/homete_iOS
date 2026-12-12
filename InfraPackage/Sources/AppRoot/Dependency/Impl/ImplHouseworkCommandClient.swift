@@ -5,7 +5,7 @@
 import FirebaseFunctions
 import Foundation
 import HometeDomain
-import HometeInfrastructure
+import HometeFirebaseClients
 
 extension HouseworkCommandClient {
 

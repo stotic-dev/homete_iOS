@@ -6,7 +6,7 @@ import FirebaseFunctions
 import Foundation
 import HometeDomain
 import HometeDomainUI
-import HometeInfrastructure
+import HometeFirebaseClients
 
 extension AnnouncementClient {
 

@@ -4,7 +4,7 @@
 
 import FirebaseFirestore
 import HometeDomain
-import HometeInfrastructure
+import HometeFirebaseClients
 #if canImport(UIKit)
 import UIKit
 #endif

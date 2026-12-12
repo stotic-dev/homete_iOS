@@ -5,7 +5,7 @@
 import FirebaseAuth
 import HometeDomain
 import HometeDomainUI
-import HometeInfrastructure
+import HometeFirebaseClients
 
 extension AccountAuthClient {
 
