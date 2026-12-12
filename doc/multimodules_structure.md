@@ -6,6 +6,7 @@
 > SwiftUIで描くモジュールを`UIPackage`に分けている経緯は [ADR-0071](adr/0071-split-ui-package.md) を参照。
 > 画面単位のViewModelを`HometeAppCore`に置き、CLIと行動テストから動かしている経緯は [ADR-0072](adr/0072-app-core-view-models-and-behavior-cli.md) を参照。
 > 端末内の保存先（GRDB・UserDefaults）を`InfraPackage`の`HometePersistence`に分け、Linuxでは`HometePersistence`だけを解決・ビルドする経緯は [ADR-0080](adr/0080-split-persistence-target-and-linux-behavior-ci.md) を参照。
+> Firestore・Functionsを使うClientの実装を`AppRoot`から`HometeFirebaseClients`へ移し、AppRootを通さずに使えるようにしている経緯は [ADR-0081](adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md) を参照。
 > 家事メモの部品を、単独の遷移先を持たない`HouseworkMemoFeature`にまとめ、Feature間の依存の例外にしている経緯は [ADR-0076](adr/0076-housework-memo-feature-as-shared-parts.md) を参照。
 
 ## パッケージ構成
@@ -14,7 +15,7 @@
 |---|---|---|
 | `LocalPackage/` | SwiftUIに依存しない`HometeModel`・`HometeDomain`・`HometeAppCore`・`HometeLocalNotification`・`HometeLiveActivity`・`HometeAppIntents`。ユニットテストはすべてここ | なし |
 | `UIPackage/` | SwiftUIで描く`HometeDomainUI`・`HometeUI`・`HometeResources`・`XxxFeature`・`XxxFeatureUI`・`HometeAppIntentsUI`・`HometeSnapshotTestSupport`。iOS向けにだけビルドし、ユニットテストは置かない。`../LocalPackage`をパス依存で参照する | SwiftGenPlugin、Prefire、swift-snapshot-testing（軽いものだけ） |
-| `InfraPackage/` | `HometePersistence`・`HometeInfrastructure`・`AppRoot`。`../LocalPackage`・`../UIPackage`をパス依存で参照する。Linuxでは`HometePersistence`（と`../LocalPackage`・GRDB）だけをマニフェストに書く | Firebase、AdMob、UMP、RevenueCat、GRDB |
+| `InfraPackage/` | `HometePersistence`・`HometeFirebaseClients`・`HometeInfrastructure`・`AppRoot`。`../LocalPackage`・`../UIPackage`をパス依存で参照する。Linuxでは`HometePersistence`（と`../LocalPackage`・GRDB）だけをマニフェストに書く | Firebase、AdMob、UMP、RevenueCat、GRDB |
 | `AgentToolsPackage/` | `HometeIntrospection`・`HometeScenarioSupport`・`HometeCLI`（`homete-cli`）・行動テスト。ホスト（macOS・Linux）向けにだけビルドし、`../LocalPackage`と、`../InfraPackage`の`HometePersistence`だけを参照する（[doc/tech/agent-cli.md](tech/agent-cli.md)） | GRDB（`HometePersistence`経由） |
 
 LocalPackage・UIPackageにFirebaseなどの重い依存を持ち込まない。ユニットテスト（`make test-packages-fast`）やUIのビルドがそれらを解決・ビルドするようになり、切り出した意味がなくなるため。重い外部SDKが必要な実装は`InfraPackage`に置く。
@@ -47,8 +48,9 @@ AgentToolsPackageの行動テストは`make test-affected`の対象にならな�
 | `HometeAppIntentsUI`（UIPackage） | Siriの結果をSwiftUIで描くApp Intent（`ShowContributionSummaryIntent`）と、ドネーションの liveValue | `HometeAppIntents`, `HometeDomain`, `ContributionFeatureUI` |
 | `HometeSnapshotTestSupport`（UIPackage） | VRT（`hometeSnapshotTests`）が使う SnapshotTesting・Prefire を提供する。アプリ本体からは依存しない | Prefire, swift-snapshot-testing |
 | `HometePersistence`（InfraPackage） | 端末内の保存先。SQLite（`AppDatabase`・家事の入力履歴、[ADR-0031](adr/0031-housework-entry-history-in-sqlite.md)）と、UserDefaultsだけを使うClientの liveValue 実装。置き場所・使う`UserDefaults`を渡せる（`AppDatabase(location:)`・`live(userDefaults:)`）。Linuxでもビルドできる | `HometeDomain`, GRDB |
-| `HometeInfrastructure`（InfraPackage） | Client liveValue 実装・Services（Firestore / Storage / SignInWithApple）・Firebase 依存 | `HometeDomain`, Firebase SDK |
-| `AppRoot`（InfraPackage） | RootView・AppTabView・依存の注入（`HometeDomainUI`の`DependenciesInjectLayer`を使う）・RouteResolverInjection | `HometeDomain`, `HometeAppCore`, `HometeDomainUI`, `HometeUI`, 全 Feature, `HometeInfrastructure`, `HometePersistence`, `HometeLocalNotification`, `HometeAppIntents`, `HometeAppIntentsUI` |
+| `HometeFirebaseClients`（InfraPackage） | Firestore・Functions（とAuth）を使うClientの liveValue 実装と、`FirestoreService`・`FunctionsService`。CLI・行動テストからエミュレーターに向けて使えるよう、広告・RevenueCat・UIPackageに依存させない（[ADR-0081](adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)） | `HometeDomain`, FirebaseAuth・FirebaseFirestore・FirebaseFunctions |
+| `HometeInfrastructure`（InfraPackage） | それ以外のFirebase（Messaging・Analytics・Remote Config・App Check・Storage）・広告・RevenueCat・SignInWithAppleのServiceと設定 | `HometeDomain`, Firebase SDK, AdMob, UMP, RevenueCat |
+| `AppRoot`（InfraPackage） | RootView・AppTabView・依存の注入（`HometeDomainUI`の`DependenciesInjectLayer`を使う）・RouteResolverInjection | `HometeDomain`, `HometeAppCore`, `HometeDomainUI`, `HometeUI`, 全 Feature, `HometeFirebaseClients`, `HometeInfrastructure`, `HometePersistence`, `HometeLocalNotification`, `HometeAppIntents`, `HometeAppIntentsUI` |
 | `HometeIntrospection`（AgentToolsPackage） | ViewModelの今の画面・状態・実行できる操作をJSONにし、JSONの操作をViewModelの`send(_:)`へ渡す | `HometeAppCore`, `HometeDomain` |
 | `HometeScenarioSupport`（AgentToolsPackage） | シナリオごとの端末内の保存先（`ScenarioStorage`。本物の`HometePersistence`に渡す）、Firestoreなどのfixture（`FixtureHouseworkBackend`）、メモの編集シートを開く元の画面の代役（`FixtureMemoEditHost`）と`Scenario` | `HometeIntrospection`, `HometeAppCore`, `HometeDomain`, `HometePersistence` |
 | `HometeCLI`（AgentToolsPackage） | `homete-cli`。標準入力のコマンドを受け、標準出力へJSONを返す | `HometeIntrospection`, `HometeScenarioSupport` |
@@ -95,7 +97,8 @@ UIPackage/Sources/
 
 InfraPackage/Sources/
   ├── HometePersistence/    LocalDatabase（AppDatabase・家事の入力履歴）・UserDefaultsを使うClientの liveValue
-  ├── HometeInfrastructure/ Client liveValue 実装・Services・Storage
+  ├── HometeFirebaseClients/ Firestore・Functionsを使うClientの liveValue・FirestoreService・FunctionsService
+  ├── HometeInfrastructure/ Messaging・Remote Config・App Check・Storage・広告・RevenueCatなどのService
   └── AppRoot/              RootView / AppTabView / LaunchScreenView・RouteResolverInjection
 
 AgentToolsPackage/
@@ -122,7 +125,8 @@ hometeWidgetExtension（拡張ターゲット）/
 graph TD
     App["homete<br/>（メインターゲット）"]
     AppRoot["AppRoot"]
-    Infra["HometeInfrastructure<br/>Client liveValue"]
+    FirebaseClients["HometeFirebaseClients<br/>Firestore / Functions の Client"]
+    Infra["HometeInfrastructure<br/>Messaging / 広告 / RevenueCat など"]
     Persistence["HometePersistence<br/>GRDB / UserDefaults"]
     Feature["XxxFeature<br/>XxxScreen"]
     FeatureUI["XxxFeatureUI<br/>XxxView + #Preview"]
@@ -136,10 +140,13 @@ graph TD
     Firebase["Firebase SDK など"]
 
     App --> AppRoot
+    AppRoot --> FirebaseClients
     AppRoot --> Infra
     AppRoot --> Persistence
     AppRoot --> Feature
     AppRoot --> DomainUI
+    FirebaseClients --> Domain
+    FirebaseClients --> Firebase
     Infra --> Domain
     Infra --> Firebase
     Persistence --> Domain
@@ -159,7 +166,7 @@ graph TD
 
 > **ルール:**
 > - 重い外部ライブラリ（Firebase など）への依存は `InfraPackage` のみが持つ。Feature モジュールは外部ライブラリに直接依存しない
-> - `HometeInfrastructure` が Client の `liveValue` を実装し、`AppRoot` の `DependenciesInjectLayer` が Environment 経由で各 Feature に DI する
+> - `HometeFirebaseClients`・`HometeInfrastructure`・`HometePersistence` が Client の `liveValue` を実装し、`AppRoot` の `DependenciesInjectLayer` が Environment 経由で各 Feature に DI する
 > - `HometeUI`・`XxxFeatureUI` は `HometeDomain` に依存させない。Store・Client・`routeResolver`・Analyticsが要るViewは `XxxFeature`（または `AppRoot`）側に置き、UIのみのViewには値とクロージャを渡す
 > - プレビューは `HometeUI` と `XxxFeatureUI` にだけ置く
 > - LocalPackage（`HometeModel`・`HometeDomain`・`HometeAppCore`）は SwiftUI・UIKit・外部SDKに依存させない。CLI（AgentToolsPackage）は UIPackage に依存させず、InfraPackage は `HometePersistence` だけを使う
