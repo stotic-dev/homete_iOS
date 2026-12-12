@@ -5,12 +5,10 @@
 import FirebaseFunctions
 import Foundation
 import HometeDomain
-import HometeDomainUI
-import HometeFirebaseClients
 
 extension CohabitantInvitationClient {
 
-    static let liveValue: CohabitantInvitationClient = .init {
+    public static let liveValue: CohabitantInvitationClient = .init {
         do {
             let result = try await FunctionsService.call("issuecohabitantinvitation")
             return try makeInvitation(from: result.data)

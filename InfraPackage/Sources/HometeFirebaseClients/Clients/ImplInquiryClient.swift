@@ -5,12 +5,10 @@
 import FirebaseFunctions
 import Foundation
 import HometeDomain
-import HometeDomainUI
-import HometeFirebaseClients
 
 extension InquiryClient {
 
-    static let liveValue: InquiryClient = .init { request in
+    public static let liveValue: InquiryClient = .init { request in
         var parameters: [String: Any] = [
             "requestId": request.requestId,
             "category": request.category.rawValue,

@@ -6,6 +6,7 @@ import HometeAppIntents
 import HometeAppIntentsUI
 import HometeDomain
 import HometeDomainUI
+import HometeFirebaseClients
 import HometeLiveActivity
 import HometeLocalNotification
 import HometePersistence

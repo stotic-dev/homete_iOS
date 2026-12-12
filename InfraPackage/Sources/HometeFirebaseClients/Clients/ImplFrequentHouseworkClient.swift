@@ -5,12 +5,10 @@
 
 import FirebaseFirestore
 import HometeDomain
-import HometeDomainUI
-import HometeFirebaseClients
 
 extension FrequentHouseworkClient {
 
-    static let liveValue = FrequentHouseworkClient(
+    public static let liveValue = FrequentHouseworkClient(
         addItemsSnapshotListener: { id, cohabitantId in
             await bridgingToNonThrowing(
                 FirestoreService.shared.addSnapshotListener(id: id) { firestore in

@@ -7,12 +7,10 @@
 
 import FirebaseAuth
 import HometeDomain
-import HometeDomainUI
-import HometeFirebaseClients
 
 extension DebugAuthClient {
 
-    static let liveValue: DebugAuthClient = .init(
+    public static let liveValue: DebugAuthClient = .init(
         revokeOwnRefreshTokens: {
             _ = try await FunctionsService.call("debugrevokerefreshtokens")
         },

@@ -5,12 +5,10 @@
 import FirebaseFunctions
 import Foundation
 import HometeDomain
-import HometeDomainUI
-import HometeFirebaseClients
 
 extension AnnouncementClient {
 
-    static let liveValue: AnnouncementClient = .init {
+    public static let liveValue: AnnouncementClient = .init {
         try await call(
             "listannouncements",
             parameters: ["appVersion": AnnouncementClientEnvironment.appVersion],
