@@ -12,9 +12,9 @@ public enum HouseworkEntryHistoryService {
 
     /// 入力履歴を、最後に使ったものが先頭になる順で読み出す
     /// - Note: 読み出しのついでに、旧バージョンが`UserDefaults`に残した履歴の取り込みも済ませる
-    public static func fetch() async throws -> HouseworkHistoryList {
-        let queue = try await AppDatabase.shared.queue()
-        try await importLegacyHistoryIfNeeded(queue)
+    public static func fetch(database: AppDatabase, userDefaults: UserDefaults) async throws -> HouseworkHistoryList {
+        let queue = try await database.queue()
+        try await importLegacyHistoryIfNeeded(queue, userDefaults: userDefaults)
         let records = try await queue.read { db in
             try HouseworkEntryHistoryRecord
                 .order(HouseworkEntryHistoryRecord.Columns.sortOrder)
@@ -25,11 +25,11 @@ public enum HouseworkEntryHistoryService {
 
     /// 入力履歴を並び順ごと保存する
     /// - Note: 履歴から消えたものを残さないため、渡されたリストに無い行は同じトランザクションで削除する
-    public static func save(_ list: HouseworkHistoryList) async throws {
+    public static func save(_ list: HouseworkHistoryList, database: AppDatabase) async throws {
         let records = list.items.enumerated().map { index, item in
             HouseworkEntryHistoryRecord(title: item.title, point: item.point, sortOrder: index)
         }
-        let queue = try await AppDatabase.shared.queue()
+        let queue = try await database.queue()
         try await queue.write { db in
             let keptTitles = records.map(\.title)
             try HouseworkEntryHistoryRecord
@@ -58,8 +58,8 @@ private extension HouseworkEntryHistoryService {
     }
 
     /// 旧バージョンの履歴が残っていればDBへ取り込み、`UserDefaults`側を削除する
-    static func importLegacyHistoryIfNeeded(_ queue: DatabaseQueue) async throws {
-        guard let rawValue = UserDefaults.standard.string(forKey: legacyHistoryKey) else { return }
+    static func importLegacyHistoryIfNeeded(_ queue: DatabaseQueue, userDefaults: UserDefaults) async throws {
+        guard let rawValue = userDefaults.string(forKey: legacyHistoryKey) else { return }
         let titles = decodeLegacyTitles(from: rawValue)
         try await queue.write { db in
             // 取り込み後に削除する前で落ちた場合に二重登録しないよう、まだ1件も無いときだけ取り込む
@@ -72,7 +72,7 @@ private extension HouseworkEntryHistoryService {
                 ).insert(db)
             }
         }
-        UserDefaults.standard.removeObject(forKey: legacyHistoryKey)
+        userDefaults.removeObject(forKey: legacyHistoryKey)
     }
 
     /// 旧バージョンの履歴（`{"items":["洗濯","掃除"]}`形式のJSON文字列）から家事の名前を取り出す
