@@ -124,47 +124,43 @@ extension HouseworkCommandUseCaseTest {
 
 extension HouseworkCommandUseCaseTest {
 
-    @Test("未完了に戻された家事には、関数を呼ばない")
-    func sendThanks_incomplete() async throws {
+    @Test(
+        "手元で未完了に見える・送り直しに見える家事でも関数を呼び、記録するかはサーバーの結果に従う",
+        arguments: [
+            ("未完了", HouseworkState.incomplete, [String: HouseworkThanks]()),
+            (
+                "コメントなしの送り直し",
+                .completed,
+                ["own": HouseworkThanks(comment: "助かった", sentAt: Date(timeIntervalSince1970: 0))]
+            ),
+        ]
+    )
+    func sendThanks_leavesJudgementToServer(
+        _: String,
+        state: HouseworkState,
+        thanks: [String: HouseworkThanks]
+    ) async throws {
         // Arrange
 
+        let calls = TestBox<[[String]]>(value: [])
         let sut = makeSUT(
-            commandClient: .init(sendThanks: { _, _, _ in
-                Issue.record("呼ばない")
-                return []
+            commandClient: .init(sendThanks: { houseworkIds, _, _ in
+                calls.value.append(houseworkIds)
+                return [.skipped]
             })
         )
 
         // Act
 
-        let actual = try await sut.sendThanks(
-            current: .makeForTest(id: "dish", indexedDate: today, title: "皿洗い"),
-            senderId: "own",
-            comment: "助かった",
-            cohabitantId: "cohabitant",
-            step: .appIntent
-        )
-
-        // Assert
-
-        #expect(actual == false)
-    }
-
-    @Test("送った家事にコメントなしで送るときは、書いたコメントを消さないよう関数を呼ばない")
-    func sendThanks_alreadySentWithoutComment() async throws {
-        // Arrange
-
-        let sut = makeSUT(
-            commandClient: .init(sendThanks: { _, _, _ in
-                Issue.record("呼ばない")
-                return []
-            })
-        )
-
-        // Act
-
-        let actual = try await sut.sendThanks(
-            current: completedItem(thanks: ["own": .init(comment: "助かった", sentAt: today)]),
+        let isFirstThanks = try await sut.sendThanks(
+            current: .makeForTest(
+                id: "dish",
+                indexedDate: today,
+                title: "皿洗い",
+                state: state,
+                executorId: "partner",
+                thanks: thanks
+            ),
             senderId: "own",
             comment: nil,
             cohabitantId: "cohabitant",
@@ -173,7 +169,10 @@ extension HouseworkCommandUseCaseTest {
 
         // Assert
 
-        #expect(actual == false)
+        #expect(ThanksJudgementResult(calls: calls.value, isFirstThanks: isFirstThanks) == ThanksJudgementResult(
+            calls: [["dish"]],
+            isFirstThanks: false
+        ))
     }
 
     @Test(
@@ -323,5 +322,12 @@ private extension HouseworkCommandUseCaseTest {
             thanks: thanks
         )
     }
+
+}
+
+private struct ThanksJudgementResult: Equatable {
+
+    let calls: [[String]]
+    let isFirstThanks: Bool
 
 }

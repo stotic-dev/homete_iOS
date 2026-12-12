@@ -127,12 +127,9 @@ public struct HouseworkCommandUseCase: Sendable {
         cohabitantId: String,
         step: HouseworkAnalyticsStep
     ) async throws -> Bool {
-        // 未完了へ戻された家事は、ありがとうを消す仕様なので記録しない
-        guard current.state == .completed else { return false }
+        // 記録できるか（完了済みか・送り直しか）はサーバーが判断し、記録しなければ`skipped`を返す。
+        // 手元の記録は、失敗したときのAnalyticsで送信か編集かを分けるのにだけ使う
         let currentThanks = current.thanks[senderId]
-        // 画面の表示がリスナーに追いつく前の一括操作で、書いたコメントをコメントなしで消さないよう何もしない
-        // （サーバーも同じ判定で何もしないが、関数を呼ぶまでもないため）
-        if comment == nil, currentThanks != nil { return false }
 
         let result: HouseworkThanksCommandResult
         do {

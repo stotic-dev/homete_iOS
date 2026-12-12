@@ -238,60 +238,46 @@ extension HouseworkListStoreTest.UpdateStatusCase {
         #expect(actual == expected)
     }
 
-    @Test("画面を開いている間に未完了へ戻された家事には、関数を呼ばずAnalyticsも送らない")
-    func addHelpers_returnedToIncompleteWhileOpen_doesNothing() async throws {
-        // Arrange
-
-        let indexedDate = Date(timeIntervalSince1970: 0)
-        let inputItem = HouseworkItem.makeForTest(
-            id: 1,
-            indexedDate: indexedDate,
-            point: 20,
-            state: .completed,
-            executorId: "own"
-        )
-        let currentItem = HouseworkItem.makeForTest(id: 1, indexedDate: indexedDate, point: 20, state: .incomplete)
-        let store = HouseworkListStore(
-            houseworkCommandClient: .init(addHelpers: { _, _, _ in Issue.record("呼ばない"); return [] }),
-            analyticsClient: .init(log: { _ in Issue.record("送らない") }),
-            items: [.makeForTest(items: [currentItem])]
-        )
-
-        // Act
-
-        try await store.addHelpers(
-            target: inputItem,
-            executors: [
-                .init(userId: "own", percentage: 50),
-                .init(userId: "partner", percentage: 50),
-            ],
-            cohabitantId: inputCohabitantId,
-            step: .detail
-        )
-    }
-
-    @Test("手元の記録が追いつく前に同居人が家事を変えていて関数が受け付けなかったら、エラーにせずAnalyticsも送らない")
-    func addHelpers_stateChanged_isSilent() async throws {
+    @Test("同居人が先に家事を変えていて関数が受け付けなかったら、失敗のAnalyticsを送ってエラーを投げる")
+    func addHelpers_changedByOther_throws() async throws {
         // Arrange
 
         let inputItem = HouseworkItem.makeForTest(id: 1, point: 20, state: .completed, executorId: "own")
+        let logged = TestBox<[AnalyticsEvent]>(value: [])
         let store = HouseworkListStore(
             houseworkCommandClient: .init(addHelpers: { _, _, _ in throw DomainError.houseworkChangedByOther }),
-            analyticsClient: .init(log: { _ in Issue.record("送らない") }),
+            analyticsClient: .init(log: { logged.value.append($0) }),
             items: [.makeForTest(items: [inputItem])]
         )
 
         // Act
 
-        try await store.addHelpers(
-            target: inputItem,
-            executors: [
-                .init(userId: "own", percentage: 50),
-                .init(userId: "partner", percentage: 50),
-            ],
-            cohabitantId: inputCohabitantId,
-            step: .detail
-        )
+        let thrown = await #expect(throws: DomainError.self) {
+            try await store.addHelpers(
+                target: inputItem,
+                executors: [
+                    .init(userId: "own", percentage: 50),
+                    .init(userId: "partner", percentage: 50),
+                ],
+                cohabitantId: inputCohabitantId,
+                step: .detail
+            )
+        }
+
+        // Assert
+
+        let actual = AddHelpersFailure(error: thrown, events: logged.value)
+        #expect(actual == AddHelpersFailure(
+            error: .houseworkChangedByOther,
+            events: [AnalyticsEvent(
+                name: "housework",
+                parameters: [
+                    "action": "add_helper",
+                    "step": "detail",
+                    "result": "failure",
+                ]
+            )]
+        ))
     }
 
     @Test("関数が受け付けなかった家事がリスナーで届かない日なら、その日の家事を取り直す")
@@ -334,15 +320,17 @@ extension HouseworkListStoreTest.UpdateStatusCase {
 
         // Act
 
-        try await store.addHelpers(
-            target: staleItem,
-            executors: [
-                .init(userId: "own", percentage: 50),
-                .init(userId: "partner", percentage: 50),
-            ],
-            cohabitantId: inputCohabitantId,
-            step: .detail
-        )
+        await #expect(throws: DomainError.houseworkChangedByOther) {
+            try await store.addHelpers(
+                target: staleItem,
+                executors: [
+                    .init(userId: "own", percentage: 50),
+                    .init(userId: "partner", percentage: 50),
+                ],
+                cohabitantId: inputCohabitantId,
+                step: .detail
+            )
+        }
 
         // Assert
 
@@ -500,40 +488,6 @@ extension HouseworkListStoreTest.UpdateStatusCase {
             target: inputItem,
             sender: .init(id: "senderId", userName: "おくりぬし", cohabitantId: inputCohabitantId),
             comment: "お疲れ様でした！",
-            cohabitantId: inputCohabitantId,
-            step: .thanks
-        )
-
-        // Assert
-
-        #expect(actual == false)
-    }
-
-    @Test("画面を開いている間に未完了へ戻された家事には、関数を呼ばずfalseを返す")
-    func sendThanks_returnedToIncompleteWhileOpen() async throws {
-        // Arrange
-
-        let indexedDate = Date(timeIntervalSince1970: 0)
-        let inputItem = HouseworkItem.makeForTest(
-            id: 1,
-            indexedDate: indexedDate,
-            state: .completed,
-            executorId: "executorId"
-        )
-        let store = HouseworkListStore(
-            houseworkCommandClient: .init(sendThanks: { _, _, _ in
-                Issue.record("呼ばない")
-                return []
-            }),
-            items: [.makeForTest(items: [.makeForTest(id: 1, indexedDate: indexedDate, state: .incomplete)])]
-        )
-
-        // Act
-
-        let actual = try await store.sendThanks(
-            target: inputItem,
-            sender: .init(id: "senderId", userName: "おくりぬし", cohabitantId: inputCohabitantId),
-            comment: nil,
             cohabitantId: inputCohabitantId,
             step: .thanks
         )
@@ -919,5 +873,12 @@ private struct SentSkipResult: Equatable {
 
     let commands: [HouseworkSkipCommand]
     let expectedStates: [HouseworkState]
+
+}
+
+private struct AddHelpersFailure: Equatable {
+
+    let error: DomainError?
+    let events: [AnalyticsEvent]
 
 }

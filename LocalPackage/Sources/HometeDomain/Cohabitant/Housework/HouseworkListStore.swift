@@ -143,26 +143,20 @@ public final class HouseworkListStore {
         cohabitantId: String,
         step: HouseworkAnalyticsStep
     ) async throws {
-        // 手元の家事は画面を開いた時点のものなので、リスナーで受け取った最新の記録を見て判断する
-        let current = items.item(target) ?? target
-        // 画面を開いている間に未完了へ戻された家事は担当者を持たない仕様なので、何もしない
-        guard current.state == .completed else { return }
-
+        // 完了済みか（画面を開いている間に未完了へ戻されていないか）はサーバーが判断し、
+        // 違えば`DomainError.houseworkChangedByOther`を投げるので、画面で同居人が先に変えたことを伝える
         do {
             // 割合だけを送り、サーバーが今の合計ポイントを配分する。画面を開いている間に同居人が完了をやり直して
             // 合計が変わっていても、家事の合計ポイントは増減しない
-            _ = try await houseworkCommandClient.addHelpers(current.id, executors, cohabitantId)
-        } catch DomainError.houseworkChangedByOther {
-            // 手元の記録がリスナーに追いつく前に同居人が変えていた。上の判定で弾くときと同じくエラーにはしない。
-            // 手元が古いので、リスナーで届かない日なら取り直しておく（取り直さないと何度試しても同じ結果になる）
-            await reloadUnobservedDays(of: [current], cohabitantId: cohabitantId)
-            return
+            try await reloadingIfChangedByOther([target], cohabitantId: cohabitantId) { [houseworkCommandClient] in
+                _ = try await houseworkCommandClient.addHelpers(target.id, executors, cohabitantId)
+            }
         } catch {
             analyticsClient.log(.housework(.addHelper(step: step, isSuccess: false)))
             throw error
         }
         analyticsClient.log(.housework(.addHelper(step: step, isSuccess: true)))
-        await reloadUnobservedDays(of: [current], cohabitantId: cohabitantId)
+        await reloadUnobservedDays(of: [target], cohabitantId: cohabitantId)
     }
 
     /// 完了した家事に「ありがとう」を記録する
@@ -509,8 +503,9 @@ public extension HouseworkListStore {
 /// 複数選択で選んだ家事への一括操作
 ///
 /// 1回の関数の呼び出しでまとめて反映し、全件成功か全件失敗のどちらかにする。1件ずつ呼ぶと、途中で失敗したときに
-/// 一部の家事にだけ反映されてしまうため。家事ごとの判定（未登録か・ありがとうを記録できるか）は呼ぶ前に
-/// リスナーで受け取った最新の記録で全件分そろえ、判定した結果が0件なら呼び出しもAnalyticsの送信もしない。
+/// 一部の家事にだけ反映されてしまうため。未登録かどうかと前提として送る状態は、呼ぶ前にリスナーで受け取った
+/// 最新の記録で全件分そろえ、送る家事が0件なら呼び出しもAnalyticsの送信もしない。
+/// 操作できるか（状態の前提・ありがとうを記録できるか）はサーバーが判断する。
 /// Analyticsは操作1回につき1イベントだけ送り、反映した件数を`item_count`に載せる。
 public extension HouseworkListStore {
 
@@ -576,22 +571,18 @@ public extension HouseworkListStore {
 
     /// 家事にまとめて、コメントなしのありがとうを記録する
     ///
-    /// 送信済みのありがとうは上書きしない（書いたコメントをコメントなしで消さないため）。未完了に戻された家事には記録しない。
+    /// 記録できるか（完了済みか・担当者に自分以外がいるか・まだ送っていないか）はサーバーが判断する。
+    /// 送信済みの家事にコメントなしで送っても、サーバーは書いたコメントを消さずに何もしない。
     /// コメントがないので通知は送られない。
     /// - Returns: 1件でもありがとうを記録したかどうか。記録した家事はすべて初めてのありがとうになる
     @discardableResult
     func sendThanksBulk(
         targets: [HouseworkItem],
-        sender: Account,
+        sender _: Account,
         cohabitantId: String,
         step: HouseworkAnalyticsStep
     ) async throws -> Bool {
-        let houseworkIds = targets
-            .filter {
-                let current = items.item($0) ?? $0
-                return current.state == .completed && current.thanks[sender.id] == nil
-            }
-            .map(\.id)
+        let houseworkIds = targets.map(\.id)
         guard !houseworkIds.isEmpty else { return false }
 
         let results: [HouseworkThanksCommandResult]
