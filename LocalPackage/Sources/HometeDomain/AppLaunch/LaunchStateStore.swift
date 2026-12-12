@@ -198,6 +198,10 @@ private extension LaunchStateStore {
             guard !Task.isCancelled else { return }
         }
         signedInUserId = authResult.id
+        // 計測のユーザーIDはサインインした瞬間にしか設定しておらず、ログインしたまま起動し直したイベントに付いていなかった。
+        // 認証が決まるたびに設定し直す。オンボーディング中（アカウント未登録）のイベントにも付くよう、アカウントの取得より前に設定する。
+        // 取得に失敗してサインアウトするときや、この後でサインアウトが届いたときは、後片付け（`syncOnSignedOut`）が後から解除する
+        analyticsClient.setId(authResult.id)
 
         let loadedAccount: Account?
         do {
