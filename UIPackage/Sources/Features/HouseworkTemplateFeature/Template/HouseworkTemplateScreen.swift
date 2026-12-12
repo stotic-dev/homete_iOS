@@ -5,9 +5,9 @@
 //  Created by Taichi Sato on 2026/05/08.
 //
 
-import HometeDomainUI
 import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import HouseworkTemplateFeatureUI
 import SwiftUI
@@ -36,8 +36,8 @@ public struct HouseworkTemplateScreen: View {
     @State var editingDraft: HouseworkTemplateDraft = .init()
     @State var editorContext: TemplateEditorContext = .init(currentActiveEditors: [], currentTemplateVersion: .zero)
     @State var isShowPaywall = false
-    @State var presentingAddModal = false
-    @State var presentingEditModal: HouseworkTemplateItem?
+    /// 出している、家事の追加・編集モーダル
+    @State var itemEdit: HouseworkTemplateItemEditViewModel?
     @State var presentingConflictDraftAlert = false
     @State var presentingDetailItem: HouseworkTemplateItem?
     @State var presentingDismissAlert = false
@@ -113,18 +113,7 @@ private extension HouseworkTemplateScreen {
                 ),
                 actions: templateViewActions
             )
-            .sheet(isPresented: $presentingAddModal) {
-                HouseworkTemplateItemEditModalScreen(mode: .create) { input in
-                    tappedCreateItemButton(input: input)
-                }
-            }
-            .sheet(item: $presentingEditModal) { item in
-                HouseworkTemplateItemEditModalScreen(
-                    mode: .edit(before: .init(item: item, recurrence: recurrence(for: item)))
-                ) { input in
-                    tappedEditItemButton(input: input)
-                }
-            }
+            .houseworkTemplateItemEditSheet($itemEdit)
             .navigationDestination(item: $presentingDetailItem) { item in
                 HouseworkTemplateItemDetailScreen(
                     item: item,
@@ -271,10 +260,10 @@ private extension HouseworkTemplateScreen {
                 }
             },
             onTapItem: { item in presentingDetailItem = item },
-            onTapEdit: { item in presentingEditModal = item },
+            onTapEdit: { item in tappedEditButton(item: item) },
             onTapDelete: { itemId, day in tappedDeleteItemButton(itemId: itemId, from: day) },
             onDropItem: { itemId, destination in onDropItem(itemId: itemId, to: destination) },
-            onTapAdd: { presentingAddModal = true },
+            onTapAdd: { tappedAddButton() },
             onTapReset: { presentingResetAlert = true },
             onTapSave: {
                 guard let templateId = houseworkTemplateListStore.selectedTemplateId else { return }
