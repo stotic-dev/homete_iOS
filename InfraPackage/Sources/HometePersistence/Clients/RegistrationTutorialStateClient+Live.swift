@@ -8,10 +8,16 @@ import HometeDomain
 
 public extension RegistrationTutorialStateClient {
 
-    static let liveValue: RegistrationTutorialStateClient = .init {
-        UserDefaults.standard.bool(forKey: Self.isPendingKey)
-    } saveIsPending: {
-        UserDefaults.standard.set($0, forKey: Self.isPendingKey)
+    static let liveValue = RegistrationTutorialStateClient.live(userDefaults: .standard)
+
+    static func live(userDefaults: UserDefaults) -> RegistrationTutorialStateClient {
+        // UserDefaultsはスレッドセーフだが、SDKではSendableになっていないため、クロージャに渡せるようにする
+        nonisolated(unsafe) let userDefaults = userDefaults
+        return .init {
+            userDefaults.bool(forKey: Self.isPendingKey)
+        } saveIsPending: {
+            userDefaults.set($0, forKey: Self.isPendingKey)
+        }
     }
 
 }

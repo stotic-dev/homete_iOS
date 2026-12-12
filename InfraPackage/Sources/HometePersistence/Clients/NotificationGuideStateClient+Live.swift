@@ -8,10 +8,16 @@ import HometeDomain
 
 public extension NotificationGuideStateClient {
 
-    static let liveValue: NotificationGuideStateClient = .init {
-        UserDefaults.standard.bool(forKey: Self.hasGuidedOnOnboardingKey)
-    } saveHasGuidedOnOnboarding: {
-        UserDefaults.standard.set($0, forKey: Self.hasGuidedOnOnboardingKey)
+    static let liveValue = NotificationGuideStateClient.live(userDefaults: .standard)
+
+    static func live(userDefaults: UserDefaults) -> NotificationGuideStateClient {
+        // UserDefaultsはスレッドセーフだが、SDKではSendableになっていないため、クロージャに渡せるようにする
+        nonisolated(unsafe) let userDefaults = userDefaults
+        return .init {
+            userDefaults.bool(forKey: Self.hasGuidedOnOnboardingKey)
+        } saveHasGuidedOnOnboarding: {
+            userDefaults.set($0, forKey: Self.hasGuidedOnOnboardingKey)
+        }
     }
 
 }

@@ -8,10 +8,16 @@ import HometeDomain
 
 public extension ScreenTutorialStateClient {
 
-    static let liveValue: ScreenTutorialStateClient = .init { screen in
-        UserDefaults.standard.bool(forKey: Self.hasSeenKey(screen))
-    } saveHasSeen: { screen, hasSeen in
-        UserDefaults.standard.set(hasSeen, forKey: Self.hasSeenKey(screen))
+    static let liveValue = ScreenTutorialStateClient.live(userDefaults: .standard)
+
+    static func live(userDefaults: UserDefaults) -> ScreenTutorialStateClient {
+        // UserDefaultsはスレッドセーフだが、SDKではSendableになっていないため、クロージャに渡せるようにする
+        nonisolated(unsafe) let userDefaults = userDefaults
+        return .init { screen in
+            userDefaults.bool(forKey: Self.hasSeenKey(screen))
+        } saveHasSeen: { screen, hasSeen in
+            userDefaults.set(hasSeen, forKey: Self.hasSeenKey(screen))
+        }
     }
 
 }
