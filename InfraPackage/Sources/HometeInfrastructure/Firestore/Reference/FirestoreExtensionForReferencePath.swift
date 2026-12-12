@@ -20,6 +20,14 @@ public extension Firestore {
             .document("fcm")
     }
 
+    /// 本人だけが書けるLive Activityのトークンの参照を取得する
+    /// - Note: パスはFunctions（homete_backend の`Private/liveActivity`）と合わせる。ずれるとLive Activityが届かなくなる
+    func accountLiveActivityTokenRef(accountId: String) -> DocumentReference {
+        accountRef(id: accountId)
+            .collection(CollectionPath.accountPrivate.rawValue)
+            .document("liveActivity")
+    }
+
     /// 同居人の参照を取得する
     func cohabitantRef(id: String) -> DocumentReference {
         collection(CollectionPath.cohabitant.rawValue)

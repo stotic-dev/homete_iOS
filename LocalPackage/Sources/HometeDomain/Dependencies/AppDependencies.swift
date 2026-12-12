@@ -42,6 +42,9 @@ public struct AppDependencies: Sendable {
     public let inquiryClient: InquiryClient
     public let announcementClient: AnnouncementClient
     public let announcementTopicClient: AnnouncementTopicClient
+    public let thanksLiveActivityClient: ThanksLiveActivityClient
+    public let liveActivityTokenClient: LiveActivityTokenClient
+    public let thanksLiveActivityPreferenceClient: ThanksLiveActivityPreferenceClient
     /// デバッグメニュー専用。リリースビルドでは何もしない実装が入る
     public let debugAuthClient: DebugAuthClient
     /// デバッグメニュー専用。リリースビルドでは何もしない実装が入る
@@ -57,7 +60,11 @@ public struct AppDependencies: Sendable {
     public let dailyCompletionReminderUseCase: DailyCompletionReminderUseCase
     /// お知らせのPush通知の設定とトピックの購読をそろえるUseCase
     public let announcementTopicUseCase: AnnouncementTopicUseCase
+    /// ありがとうを促すLive Activityのトークンの登録・表示中のものの更新を行うUseCase
+    public let thanksLiveActivityUseCase: ThanksLiveActivityUseCase
 
+    // 依存を受け取って並べるだけの処理で、Clientを足すたびに行数が増えるため、本体の長さは問わない
+    // swiftlint:disable:next function_body_length
     public init(
         nonceGeneratorClient: NonceGenerationClient = .previewValue,
         accountAuthClient: AccountAuthClient = .previewValue,
@@ -92,6 +99,9 @@ public struct AppDependencies: Sendable {
         inquiryClient: InquiryClient = .previewValue,
         announcementClient: AnnouncementClient = .previewValue,
         announcementTopicClient: AnnouncementTopicClient = .previewValue,
+        thanksLiveActivityClient: ThanksLiveActivityClient = .previewValue,
+        liveActivityTokenClient: LiveActivityTokenClient = .previewValue,
+        thanksLiveActivityPreferenceClient: ThanksLiveActivityPreferenceClient = .previewValue,
         debugAuthClient: DebugAuthClient = .previewValue,
         debugLocalDataClient: DebugLocalDataClient = .previewValue,
         debugLiveActivityClient: DebugLiveActivityClient = .previewValue
@@ -129,6 +139,9 @@ public struct AppDependencies: Sendable {
         self.inquiryClient = inquiryClient
         self.announcementClient = announcementClient
         self.announcementTopicClient = announcementTopicClient
+        self.thanksLiveActivityClient = thanksLiveActivityClient
+        self.liveActivityTokenClient = liveActivityTokenClient
+        self.thanksLiveActivityPreferenceClient = thanksLiveActivityPreferenceClient
         self.debugAuthClient = debugAuthClient
         self.debugLocalDataClient = debugLocalDataClient
         self.debugLiveActivityClient = debugLiveActivityClient
@@ -138,8 +151,20 @@ public struct AppDependencies: Sendable {
             notificationPermissionClient: notificationPermissionClient,
             notificationGuideStateClient: notificationGuideStateClient
         )
-        dailyCompletionReminderUseCase = .init(client: dailyCompletionReminderClient)
+        let dailyCompletionReminderUseCase = DailyCompletionReminderUseCase(
+            client: dailyCompletionReminderClient,
+            liveActivityPreferenceClient: thanksLiveActivityPreferenceClient
+        )
+        self.dailyCompletionReminderUseCase = dailyCompletionReminderUseCase
         announcementTopicUseCase = .init(client: announcementTopicClient)
+        thanksLiveActivityUseCase = .init(
+            liveActivityClient: thanksLiveActivityClient,
+            tokenClient: liveActivityTokenClient,
+            preferenceClient: thanksLiveActivityPreferenceClient,
+            accountAuthClient: accountAuthClient,
+            analyticsClient: analyticsClient,
+            dailyCompletionReminderUseCase: dailyCompletionReminderUseCase
+        )
     }
 
 }

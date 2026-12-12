@@ -49,6 +49,19 @@ Firebase Analytics（GA4）へ送信するイベントの一覧と、送信タ�
 成立していないため、他の指標から除外して見る必要がある。`is_anonymous`で分けると、匿名で始めた人と
 Appleでログインした人のファネル（ニックネーム登録 → パートナー登録 → Apple連携 → グループ参加）を比べられる。
 
+### ユーザーID
+
+Firebase AuthのuidをAnalytics・CrashlyticsのユーザーIDとして送る（`AnalyticsClient.setId`）。BigQueryの`user_id`列に入り、
+Firestoreのユーザーと行動を結びつけるのに使う。
+
+| 設定タイミング | 実装 |
+|---|---|
+| サインイン・匿名サインイン・既存のアカウントへの切り替えに成功した直後（その操作の`login`イベントに付けるため） | `AccountAuthStore` |
+| 認証状態が決まるたび（ログインしたまま起動し直したとき・アップデート後を含む。アカウント未登録のオンボーディング中も） | `LaunchStateStore` |
+
+以前はサインインした瞬間にしか設定しておらず、ログインしたまま起動し直した人のイベントに`user_id`が付いていなかった
+（[#588](https://github.com/stotic-dev/homete_iOS/issues/588)）。解除は下のリセットで行う。
+
 ### ログアウト・退会時のリセット
 
 ユーザープロパティとユーザーIDはSDK側にアプリ再インストールまで残るため、明示的に消さないと、
@@ -76,8 +89,14 @@ Appleでログインした人のファネル（ニックネーム登録 → パ�
 | パラメータ | 必須 | 値 | 説明 |
 |---|---|---|---|
 | `screen_name` | ○ | 下表の`screen_name` | 表示された画面 |
+| `screen_class` | ○ | `screen_name`と同じ値 | 画面のクラス。BigQueryでは`firebase_screen_class`、GA4の「ページとスクリーン」の既定の軸（ページタイトルとスクリーンクラス）に入る |
 
 Firebase Analyticsの自動収集`screen_view`は`UIViewController`単位で動作するため、SwiftUIのみで構成している本アプリでは画面遷移が記録されない。そのため自動収集に頼らず、全画面から手動で送信する。
+
+`screen_class`は必ず明示する。省くとSDKが前面の`UIHostingController`のクラス名（SwiftUIのジェネリクスを含み数百文字）を入れ、
+上限の100文字を超えて「Screen class name is invalid」となり、画面名（`firebase_screen`）ごと捨てられる。以前はこれで
+`screen_view`に画面名が載っていなかった（[#588](https://github.com/stotic-dev/homete_iOS/issues/588)）。
+自動の画面計測は切っていないので、アラート（`PlatformAlertController`）やカメラなどUIKitの画面は自動の`screen_view`として記録される。
 
 | `screen_name` | 実装View |
 |---|---|
@@ -141,13 +160,37 @@ Firebase Analyticsの自動収集`screen_view`は`UIViewController`単位で動�
 
 | 項目 | 内容 |
 |---|---|
-| 送信タイミング | Sign in with Apple、または説明画面の「はじめる」での匿名サインインが完了したとき（成功・失敗とも） |
-| 実装 | `AccountAuthStore`、`LoginMethod` |
+| 送信タイミング | Sign in with Apple、または説明画面の「はじめる」での匿名サインインが完了したとき（成功・失敗とも）。ログイン画面でAppleのシートをキャンセルした・シートが失敗したとき |
+| 実装 | `AccountAuthStore`、`LoginMethod`、`SignInWithAppleFailure` |
 
-| パラメータ | 値 | 説明 |
+| パラメータ | 必須 | 値 | 説明 |
+|---|---|---|---|
+| `result` | ○ | `success` / `failure` / `cancel` | 認証に成功したかどうか。`cancel`はログイン画面でAppleのシートを閉じたとき |
+| `method` | ○ | `apple` / `anonymous` | サインインの方法。匿名で始めた人とAppleでログインした人を分けて見る（[ADR-0054](adr/0054-start-with-anonymous-auth-and-link-apple-later.md)） |
+| `kind` | — | 下表 | Appleのシートでの失敗の種類。Firebaseへのサインインに進む前に失敗した`failure`のみ付与。`encouragement_comment`・`housework`の`kind`と同じキーを使い回し、カスタムディメンションを増やさない |
+
+送信されるパターンと、その送信タイミング:
+
+| `result` | `kind` | 送信タイミング |
 |---|---|---|
-| `result` | `success` / `failure` | 認証に成功したかどうか |
-| `method` | `apple` / `anonymous` | サインインの方法。匿名で始めた人とAppleでログインした人を分けて見る（[ADR-0054](adr/0054-start-with-anonymous-auth-and-link-apple-later.md)） |
+| `success` | — | Firebaseへのサインインに成功した |
+| `failure` | — | Firebaseへのサインインに失敗した（Appleのシートは通った、または匿名サインイン） |
+| `failure` | あり | ログイン画面で、Appleのシートがキャンセル以外のエラーで失敗した、または受け取った資格情報からトークンを取り出せなかった |
+| `cancel` | — | ログイン画面で、Appleのシートを閉じた（エラーのアラートは出さない） |
+
+| `kind` | 意味 |
+|---|---|
+| `unknown` | `ASAuthorizationError.unknown`（Appleアカウントにサインインしていない端末などで返る） |
+| `invalid_response` / `not_handled` / `failed` / `not_interactive` | 同名の`ASAuthorizationError`のコード |
+| `code_<数値>` | 上のどれでもない`ASAuthorizationError`のコード（新しいOSで増えたものなど） |
+| `other_error` | `ASAuthorizationError`ではないエラー |
+| `invalid_credential` | 認証は通ったが、受け取った資格情報からトークンを取り出せなかった |
+
+Apple連携の画面（`AccountLinkScreen`）でのシートの失敗は`login`ではなく`account_link`の`failure`で見る（シートのキャンセルはこれまでどおり送らない）。
+
+**分析での使い方:** ログイン画面の`screen_view`に対して`login`の`result`の内訳を見ると、ログイン画面で離脱した人が
+Appleのシートを開いたのか、開いて閉じたのか、失敗し続けたのかが分かる。`failure`を`kind`で分けると、アプリの不具合か
+ユーザーの端末の状態（`unknown`の多さなど）かを切り分けられる（[#588](https://github.com/stotic-dev/homete_iOS/issues/588)）。
 
 ### `account_link`
 
@@ -707,6 +750,29 @@ App Intent（Siri・Spotlight・ショートカットApp・アクションボタ
 **分析での使い方:** `action`ごとの件数で、どのIntentが使われているかが分かる。`housework`の`complete`・`send_thanks`のうち`step=app_intent`の割合が、アプリを開かずに記録された割合（このIntentの主指標）になる。
 `not_found`が多い場合は、OSの提案やSiriで指定された家事が今日の家事に無い（名前の変更・登録していない）と読める。
 `record_housework`・`register_housework`の`cancelled`が多い場合は、似ている家事の提案や音声の聞き取りが意図とずれていると読める。
+
+### `thanks_live_activity`
+
+ありがとうを促すLive Activity（21:00〜0:00・日本時間、[ADR-0073](adr/0073-thanks-live-activity-push-to-start.md)）に関する行動。表示した回数はサーバーの送信件数（homete_backend の`startthanksliveactivities`のログ）で見るため、アプリからは送らない。
+
+| 項目 | 内容 |
+|---|---|
+| 実装 | `ThanksLiveActivityAnalyticsAction`、`ThanksLiveActivityUseCase`（`setting_change`）、`RootView`（`open`） |
+
+| パラメータ | 必須 | 値 | 説明 |
+|---|---|---|---|
+| `action` | ○ | `open` / `setting_change` | 行動 |
+| `is_enabled` | — | `true` / `false` | 切り替えた後の設定。`setting_change`のときのみ付与 |
+
+送信されるパターンと、その送信タイミング:
+
+| `action` | `is_enabled` | 送信タイミング |
+|---|---|---|
+| `open` | — | Live Activityをタップしてアプリが開いた（ログイン中・メンテナンス中でないとき） |
+| `setting_change` | 切り替えた後の値 | 通知設定画面で「Live Activityを表示する」を切り替えた |
+
+**分析での使い方:** サーバーの送信件数に対する`open`の割合で、Live Activityからありがとうの一覧を開いた人の多さが分かる。
+`setting_change`の`false`が多ければ、表示が煩わしく感じられていないかを見直す。
 
 ## イベントを追加するときの手順
 

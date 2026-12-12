@@ -36,6 +36,22 @@ public extension AnalyticsEvent {
         )
     }
 
+    /// Sign in with AppleがFirebaseへのサインインに進む前に、キャンセル・失敗したとき
+    /// - Note: キャンセルは`result: cancel`、それ以外は`result: failure`に失敗の種類（`kind`）を付けて送る。
+    ///         Firebaseへのサインインの失敗（`login(isSuccess: false)`）には`kind`を付けないので、`kind`の有無で切り分けられる
+    static func login(signInWithAppleFailure failure: SignInWithAppleFailure) -> Self {
+        var parameters = ["method": LoginMethod.apple.rawValue]
+        switch failure {
+        case .canceled:
+            parameters["result"] = "cancel"
+
+        case let .failed(reason):
+            parameters["result"] = "failure"
+            parameters["kind"] = reason.analyticsValue
+        }
+        return .init(name: "login", parameters: parameters)
+    }
+
     static func logout() -> Self {
         .init(
             name: "logout",
@@ -70,12 +86,17 @@ public extension AnalyticsEvent {
     }
 
     /// 画面の表示
-    /// - Note: GA4の予約イベント名`screen_view`と予約パラメータ`screen_name`を使う。
-    ///         SwiftUIのみで構成しているため自動収集の`screen_view`は機能せず、全画面から手動で送信する
+    /// - Note: GA4の予約イベント名`screen_view`と予約パラメータ`screen_name`・`screen_class`を使う。
+    ///         SwiftUIのみで構成しているため自動収集の`screen_view`は機能せず、全画面から手動で送信する。
+    ///         `screen_class`を省くとSDKが前面の`UIHostingController`のクラス名（数百文字）を入れ、上限の100文字を超えて
+    ///         画面のパラメータごと捨てられ、BigQueryの`firebase_screen`が空になる。そのため短い値を必ず明示する
     static func screenView(_ screen: AppScreen) -> Self {
         .init(
             name: "screen_view",
-            parameters: ["screen_name": screen.screenName]
+            parameters: [
+                "screen_name": screen.screenName,
+                "screen_class": screen.screenName,
+            ]
         )
     }
 
@@ -137,6 +158,15 @@ public extension AnalyticsEvent {
     static func registrationTutorial(_ action: RegistrationTutorialAnalyticsAction) -> Self {
         .init(
             name: "registration_tutorial",
+            parameters: action.parameters
+        )
+    }
+
+    /// ありがとうを促すLive Activityに関する行動
+    /// - Note: 行動は`action`パラメータで区別する。意図は`ThanksLiveActivityAnalyticsAction`を参照
+    static func thanksLiveActivity(_ action: ThanksLiveActivityAnalyticsAction) -> Self {
+        .init(
+            name: "thanks_live_activity",
             parameters: action.parameters
         )
     }

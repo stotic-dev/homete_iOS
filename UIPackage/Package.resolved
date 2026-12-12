@@ -1,13 +1,13 @@
 {
-  "originHash" : "116ad05b590b8c93d8e67083aaa9b3f344c8279ce3932ddf3a03a2e52d2300d9",
+  "originHash" : "2ef62a21913a18deb47dfe8360bdfd9b5eef8fe59a323c0becfd0d8bf47cf024",
   "pins" : [
     {
       "identity" : "prefire",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/BarredEwe/Prefire.git",
       "state" : {
-        "revision" : "34248f6f227cfe9917f8d9f5dee194903f488776",
-        "version" : "6.5.0"
+        "revision" : "089b587d446d5f553f76cfe5a1e40bf3a689b130",
+        "version" : "6.6.2"
       }
     },
     {

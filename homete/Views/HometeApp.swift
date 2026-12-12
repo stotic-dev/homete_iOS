@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         UNUserNotificationCenter.current().delegate = self
         MessagingConfigurator.configure()
         setupAnnouncementTopic()
+        setupThanksLiveActivity()
 
         return true
     }
@@ -115,6 +116,17 @@ private extension AppDelegate {
         guard FirebaseConfigurator.isConfigured else { return }
         Task {
             await AppDependencies.liveValue.announcementTopicUseCase.sync()
+        }
+    }
+
+    /// ありがとうを促すLive Activityのトークンの受け取りを始める
+    /// - Note: push-to-startで開始されると、OSがアプリをバックグラウンドで起こして更新用トークンを渡す。
+    ///         画面が組み立てられない起動でも受け取れるよう、画面より先に起動時に始める
+    func setupThanksLiveActivity() {
+        // プレビュー・ユニットテストではFirebaseを初期化しないため、トークンも登録しない
+        guard FirebaseConfigurator.isConfigured else { return }
+        Task {
+            await AppDependencies.liveValue.thanksLiveActivityUseCase.startObserving()
         }
     }
 

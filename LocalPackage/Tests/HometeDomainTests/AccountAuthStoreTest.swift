@@ -77,6 +77,30 @@ struct AccountAuthStoreTest {
         }
     }
 
+    @Test("Sign in with Appleのシートで失敗したら、失敗の種類を付けたAppleのログインの失敗としてログを送信する")
+    func recordSignInWithAppleFailure() async {
+        await confirmation(expectedCount: 1) { confirmation in
+            // Arrange
+            let store = AccountAuthStore(
+                accountAuthClient: .init(makeListener: { .defaultValue() }),
+                analyticsClient: .init(
+                    setId: { _ in Issue.record() },
+                    log: { event in
+                        confirmation()
+                        let expected = AnalyticsEvent(
+                            name: "login",
+                            parameters: ["result": "failure", "method": "apple", "kind": "unknown"]
+                        )
+                        #expect(event == expected)
+                    }
+                )
+            )
+
+            // Act
+            store.recordSignInWithAppleFailure(.failed(.unknown))
+        }
+    }
+
     @Test("匿名サインインに失敗したら、匿名のログインの失敗としてログを送信してエラーを投げる")
     func startAnonymously_failed() async {
         await confirmation(expectedCount: 1) { confirmation in

@@ -12,6 +12,7 @@ enum DailyCompletionReminderUseCaseTest {
     struct SyncTodayCase {}
     struct HandleCompletedCase {}
     struct UpdateSettingCase {}
+    struct LiveActivityCase {}
 
 }
 
@@ -247,6 +248,100 @@ extension DailyCompletionReminderUseCaseTest.UpdateSettingCase {
 
         await sut.updateSetting(
             .init(isEnabled: true, hour: 21, minute: 0),
+            now: .previewDate(year: 2026, month: 9, day: 25, hour: 10),
+            calendar: .japanese
+        )
+
+        // Assert
+
+        let actual = await store.snapshot()
+        #expect(actual == expected)
+    }
+
+}
+
+// MARK: - Live Activity
+
+extension DailyCompletionReminderUseCaseTest.LiveActivityCase {
+
+    @Test("Live Activityを受け取れる端末では、今日完了した家事があっても予約せず取り消す")
+    func syncToday_liveActivityReceivable_cancelsInsteadOfScheduling() async {
+        // Arrange
+
+        let store = ReminderClientStore(setting: .init(isEnabled: true, hour: 21, minute: 0))
+        let sut = DailyCompletionReminderUseCase(
+            client: store.client,
+            liveActivityPreferenceClient: .init(loadIsReceivable: { true })
+        )
+        let expected = ReminderClientSnapshot(
+            setting: .init(isEnabled: true, hour: 21, minute: 0),
+            completedDayIdentifier: "dailyCompletionReminder-2026-9-25",
+            entries: [.cancel("dailyCompletionReminder-2026-9-25")]
+        )
+
+        // Act
+
+        await sut.syncToday(
+            hasCompletedHousework: true,
+            now: .previewDate(year: 2026, month: 9, day: 25, hour: 10),
+            calendar: .japanese
+        )
+
+        // Assert
+
+        let actual = await store.snapshot()
+        #expect(actual == expected)
+    }
+
+    @Test("今日完了した家事がある日に予約し直すと、Live Activityを受け取れない端末では予約する")
+    func rescheduleToday_completedToday_schedulesTodayReminder() async {
+        // Arrange
+
+        let store = ReminderClientStore(
+            setting: .init(isEnabled: true, hour: 22, minute: 0),
+            completedDayIdentifier: "dailyCompletionReminder-2026-9-25"
+        )
+        let sut = DailyCompletionReminderUseCase(
+            client: store.client,
+            liveActivityPreferenceClient: .init(loadIsReceivable: { false })
+        )
+        let expected = ReminderClientSnapshot(
+            setting: .init(isEnabled: true, hour: 22, minute: 0),
+            completedDayIdentifier: "dailyCompletionReminder-2026-9-25",
+            entries: [.schedule(todayRequest(hour: 22, minute: 0))]
+        )
+
+        // Act
+
+        await sut.rescheduleToday(
+            now: .previewDate(year: 2026, month: 9, day: 25, hour: 10),
+            calendar: .japanese
+        )
+
+        // Assert
+
+        let actual = await store.snapshot()
+        #expect(actual == expected)
+    }
+
+    @Test("今日完了した家事が無い日は、予約し直しても何もしない")
+    func rescheduleToday_notCompletedToday_doesNothing() async {
+        // Arrange
+
+        let store = ReminderClientStore(
+            setting: .init(isEnabled: true, hour: 22, minute: 0),
+            completedDayIdentifier: "dailyCompletionReminder-2026-9-24"
+        )
+        let sut = DailyCompletionReminderUseCase(client: store.client)
+        let expected = ReminderClientSnapshot(
+            setting: .init(isEnabled: true, hour: 22, minute: 0),
+            completedDayIdentifier: "dailyCompletionReminder-2026-9-24",
+            entries: []
+        )
+
+        // Act
+
+        await sut.rescheduleToday(
             now: .previewDate(year: 2026, month: 9, day: 25, hour: 10),
             calendar: .japanese
         )
