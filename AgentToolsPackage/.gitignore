@@ -6,3 +6,5 @@ DerivedData/
 .swiftpm/configuration/registries.json
 .swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata
 .netrc
+# macOSではInfraPackageのFirebaseなどまで解決されるため、コミットしない。Linux（CI）はPackage.linux.resolvedを使う（doc/adr/0080）
+/Package.resolved
