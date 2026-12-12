@@ -11,11 +11,26 @@ import GRDB
 ///         同居人グループで共有しない端末ローカルのデータ（家事の入力履歴など）を置く
 public actor AppDatabase {
 
-    public static let shared = AppDatabase()
+    /// データベースの置き場所
+    public enum Location: Sendable {
 
+        /// アプリのApplication Support配下の固定のファイル。アプリはこれを使う
+        case applicationSupport
+        /// 指定したファイル。CLIで中身を`sqlite3`で見られるようにするときに使う
+        case file(URL)
+        /// メモリ上。閉じると消えるので、テストごとに分けるときに使う
+        case inMemory
+
+    }
+
+    public static let shared = AppDatabase(location: .applicationSupport)
+
+    private let location: Location
     private var openedQueue: DatabaseQueue?
 
-    private init() {}
+    public init(location: Location) {
+        self.location = location
+    }
 
     /// 読み書きに使うキュー
     /// - Note: `DatabaseQueue`自体が書き込みを直列化するため、呼び出し側はこれを受け取って
@@ -24,7 +39,7 @@ public actor AppDatabase {
         if let openedQueue {
             return openedQueue
         }
-        let queue = try DatabaseQueue(path: Self.databaseURL().path)
+        let queue = try Self.openQueue(at: location)
         try Self.migrator.migrate(queue)
         openedQueue = queue
         return queue
@@ -33,6 +48,19 @@ public actor AppDatabase {
 }
 
 private extension AppDatabase {
+
+    static func openQueue(at location: Location) throws -> DatabaseQueue {
+        switch location {
+        case .applicationSupport:
+            try DatabaseQueue(path: databaseURL().path)
+
+        case let .file(url):
+            try DatabaseQueue(path: url.path)
+
+        case .inMemory:
+            try DatabaseQueue()
+        }
+    }
 
     /// データベースファイルの置き場所
     /// - Note: ユーザーが直接触るものではないため、Documentsではなく Application Support 配下に置く

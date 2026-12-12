@@ -8,6 +8,7 @@ import HometeDomain
 import HometeDomainUI
 import HometeLiveActivity
 import HometeLocalNotification
+import HometePersistence
 
 // MARK: Live用の定義
 

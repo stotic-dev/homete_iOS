@@ -16,7 +16,7 @@ build-ui-package: ## UIPackage（HometeUI・Feature・FeatureUIなどSwiftUIで�
 	scripts/with-local-package-lock.sh $(CURDIR)/UIPackage -- \
 		swift build --package-path $(CURDIR)/UIPackage --disable-sandbox --sdk $(shell xcrun --sdk iphonesimulator --show-sdk-path) --triple arm64-apple-ios26.2-simulator
 
-build-infra-package: ## InfraPackage（HometeInfrastructure・AppRoot）をiOSシミュレーター向けにビルド。HometeDomainのプロトコルを変えたときの実装側の追従漏れはここで分かる
+build-infra-package: ## InfraPackage（HometePersistence・HometeInfrastructure・AppRoot）をiOSシミュレーター向けにビルド。HometeDomainのプロトコルを変えたときの実装側の追従漏れはここで分かる
 	scripts/with-local-package-lock.sh $(CURDIR)/InfraPackage -- \
 		swift build --package-path $(CURDIR)/InfraPackage --disable-sandbox --sdk $(shell xcrun --sdk iphonesimulator --show-sdk-path) --triple arm64-apple-ios26.2-simulator
 
