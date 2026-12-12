@@ -31,9 +31,10 @@ public enum HouseworkAnalyticsExecutorType: String, Equatable, Sendable {
     /// 操作した本人を含む複数人が担当者（手分けした）
     case shared
 
-    public init(executors: [HouseworkExecutor], reporterId: String) {
-        let includesReporter = executors.contains { $0.userId == reporterId }
-        let includesOthers = executors.contains { $0.userId != reporterId }
+    /// - Parameter executorIds: 担当者のユーザーID。空なら操作した本人だけが担当者（サーバーが決める）
+    public init(executorIds: [String], reporterId: String) {
+        let includesReporter = executorIds.isEmpty || executorIds.contains(reporterId)
+        let includesOthers = executorIds.contains { $0 != reporterId }
         switch (includesReporter, includesOthers) {
         case (true, true):
             self = .shared

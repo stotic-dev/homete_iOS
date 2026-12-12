@@ -31,6 +31,7 @@ extension HouseworkCommandUseCaseTest {
             commandClient: .init(complete: { commands, cohabitantId in
                 #expect(cohabitantId == "cohabitant")
                 calledCommands.value.append(commands)
+                return []
             }),
             log: { loggedEvents.value.append($0) }
         )
@@ -39,7 +40,7 @@ extension HouseworkCommandUseCaseTest {
                 .init(
                     item: inputItem,
                     isRegistered: false,
-                    executors: [.init(userId: "partner", percentage: 100, point: 24)],
+                    executors: [.init(userId: "partner", percentage: 100)],
                     effort: .hard,
                     comment: "ありがとう"
                 ),
@@ -61,7 +62,7 @@ extension HouseworkCommandUseCaseTest {
         try await sut.complete(
             current: inputItem,
             reporterId: "own",
-            executors: [.init(userId: "partner", percentage: 100, point: 24)],
+            executors: [.init(userId: "partner", percentage: 100)],
             effort: .hard,
             comment: "ありがとう",
             cohabitantId: "cohabitant",
@@ -103,7 +104,7 @@ extension HouseworkCommandUseCaseTest {
             try await sut.complete(
                 current: .makeForTest(id: "laundry", indexedDate: today, title: "洗濯", point: 20),
                 reporterId: "own",
-                executors: [.solo(userId: "own", point: 20)],
+                executors: nil,
                 effort: .normal,
                 comment: "",
                 cohabitantId: "cohabitant",

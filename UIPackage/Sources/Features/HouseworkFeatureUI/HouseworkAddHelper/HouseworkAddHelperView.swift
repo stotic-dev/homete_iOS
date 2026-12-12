@@ -93,9 +93,10 @@ private extension HouseworkAddHelperView {
     /// 開いて保存しただけで書き込みとAnalyticsのイベントが発生すると、「後から手伝った人を足した」
     /// 件数を数えられなくなるため。
     var canSave: Bool {
-        guard let executors = try? allocation.makeExecutors() else { return false }
+        guard let shares = try? allocation.makeShares() else { return false }
 
-        return executors != item.executors
+        // ポイントはサーバーが割合から決めるので、担当者と割合が変わったかで見る
+        return shares != item.executors.map { .init(userId: $0.userId, percentage: $0.percentage) }
     }
 
 }

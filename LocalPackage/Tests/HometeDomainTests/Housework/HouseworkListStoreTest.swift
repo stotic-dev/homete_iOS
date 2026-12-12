@@ -101,13 +101,14 @@ extension HouseworkListStoreTest.UpdateStatusCase {
         let indexedDate = Date(timeIntervalSince1970: 0)
         let staleItem = HouseworkItem.makeForTest(id: 1, indexedDate: indexedDate, title: "古い名前", point: 10)
         let latestItem = HouseworkItem.makeForTest(id: 1, indexedDate: indexedDate, title: "洗濯", point: 10)
-        let executors = [HouseworkExecutor(userId: "partner", percentage: 100, point: 12)]
+        let executors = [HouseworkExecutorShare(userId: "partner", percentage: 100)]
         let calls = TestBox<[[HouseworkCompletionCommand]]>(value: [])
         let donated = TestBox<[String]>(value: [])
         let store = HouseworkListStore(
             houseworkCommandClient: .init(complete: { commands, cohabitantId in
                 #expect(cohabitantId == inputCohabitantId)
                 calls.value.append(commands)
+                return []
             }),
             intentDonationClient: .init(donateCompleteHousework: { donated.value.append($0) }),
             items: [.makeForTest(items: [latestItem])]
@@ -152,7 +153,7 @@ extension HouseworkListStoreTest.UpdateStatusCase {
             try await store.complete(
                 target: .makeForTest(id: 1),
                 reporter: .init(id: "own", userName: "own", cohabitantId: inputCohabitantId),
-                executors: [.solo(userId: "own", point: 10)],
+                executors: nil,
                 effort: .normal,
                 comment: "",
                 cohabitantId: inputCohabitantId,
@@ -197,14 +198,15 @@ extension HouseworkListStoreTest.UpdateStatusCase {
 
         let inputItem = HouseworkItem.makeForTest(id: 1, point: 20, state: .completed, executorId: "own")
         let executors = [
-            HouseworkExecutor(userId: "own", percentage: 50, point: 10),
-            HouseworkExecutor(userId: "partner", percentage: 50, point: 10),
+            HouseworkExecutorShare(userId: "own", percentage: 50),
+            HouseworkExecutorShare(userId: "partner", percentage: 50),
         ]
         let calls = TestBox<[AddHelpersCall]>(value: [])
         let logged = TestBox<[AnalyticsEvent]>(value: [])
         let store = HouseworkListStore(
             houseworkCommandClient: .init(addHelpers: { houseworkId, executors, cohabitantId in
                 calls.value.append(.init(houseworkId: houseworkId, executors: executors, cohabitantId: cohabitantId))
+                return []
             }),
             analyticsClient: .init(log: { logged.value.append($0) }),
             items: [.makeForTest(items: [inputItem])]
@@ -236,14 +238,8 @@ extension HouseworkListStoreTest.UpdateStatusCase {
         #expect(actual == expected)
     }
 
-    @Test(
-        "画面を開いている間に未完了へ戻された・合計ポイントが変わった家事には、関数を呼ばずAnalyticsも送らない",
-        arguments: [
-            (HouseworkState.incomplete, 20),
-            (.completed, 30),
-        ]
-    )
-    func addHelpers_changedWhileOpen_doesNothing(currentState: HouseworkState, currentPoint: Int) async throws {
+    @Test("画面を開いている間に未完了へ戻された家事には、関数を呼ばずAnalyticsも送らない")
+    func addHelpers_returnedToIncompleteWhileOpen_doesNothing() async throws {
         // Arrange
 
         let indexedDate = Date(timeIntervalSince1970: 0)
@@ -254,15 +250,9 @@ extension HouseworkListStoreTest.UpdateStatusCase {
             state: .completed,
             executorId: "own"
         )
-        let currentItem = HouseworkItem.makeForTest(
-            id: 1,
-            indexedDate: indexedDate,
-            point: currentPoint,
-            state: currentState,
-            executorId: currentState == .completed ? "own" : nil
-        )
+        let currentItem = HouseworkItem.makeForTest(id: 1, indexedDate: indexedDate, point: 20, state: .incomplete)
         let store = HouseworkListStore(
-            houseworkCommandClient: .init(addHelpers: { _, _, _ in Issue.record("呼ばない") }),
+            houseworkCommandClient: .init(addHelpers: { _, _, _ in Issue.record("呼ばない"); return [] }),
             analyticsClient: .init(log: { _ in Issue.record("送らない") }),
             items: [.makeForTest(items: [currentItem])]
         )
@@ -272,8 +262,8 @@ extension HouseworkListStoreTest.UpdateStatusCase {
         try await store.addHelpers(
             target: inputItem,
             executors: [
-                .init(userId: "own", percentage: 50, point: 10),
-                .init(userId: "partner", percentage: 50, point: 10),
+                .init(userId: "own", percentage: 50),
+                .init(userId: "partner", percentage: 50),
             ],
             cohabitantId: inputCohabitantId,
             step: .detail
@@ -296,8 +286,8 @@ extension HouseworkListStoreTest.UpdateStatusCase {
         try await store.addHelpers(
             target: inputItem,
             executors: [
-                .init(userId: "own", percentage: 50, point: 10),
-                .init(userId: "partner", percentage: 50, point: 10),
+                .init(userId: "own", percentage: 50),
+                .init(userId: "partner", percentage: 50),
             ],
             cohabitantId: inputCohabitantId,
             step: .detail
@@ -347,8 +337,8 @@ extension HouseworkListStoreTest.UpdateStatusCase {
         try await store.addHelpers(
             target: staleItem,
             executors: [
-                .init(userId: "own", percentage: 50, point: 10),
-                .init(userId: "partner", percentage: 50, point: 10),
+                .init(userId: "own", percentage: 50),
+                .init(userId: "partner", percentage: 50),
             ],
             cohabitantId: inputCohabitantId,
             step: .detail
@@ -585,7 +575,7 @@ extension HouseworkListStoreTest.UpdateStatusCase {
         try await store.complete(
             target: .makeForTest(id: 1, indexedDate: oldDate),
             reporter: .init(id: "own", userName: "own", cohabitantId: inputCohabitantId),
-            executors: [.solo(userId: "own", point: 10)],
+            executors: nil,
             effort: .normal,
             comment: "",
             cohabitantId: inputCohabitantId,
@@ -672,7 +662,7 @@ extension HouseworkListStoreTest.UpdateStatusCase {
             try await store.complete(
                 target: .makeForTest(id: 1, indexedDate: oldDate),
                 reporter: .init(id: "own", userName: "own", cohabitantId: inputCohabitantId),
-                executors: [.solo(userId: "own", point: 10)],
+                executors: nil,
                 effort: .normal,
                 comment: "",
                 cohabitantId: inputCohabitantId,
@@ -885,7 +875,7 @@ private struct CallResult: Equatable {
 private struct AddHelpersCall: Equatable {
 
     let houseworkId: String
-    let executors: [HouseworkExecutor]
+    let executors: [HouseworkExecutorShare]
     let cohabitantId: String
 
 }

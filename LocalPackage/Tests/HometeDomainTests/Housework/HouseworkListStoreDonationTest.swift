@@ -36,7 +36,7 @@ struct HouseworkListStoreDonationTest {
             try await store.complete(
                 target: inputItem,
                 reporter: inputAccount,
-                executors: [.solo(userId: "own", point: 20)],
+                executors: nil,
                 effort: .normal,
                 comment: "",
                 cohabitantId: inputCohabitantId,

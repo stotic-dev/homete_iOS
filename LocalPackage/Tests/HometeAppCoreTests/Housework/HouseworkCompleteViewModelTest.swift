@@ -34,11 +34,14 @@ struct HouseworkCompleteViewModelTest {
         #expect(viewModel.state == expected)
     }
 
-    @Test("完了にできたら、配ったポイントの合計でほめる演出に切り替える")
+    @Test("完了にできたら、サーバーが担当者に配ったポイントの合計でほめる演出に切り替える")
     func completeSucceeded() async {
         // Arrange
 
-        let viewModel = makeViewModel()
+        // 「がんばった」は1.2倍なので、サーバーは10ptを12ptにして配る
+        let viewModel = makeViewModel(commandClient: .init(complete: { commands, _ in
+            commands.map { .init(houseworkId: $0.item.id, executors: [.solo(userId: "own", point: 12)]) }
+        }))
         viewModel.send(.effortSelected(.hard))
 
         // Act
@@ -48,7 +51,6 @@ struct HouseworkCompleteViewModelTest {
 
         // Assert
 
-        // 「がんばった」は1.2倍なので、10ptが12ptになる
         let expected = HouseworkCompleteViewModel.State(
             allocation: .init(memberIds: ["own", "partner"], selectedIds: ["own"], basePoint: 10, effort: .hard),
             completedPoint: 12
@@ -63,6 +65,7 @@ struct HouseworkCompleteViewModelTest {
         let written = TestBox<[[HouseworkCompletionCommand]]>(value: [])
         let viewModel = makeViewModel(commandClient: .init(complete: { commands, _ in
             written.value.append(commands)
+            return []
         }))
         viewModel.send(.effortSelected(.hard))
 
@@ -77,7 +80,7 @@ struct HouseworkCompleteViewModelTest {
             .init(
                 item: item.originalItem,
                 isRegistered: true,
-                executors: [.init(userId: "own", percentage: 100, point: 12)],
+                executors: [.init(userId: "own", percentage: 100)],
                 effort: .hard
             ),
         ]]
@@ -91,6 +94,7 @@ struct HouseworkCompleteViewModelTest {
         let written = TestBox<[[HouseworkCompletionCommand]]>(value: [])
         let viewModel = makeViewModel(commandClient: .init(complete: { commands, _ in
             written.value.append(commands)
+            return []
         }))
         viewModel.send(.completeTapped)
 
@@ -105,7 +109,7 @@ struct HouseworkCompleteViewModelTest {
             .init(
                 item: item.originalItem,
                 isRegistered: true,
-                executors: [.init(userId: "own", percentage: 100, point: 10)],
+                executors: [.init(userId: "own", percentage: 100)],
                 effort: .normal
             ),
         ]]
@@ -166,6 +170,7 @@ struct HouseworkCompleteViewModelTest {
             account: .init(id: "own", userName: "たいち", cohabitantId: nil),
             commandClient: .init(complete: { _, _ in
                 Issue.record("書き込んではいけない")
+                return []
             })
         )
 
@@ -269,7 +274,10 @@ struct HouseworkCompleteViewModelTest {
 
     private func makeViewModel(
         account: Account? = nil,
-        commandClient: HouseworkCommandClient = .previewValue,
+        commandClient: HouseworkCommandClient = .init(complete: { commands, _ in
+            // サーバーと同じく、自分だけの担当者に「ふつう」の10ptを配って返す
+            commands.map { .init(houseworkId: $0.item.id, executors: [.solo(userId: "own", point: 10)]) }
+        }),
         onFinish: @escaping @MainActor (HouseworkCompleteViewModel.Outcome) -> Void = { _ in }
     ) -> HouseworkCompleteViewModel {
         HouseworkCompleteViewModel(

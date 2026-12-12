@@ -12,8 +12,10 @@ public struct HouseworkCompletionCommand: Equatable, Sendable {
     public let item: HouseworkItem
     /// 登録済みの家事か。`false`なら`item`の内容を`housework`として送る
     public let isRegistered: Bool
-    /// 担当者と、配分した割合・ポイント（`effort`で上乗せした後のポイントを配分したもの）
-    public let executors: [HouseworkExecutor]
+    /// 担当者と、配分する割合。ポイントはサーバーが`effort`で上乗せして配分する
+    ///
+    /// `nil`ならサーバーが、呼び出した人だけを担当者にして満額を配分する（クイックアクション・まとめて完了・Siri）
+    public let executors: [HouseworkExecutorShare]?
     public let effort: HouseworkEffort
     /// 完了通知に添えるコメント。空なら添えない
     /// - Note: 1件だけ完了にするときにしか付けられない（サーバーが`invalid-argument`で弾く）
@@ -22,7 +24,7 @@ public struct HouseworkCompletionCommand: Equatable, Sendable {
     public init(
         item: HouseworkItem,
         isRegistered: Bool,
-        executors: [HouseworkExecutor],
+        executors: [HouseworkExecutorShare]?,
         effort: HouseworkEffort,
         comment: String = ""
     ) {
@@ -60,6 +62,20 @@ public struct HouseworkSkipCommand: Equatable, Sendable {
     /// - Note: 扱いは`HouseworkCompletionCommand.expectedState`と同じ
     public var expectedState: HouseworkState {
         isRegistered ? item.state : .incomplete
+    }
+
+}
+
+/// 家事を完了にした結果（`completehouseworks`のレスポンスの1要素）
+public struct HouseworkCompletionResult: Equatable, Sendable {
+
+    public let houseworkId: String
+    /// サーバーが決めて書いた担当者（ポイントを含む）
+    public let executors: [HouseworkExecutor]
+
+    public init(houseworkId: String, executors: [HouseworkExecutor]) {
+        self.houseworkId = houseworkId
+        self.executors = executors
     }
 
 }

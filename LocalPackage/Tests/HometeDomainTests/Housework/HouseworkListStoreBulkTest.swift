@@ -85,6 +85,7 @@ extension HouseworkListStoreBulkTest.CompleteBulkCase {
             houseworkCommandClient: .init(complete: { commands, cohabitantId in
                 #expect(cohabitantId == inputCohabitantId)
                 calls.value.append(commands)
+                return []
             }),
             analyticsClient: .init(log: { events.value.append($0) }),
             items: [.makeForTest(items: [registeredItem])]
@@ -94,13 +95,13 @@ extension HouseworkListStoreBulkTest.CompleteBulkCase {
                 HouseworkCompletionCommand(
                     item: registeredItem,
                     isRegistered: true,
-                    executors: [.solo(userId: inputAccount.id, point: registeredItem.point)],
+                    executors: nil,
                     effort: .normal
                 ),
                 HouseworkCompletionCommand(
                     item: unregisteredItem,
                     isRegistered: false,
-                    executors: [.solo(userId: inputAccount.id, point: unregisteredItem.point)],
+                    executors: nil,
                     effort: .normal
                 ),
             ]],
@@ -179,7 +180,7 @@ extension HouseworkListStoreBulkTest.CompleteBulkCase {
         // Arrange
 
         let store = HouseworkListStore(
-            houseworkCommandClient: .init(complete: { _, _ in Issue.record("呼ばない") }),
+            houseworkCommandClient: .init(complete: { _, _ in Issue.record("呼ばない"); return [] }),
             analyticsClient: .init(log: { _ in Issue.record("送らない") })
         )
 

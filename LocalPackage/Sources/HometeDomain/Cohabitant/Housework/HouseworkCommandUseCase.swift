@@ -68,25 +68,31 @@ public struct HouseworkCommandUseCase: Sendable {
     /// - Parameters:
     ///   - current: 完了にする家事。登録済みの家事なら、呼び出し側が見つけた最新の記録を渡す
     ///   - reporterId: 完了にした人。Analyticsで、代わりに記録したかを分けるのに使う
-    ///   - executors: 担当者と、配分した割合・ポイント（`effort`で上乗せした後のポイントを配分したもの）
+    ///   - executors: 担当者と割合。`nil`ならサーバーが、呼び出した人だけを担当者にして満額を配分する
     ///   - effort: 頑張り度
     ///   - comment: 完了通知に添えるコメント。空なら添えない
+    /// - Returns: サーバーが決めた担当者（ポイントを含む）
+    @discardableResult
     public func complete( // swiftlint:disable:this function_parameter_count
         current: HouseworkItem,
         reporterId: String,
-        executors: [HouseworkExecutor],
+        executors: [HouseworkExecutorShare]?,
         effort: HouseworkEffort,
         comment: String,
         cohabitantId: String,
         isRegistered: Bool,
         step: HouseworkAnalyticsStep
-    ) async throws {
-        let executorType = HouseworkAnalyticsExecutorType(executors: executors, reporterId: reporterId)
+    ) async throws -> [HouseworkExecutor] {
+        let executorType = HouseworkAnalyticsExecutorType(
+            executorIds: executors?.map(\.userId) ?? [],
+            reporterId: reporterId
+        )
         let analyticsAction = { (isSuccess: Bool) -> HouseworkAnalyticsAction in
             .complete(step: step, executorType: executorType, effort: effort, isSuccess: isSuccess)
         }
+        let results: [HouseworkCompletionResult]
         do {
-            try await commandClient.complete(
+            results = try await commandClient.complete(
                 [.init(
                     item: current,
                     isRegistered: isRegistered,
@@ -101,6 +107,7 @@ public struct HouseworkCommandUseCase: Sendable {
             throw error
         }
         analyticsClient.log(.housework(analyticsAction(true)))
+        return results.first?.executors ?? []
     }
 
     /// 完了した家事に「ありがとう」を記録する

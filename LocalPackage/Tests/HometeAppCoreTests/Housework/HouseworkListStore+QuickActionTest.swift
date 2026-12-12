@@ -44,6 +44,7 @@ extension HouseworkListStoreQuickActionTest.CompleteCase {
             houseworkCommandClient: .init(complete: { commands, cohabitantId in
                 #expect(cohabitantId == inputCohabitantId)
                 calls.value.append(commands)
+                return []
             }),
             items: isRegistered ? [.makeForTest(items: [inputItem])] : []
         )
@@ -51,7 +52,7 @@ extension HouseworkListStoreQuickActionTest.CompleteCase {
             .init(
                 item: inputItem,
                 isRegistered: isRegistered,
-                executors: [.solo(userId: inputAccount.id, point: 20)],
+                executors: nil,
                 effort: .normal
             ),
         ]]
@@ -222,20 +223,20 @@ extension HouseworkListStoreQuickActionTest.PerformBulkCase {
         ]
         let calls = TestBox<[[HouseworkCompletionCommand]]>(value: [])
         let store = HouseworkListStore(
-            houseworkCommandClient: .init(complete: { commands, _ in calls.value.append(commands) }),
+            houseworkCommandClient: .init(complete: { commands, _ in calls.value.append(commands); return [] }),
             items: [.makeForTest(items: inputItems)]
         )
         let expected: [[HouseworkCompletionCommand]] = [[
             .init(
                 item: inputItems[0],
                 isRegistered: true,
-                executors: [.solo(userId: inputAccount.id, point: inputItems[0].point)],
+                executors: nil,
                 effort: .normal
             ),
             .init(
                 item: inputItems[1],
                 isRegistered: true,
-                executors: [.solo(userId: inputAccount.id, point: inputItems[1].point)],
+                executors: nil,
                 effort: .normal
             ),
         ]]

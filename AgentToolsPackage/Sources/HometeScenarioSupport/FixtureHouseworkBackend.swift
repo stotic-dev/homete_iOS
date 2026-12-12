@@ -48,15 +48,11 @@ public actor FixtureHouseworkBackend {
     /// - Note: ありがとうは記録しない（シナリオで使っていないため）
     public nonisolated var commandClient: HouseworkCommandClient {
         HouseworkCommandClient { commands, _ in
-            try await self.apply(commands.map { command in
-                FixtureCommand(item: command.item, isRegistered: command.isRegistered) { item, now in
-                    item.updateCompleted(at: now, executors: command.executors, effort: command.effort)
-                }
-            })
+            try await self.complete(commands)
         } redo: { houseworkId, _ in
             try await self.redo(houseworkId)
-        } addHelpers: { houseworkId, executors, _ in
-            try await self.update([houseworkId]) { item, _ in item.updateExecutors(executors) }
+        } addHelpers: { houseworkId, shares, _ in
+            try await self.addHelpers(houseworkId, shares: shares)
         } returnToIncomplete: { houseworkIds, _ in
             try await self.update(houseworkIds) { item, _ in item.updateIncomplete() }
         } skip: { commands, _ in
@@ -99,6 +95,27 @@ private extension FixtureHouseworkBackend {
         try write(written)
     }
 
+    /// サーバーと同じく、担当者を省いたら呼んだ人だけに満額を、割合を送ったら上乗せ後のポイントを配分して完了にする
+    func complete(_ commands: [HouseworkCompletionCommand]) throws -> [HouseworkCompletionResult] {
+        let written = commands.map { command in
+            let base = items.first { $0.id == command.item.id } ?? command.item.updateCreatedAt(now)
+            let totalPoint = command.effort.boostedPoint(base.point)
+            let executors = command.executors.map { FixtureExecutorPoints.allocate(totalPoint, to: $0) }
+                ?? [.solo(userId: callerId, point: totalPoint)]
+            return base.updateCompleted(at: now, executors: executors, effort: command.effort)
+        }
+        try write(written)
+        return written.map { .init(houseworkId: $0.id, executors: $0.executors) }
+    }
+
+    /// サーバーと同じく、今の合計ポイントを割合で配り直す
+    func addHelpers(_ houseworkId: String, shares: [HouseworkExecutorShare]) throws -> [HouseworkExecutor] {
+        guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
+        let executors = FixtureExecutorPoints.allocate(stored.earnedPoint, to: shares)
+        try write([stored.updateExecutors(executors)])
+        return executors
+    }
+
     func redo(_ houseworkId: String) throws {
         guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
         try write([stored.makeRedone(id: UUID().uuidString, at: now, executor: callerId)])
@@ -116,6 +133,28 @@ private extension FixtureHouseworkBackend {
                 items.append(item)
             }
         }
+    }
+
+}
+
+/// サーバー（homete_backendの`docs/api.md`の`HouseworkExecutor`）と同じ規則で、割合をポイントに換算する
+///
+/// 最大剰余方式。全員分を切り捨て、余りを小数部分の大きい人から1ptずつ配る。小数部分が同じなら配列の前の人を優先する
+enum FixtureExecutorPoints {
+
+    static func allocate(_ totalPoint: Int, to shares: [HouseworkExecutorShare]) -> [HouseworkExecutor] {
+        let products = shares.map { totalPoint * $0.percentage }
+        var points = products.map { $0 / 100 }
+        let leftover = totalPoint - points.reduce(0, +)
+        let priority = products.indices.sorted { lhs, rhs in
+            let lhsRemainder = products[lhs] % 100
+            let rhsRemainder = products[rhs] % 100
+            return lhsRemainder == rhsRemainder ? lhs < rhs : lhsRemainder > rhsRemainder
+        }
+        for index in priority.prefix(max(leftover, 0)) {
+            points[index] += 1
+        }
+        return zip(shares, points).map { .init(userId: $0.userId, percentage: $0.percentage, point: $1) }
     }
 
 }

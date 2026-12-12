@@ -40,6 +40,10 @@ extension HouseworkIntentServiceTest {
             commandClient: .init(complete: { commands, cohabitantId in
                 #expect(cohabitantId == "cohabitant")
                 calls.value.append(commands)
+                return commands.map { .init(
+                    houseworkId: $0.item.id,
+                    executors: [.solo(userId: "own", point: $0.item.point)]
+                ) }
             })
         )
         let expected = CompleteResult(
@@ -48,7 +52,7 @@ extension HouseworkIntentServiceTest {
                 .init(
                     item: inputItem,
                     isRegistered: true,
-                    executors: [.solo(userId: "own", point: 20)],
+                    executors: nil,
                     effort: .normal
                 ),
             ]]
@@ -69,7 +73,7 @@ extension HouseworkIntentServiceTest {
 
         let sut = makeSUT(
             items: [.makeForTest(id: "dish", indexedDate: today, title: "皿洗い")],
-            commandClient: .init(complete: { _, _ in Issue.record("呼ばない") })
+            commandClient: .init(complete: { _, _ in Issue.record("呼ばない"); return [] })
         )
 
         // Act
@@ -96,7 +100,7 @@ extension HouseworkIntentServiceTest {
                     executedAt: now
                 ),
             ],
-            commandClient: .init(complete: { _, _ in Issue.record("呼ばない") })
+            commandClient: .init(complete: { _, _ in Issue.record("呼ばない"); return [] })
         )
 
         // Act
@@ -133,7 +137,12 @@ extension HouseworkIntentServiceTest {
                 },
                 fetchMonthlyItems: { _, _ in [] }
             ),
-            commandClient: .init(complete: { commands, _ in calls.value.append(commands) })
+            commandClient: .init(complete: { commands, _ in calls.value.append(commands)
+                return commands.map { .init(
+                    houseworkId: $0.item.id,
+                    executors: [.solo(userId: "own", point: $0.item.point)]
+                ) }
+            })
         )
         let expected = CompleteResult(
             outcome: .completed(point: 30),
@@ -141,7 +150,7 @@ extension HouseworkIntentServiceTest {
                 .init(
                     item: expectedItem,
                     isRegistered: false,
-                    executors: [.solo(userId: "own", point: 30)],
+                    executors: nil,
                     effort: .normal
                 ),
             ]]
@@ -173,7 +182,12 @@ extension HouseworkIntentServiceTest {
                 .makeForTest(id: "laundry1", indexedDate: today, title: "洗濯", point: 10, createdAt: createdAt),
                 laundry2,
             ],
-            commandClient: .init(complete: { commands, _ in calls.value.append(commands) })
+            commandClient: .init(complete: { commands, _ in calls.value.append(commands)
+                return commands.map { .init(
+                    houseworkId: $0.item.id,
+                    executors: [.solo(userId: "own", point: $0.item.point)]
+                ) }
+            })
         )
         let expected = CompleteResult(
             outcome: .completed(point: 30),
@@ -181,7 +195,7 @@ extension HouseworkIntentServiceTest {
                 .init(
                     item: laundry2,
                     isRegistered: true,
-                    executors: [.solo(userId: "own", point: 30)],
+                    executors: nil,
                     effort: .normal
                 ),
             ]]
