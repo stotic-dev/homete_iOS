@@ -2,6 +2,7 @@
 
 > この仕組みを入れた背景は [ADR-0072](../adr/0072-app-core-view-models-and-behavior-cli.md) を参照。
 > いくつもの画面から開くシートを、開く元の画面の代役から動かしている経緯は [ADR-0077](../adr/0077-housework-memo-edit-view-model-and-host-fixture.md) を参照。
+> 端末内の保存を本物で通し、行動テストをLinux（Ubuntu）のCIで流している経緯は [ADR-0080](../adr/0080-split-persistence-target-and-linux-behavior-ci.md) を参照。
 
 `AgentToolsPackage` の `homete-cli` と行動テストは、`HometeAppCore` のViewModel（iOSのアプリが使うものと同じ）を、
 シミュレーターを起動せずに動かす。ViewModelにした画面の振る舞いを短い周期で確かめるときは、まずここで確かめる。
@@ -110,6 +111,17 @@ printf '%s\n' \
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 
+### 外部依存と保存先
+
+| 外部依存 | CLI・行動テストでの扱い |
+|---|---|
+| 端末内の保存（GRDBのDB・UserDefaults） | 本物（InfraPackageの `HometePersistence`）。シナリオの環境ごとに分けた保存先（`ScenarioStorage`）を使う |
+| Firestore・Cloud Functionsなど | fixture（`FixtureHouseworkBackend` など）。成功・失敗はシナリオで決める |
+
+- CLIは、起動ごとに一時ディレクトリへDBのファイルを作り、そのパスを標準エラー出力に出す。動かしている間は `sqlite3 <パス>` で中身を見られる。終了すると、DBのファイルとUserDefaultsのsuiteを消す
+- 行動テストは、テストごとにメモリ上のDBと使い捨てのsuiteを使う（`BehaviorDriver` が作る）
+- いまCLIから動かせる画面は、端末内の保存を使っていない。使う画面を足すときは、fixtureを作らず、`Scenario` の中で `storage.database`・`storage.userDefaults` から本物のClientを作って渡す（`HouseworkEntryHistoryClient.live(database:userDefaults:)`・`ScreenTutorialStateClient.live(userDefaults:)` など）
+
 ## 行動テストを書く・流す
 
 ```bash
@@ -131,12 +143,19 @@ try await driver.performAndSettle("save")
 - 書き込んだ家事は `driver.backend.items` で確かめる
 - CLIのプロセスそのもの（JSONの入出力）は `CLIProcessTests` で確かめている。操作を足しただけなら、行動テストはIntrospection経由で書けばよい
 
+CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift:6.3-noble` を使って流す。端末内の保存先のテスト（InfraPackageの `HometePersistenceTests`）も同じジョブで流す。
+
+- Linuxでは文言の訳を引かない。文言を比べるときは日本語（String Catalogのキー）になる
+- CLI・行動テストが通る経路に、Apple専用のフレームワーク（CoreGraphics・AuthenticationServicesなど）を使うコードを入れると、CIのビルドが落ちる。`#if canImport(...)` で分けるか、経路の外に置く
+- 手元で同じことを確かめるなら、Docker（colima）で `swift:6.3-noble` を使う。GRDBのビルドに `libsqlite3-dev`、`make test-behavior` に `make` が要る（イメージに入っていない）。依存は `Package.linux.resolved` を `Package.resolved` に置いてから解決する（CIと同じ手順は `ci_agent_tools.yml` を見る）
+
 ## 画面・操作・シナリオを足す
 
 1. 画面の状態と操作を `HometeAppCore` のViewModel（`State`・`Action`・`Message`・`update`）に足し、`HometeAppCoreTests` でテストする。
    UIPackageの `XxxScreen` は状態を読んで `send(_:)` するだけにする（[multimodules_structure.md](../multimodules_structure.md)）
 2. `HometeIntrospection` の `AppSnapshot` に状態を、`AppIntrospector` の `availableActions()` と `allActionNames` に操作を足す。ここではActionへ渡すだけにし、判断はViewModelに置く
 3. 外部依存の振る舞いを変えたいなら、`HometeScenarioSupport` のfixture（`FixtureHouseworkBackend` など）に制御を足し、`Scenario` に名前付きのシナリオを足す（CLIから選べるのは `Scenario.all` に入れたものだけ）。
+   端末内の保存はfixtureにせず、`ScenarioStorage` から本物のClientを作る（上の「外部依存と保存先」）。
    いくつもの画面から開くシートのように、開く元の画面がViewModelになっていない画面は、`AgentSession.Root` に一番下の画面を足し、開く元の画面の代役（`FixtureMemoEditHost` など）から始める
 4. 一連の振る舞いを `HometeBehaviorTests` に足し、このドキュメントの「今ある操作」「シナリオ」の表を更新する
 

@@ -245,7 +245,7 @@ launching → notLoggedIn → 説明画面（「はじめる」で匿名サイ�
    - `InfraPackage/**`とLocalPackage・UIPackageのソース・マニフェストへの変更でトリガー。`AppRoot`が全Featureに依存するため、LocalPackage・UIPackage側の変更でも追従漏れを確かめる。UIPackageはユニットテストを持たないので、GitHub ActionsでUIのビルドを確かめるのはここ
    - PRでは、変更がInfraPackageのターゲットまで届くときだけビルドする（テストやHometeSnapshotTestSupportだけの変更ではビルドしない）
 
-   **`ci_agent_tools.yml`** - AgentToolsPackageの行動テスト（`make test-behavior`）。AgentToolsPackage・LocalPackageのソース・ProjectTools・Makefileの変更でトリガー
+   **`ci_agent_tools.yml`** - AgentToolsPackageの行動テスト（`make test-behavior`）と、InfraPackageの`HometePersistenceTests`。Ubuntu（Dockerの`swift:6.3-noble`）で流す（[ADR-0080](doc/adr/0080-split-persistence-target-and-linux-behavior-ci.md)）。依存は`Package.linux.resolved`の版で解決する。AgentToolsPackage・LocalPackageのソース・`HometePersistence`・InfraPackageのマニフェスト・ProjectTools・Makefileの変更でトリガー
 
 4. **`create-release-note.yaml`** - リリースノート生成
 
@@ -263,6 +263,7 @@ launching → notLoggedIn → 説明画面（「はじめる」で匿名サイ�
    - xcodeprojでビルドすると使われるのはルート（xcodeproj）の`Package.resolved`だけなので、dependabotがパッケージ側だけ更新してもアプリの版は上がらない
    - dependabotのPRでは`pull_request_target`で`scripts/sync-package-resolved.py`を流し、そろえるコミットを積む
    - 手で依存を上げたら`python3 scripts/sync-package-resolved.py`でそろえる。経緯は[ADR-0053](doc/adr/0053-sync-xcodeproj-package-resolved-on-dependabot-prs.md)
+   - 同じスクリプトが、Linux（CLI・行動テストのCI）で使う`AgentToolsPackage/Package.linux.resolved`・`InfraPackage/Package.linux.resolved`も、InfraPackageのピン（今はGRDBだけ）から作り直す。そろっていないと`ci_agent_tools.yml`が落ちる
 
 **Firebaseプロジェクトの対応関係**: STGは`homete-ios-dev-e3ef7`（開発・TestFlight、`taichi.satou.hometekure.dev`）、本番は`homete-ios-dev`（App Store配信、`taichi.satou.hometekure`）。プロジェクトIDの`homete-ios-dev`が本番、`-e3ef7`付きがSTGという紛らわしい命名なので取り違えないこと。デプロイ用のエイリアスとサービスアカウントは [homete_backend の ADR-0014](https://github.com/stotic-dev/homete_backend/blob/main/docs/adr/0014-firebase-multi-project-deploy.md) を参照
 
