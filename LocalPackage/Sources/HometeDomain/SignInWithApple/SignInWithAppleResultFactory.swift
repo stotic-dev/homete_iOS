@@ -2,6 +2,8 @@
 //  SignInWithAppleResultFactory.swift
 //
 
+// AuthenticationServicesはAppleのプラットフォームにしか無いため、Linux（CLI・行動テスト）ではビルドしない（doc/adr/0080）
+#if canImport(AuthenticationServices)
 import AuthenticationServices
 import Foundation
 
@@ -34,3 +36,4 @@ public enum SignInWithAppleResultFactory {
     }
 
 }
+#endif

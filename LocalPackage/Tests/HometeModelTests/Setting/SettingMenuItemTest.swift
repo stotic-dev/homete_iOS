@@ -3,6 +3,8 @@
 //  SettingFeatureTests
 //
 
+// SwiftUIはAppleのプラットフォームにしか無いため、Linuxではこのテストを流さない（doc/adr/0080）
+#if canImport(SwiftUI)
 import Foundation
 @testable import HometeModel
 import SwiftUI
@@ -194,3 +196,4 @@ struct SettingMenuItemTest {
     }
 
 }
+#endif

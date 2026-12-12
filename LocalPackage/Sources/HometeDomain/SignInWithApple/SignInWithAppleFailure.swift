@@ -3,7 +3,10 @@
 //  LocalPackage
 //
 
+// AuthenticationServicesはAppleのプラットフォームにしか無いため、Linux（CLI・行動テスト）ではAppleのエラーからの置き換えをビルドしない（doc/adr/0080）
+#if canImport(AuthenticationServices)
 import AuthenticationServices
+#endif
 
 /// Sign in with Appleで、Firebaseへのサインインに進む前に失敗したこと
 public enum SignInWithAppleFailure: Error, Equatable, Sendable {
@@ -13,9 +16,14 @@ public enum SignInWithAppleFailure: Error, Equatable, Sendable {
     /// キャンセル以外の理由で失敗した
     case failed(SignInWithAppleFailureReason)
 
+}
+
+#if canImport(AuthenticationServices)
+public extension SignInWithAppleFailure {
+
     /// Appleのシートから返ったエラーを、失敗の種類に置き換える
     /// - Parameter error: `ASAuthorizationController`から返ったエラー
-    public init(authorizationError error: any Error) {
+    init(authorizationError error: any Error) {
         guard let authorizationError = error as? ASAuthorizationError else {
             self = .failed(.otherError)
             return
@@ -46,6 +54,7 @@ public enum SignInWithAppleFailure: Error, Equatable, Sendable {
     }
 
 }
+#endif
 
 /// Sign in with Appleがキャンセル以外で失敗した理由
 public enum SignInWithAppleFailureReason: Equatable, Sendable {
