@@ -1,12 +1,12 @@
 //
-//  ImplEncouragementCommentCacheClient.swift
+//  EncouragementCommentCacheClient+Live.swift
+//  InfraPackage
 //
 
 import Foundation
 import HometeDomain
-import HometeDomainUI
 
-extension EncouragementCommentCacheClient {
+public extension EncouragementCommentCacheClient {
 
     /// 1件だけを`UserDefaults`にJSONで保存する
     ///

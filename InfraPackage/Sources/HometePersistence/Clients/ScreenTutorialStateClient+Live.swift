@@ -1,10 +1,10 @@
 //
-//  ImplScreenTutorialStateClient.swift
+//  ScreenTutorialStateClient+Live.swift
+//  InfraPackage
 //
 
 import Foundation
 import HometeDomain
-import HometeDomainUI
 
 public extension ScreenTutorialStateClient {
 

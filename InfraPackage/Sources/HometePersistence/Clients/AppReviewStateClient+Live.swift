@@ -1,10 +1,10 @@
 //
-//  ImplAppReviewStateClient.swift
+//  AppReviewStateClient+Live.swift
+//  InfraPackage
 //
 
 import Foundation
 import HometeDomain
-import HometeDomainUI
 
 public extension AppReviewStateClient {
 

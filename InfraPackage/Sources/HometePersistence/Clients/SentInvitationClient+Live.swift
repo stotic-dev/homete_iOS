@@ -1,12 +1,12 @@
 //
-//  ImplSentInvitationClient.swift
+//  SentInvitationClient+Live.swift
+//  InfraPackage
 //
 
 import Foundation
 import HometeDomain
-import HometeDomainUI
 
-extension SentInvitationClient {
+public extension SentInvitationClient {
 
     /// 1件だけを`UserDefaults`にJSONで保存する
     ///

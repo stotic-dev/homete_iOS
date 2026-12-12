@@ -1,10 +1,10 @@
 //
-//  ImplNotificationGuideStateClient.swift
+//  NotificationGuideStateClient+Live.swift
+//  InfraPackage
 //
 
 import Foundation
 import HometeDomain
-import HometeDomainUI
 
 public extension NotificationGuideStateClient {
 

@@ -1,10 +1,10 @@
 //
-//  ImplRegistrationTutorialStateClient.swift
+//  RegistrationTutorialStateClient+Live.swift
+//  InfraPackage
 //
 
 import Foundation
 import HometeDomain
-import HometeDomainUI
 
 public extension RegistrationTutorialStateClient {
 

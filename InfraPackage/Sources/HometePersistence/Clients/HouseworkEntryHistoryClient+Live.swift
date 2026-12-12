@@ -1,13 +1,11 @@
 //
-//  ImplHouseworkEntryHistoryClient.swift
-//  LocalPackage
+//  HouseworkEntryHistoryClient+Live.swift
+//  InfraPackage
 //
 
 import HometeDomain
-import HometeDomainUI
-import HometePersistence
 
-extension HouseworkEntryHistoryClient {
+public extension HouseworkEntryHistoryClient {
 
     static let liveValue = HouseworkEntryHistoryClient(
         fetch: {
