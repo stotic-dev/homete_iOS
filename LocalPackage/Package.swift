@@ -14,10 +14,7 @@ let package = Package(
         lib("HometeModel"),
         lib("HometeDomain"),
         lib("HometeAppCore"),
-        lib("HometeLocalNotification"),
-        lib("HometeLiveActivity"),
-        lib("HometeAppIntents"),
-    ],
+    ] + appleOnlyProducts(),
     dependencies: [
         .package(path: "../ProjectTools"),
     ],
@@ -44,8 +41,47 @@ let package = Package(
             plugins: lintPlugins()
         ),
 
-        // MARK: Others
+        // MARK: Test Targets
 
+        .testTarget(
+            name: "HometeModelTests",
+            dependencies: ["HometeModel"],
+            plugins: lintPlugins()
+        ),
+        .testTarget(
+            name: "HometeAppCoreTests",
+            dependencies: ["HometeAppCore"],
+            plugins: lintPlugins()
+        ),
+        .testTarget(
+            name: "HometeDomainTests",
+            dependencies: ["HometeDomain"],
+            plugins: lintPlugins()
+        ),
+    ] + appleOnlyTargets()
+)
+
+// MARK: - Appleのプラットフォームだけのモジュール
+
+// UserNotifications・ActivityKit・AppIntentsを使うため、Linux（CIの行動テスト）ではビルドしない（doc/adr/0080）。
+// CLI・行動テストはHometeModel・HometeDomain・HometeAppCoreだけを使う
+func appleOnlyProducts() -> [Product] {
+    #if os(Linux)
+    []
+    #else
+    [
+        lib("HometeLocalNotification"),
+        lib("HometeLiveActivity"),
+        lib("HometeAppIntents"),
+    ]
+    #endif
+}
+
+func appleOnlyTargets() -> [Target] {
+    #if os(Linux)
+    []
+    #else
+    [
         // Notification Service Extensionからも使うため、Firebaseなど重い依存を持たせない
         .target(
             name: "HometeLocalNotification",
@@ -71,27 +107,13 @@ let package = Package(
         // MARK: Test Targets
 
         .testTarget(
-            name: "HometeModelTests",
-            dependencies: ["HometeModel"],
-            plugins: lintPlugins()
-        ),
-        .testTarget(
-            name: "HometeAppCoreTests",
-            dependencies: ["HometeAppCore"],
-            plugins: lintPlugins()
-        ),
-        .testTarget(
-            name: "HometeDomainTests",
-            dependencies: ["HometeDomain"],
-            plugins: lintPlugins()
-        ),
-        .testTarget(
             name: "HometeAppIntentsTests",
             dependencies: ["HometeAppIntents"],
             plugins: lintPlugins()
         ),
     ]
-)
+    #endif
+}
 
 // MARK: - Helpers
 
