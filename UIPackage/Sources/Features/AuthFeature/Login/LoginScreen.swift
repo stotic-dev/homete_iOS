@@ -5,9 +5,9 @@
 //  Created by 佐藤汰一 on 2025/08/03.
 //
 
-import HometeDomainUI
 import AuthFeatureUI
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import SwiftUI
 
@@ -49,7 +49,7 @@ public struct LoginScreen: View {
 
 private extension LoginScreen {
 
-    func onSignInWithApple(_ result: Result<SignInWithAppleResult, any Error>) async {
+    func onSignInWithApple(_ result: Result<SignInWithAppleResult, SignInWithAppleFailure>) async {
         switch result {
         case let .success(success):
             loadingState.isLoading = true
@@ -66,7 +66,10 @@ private extension LoginScreen {
             }
 
         case let .failure(failure):
-            commonErrorContent = .init(error: failure)
+            accountAuthStore.recordSignInWithAppleFailure(failure)
+            // 自分でシートを閉じたときはエラーを出さない
+            guard failure != .canceled else { return }
+            commonErrorContent = .init(error: DomainError.failAuth)
         }
     }
 
