@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/BarredEwe/Prefire.git",
       "state" : {
-        "revision" : "c020027ecfd6e5a1c5e9421a215d224f6e2728fd",
-        "version" : "6.6.1"
+        "revision" : "089b587d446d5f553f76cfe5a1e40bf3a689b130",
+        "version" : "6.6.2"
       }
     },
     {
