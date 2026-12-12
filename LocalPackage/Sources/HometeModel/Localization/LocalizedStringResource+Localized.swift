@@ -3,6 +3,7 @@
 //  HometeModel
 //
 
+#if canImport(Darwin)
 import Foundation
 
 public extension LocalizedStringResource {
@@ -38,3 +39,4 @@ public extension LocalizedStringResource {
     }
 
 }
+#endif

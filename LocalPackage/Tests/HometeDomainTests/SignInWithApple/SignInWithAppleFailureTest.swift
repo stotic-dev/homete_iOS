@@ -3,6 +3,8 @@
 //  LocalPackage
 //
 
+// AuthenticationServicesはAppleのプラットフォームにしか無いため、Linuxではこのテストを流さない（doc/adr/0080）
+#if canImport(AuthenticationServices)
 import AuthenticationServices
 @testable import HometeDomain
 import Testing
@@ -51,3 +53,4 @@ struct SignInWithAppleFailureTest {
     }
 
 }
+#endif

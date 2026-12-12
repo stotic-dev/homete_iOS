@@ -3,6 +3,8 @@
 //  LocalPackage
 //
 
+// CoreGraphics・ImageIOはAppleのプラットフォームにしか無いため、Linux（CLI・行動テスト）ではビルドしない（doc/adr/0080）
+#if canImport(CoreGraphics)
 import CoreGraphics
 
 #if DEBUG
@@ -33,4 +35,5 @@ public extension CGImage {
 
 }
 
+#endif
 #endif

@@ -3,6 +3,8 @@
 //  LocalPackage
 //
 
+// CoreGraphics・ImageIOはAppleのプラットフォームにしか無いため、Linux（CLI・行動テスト）ではビルドしない（doc/adr/0080）
+#if canImport(CoreGraphics)
 import CoreGraphics
 import Foundation
 @testable import HometeDomain
@@ -181,3 +183,4 @@ private extension HouseworkImageProcessorTest {
     }
 
 }
+#endif
