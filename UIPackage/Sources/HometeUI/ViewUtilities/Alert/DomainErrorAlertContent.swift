@@ -33,6 +33,12 @@ public struct DomainErrorAlertContent: Sendable {
         case .accountNotFound:
             .localized("アカウント情報を確認できませんでした。アプリを再起動して、もう一度お試しください。")
 
+        case .houseworkChangedByOther:
+            .localized("同居人が先にこの家事を変更しました。最新の状態を確認して、もう一度お試しください。")
+
+        case .houseworkAlreadyRegistered:
+            .localized("同居人が先にこの家事を登録しました。最新の状態を確認して、もう一度お試しください。")
+
         case .other:
             .localized("不明のエラーが発生しました")
 

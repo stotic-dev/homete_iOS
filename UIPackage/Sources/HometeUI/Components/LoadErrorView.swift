@@ -59,7 +59,8 @@ private extension LoadErrorView {
         case .accountNotFound:
             .localized("アカウント情報を確認できませんでした。アプリを再起動して、もう一度お試しください。")
 
-        case .other:
+        // 家事の操作の失敗は読み込みでは起きないため、不明なエラーと同じ文言にする
+        case .other, .houseworkChangedByOther, .houseworkAlreadyRegistered:
             .localized("時間をおいて、もう一度お試しください。")
         }
     }

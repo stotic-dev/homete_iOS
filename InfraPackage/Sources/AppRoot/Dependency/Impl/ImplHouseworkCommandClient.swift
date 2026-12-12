@@ -84,7 +84,9 @@ private extension HouseworkCommandClient {
     ///
     /// サーバーに届かなかったと言い切れるとき（オフライン・接続できない）だけ`DomainError.noNetwork`にして、画面で通信のエラーを出す。
     /// タイムアウトはサーバーで書けている可能性があるため、通信のエラーにはせず元のエラーのまま返す。
-    /// 家事の状態が操作の前提と合わないときは、呼び出し側で扱いを分けられるよう`HouseworkCommandError.stateChanged`にする。
+    /// 家事の状態が操作の前提と合わないとき（`failed-precondition`）は、画面で「同居人が先に変更した」と伝えられるよう
+    /// `DomainError.houseworkChangedByOther`にする。同じ日・同じテンプレートの家事がもうあるときも同じコードで返るため、
+    /// サーバーのメッセージで見分けて`DomainError.houseworkAlreadyRegistered`にする（homete_backendの`assertNoDuplicateTemplateHousework`）。
     static func convert(_ error: any Error) -> any Error {
         let nsError = error as NSError
         if nsError.domain == NSURLErrorDomain {
@@ -98,7 +100,9 @@ private extension HouseworkCommandClient {
             return DomainError.noNetwork
 
         case .failedPrecondition:
-            return HouseworkCommandError.stateChanged
+            return nsError.localizedDescription.hasPrefix(duplicateTemplateMessagePrefix)
+                ? DomainError.houseworkAlreadyRegistered
+                : DomainError.houseworkChangedByOther
 
         case .unauthenticated:
             return DomainError.failAuth
@@ -107,6 +111,9 @@ private extension HouseworkCommandClient {
             return error
         }
     }
+
+    /// 同じ日・同じテンプレートの家事がもうあるときの、サーバーのエラーメッセージの書き出し
+    static let duplicateTemplateMessagePrefix = "Template housework "
 
     /// リクエストがサーバーに届いていないと言い切れる`NSURLErrorDomain`のコード（途中で切れた`networkConnectionLost`は届いている可能性があるため含めない）
     static let unreachableURLErrorCodes: Set<Int> = [
@@ -126,6 +133,7 @@ private extension HouseworkCompletionCommand {
             "houseworkId": item.id,
             "executors": executors.map(\.parameters),
             "effort": effort.rawValue,
+            "expectedState": expectedState.parameter,
         ]
         if !comment.isEmpty {
             parameters["comment"] = comment
@@ -141,11 +149,32 @@ private extension HouseworkCompletionCommand {
 private extension HouseworkSkipCommand {
 
     var parameters: [String: Any] {
-        var parameters: [String: Any] = ["houseworkId": item.id]
+        var parameters: [String: Any] = [
+            "houseworkId": item.id,
+            "expectedState": expectedState.parameter,
+        ]
         if !isRegistered {
             parameters["housework"] = item.newHouseworkParameters
         }
         return parameters
+    }
+
+}
+
+private extension HouseworkState {
+
+    /// `expectedState`に送る値
+    var parameter: String {
+        switch self {
+        case .incomplete:
+            "incomplete"
+
+        case .completed:
+            "completed"
+
+        case .notTodo:
+            "notTodo"
+        }
     }
 
 }

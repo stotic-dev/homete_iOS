@@ -286,7 +286,7 @@ extension HouseworkListStoreTest.UpdateStatusCase {
 
         let inputItem = HouseworkItem.makeForTest(id: 1, point: 20, state: .completed, executorId: "own")
         let store = HouseworkListStore(
-            houseworkCommandClient: .init(addHelpers: { _, _, _ in throw HouseworkCommandError.stateChanged }),
+            houseworkCommandClient: .init(addHelpers: { _, _, _ in throw DomainError.houseworkChangedByOther }),
             analyticsClient: .init(log: { _ in Issue.record("送らない") }),
             items: [.makeForTest(items: [inputItem])]
         )
@@ -337,7 +337,7 @@ extension HouseworkListStoreTest.UpdateStatusCase {
             storagePolicy: .premium
         )
         let store = HouseworkListStore(
-            houseworkCommandClient: .init(addHelpers: { _, _, _ in throw HouseworkCommandError.stateChanged }),
+            houseworkCommandClient: .init(addHelpers: { _, _, _ in throw DomainError.houseworkChangedByOther }),
             houseworkManager: manager,
             calendar: .japanese
         )
@@ -602,6 +602,93 @@ extension HouseworkListStoreTest.UpdateStatusCase {
         #expect(actual == ReloadResult(fetchedDates: [oldDate], reflectedItem: completed))
     }
 
+    @Test("登録済みの家事をやらないにすると、リスナーで受け取った最新の家事とその状態を前提として送る")
+    func remove_registered_sendsLatestState() async throws {
+        // Arrange
+
+        let date = Date.previewDate(year: 2026, month: 10, day: 12)
+        let staleItem = HouseworkItem.makeForTest(id: 1, indexedDate: date, state: .incomplete)
+        let latestItem = HouseworkItem.makeForTest(id: 1, indexedDate: date, state: .completed, executorId: "partner")
+        let calls = TestBox<[[HouseworkSkipCommand]]>(value: [])
+        let store = HouseworkListStore(
+            houseworkCommandClient: .init(skip: { commands, _ in calls.value.append(commands) }),
+            items: [.makeForTest(items: [latestItem])]
+        )
+
+        // Act
+
+        try await store.remove(target: staleItem, cohabitantId: inputCohabitantId, isRegistered: true, step: .detail)
+
+        // Assert
+
+        let actual = SentSkipResult(
+            commands: calls.value.flatMap(\.self),
+            expectedStates: calls.value.flatMap { $0.map(\.expectedState) }
+        )
+        #expect(actual == SentSkipResult(
+            commands: [.init(item: latestItem, isRegistered: true)],
+            expectedStates: [.completed]
+        ))
+    }
+
+    @Test("同居人が先に家事を変えていて関数が受け付けなかったら、リスナーで届かない日の家事を取り直してからエラーを投げる")
+    func complete_changedByOther_reloadsAndThrows() async throws {
+        // Arrange
+
+        let now = Date.previewDate(year: 2026, month: 10, day: 12)
+        let oldDate = Date.previewDate(year: 2026, month: 9, day: 1)
+        let completedByPartner = HouseworkItem.makeForTest(
+            id: 1,
+            indexedDate: oldDate,
+            state: .completed,
+            executorId: "partner"
+        )
+        let fetched = TestBox<[Date]>(value: [])
+        let manager = HouseworkManager(
+            houseworkClient: .init(
+                snapshotListenerHandler: { _, _, _, _ in AsyncThrowingStream { _ in } },
+                fetchItemsHandler: { _, start, end in
+                    guard start == oldDate, end == oldDate else { return [] }
+                    fetched.value.append(start)
+                    return [completedByPartner]
+                }
+            )
+        )
+        await manager.setupObserver(
+            currentTime: now,
+            cohabitantId: inputCohabitantId,
+            calendar: .japanese,
+            storagePolicy: .premium
+        )
+        let store = HouseworkListStore(
+            houseworkCommandClient: .init(complete: { _, _ in throw DomainError.houseworkChangedByOther }),
+            houseworkManager: manager,
+            calendar: .japanese
+        )
+
+        // Act
+
+        let thrown = await #expect(throws: DomainError.self) {
+            try await store.complete(
+                target: .makeForTest(id: 1, indexedDate: oldDate),
+                reporter: .init(id: "own", userName: "own", cohabitantId: inputCohabitantId),
+                executors: [.solo(userId: "own", point: 10)],
+                effort: .normal,
+                comment: "",
+                cohabitantId: inputCohabitantId,
+                isRegistered: true,
+                step: .board
+            )
+        }
+
+        // Assert
+
+        #expect(ChangedByOtherResult(error: thrown, fetchedDates: fetched.value) == ChangedByOtherResult(
+            error: .houseworkChangedByOther,
+            fetchedDates: [oldDate]
+        ))
+    }
+
     @Test("家事のリスナーがエラーで終了すると、ロード状態が失敗になる")
     func startObserving_updatesLoadStateToFailed() async {
         // Arrange
@@ -828,5 +915,19 @@ private struct AddHelpersResult: Equatable {
 
     let calls: [AddHelpersCall]
     let events: [AnalyticsEvent]
+
+}
+
+private struct ChangedByOtherResult: Equatable {
+
+    let error: DomainError?
+    let fetchedDates: [Date]
+
+}
+
+private struct SentSkipResult: Equatable {
+
+    let commands: [HouseworkSkipCommand]
+    let expectedStates: [HouseworkState]
 
 }

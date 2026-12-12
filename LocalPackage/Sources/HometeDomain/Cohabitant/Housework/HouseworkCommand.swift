@@ -33,6 +33,14 @@ public struct HouseworkCompletionCommand: Equatable, Sendable {
         self.comment = comment
     }
 
+    /// 完了にする前の家事の状態として、呼び出し側が見ているもの（`expectedState`）
+    ///
+    /// サーバーは今の状態と違えば弾く（`DomainError.houseworkChangedByOther`）。古い画面から操作して、
+    /// 同居人の完了（担当者・届いていたありがとう）を上書きしないため。まだ登録されていない家事は未完了として送る
+    public var expectedState: HouseworkState {
+        isRegistered ? item.state : .incomplete
+    }
+
 }
 
 /// 家事を「やらない」にする1件分（`skiphousework`の`items`の1要素）
@@ -48,6 +56,12 @@ public struct HouseworkSkipCommand: Equatable, Sendable {
         self.isRegistered = isRegistered
     }
 
+    /// 「やらない」にする前の家事の状態として、呼び出し側が見ているもの（`expectedState`）
+    /// - Note: 扱いは`HouseworkCompletionCommand.expectedState`と同じ
+    public var expectedState: HouseworkState {
+        isRegistered ? item.state : .incomplete
+    }
+
 }
 
 /// ありがとうを記録した結果（`sendhouseworkthanks`のレスポンスの1要素）
@@ -59,15 +73,5 @@ public enum HouseworkThanksCommandResult: String, Equatable, Sendable {
     case updated
     /// 何もしなかった（完了済みでない・担当者に自分以外がいない・送った家事にコメントなしで送った）
     case skipped
-
-}
-
-/// 家事の状態を変える関数の失敗のうち、呼び出し側で扱いを分けるもの
-public enum HouseworkCommandError: Error, Equatable, Sendable {
-
-    /// 家事の状態が操作の前提と合わない（`failed-precondition`）
-    ///
-    /// 画面を開いている間に同居人が未完了に戻した・完了をやり直して合計ポイントが変わったときなど
-    case stateChanged
 
 }

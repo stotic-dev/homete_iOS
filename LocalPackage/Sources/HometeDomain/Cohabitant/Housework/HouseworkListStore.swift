@@ -92,16 +92,18 @@ public final class HouseworkListStore {
         isRegistered: Bool,
         step: HouseworkAnalyticsStep
     ) async throws {
-        try await commandUseCase.complete(
-            current: isRegistered ? items.item(target) ?? target : target,
-            reporterId: reporter.id,
-            executors: executors,
-            effort: effort,
-            comment: comment,
-            cohabitantId: cohabitantId,
-            isRegistered: isRegistered,
-            step: step
-        )
+        try await reloadingIfChangedByOther([target], cohabitantId: cohabitantId) {
+            try await commandUseCase.complete(
+                current: isRegistered ? items.item(target) ?? target : target,
+                reporterId: reporter.id,
+                executors: executors,
+                effort: effort,
+                comment: comment,
+                cohabitantId: cohabitantId,
+                isRegistered: isRegistered,
+                step: step
+            )
+        }
         await reloadUnobservedDays(of: [target], cohabitantId: cohabitantId)
         intentDonationClient.donateCompleteHousework(target.title)
     }
@@ -146,7 +148,7 @@ public final class HouseworkListStore {
 
         do {
             try await houseworkCommandClient.addHelpers(current.id, executors, cohabitantId)
-        } catch HouseworkCommandError.stateChanged {
+        } catch DomainError.houseworkChangedByOther {
             // 手元の記録がリスナーに追いつく前に同居人が変えていた。上の判定で弾くときと同じくエラーにはしない。
             // 手元が古いので、リスナーで届かない日なら取り直しておく（取り直さないと何度試しても同じ結果になる）
             await reloadUnobservedDays(of: [current], cohabitantId: cohabitantId)
@@ -212,8 +214,12 @@ public final class HouseworkListStore {
         isRegistered: Bool,
         step: HouseworkAnalyticsStep
     ) async throws {
+        // 手元の家事は画面を開いた時点のものなので、リスナーで受け取った最新の記録の状態を前提として送る
+        let current = isRegistered ? items.item(target) ?? target : target
         do {
-            try await houseworkCommandClient.skip([.init(item: target, isRegistered: isRegistered)], cohabitantId)
+            try await reloadingIfChangedByOther([target], cohabitantId: cohabitantId) { [houseworkCommandClient] in
+                try await houseworkCommandClient.skip([.init(item: current, isRegistered: isRegistered)], cohabitantId)
+            }
         } catch {
             analyticsClient.log(.housework(.delete(step: step, isSuccess: false)))
             throw error
@@ -627,13 +633,32 @@ private extension HouseworkListStore {
     ) async throws {
         let count = itemCount ?? targets.count
         do {
-            try await operation()
+            try await reloadingIfChangedByOther(targets, cohabitantId: cohabitantId, operation)
         } catch {
             analyticsClient.log(.housework(analyticsAction(false), itemCount: count))
             throw error
         }
         analyticsClient.log(.housework(analyticsAction(true), itemCount: count))
         await reloadUnobservedDays(of: targets, cohabitantId: cohabitantId)
+    }
+
+    /// 関数を呼び、同居人が先に家事を変えていて受け付けられなかったら、手元を最新に合わせてからエラーを投げ直す
+    ///
+    /// 完了・「やらない」は、リスナーで受け取った家事の状態を前提（`expectedState`）として送り、サーバーは
+    /// 今の状態と違えば弾く。リスナーで届く日は手元がすでに最新なので、届かない日の家事だけを取り直す。
+    /// 取り直さないと、古い状態のまま何度試しても同じ結果になる
+    func reloadingIfChangedByOther(
+        _ targets: [HouseworkItem],
+        cohabitantId: String,
+        _ operation: () async throws -> Void
+    ) async throws {
+        do {
+            try await operation()
+        } catch let error as DomainError
+            where error == .houseworkChangedByOther || error == .houseworkAlreadyRegistered {
+            await reloadUnobservedDays(of: targets, cohabitantId: cohabitantId)
+            throw error
+        }
     }
 
     /// 状態を変えた家事のうち、リスナーで届かない日の家事を取り直す（`HouseworkManager.reloadUnobservedDays`）
