@@ -118,6 +118,14 @@ func persistenceTargets() -> [Target] {
                 .product(name: "GRDB", package: "GRDB.swift")
             ],
             plugins: lintPlugins()
+        ),
+        .testTarget(
+            name: "HometePersistenceTests",
+            dependencies: [
+                "HometePersistence",
+                localPackage("HometeDomain")
+            ],
+            plugins: lintPlugins()
         )
     ]
 }
