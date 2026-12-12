@@ -114,7 +114,6 @@ public final class HouseworkCompleteViewModel: Identifiable {
     @ObservationIgnored private let step: HouseworkAnalyticsStep
     @ObservationIgnored private let account: Account
     @ObservationIgnored private let houseworkListStore: HouseworkListStore
-    @ObservationIgnored private let now: @MainActor () -> Date
     @ObservationIgnored private let tasks: TaskTracker
     @ObservationIgnored private let onFinish: @MainActor (Outcome) -> Void
 
@@ -124,7 +123,6 @@ public final class HouseworkCompleteViewModel: Identifiable {
         members: CohabitantMemberList,
         account: Account,
         houseworkListStore: HouseworkListStore,
-        now: @escaping @MainActor () -> Date,
         tasks: TaskTracker = TaskTracker(),
         onFinish: @escaping @MainActor (Outcome) -> Void
     ) {
@@ -143,7 +141,6 @@ public final class HouseworkCompleteViewModel: Identifiable {
         self.step = step
         self.account = account
         self.houseworkListStore = houseworkListStore
-        self.now = now
         self.tasks = tasks
         self.onFinish = onFinish
     }
@@ -235,19 +232,15 @@ private extension HouseworkCompleteViewModel {
             update(.completeFinished(.failure(.other)))
             return
         }
-        tasks.run { [item, step, account, houseworkListStore, now, selectableMembers] in
+        tasks.run { [item, step, account, houseworkListStore] in
             let result: Result<Int, DomainError>
             do {
                 let executors = try allocation.makeExecutors()
                 try await houseworkListStore.complete(
                     target: item.originalItem,
-                    now: now(),
                     reporter: account,
                     executors: executors,
                     effort: allocation.effort,
-                    executorNames: executors.map { executor in
-                        selectableMembers.first { $0.id == executor.userId }?.userName ?? ""
-                    },
                     comment: "",
                     cohabitantId: cohabitantId,
                     isRegistered: item.isRegistered,

@@ -188,26 +188,40 @@ public final actor HouseworkManager {
         notifyObservers()
     }
 
-    /// 書き込んだ家事のうち、リアルタイムに受け取れない日のものを手元へ反映する
+    /// 状態を変えた家事のうち、リアルタイムに受け取れない日のものをサーバーから取り直す
     ///
-    /// リスナーの期間（±N日）より前の家事は、ホームのやり残している家事などから操作しても、書き込みの結果がリスナーで届かない。
-    /// そのままでは操作が画面に反映されないため、書き込んだ内容をそのまま反映する。
-    /// - Note: リスナーで届く日（±N日と、家事ボードで選んでいる日）は反映しない。書き込みの後に届いた同居人の変更を、
-    ///         古い内容で上書きしてしまうことがあるため
-    public func reflectWritten(_ items: [HouseworkItem], calendar: Calendar) {
+    /// リスナーの期間（±N日）より前の家事は、ホームのやり残している家事などから操作しても、変更がリスナーで届かない。
+    /// 家事の状態を変える関数は書いた家事を返さないため、その日の家事を取り直して反映する。
+    /// - Note: リスナーで届く日（±N日と、家事ボードで選んでいる日）は取り直さない。読み取りを増やさないため
+    /// - Note: 日付は保存済みの`indexedDate.value`のまま使い、今のカレンダーの0時に丸めない。
+    ///         登録した後に端末のタイムゾーンが変わると、丸めた日時は保存済みの値とずれて、取り直しの検索に家事がかからないため。
+    ///         リスナーも`indexedDate.value`の一致で購読するので、届くかどうかも丸めずに比べる
+    /// - Parameter dates: 状態を変えた家事の`indexedDate.value`
+    public func reloadUnobservedDays(_ dates: [Date], cohabitantId: String, calendar: Calendar) async {
         guard fetchedRange != nil else { return }
+        let generation = observeGeneration
         let listenerPeriod = Set(HouseworkIndexedDate.calcTargetPeriod(
             anchorDate: listenerAnchorDate,
             offsetDays: Self.listenerOffset,
             calendar: calendar
         ))
-        let unobservedItems = items.filter { item in
-            let day = calendar.startOfDay(for: item.indexedDate.value)
-            return !listenerPeriod.contains(day) && day != focusedDay
+        let unobservedDates = Set(dates)
+            .filter { !listenerPeriod.contains($0) && $0 != focusedDay }
+            .sorted()
+
+        for indexedDate in unobservedDates {
+            let fetchedItems: [HouseworkItem]
+            do {
+                fetchedItems = try await houseworkClient.fetchItems(cohabitantId, indexedDate, indexedDate)
+            } catch {
+                print("failed to reload housework items of unobserved day: \(error)")
+                continue
+            }
+            // 取り直している間にサインアウト・再セットアップが走った場合は反映しない
+            guard generation == observeGeneration else { return }
+            upsert(fetchedItems)
+            notifyObservers()
         }
-        guard !unobservedItems.isEmpty else { return }
-        upsert(unobservedItems)
-        notifyObservers()
     }
 
     /// 指定日まで遡って参照できるように、未取得の期間を追加でフェッチする

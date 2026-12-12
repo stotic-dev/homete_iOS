@@ -107,11 +107,11 @@ xcrun xcstringstool sync LocalPackage/Sources/HometeUI/Localizable.xcstrings \
 
 ## 同居人へのプッシュ通知
 
-送る側の端末で文面を組み立てて送るため、そのままでは受け取る側と言語が違うと読めない。
+家事の完了・ありがとうの通知は、家事の状態を変える関数（`completehouseworks`・`sendhouseworkthanks`など）の中でサーバーが送る。そのままでは受け取る側と言語が違うと読めない。
 
-* 送る側は、自分の言語の`title`/`body`に加えて、通知の種類と差し込む値（`PushNotificationContent.Message`）をJSONにしてdataの`message`に載せる
+* サーバーは、`title`/`body`に加えて、通知の種類と差し込む値（`PushNotificationContent.Message`と同じ形）をJSONにしてdataの`message`に載せる
 * 受け取った端末のNotification Service Extensionが`message`を読み、受け取った側の言語で`title`/`body`を組み立て直す
-* `message`を持たない通知（古いアプリから届いたもの）は、届いた文面のまま表示する
+* `message`を持たない通知は、届いた文面のまま表示する
 
 通知の種類を増やすときは`PushNotificationContent.Message`にケースを足し、`title(locale:)`/`body(locale:)`に文面を書く。
-Cloud Functions（`notifyothercohabitants`）はdataを中継するだけなので変更は要らない。
+dataの`message`はサーバー（[homete_backend](https://github.com/stotic-dev/homete_backend)）が組み立てるので、形を変えるときは両方をそろえる。

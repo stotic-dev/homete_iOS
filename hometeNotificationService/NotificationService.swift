@@ -46,12 +46,7 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
                 client: .liveValue,
                 liveActivityPreferenceClient: .liveValue
             )
-            await useCase.handleCompleted(
-                data,
-                trigger: .notificationServiceExtension,
-                now: .now,
-                calendar: .autoupdatingCurrent
-            )
+            await useCase.handleCompleted(data, now: .now, calendar: .autoupdatingCurrent)
             self.deliverOriginalContent()
         }
     }

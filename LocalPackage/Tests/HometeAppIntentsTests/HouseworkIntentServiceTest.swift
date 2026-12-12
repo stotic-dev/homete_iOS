@@ -23,7 +23,7 @@ struct HouseworkIntentServiceTest {
 
 extension HouseworkIntentServiceTest {
 
-    @Test("今日の未完了の家事に同じ名前があれば、自分だけを担当者にして「ふつう」で完了にする")
+    @Test("今日の未完了の家事に同じ名前があれば、自分だけを担当者にして「ふつう」で完了の関数を呼ぶ")
     func completeHousework() async throws {
         // Arrange
 
@@ -34,56 +34,42 @@ extension HouseworkIntentServiceTest {
             point: 20,
             createdAt: createdAt
         )
-        let expectedItem = HouseworkItem.makeForTest(
-            id: "laundry",
-            indexedDate: today,
-            title: "洗濯",
-            point: 20,
-            state: .completed,
-            executorId: "own",
-            effort: .normal,
-            executedAt: now,
-            createdAt: createdAt
+        let calls = TestBox<[[HouseworkCompletionCommand]]>(value: [])
+        let sut = makeSUT(
+            items: [inputItem],
+            commandClient: .init(complete: { commands, cohabitantId in
+                #expect(cohabitantId == "cohabitant")
+                calls.value.append(commands)
+            })
+        )
+        let expected = CompleteResult(
+            outcome: .completed(point: 20),
+            calls: [[
+                .init(
+                    item: inputItem,
+                    isRegistered: true,
+                    executors: [.solo(userId: "own", point: 20)],
+                    effort: .normal
+                ),
+            ]]
         )
 
         // Act
 
-        let actual = try await confirmation { confirmation in
-            let sut = makeSUT(
-                items: [inputItem],
-                houseworkClient: { fetchItems in
-                    .init(
-                        insertOrUpdateItemHandler: { item, cohabitantId in
-                            // Assert
-
-                            #expect(item == expectedItem)
-                            #expect(cohabitantId == "cohabitant")
-                            confirmation()
-                        },
-                        fetchItemsHandler: fetchItems
-                    )
-                }
-            )
-            return try await sut.completeHousework(title: "洗濯", now: now)
-        }
+        let outcome = try await sut.completeHousework(title: "洗濯", now: now)
 
         // Assert
 
-        #expect(actual == .completed(point: 20))
+        #expect(CompleteResult(outcome: outcome, calls: calls.value) == expected)
     }
 
-    @Test("今日の家事に同じ名前の家事が無い場合は、何も書き込まずnotFoundを返す")
+    @Test("今日の家事に同じ名前の家事が無い場合は、関数を呼ばずnotFoundを返す")
     func completeHouseworkNotFound() async throws {
         // Arrange
 
         let sut = makeSUT(
             items: [.makeForTest(id: "dish", indexedDate: today, title: "皿洗い")],
-            houseworkClient: { fetchItems in
-                .init(
-                    insertOrUpdateItemHandler: { _, _ in Issue.record("書き込まない") },
-                    fetchItemsHandler: fetchItems
-                )
-            }
+            commandClient: .init(complete: { _, _ in Issue.record("呼ばない") })
         )
 
         // Act
@@ -95,7 +81,7 @@ extension HouseworkIntentServiceTest {
         #expect(actual == .notFound)
     }
 
-    @Test("同じ名前の家事が今日はもう終わっている場合は、何も書き込まずalreadyCompletedを返す")
+    @Test("同じ名前の家事が今日はもう終わっている場合は、関数を呼ばずalreadyCompletedを返す")
     func completeHouseworkAlreadyCompleted() async throws {
         // Arrange
 
@@ -110,12 +96,7 @@ extension HouseworkIntentServiceTest {
                     executedAt: now
                 ),
             ],
-            houseworkClient: { fetchItems in
-                .init(
-                    insertOrUpdateItemHandler: { _, _ in Issue.record("書き込まない") },
-                    fetchItemsHandler: fetchItems
-                )
-            }
+            commandClient: .init(complete: { _, _ in Issue.record("呼ばない") })
         )
 
         // Act
@@ -127,7 +108,7 @@ extension HouseworkIntentServiceTest {
         #expect(actual == .alreadyCompleted)
     }
 
-    @Test("テンプレートから出している未登録の家事なら、テンプレートの家事と日付から決まるIDで新しく作って完了にする")
+    @Test("テンプレートから出している未登録の家事なら、テンプレートの家事と日付から決まるIDで、家事の内容も送って完了にする")
     func completeHouseworkFromTemplate() async throws {
         // Arrange
 
@@ -137,113 +118,88 @@ extension HouseworkIntentServiceTest {
             indexedDate: today,
             title: "洗濯",
             point: 30,
-            state: .completed,
-            executorId: "own",
-            effort: .normal,
-            executedAt: now,
-            templateHouseworkItemId: templateItemId,
-            createdAt: now
+            templateHouseworkItemId: templateItemId
+        )
+        let calls = TestBox<[[HouseworkCompletionCommand]]>(value: [])
+        let sut = makeSUT(
+            items: [],
+            houseworkTemplateClient: .init(
+                fetchTemplates: { _ in [.init(templateId: "template", name: "いつもの家事")] },
+                fetchDays: { _, _ in
+                    // 2026/10/12は月曜日
+                    [.init(dayOfWeek: .monday, items: [
+                        .init(id: templateItemId, title: "洗濯", point: 30, updatedAt: createdAt),
+                    ])]
+                },
+                fetchMonthlyItems: { _, _ in [] }
+            ),
+            commandClient: .init(complete: { commands, _ in calls.value.append(commands) })
+        )
+        let expected = CompleteResult(
+            outcome: .completed(point: 30),
+            calls: [[
+                .init(
+                    item: expectedItem,
+                    isRegistered: false,
+                    executors: [.solo(userId: "own", point: 30)],
+                    effort: .normal
+                ),
+            ]]
         )
 
         // Act
 
-        let actual = try await confirmation { confirmation in
-            let sut = makeSUT(
-                items: [],
-                houseworkClient: { fetchItems in
-                    .init(
-                        insertOrUpdateItemHandler: { item, _ in
-                            // Assert
-
-                            #expect(item == expectedItem)
-                            confirmation()
-                        },
-                        fetchItemsHandler: fetchItems
-                    )
-                },
-                houseworkTemplateClient: .init(
-                    fetchTemplates: { _ in [.init(templateId: "template", name: "いつもの家事")] },
-                    fetchDays: { _, _ in
-                        // 2026/10/12は月曜日
-                        [.init(dayOfWeek: .monday, items: [
-                            .init(id: templateItemId, title: "洗濯", point: 30, updatedAt: createdAt),
-                        ])]
-                    },
-                    fetchMonthlyItems: { _, _ in [] }
-                )
-            )
-            return try await sut.completeHousework(title: "洗濯", now: now)
-        }
+        let outcome = try await sut.completeHousework(title: "洗濯", now: now)
 
         // Assert
 
-        #expect(actual == .completed(point: 30))
+        #expect(CompleteResult(outcome: outcome, calls: calls.value) == expected)
     }
 
     @Test("同じ名前の未完了の家事が複数あるときは、ダッシュボードと同じ並び（ポイントの高い順）の先頭を完了にする")
     func completeHouseworkSameTitle() async throws {
         // Arrange
 
-        let expectedItem = HouseworkItem.makeForTest(
+        let laundry2 = HouseworkItem.makeForTest(
             id: "laundry2",
             indexedDate: today,
             title: "洗濯",
             point: 30,
-            state: .completed,
-            executorId: "own",
-            effort: .normal,
-            executedAt: now,
             createdAt: createdAt
+        )
+        let calls = TestBox<[[HouseworkCompletionCommand]]>(value: [])
+        let sut = makeSUT(
+            items: [
+                .makeForTest(id: "laundry1", indexedDate: today, title: "洗濯", point: 10, createdAt: createdAt),
+                laundry2,
+            ],
+            commandClient: .init(complete: { commands, _ in calls.value.append(commands) })
+        )
+        let expected = CompleteResult(
+            outcome: .completed(point: 30),
+            calls: [[
+                .init(
+                    item: laundry2,
+                    isRegistered: true,
+                    executors: [.solo(userId: "own", point: 30)],
+                    effort: .normal
+                ),
+            ]]
         )
 
         // Act
 
-        let actual = try await confirmation { confirmation in
-            let sut = makeSUT(
-                items: [
-                    .makeForTest(
-                        id: "laundry1",
-                        indexedDate: today,
-                        title: "洗濯",
-                        point: 10,
-                        createdAt: createdAt
-                    ),
-                    .makeForTest(
-                        id: "laundry2",
-                        indexedDate: today,
-                        title: "洗濯",
-                        point: 30,
-                        createdAt: createdAt
-                    ),
-                ],
-                houseworkClient: { fetchItems in
-                    .init(
-                        insertOrUpdateItemHandler: { item, _ in
-                            // Assert
-
-                            #expect(item == expectedItem)
-                            confirmation()
-                        },
-                        fetchItemsHandler: fetchItems
-                    )
-                }
-            )
-            return try await sut.completeHousework(title: "洗濯", now: now)
-        }
+        let outcome = try await sut.completeHousework(title: "洗濯", now: now)
 
         // Assert
 
-        #expect(actual == .completed(point: 30))
+        #expect(CompleteResult(outcome: outcome, calls: calls.value) == expected)
     }
 
-    @Test("完了にしたら、返す前に同居人への完了通知を送り終え、今日のふりかえり通知を予約する")
-    func completeHouseworkNotifiesBeforeReturning() async throws {
+    @Test("完了にしたら、返す前に今日のふりかえり通知を予約する")
+    func completeHouseworkSchedulesReminder() async throws {
         // Arrange
 
-        let expectedContent = PushNotificationContent(
-            message: .completed(executorName: "たろう", houseworkTitle: "洗濯", comment: ""),
-            completedData: .init(houseworkDate: today)
-        )
         let expectedRequest = DailyCompletionReminderRequest(
             identifier: "dailyCompletionReminder-2026-10-12",
             fireDateComponents: DateComponents(year: 2026, month: 10, day: 12, hour: 21, minute: 0)
@@ -251,18 +207,9 @@ extension HouseworkIntentServiceTest {
 
         // Act
 
-        _ = try await confirmation(expectedCount: 2) { confirmation in
+        _ = try await confirmation { confirmation in
             let sut = makeSUT(
                 items: [.makeForTest(id: "laundry", indexedDate: today, title: "洗濯")],
-                houseworkClient: { fetchItems in
-                    .init(insertOrUpdateItemHandler: { _, _ in }, fetchItemsHandler: fetchItems)
-                },
-                pushNotificationClient: .init { _, content in
-                    // Assert
-
-                    #expect(content == expectedContent)
-                    confirmation()
-                },
                 reminderClient: .init(schedule: { request in
                     // Assert
 
@@ -270,8 +217,24 @@ extension HouseworkIntentServiceTest {
                     confirmation()
                 })
             )
-            // 送信を待たずに返すと、confirmationを抜けた後に通知が送られて数に入らない
             return try await sut.completeHousework(title: "洗濯", now: now)
+        }
+    }
+
+    @Test("通信できず関数を呼べなければ、ふりかえり通知を予約せずにエラーを投げる")
+    func completeHouseworkNoNetwork() async {
+        // Arrange
+
+        let sut = makeSUT(
+            items: [.makeForTest(id: "laundry", indexedDate: today, title: "洗濯")],
+            reminderClient: .init(schedule: { _ in Issue.record("予約しない") }),
+            commandClient: .init(complete: { _, _ in throw DomainError.noNetwork })
+        )
+
+        // Act
+
+        await #expect(throws: DomainError.noNetwork) {
+            try await sut.completeHousework(title: "洗濯", now: now)
         }
     }
 
@@ -362,97 +325,35 @@ extension HouseworkIntentServiceTest {
         #expect(actual == expected)
     }
 
-    @Test("ありがとうを伝えられる家事なら、コメントを添えて記録し、相手に通知する")
-    func sendThanks() async throws {
+    @Test(
+        "ありがとうを伝えられる家事なら、前後の空白を除いたコメントを添えて記録する。空白だけならコメントなしにする",
+        arguments: [(" 助かった ", "助かった"), ("  \n ", nil)]
+    )
+    func sendThanks(inputComment: String, expectedComment: String?) async throws {
         // Arrange
 
-        let inputItem = HouseworkItem.makeForTest(
-            id: "dish",
-            indexedDate: today,
-            title: "皿洗い",
-            state: .completed,
-            executorId: "partner",
-            executedAt: now
+        let calls = TestBox<[ThanksCall]>(value: [])
+        let sut = makeSUT(
+            items: [completedDish()],
+            commandClient: .init(sendThanks: { houseworkIds, comment, cohabitantId in
+                #expect(cohabitantId == "cohabitant")
+                calls.value.append(.init(houseworkIds: houseworkIds, comment: comment))
+                return [.recorded]
+            })
         )
-        let expectedContent = PushNotificationContent.thanksMessage(
-            senderName: "たろう",
-            houseworkTitle: "皿洗い",
-            houseworkId: "dish",
-            comment: "助かった"
+
+        let expected = ThanksResult(
+            outcome: .sent(houseworkTitle: "皿洗い"),
+            calls: [.init(houseworkIds: ["dish"], comment: expectedComment)]
         )
 
         // Act
 
-        let actual = try await confirmation(expectedCount: 2) { confirmation in
-            let sut = makeSUT(
-                items: [inputItem],
-                houseworkClient: { fetchItems in
-                    .init(
-                        upsertThanksHandler: { houseworkId, senderId, thanks, cohabitantId in
-                            // Assert
-
-                            #expect(houseworkId == "dish")
-                            #expect(senderId == "own")
-                            #expect(thanks == HouseworkThanks(comment: "助かった", sentAt: now))
-                            #expect(cohabitantId == "cohabitant")
-                            confirmation()
-                        },
-                        fetchItemsHandler: fetchItems
-                    )
-                },
-                pushNotificationClient: .init { cohabitantId, content in
-                    // Assert
-
-                    #expect(cohabitantId == "cohabitant")
-                    #expect(content == expectedContent)
-                    confirmation()
-                }
-            )
-            return try await sut.sendThanks(houseworkId: "dish", comment: " 助かった ", now: now)
-        }
+        let outcome = try await sut.sendThanks(houseworkId: "dish", comment: inputComment, now: now)
 
         // Assert
 
-        #expect(actual == .sent(houseworkTitle: "皿洗い"))
-    }
-
-    @Test("コメントが空白だけなら、コメントなしで記録し、相手に通知しない")
-    func sendThanksBlankComment() async throws {
-        // Arrange
-
-        let inputItem = HouseworkItem.makeForTest(
-            id: "dish",
-            indexedDate: today,
-            title: "皿洗い",
-            state: .completed,
-            executorId: "partner",
-            executedAt: now
-        )
-
-        // Act
-
-        let actual = try await confirmation { confirmation in
-            let sut = makeSUT(
-                items: [inputItem],
-                houseworkClient: { fetchItems in
-                    .init(
-                        upsertThanksHandler: { _, _, thanks, _ in
-                            // Assert
-
-                            #expect(thanks == HouseworkThanks(comment: nil, sentAt: now))
-                            confirmation()
-                        },
-                        fetchItemsHandler: fetchItems
-                    )
-                },
-                pushNotificationClient: .init { _, _ in Issue.record("通知しない") }
-            )
-            return try await sut.sendThanks(houseworkId: "dish", comment: "  \n ", now: now)
-        }
-
-        // Assert
-
-        #expect(actual == .sent(houseworkTitle: "皿洗い"))
+        #expect(ThanksResult(outcome: outcome, calls: calls.value) == expected)
     }
 
     @Test("すでにありがとうを送っていた家事には、コメントの編集もせずnotFoundを返す")
@@ -460,23 +361,11 @@ extension HouseworkIntentServiceTest {
         // Arrange
 
         let sut = makeSUT(
-            items: [
-                .makeForTest(
-                    id: "dish",
-                    indexedDate: today,
-                    title: "皿洗い",
-                    state: .completed,
-                    executorId: "partner",
-                    executedAt: now,
-                    thanks: ["own": .init(comment: nil, sentAt: now)]
-                ),
-            ],
-            houseworkClient: { fetchItems in
-                .init(
-                    upsertThanksHandler: { _, _, _, _ in Issue.record("書き込まない") },
-                    fetchItemsHandler: fetchItems
-                )
-            }
+            items: [completedDish(thanks: ["own": .init(comment: nil, sentAt: now)])],
+            commandClient: .init(sendThanks: { _, _, _ in
+                Issue.record("呼ばない")
+                return []
+            })
         )
 
         // Act
@@ -488,61 +377,14 @@ extension HouseworkIntentServiceTest {
         #expect(actual == .notFound)
     }
 
-}
-
-// MARK: - 通信できないとき
-
-extension HouseworkIntentServiceTest {
-
-    @Test("完了の書き込みがサーバーに届くのを待ちきれなければ、オンラインになったら反映されることを返す")
-    func completeHouseworkPendingSync() async throws {
+    @Test("同居人が未完了に戻していたなどで、サーバーが記録しなかったらnotFoundを返す")
+    func sendThanksSkippedByServer() async throws {
         // Arrange
 
-        var sut = makeSUT(
-            items: [.makeForTest(id: "laundry", indexedDate: today, title: "洗濯")],
-            houseworkClient: { fetchItems in
-                .init(
-                    // オフラインのFirestoreのように、サーバーの応答まで返らない
-                    insertOrUpdateItemHandler: { _, _ in try await Task.sleep(for: .seconds(60)) },
-                    fetchItemsHandler: fetchItems
-                )
-            }
+        let sut = makeSUT(
+            items: [completedDish()],
+            commandClient: .init(sendThanks: { _, _, _ in [.skipped] })
         )
-        sut.writeTimeout = .milliseconds(10)
-
-        // Act
-
-        let actual = try await sut.completeHousework(title: "洗濯", now: now)
-
-        // Assert
-
-        #expect(actual == .pendingSync)
-    }
-
-    @Test("ありがとうの書き込みがサーバーに届くのを待ちきれなければ、オンラインになったら届くことを返す")
-    func sendThanksPendingSync() async throws {
-        // Arrange
-
-        var sut = makeSUT(
-            items: [
-                .makeForTest(
-                    id: "dish",
-                    indexedDate: today,
-                    title: "皿洗い",
-                    state: .completed,
-                    executorId: "partner",
-                    executedAt: now
-                ),
-            ],
-            houseworkClient: { fetchItems in
-                .init(
-                    // オフラインのFirestoreのように、サーバーの応答まで返らない
-                    upsertThanksHandler: { _, _, _, _ in try await Task.sleep(for: .seconds(60)) },
-                    fetchItemsHandler: fetchItems
-                )
-            }
-        )
-        sut.writeTimeout = .milliseconds(10)
 
         // Act
 
@@ -550,44 +392,60 @@ extension HouseworkIntentServiceTest {
 
         // Assert
 
-        #expect(actual == .pendingSync(houseworkTitle: "皿洗い"))
+        #expect(actual == .notFound)
     }
 
-    @Test("書き込みがサーバーに届いていれば、同居人への通知に待つ時間より長くかかっても完了にしたことを返す")
-    func completeHouseworkSlowNotification() async throws {
+    @Test("通信できず関数を呼べなければ、エラーを投げる")
+    func sendThanksNoNetwork() async {
         // Arrange
 
-        var sut = makeSUT(
-            items: [.makeForTest(id: "laundry", indexedDate: today, title: "洗濯", point: 20)],
-            pushNotificationClient: .init { _, _ in try await Task.sleep(for: .milliseconds(100)) }
+        let sut = makeSUT(
+            items: [completedDish()],
+            commandClient: .init(sendThanks: { _, _, _ in throw DomainError.noNetwork })
         )
-        sut.writeTimeout = .milliseconds(10)
 
         // Act
 
-        let actual = try await sut.completeHousework(title: "洗濯", now: now)
-
-        // Assert
-
-        #expect(actual == .completed(point: 20))
+        await #expect(throws: DomainError.noNetwork) {
+            try await sut.sendThanks(houseworkId: "dish", comment: nil, now: now)
+        }
     }
+
+}
+
+private struct ThanksCall: Equatable {
+
+    let houseworkIds: [String]
+    let comment: String?
+
+}
+
+/// 完了の関数の呼び出しと、Intentに返す結果
+private struct CompleteResult: Equatable {
+
+    let outcome: CompleteHouseworkOutcome
+    let calls: [[HouseworkCompletionCommand]]
+
+}
+
+/// ありがとうの関数の呼び出しと、Intentに返す結果
+private struct ThanksResult: Equatable {
+
+    let outcome: SendThanksOutcome
+    let calls: [ThanksCall]
 
 }
 
 private extension HouseworkIntentServiceTest {
 
-    typealias FetchItems = @Sendable (String, Date, Date) async throws -> [HouseworkItem]
-
     func makeSUT(
         items: [HouseworkItem],
-        houseworkClient: (_ fetchItems: @escaping FetchItems) -> HouseworkClient = { .init(fetchItemsHandler: $0) },
         houseworkTemplateClient: HouseworkTemplateClient = .init(),
-        pushNotificationClient: CohabitantPushNotificationClient = .previewValue,
-        reminderClient: DailyCompletionReminderClient = .previewValue
+        reminderClient: DailyCompletionReminderClient = .previewValue,
+        commandClient: HouseworkCommandClient = .previewValue
     ) -> HouseworkIntentService {
         let accounts = [own.id: own, partner.id: partner]
-        let houseworkClient = houseworkClient { _, _, _ in items }
-        let analyticsClient = AnalyticsClient.previewValue
+        let houseworkClient = HouseworkClient(fetchItemsHandler: { _, _, _ in items })
         let reminderUseCase = DailyCompletionReminderUseCase(client: reminderClient)
         return .init(
             sessionUseCase: .init(
@@ -604,13 +462,23 @@ private extension HouseworkIntentServiceTest {
             ),
             commandUseCase: .init(
                 houseworkClient: houseworkClient,
-                cohabitantPushNotificationClient: pushNotificationClient,
-                analyticsClient: analyticsClient,
-                dailyCompletionReminderUseCase: reminderUseCase,
-                calendar: .japanese
+                commandClient: commandClient,
+                analyticsClient: .previewValue
             ),
             dailyCompletionReminderUseCase: reminderUseCase,
             calendar: .japanese
+        )
+    }
+
+    func completedDish(thanks: [String: HouseworkThanks] = [:]) -> HouseworkItem {
+        .makeForTest(
+            id: "dish",
+            indexedDate: today,
+            title: "皿洗い",
+            state: .completed,
+            executorId: "partner",
+            executedAt: now,
+            thanks: thanks
         )
     }
 

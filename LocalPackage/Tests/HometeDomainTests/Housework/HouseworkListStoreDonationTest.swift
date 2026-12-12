@@ -35,44 +35,15 @@ struct HouseworkListStoreDonationTest {
 
             try await store.complete(
                 target: inputItem,
-                now: Date(timeIntervalSince1970: 1000),
                 reporter: inputAccount,
                 executors: [.solo(userId: "own", point: 20)],
                 effort: .normal,
-                executorNames: ["たろう"],
                 comment: "",
                 cohabitantId: inputCohabitantId,
                 isRegistered: true,
                 step: .board
             )
         }
-    }
-
-    @Test("一括操作の一部として完了にした（通知を呼び出し側で送る）ときは、ドネーションしない")
-    func complete_withoutNotify_doesNotDonate() async throws {
-        // Arrange
-
-        let inputItem = HouseworkItem.makeForTest(id: 1, title: "洗濯", point: 20)
-        let store = HouseworkListStore(
-            intentDonationClient: .init(donateCompleteHousework: { _ in Issue.record() }),
-            items: [.makeForTest(items: [inputItem])]
-        )
-
-        // Act
-
-        try await store.complete(
-            target: inputItem,
-            now: Date(timeIntervalSince1970: 1000),
-            reporter: inputAccount,
-            executors: [.solo(userId: "own", point: 20)],
-            effort: .normal,
-            executorNames: ["たろう"],
-            comment: "",
-            cohabitantId: inputCohabitantId,
-            isRegistered: true,
-            step: .board,
-            notify: false
-        )
     }
 
     @Test("初めてありがとうを記録すると、ドネーションする")
@@ -102,7 +73,6 @@ struct HouseworkListStoreDonationTest {
                 target: inputItem,
                 sender: inputAccount,
                 comment: nil,
-                now: Date(timeIntervalSince1970: 1000),
                 cohabitantId: inputCohabitantId,
                 step: .board
             )
@@ -121,6 +91,7 @@ struct HouseworkListStoreDonationTest {
             thanks: ["own": .init(comment: "ありがとう", sentAt: .distantPast)]
         )
         let store = HouseworkListStore(
+            houseworkCommandClient: .init(sendThanks: { _, _, _ in [.updated] }),
             intentDonationClient: .init(donateSendThanks: { Issue.record() }),
             items: [.makeForTest(items: [inputItem])]
         )
@@ -131,7 +102,6 @@ struct HouseworkListStoreDonationTest {
             target: inputItem,
             sender: inputAccount,
             comment: "いつもありがとう",
-            now: Date(timeIntervalSince1970: 1000),
             cohabitantId: inputCohabitantId,
             step: .thanks
         )

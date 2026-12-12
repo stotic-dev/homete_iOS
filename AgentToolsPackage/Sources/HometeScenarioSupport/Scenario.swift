@@ -50,7 +50,12 @@ public struct Scenario: Sendable {
         let calendar = Self.calendar
         let today = calendar.startOfDay(for: Self.now)
         let items = items(today)
-        let backend = FixtureHouseworkBackend(items: items, writeFailures: writeFailures)
+        let backend = FixtureHouseworkBackend(
+            items: items,
+            now: Self.now,
+            callerId: Self.account.id,
+            writeFailures: writeFailures
+        )
         let client = backend.client
         let houseworkManager = HouseworkManager(
             houseworkClient: client,
@@ -59,6 +64,7 @@ public struct Scenario: Sendable {
         )
         let houseworkListStore = HouseworkListStore(
             houseworkClient: client,
+            houseworkCommandClient: backend.commandClient,
             houseworkManager: houseworkManager,
             calendar: calendar,
             now: { Self.now },
