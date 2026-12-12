@@ -236,7 +236,7 @@ private extension HouseworkBoardScreen {
     func navigationHandler(_ route: HouseworkBoardRoute) -> some View {
         switch route {
         case let .houseworkDetail(item):
-            HouseworkDetailScreen(item: item)
+            HouseworkDetailScreen.make(item: item)
         }
     }
 
