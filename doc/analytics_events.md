@@ -76,8 +76,14 @@ Appleでログインした人のファネル（ニックネーム登録 → パ�
 | パラメータ | 必須 | 値 | 説明 |
 |---|---|---|---|
 | `screen_name` | ○ | 下表の`screen_name` | 表示された画面 |
+| `screen_class` | ○ | `screen_name`と同じ値 | 画面のクラス。BigQueryでは`firebase_screen_class`、GA4の「ページとスクリーン」の既定の軸（ページタイトルとスクリーンクラス）に入る |
 
 Firebase Analyticsの自動収集`screen_view`は`UIViewController`単位で動作するため、SwiftUIのみで構成している本アプリでは画面遷移が記録されない。そのため自動収集に頼らず、全画面から手動で送信する。
+
+`screen_class`は必ず明示する。省くとSDKが前面の`UIHostingController`のクラス名（SwiftUIのジェネリクスを含み数百文字）を入れ、
+上限の100文字を超えて「Screen class name is invalid」となり、画面名（`firebase_screen`）ごと捨てられる。以前はこれで
+`screen_view`に画面名が載っていなかった（[#588](https://github.com/stotic-dev/homete_iOS/issues/588)）。
+自動の画面計測は切っていないので、アラート（`PlatformAlertController`）やカメラなどUIKitの画面は自動の`screen_view`として記録される。
 
 | `screen_name` | 実装View |
 |---|---|
