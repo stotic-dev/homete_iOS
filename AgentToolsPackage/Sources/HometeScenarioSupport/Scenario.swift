@@ -45,8 +45,9 @@ public struct Scenario: Sendable {
     }
 
     /// このシナリオのfixtureと、それを使う`AgentSession`を作る
+    /// - Parameter storage: 端末内の保存先。行動テストはテストごとのメモリ上のDB、CLIは一時ファイルのDBを渡す
     @MainActor
-    public func makeEnvironment() -> ScenarioEnvironment {
+    public func makeEnvironment(storage: ScenarioStorage) -> ScenarioEnvironment {
         let calendar = Self.calendar
         let today = calendar.startOfDay(for: Self.now)
         let items = items(today)
@@ -73,6 +74,7 @@ public struct Scenario: Sendable {
         let tasks = TaskTracker()
         return ScenarioEnvironment(
             backend: backend,
+            storage: storage,
             session: AgentSession(
                 root: makeRoot(houseworkListStore: houseworkListStore, calendar: calendar, tasks: tasks),
                 houseworkListStore: houseworkListStore,
@@ -213,10 +215,12 @@ private extension Scenario {
 
 }
 
-/// シナリオのfixtureと、それを使う`AgentSession`
+/// シナリオのfixture・端末内の保存先と、それを使う`AgentSession`
 public struct ScenarioEnvironment {
 
     public let backend: FixtureHouseworkBackend
+    /// 端末内の保存先。環境を手放すまで中身を残す
+    public let storage: ScenarioStorage
     public let session: AgentSession
 
 }

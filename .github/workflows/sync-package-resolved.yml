@@ -3,6 +3,7 @@ name: sync-package-resolved
 # doc/adr/0053: xcodeprojでビルドすると使われるのはルート（xcodeproj）のPackage.resolvedだけで、
 # dependabotが更新するInfraPackage・UIPackage側のPackage.resolvedはアプリに反映されない。
 # dependabotのPRには、xcodeproj側をそろえるコミットをこのワークフローが積む。
+# Linux（CLI・行動テストのCI）が使うPackage.linux.resolvedも、InfraPackageのピンから作り直す（doc/adr/0080）。
 on:
   pull_request_target:
     paths:
@@ -58,7 +59,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add InfraPackage/Package.resolved \
+            InfraPackage/Package.linux.resolved \
+            AgentToolsPackage/Package.linux.resolved \
             homete.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved \
             hometeVRT.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
-          git commit -m "chore: InfraPackage・アプリ・VRTのPackage.resolvedをパッケージ側の解決結果にそろえる"
+          git commit -m "chore: InfraPackage・アプリ・VRT・LinuxのPackage.resolvedをパッケージ側の解決結果にそろえる"
           git push origin "HEAD:${HEAD_REF}"
