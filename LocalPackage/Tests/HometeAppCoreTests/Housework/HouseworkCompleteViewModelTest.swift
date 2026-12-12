@@ -60,9 +60,9 @@ struct HouseworkCompleteViewModelTest {
     func completeWritesItem() async {
         // Arrange
 
-        let written = TestBox<[CompletionCall]>(value: [])
+        let written = TestBox<[[HouseworkCompletionCommand]]>(value: [])
         let viewModel = makeViewModel(commandClient: .init(complete: { commands, _ in
-            written.value += commands.map { .init(houseworkId: $0.item.id, executors: $0.executors, effort: $0.effort) }
+            written.value.append(commands)
         }))
         viewModel.send(.effortSelected(.hard))
 
@@ -73,21 +73,24 @@ struct HouseworkCompleteViewModelTest {
 
         // Assert
 
-        let expected = CompletionCall(
-            houseworkId: "laundry",
-            executors: [.init(userId: "own", percentage: 100, point: 12)],
-            effort: .hard
-        )
-        #expect(written.value == [expected])
+        let expected: [[HouseworkCompletionCommand]] = [[
+            .init(
+                item: item.originalItem,
+                isRegistered: true,
+                executors: [.init(userId: "own", percentage: 100, point: 12)],
+                effort: .hard
+            ),
+        ]]
+        #expect(written.value == expected)
     }
 
     @Test("完了にしている途中にもう一度完了を押しても、書き込みは1回だけにする")
     func completeTappedTwiceWritesOnce() async {
         // Arrange
 
-        let written = TestBox<[CompletionCall]>(value: [])
+        let written = TestBox<[[HouseworkCompletionCommand]]>(value: [])
         let viewModel = makeViewModel(commandClient: .init(complete: { commands, _ in
-            written.value += commands.map { .init(houseworkId: $0.item.id, executors: $0.executors, effort: $0.effort) }
+            written.value.append(commands)
         }))
         viewModel.send(.completeTapped)
 
@@ -98,12 +101,15 @@ struct HouseworkCompleteViewModelTest {
 
         // Assert
 
-        let expected = CompletionCall(
-            houseworkId: "laundry",
-            executors: [.init(userId: "own", percentage: 100, point: 10)],
-            effort: .normal
-        )
-        #expect(written.value == [expected])
+        let expected: [[HouseworkCompletionCommand]] = [[
+            .init(
+                item: item.originalItem,
+                isRegistered: true,
+                executors: [.init(userId: "own", percentage: 100, point: 10)],
+                effort: .normal
+            ),
+        ]]
+        #expect(written.value == expected)
     }
 
     @Test("完了にした後は、頑張り度・担当者の変更を受け付けない", arguments: [
@@ -276,13 +282,5 @@ struct HouseworkCompleteViewModelTest {
             onFinish: onFinish
         )
     }
-
-}
-
-private struct CompletionCall: Equatable {
-
-    let houseworkId: String
-    let executors: [HouseworkExecutor]
-    let effort: HouseworkEffort
 
 }

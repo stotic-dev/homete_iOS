@@ -42,18 +42,25 @@ extension HouseworkIntentServiceTest {
                 calls.value.append(commands)
             })
         )
-        let expectedCalls: [[HouseworkCompletionCommand]] = [[
-            .init(item: inputItem, isRegistered: true, executors: [.solo(userId: "own", point: 20)], effort: .normal),
-        ]]
+        let expected = CompleteResult(
+            outcome: .completed(point: 20),
+            calls: [[
+                .init(
+                    item: inputItem,
+                    isRegistered: true,
+                    executors: [.solo(userId: "own", point: 20)],
+                    effort: .normal
+                ),
+            ]]
+        )
 
         // Act
 
-        let actual = try await sut.completeHousework(title: "洗濯", now: now)
+        let outcome = try await sut.completeHousework(title: "洗濯", now: now)
 
         // Assert
 
-        #expect(actual == .completed(point: 20))
-        #expect(calls.value == expectedCalls)
+        #expect(CompleteResult(outcome: outcome, calls: calls.value) == expected)
     }
 
     @Test("今日の家事に同じ名前の家事が無い場合は、関数を呼ばずnotFoundを返す")
@@ -128,46 +135,65 @@ extension HouseworkIntentServiceTest {
             ),
             commandClient: .init(complete: { commands, _ in calls.value.append(commands) })
         )
-        let expectedCalls: [[HouseworkCompletionCommand]] = [[
-            .init(
-                item: expectedItem,
-                isRegistered: false,
-                executors: [.solo(userId: "own", point: 30)],
-                effort: .normal
-            ),
-        ]]
+        let expected = CompleteResult(
+            outcome: .completed(point: 30),
+            calls: [[
+                .init(
+                    item: expectedItem,
+                    isRegistered: false,
+                    executors: [.solo(userId: "own", point: 30)],
+                    effort: .normal
+                ),
+            ]]
+        )
 
         // Act
 
-        let actual = try await sut.completeHousework(title: "洗濯", now: now)
+        let outcome = try await sut.completeHousework(title: "洗濯", now: now)
 
         // Assert
 
-        #expect(actual == .completed(point: 30))
-        #expect(calls.value == expectedCalls)
+        #expect(CompleteResult(outcome: outcome, calls: calls.value) == expected)
     }
 
     @Test("同じ名前の未完了の家事が複数あるときは、ダッシュボードと同じ並び（ポイントの高い順）の先頭を完了にする")
     func completeHouseworkSameTitle() async throws {
         // Arrange
 
-        let calls = TestBox<[[String]]>(value: [])
+        let laundry2 = HouseworkItem.makeForTest(
+            id: "laundry2",
+            indexedDate: today,
+            title: "洗濯",
+            point: 30,
+            createdAt: createdAt
+        )
+        let calls = TestBox<[[HouseworkCompletionCommand]]>(value: [])
         let sut = makeSUT(
             items: [
                 .makeForTest(id: "laundry1", indexedDate: today, title: "洗濯", point: 10, createdAt: createdAt),
-                .makeForTest(id: "laundry2", indexedDate: today, title: "洗濯", point: 30, createdAt: createdAt),
+                laundry2,
             ],
-            commandClient: .init(complete: { commands, _ in calls.value.append(commands.map(\.item.id)) })
+            commandClient: .init(complete: { commands, _ in calls.value.append(commands) })
+        )
+        let expected = CompleteResult(
+            outcome: .completed(point: 30),
+            calls: [[
+                .init(
+                    item: laundry2,
+                    isRegistered: true,
+                    executors: [.solo(userId: "own", point: 30)],
+                    effort: .normal
+                ),
+            ]]
         )
 
         // Act
 
-        let actual = try await sut.completeHousework(title: "洗濯", now: now)
+        let outcome = try await sut.completeHousework(title: "洗濯", now: now)
 
         // Assert
 
-        #expect(actual == .completed(point: 30))
-        #expect(calls.value == [["laundry2"]])
+        #expect(CompleteResult(outcome: outcome, calls: calls.value) == expected)
     }
 
     @Test("完了にしたら、返す前に今日のふりかえり通知を予約する")
@@ -316,14 +342,18 @@ extension HouseworkIntentServiceTest {
             })
         )
 
+        let expected = ThanksResult(
+            outcome: .sent(houseworkTitle: "皿洗い"),
+            calls: [.init(houseworkIds: ["dish"], comment: expectedComment)]
+        )
+
         // Act
 
-        let actual = try await sut.sendThanks(houseworkId: "dish", comment: inputComment, now: now)
+        let outcome = try await sut.sendThanks(houseworkId: "dish", comment: inputComment, now: now)
 
         // Assert
 
-        #expect(actual == .sent(houseworkTitle: "皿洗い"))
-        #expect(calls.value == [.init(houseworkIds: ["dish"], comment: expectedComment)])
+        #expect(ThanksResult(outcome: outcome, calls: calls.value) == expected)
     }
 
     @Test("すでにありがとうを送っていた家事には、コメントの編集もせずnotFoundを返す")
@@ -387,6 +417,22 @@ private struct ThanksCall: Equatable {
 
     let houseworkIds: [String]
     let comment: String?
+
+}
+
+/// 完了の関数の呼び出しと、Intentに返す結果
+private struct CompleteResult: Equatable {
+
+    let outcome: CompleteHouseworkOutcome
+    let calls: [[HouseworkCompletionCommand]]
+
+}
+
+/// ありがとうの関数の呼び出しと、Intentに返す結果
+private struct ThanksResult: Equatable {
+
+    let outcome: SendThanksOutcome
+    let calls: [ThanksCall]
 
 }
 

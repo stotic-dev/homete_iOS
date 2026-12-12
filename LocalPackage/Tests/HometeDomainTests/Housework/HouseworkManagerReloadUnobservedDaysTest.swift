@@ -36,9 +36,8 @@ struct HouseworkManagerReloadUnobservedDaysTest {
 
         // Assert
 
-        let allItems = await manager.allItems
-        #expect(fetchedRanges.value == [pastDate ... pastDate])
-        #expect(allItems == [writtenItem])
+        let actual = await ReloadResult(fetchedRanges: fetchedRanges.value, allItems: manager.allItems)
+        #expect(actual == ReloadResult(fetchedRanges: [pastDate ... pastDate], allItems: [writtenItem]))
     }
 
     @Test("リスナーで届く期間の日は取り直さない")
@@ -76,5 +75,12 @@ struct HouseworkManagerReloadUnobservedDaysTest {
 
         await manager.reloadUnobservedDays([pastDate], cohabitantId: "cohabitantId", calendar: calendar)
     }
+
+}
+
+private struct ReloadResult: Equatable {
+
+    let fetchedRanges: [ClosedRange<Date>]
+    let allItems: [HouseworkItem]
 
 }

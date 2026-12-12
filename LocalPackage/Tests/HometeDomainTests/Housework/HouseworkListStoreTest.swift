@@ -200,15 +200,25 @@ extension HouseworkListStoreTest.UpdateStatusCase {
             HouseworkExecutor(userId: "own", percentage: 50, point: 10),
             HouseworkExecutor(userId: "partner", percentage: 50, point: 10),
         ]
-        let calls = TestBox<[[HouseworkExecutor]]>(value: [])
+        let calls = TestBox<[AddHelpersCall]>(value: [])
         let logged = TestBox<[AnalyticsEvent]>(value: [])
         let store = HouseworkListStore(
-            houseworkCommandClient: .init(addHelpers: { houseworkId, executors, _ in
-                #expect(houseworkId == "id1")
-                calls.value.append(executors)
+            houseworkCommandClient: .init(addHelpers: { houseworkId, executors, cohabitantId in
+                calls.value.append(.init(houseworkId: houseworkId, executors: executors, cohabitantId: cohabitantId))
             }),
             analyticsClient: .init(log: { logged.value.append($0) }),
             items: [.makeForTest(items: [inputItem])]
+        )
+        let expected = AddHelpersResult(
+            calls: [.init(houseworkId: "id1", executors: executors, cohabitantId: inputCohabitantId)],
+            events: [AnalyticsEvent(
+                name: "housework",
+                parameters: [
+                    "action": "add_helper",
+                    "step": "detail",
+                    "result": "success",
+                ]
+            )]
         )
 
         // Act
@@ -222,15 +232,8 @@ extension HouseworkListStoreTest.UpdateStatusCase {
 
         // Assert
 
-        #expect(calls.value == [executors])
-        #expect(logged.value == [AnalyticsEvent(
-            name: "housework",
-            parameters: [
-                "action": "add_helper",
-                "step": "detail",
-                "result": "success",
-            ]
-        )])
+        let actual = AddHelpersResult(calls: calls.value, events: logged.value)
+        #expect(actual == expected)
     }
 
     @Test(
@@ -411,15 +414,18 @@ extension HouseworkListStoreTest.UpdateStatusCase {
 
         // Assert
 
-        #expect(calls.value == [[.init(item: inputItem, isRegistered: isRegistered)]])
-        #expect(logged.value == [AnalyticsEvent(
-            name: "housework",
-            parameters: [
-                "action": "delete",
-                "step": "detail",
-                "result": "success",
-            ]
-        )])
+        let expected = SkipResult(
+            calls: [[.init(item: inputItem, isRegistered: isRegistered)]],
+            events: [AnalyticsEvent(
+                name: "housework",
+                parameters: [
+                    "action": "delete",
+                    "step": "detail",
+                    "result": "success",
+                ]
+            )]
+        )
+        #expect(SkipResult(calls: calls.value, events: logged.value) == expected)
     }
 
     @Test("関数の呼び出しに失敗したら、失敗のAnalyticsを送ってエラーを投げる")
@@ -468,7 +474,7 @@ extension HouseworkListStoreTest.UpdateStatusCase {
 
         // Act
 
-        let actual = try await store.sendThanks(
+        let isRecorded = try await store.sendThanks(
             target: inputItem,
             sender: .init(id: "senderId", userName: "おくりぬし", cohabitantId: inputCohabitantId),
             comment: "お疲れ様でした！",
@@ -478,8 +484,10 @@ extension HouseworkListStoreTest.UpdateStatusCase {
 
         // Assert
 
-        #expect(actual == true)
-        #expect(donated.value == 1)
+        #expect(ThanksDonationResult(isRecorded: isRecorded, donatedCount: donated.value) == .init(
+            isRecorded: true,
+            donatedCount: 1
+        ))
     }
 
     @Test(
@@ -587,11 +595,11 @@ extension HouseworkListStoreTest.UpdateStatusCase {
 
         // Assert
 
-        #expect(fetched.value == [oldDate])
         for _ in 0 ..< 100 where store.items.item(completed) != completed {
             await Task.yield()
         }
-        #expect(store.items.item(completed) == completed)
+        let actual = ReloadResult(fetchedDates: fetched.value, reflectedItem: store.items.item(completed))
+        #expect(actual == ReloadResult(fetchedDates: [oldDate], reflectedItem: completed))
     }
 
     @Test("家事のリスナーがエラーで終了すると、ロード状態が失敗になる")
@@ -783,6 +791,42 @@ private struct CompleteResult: Equatable {
 private struct CallResult: Equatable {
 
     let calls: [String]
+    let events: [AnalyticsEvent]
+
+}
+
+private struct AddHelpersCall: Equatable {
+
+    let houseworkId: String
+    let executors: [HouseworkExecutor]
+    let cohabitantId: String
+
+}
+
+private struct SkipResult: Equatable {
+
+    let calls: [[HouseworkSkipCommand]]
+    let events: [AnalyticsEvent]
+
+}
+
+private struct ThanksDonationResult: Equatable {
+
+    let isRecorded: Bool
+    let donatedCount: Int
+
+}
+
+private struct ReloadResult: Equatable {
+
+    let fetchedDates: [Date]
+    let reflectedItem: HouseworkItem?
+
+}
+
+private struct AddHelpersResult: Equatable {
+
+    let calls: [AddHelpersCall]
     let events: [AnalyticsEvent]
 
 }

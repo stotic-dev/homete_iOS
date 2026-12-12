@@ -36,6 +36,21 @@ private struct BulkResult<Call: Equatable>: Equatable {
 
 }
 
+private struct ThanksCall: Equatable {
+
+    let houseworkIds: [String]
+    let comment: String?
+
+}
+
+private struct BulkThanksResult: Equatable {
+
+    let calls: [ThanksCall]
+    let events: [AnalyticsEvent]
+    let isRecorded: Bool
+
+}
+
 private extension HouseworkItem {
 
     static func makeForBulkTest(
@@ -291,19 +306,18 @@ extension HouseworkListStoreBulkTest.SendThanksBulkCase {
             thanks: [inputAccount.id: .init(comment: "ありがとう", sentAt: inputIndexedDate)]
         )
         let incompleteItem = HouseworkItem.makeForBulkTest(id: 4, state: .incomplete)
-        let calls = TestBox<[[String]]>(value: [])
+        let calls = TestBox<[ThanksCall]>(value: [])
         let events = TestBox<[AnalyticsEvent]>(value: [])
         let store = HouseworkListStore(
             houseworkCommandClient: .init(sendThanks: { houseworkIds, comment, _ in
-                #expect(comment == nil)
-                calls.value.append(houseworkIds)
+                calls.value.append(.init(houseworkIds: houseworkIds, comment: comment))
                 return [.recorded, .skipped]
             }),
             analyticsClient: .init(log: { events.value.append($0) }),
             items: [.makeForTest(items: [thankableItem, returnedItem, sentItem, incompleteItem])]
         )
-        let expected = BulkResult(
-            calls: [[thankableItem.id, returnedItem.id]],
+        let expected = BulkThanksResult(
+            calls: [.init(houseworkIds: [thankableItem.id, returnedItem.id], comment: nil)],
             events: [AnalyticsEvent(
                 name: "housework",
                 parameters: [
@@ -312,7 +326,8 @@ extension HouseworkListStoreBulkTest.SendThanksBulkCase {
                     "result": "success",
                 ],
                 numericParameters: ["item_count": 1]
-            )]
+            )],
+            isRecorded: true
         )
 
         // Act
@@ -326,9 +341,8 @@ extension HouseworkListStoreBulkTest.SendThanksBulkCase {
 
         // Assert
 
-        let actual = BulkResult(calls: calls.value, events: events.value)
+        let actual = BulkThanksResult(calls: calls.value, events: events.value, isRecorded: isRecorded)
         #expect(actual == expected)
-        #expect(isRecorded)
     }
 
     @Test("サーバーが1件も記録しなかったら、Analyticsを送らず、記録していないとして返す")
