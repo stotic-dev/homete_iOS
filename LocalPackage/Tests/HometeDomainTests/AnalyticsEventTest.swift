@@ -129,13 +129,28 @@ struct AnalyticsEventTest {
     }
 
     @Test(
-        "画面の表示を、screen_nameパラメータを持つscreen_viewイベントに変換する",
+        "画面の表示を、screen_nameと同じ値のscreen_classを持つscreen_viewイベントに変換する",
         arguments: AppScreen.allCases
     )
     func screenView(screen: AppScreen) {
         let actual = AnalyticsEvent.screenView(screen)
 
-        #expect(actual == AnalyticsEvent(name: "screen_view", parameters: ["screen_name": screen.rawValue]))
+        let expected = AnalyticsEvent(
+            name: "screen_view",
+            parameters: ["screen_name": screen.rawValue, "screen_class": screen.rawValue]
+        )
+        #expect(actual == expected)
+    }
+
+    @Test(
+        "screen_viewのscreen_classは、Firebase Analyticsの上限の100文字以内に収まる",
+        arguments: AppScreen.allCases
+    )
+    func screenViewClassLength(screen: AppScreen) {
+        let actual = AnalyticsEvent.screenView(screen).parameters["screen_class"] ?? ""
+
+        #expect(!actual.isEmpty)
+        #expect(actual.count <= 100)
     }
 
     @Test(
