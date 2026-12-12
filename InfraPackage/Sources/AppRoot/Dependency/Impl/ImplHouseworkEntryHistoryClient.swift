@@ -5,7 +5,7 @@
 
 import HometeDomain
 import HometeDomainUI
-import HometeInfrastructure
+import HometePersistence
 
 extension HouseworkEntryHistoryClient {
 

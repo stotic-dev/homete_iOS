@@ -11,6 +11,7 @@ let package = Package(
     defaultLocalization: "ja",
     platforms: [.iOS(.v17), .macOS(.v26)],
     products: [
+        lib("HometePersistence"),
         lib("HometeInfrastructure"),
         lib("AppRoot")
     ],
@@ -28,6 +29,15 @@ let package = Package(
         .package(url: "https://github.com/groue/GRDB.swift", from: "7.0.0"),
     ],
     targets: [
+        // 端末内の保存先（GRDB・UserDefaults）。Firebaseなどに依存させず、CLI・行動テストからも本物を使えるようにする（ADR-0080）
+        .target(
+            name: "HometePersistence",
+            dependencies: [
+                .product(name: "HometeDomain", package: "LocalPackage"),
+                .product(name: "GRDB", package: "GRDB.swift")
+            ],
+            plugins: [swiftLintPlugin()]
+        ),
         .target(
             name: "HometeInfrastructure",
             dependencies: [
@@ -47,8 +57,7 @@ let package = Package(
                     package: "swift-package-manager-google-user-messaging-platform",
                     condition: .when(platforms: [.iOS])
                 ),
-                .product(name: "RevenueCat", package: "purchases-ios-spm", condition: .when(platforms: [.iOS])),
-                .product(name: "GRDB", package: "GRDB.swift")
+                .product(name: "RevenueCat", package: "purchases-ios-spm", condition: .when(platforms: [.iOS]))
             ],
             resources: [localizableStrings()],
             plugins: [swiftLintPlugin()]
@@ -57,6 +66,7 @@ let package = Package(
             name: "AppRoot",
             dependencies: [
                 "HometeInfrastructure",
+                "HometePersistence",
                 localPackage("HometeDomain"),
                 localPackage("HometeAppCore"),
                 uiPackage("HometeDomainUI"),
