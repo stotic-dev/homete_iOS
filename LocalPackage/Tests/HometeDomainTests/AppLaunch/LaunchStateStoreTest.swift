@@ -3,6 +3,8 @@
 //  hometeTests
 //
 
+// swiftlint:disable file_length
+import Foundation
 @testable import HometeDomain
 import Testing
 
@@ -35,7 +37,9 @@ struct LaunchStateStoreTest {
                 accountStore: accountStore,
                 cohabitantStore: CohabitantStore(),
                 subscriptionStore: SubscriptionStore(purchaseClient: purchaseClient),
-                houseworkManager: .init(houseworkClient: houseworkClient)
+                houseworkManager: .init(houseworkClient: houseworkClient),
+                // サインアウトの後片付けが送る計測も、同じクライアントで受け取れるようにする
+                analyticsClient: analyticsClient
             ),
             analyticsClient: analyticsClient
         )
@@ -466,6 +470,95 @@ struct LaunchStateStoreTest {
 
             #expect(store.launchState == .loggedIn(context: LoginContext(account: existingAccount)))
         }
+    }
+
+    @Test(
+        "サインイン済みの認証が届いたら、アカウントの登録の有無によらず計測のユーザーIDを設定する",
+        arguments: [true, false]
+    )
+    func syncAuthChangeSetsAnalyticsUserId(hasAccount: Bool) async {
+        // Arrange: ログインしたまま起動し直した状況。サインインの操作を経ずに認証だけが届く
+
+        let account = makeAccount()
+        let accountStore = AccountStore(accountInfoClient: .init(fetch: { _ in hasAccount ? account : nil }))
+        let recorder = AnalyticsUserIdRecorder()
+        let store = makeStore(accountStore: accountStore, analyticsClient: recorder.client)
+
+        // Act
+
+        store.syncAuthChange(signedInAuth)
+        await store.waitForSync()
+
+        // Assert
+
+        #expect(recorder.operations == [.set("testAccountId")])
+    }
+
+    @Test("アカウントの取得に失敗してサインアウトしたら、設定した計測のユーザーIDを最後に解除する")
+    func syncAuthChangeAccountLoadFailureClearsAnalyticsUserId() async {
+        // Arrange
+
+        let accountStore = AccountStore(accountInfoClient: .init(fetch: { _ in throw DomainError.other }))
+        let recorder = AnalyticsUserIdRecorder()
+        let store = makeStore(accountStore: accountStore, analyticsClient: recorder.client)
+
+        // Act
+
+        store.syncAuthChange(signedInAuth)
+        await store.waitForSync()
+
+        // Assert
+
+        #expect(recorder.operations == [.set("testAccountId"), .clear])
+    }
+
+    @Test("サインインの反映中にサインアウトが届いたら、計測のユーザーIDは解除された状態で終わる")
+    func syncAuthChangeSignedOutDuringSignInClearsAnalyticsUserId() async {
+        // Arrange
+
+        let accountStore = AccountStore(accountInfoClient: .init(fetch: { [account = makeAccount()] _ in account }))
+        let recorder = AnalyticsUserIdRecorder()
+        let store = makeStore(accountStore: accountStore, analyticsClient: recorder.client)
+
+        // Act
+
+        store.syncAuthChange(signedInAuth)
+        store.syncAuthChange(signedOutAuth)
+        await store.waitForSync()
+
+        // Assert: 打ち切られたサインイン側が後から設定し直すと、未ログインのイベントに前のユーザーIDが付く
+
+        #expect(recorder.operations.last == .clear)
+    }
+
+}
+
+/// 計測のユーザーIDの設定・解除を、呼ばれた順に集める
+private final class AnalyticsUserIdRecorder: @unchecked Sendable {
+
+    enum Operation: Equatable {
+
+        case set(String)
+        case clear
+
+    }
+
+    private let lock = NSLock()
+    private var recorded: [Operation] = []
+
+    var operations: [Operation] {
+        lock.withLock { recorded }
+    }
+
+    var client: AnalyticsClient {
+        AnalyticsClient(
+            setId: { id in self.append(.set(id)) },
+            clearId: { self.append(.clear) }
+        )
+    }
+
+    private func append(_ operation: Operation) {
+        lock.withLock { recorded.append(operation) }
     }
 
 }
