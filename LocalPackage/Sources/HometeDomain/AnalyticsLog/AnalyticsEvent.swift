@@ -70,12 +70,17 @@ public extension AnalyticsEvent {
     }
 
     /// 画面の表示
-    /// - Note: GA4の予約イベント名`screen_view`と予約パラメータ`screen_name`を使う。
-    ///         SwiftUIのみで構成しているため自動収集の`screen_view`は機能せず、全画面から手動で送信する
+    /// - Note: GA4の予約イベント名`screen_view`と予約パラメータ`screen_name`・`screen_class`を使う。
+    ///         SwiftUIのみで構成しているため自動収集の`screen_view`は機能せず、全画面から手動で送信する。
+    ///         `screen_class`を省くとSDKが前面の`UIHostingController`のクラス名（数百文字）を入れ、上限の100文字を超えて
+    ///         画面のパラメータごと捨てられ、BigQueryの`firebase_screen`が空になる。そのため短い値を必ず明示する
     static func screenView(_ screen: AppScreen) -> Self {
         .init(
             name: "screen_view",
-            parameters: ["screen_name": screen.screenName]
+            parameters: [
+                "screen_name": screen.screenName,
+                "screen_class": screen.screenName,
+            ]
         )
     }
 
