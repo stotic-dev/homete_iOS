@@ -16,32 +16,47 @@ public struct ContributionAnalyticsView: View {
 
     @Environment(\.calendar) var calendar
     @Environment(\.locale) var locale
-    @Environment(\.now) var now
-    @Environment(\.houseworkStoragePolicy) var storagePolicy
 
-    @Binding var selectedPeriod: DisplayPointPeriod
-
+    let selectedPeriod: DisplayPointPeriod
     let analytics: ContributionAnalytics?
     let myUserId: String
-    let latestAchievedDate: Date?
+    let isLatestPeriod: Bool
+    let isOverStoragePeriod: Bool
     let isShowAd: Bool
+    let onSelectPeriodType: (DisplayPointPeriod.PeriodType) -> Void
+    let onTapPreviousPeriod: () -> Void
+    let onTapNextPeriod: () -> Void
+    let onTapLatestAchievedPeriod: () -> Void
     let onUpgradeTapped: () -> Void
     let onTapRemoveAdsLink: () -> Void
 
+    /// - Parameters:
+    ///   - isLatestPeriod: 表示している期間が、今日を基準日にした直近の期間か
+    ///   - isOverStoragePeriod: 表示している期間が、閲覧できる期間より過去にはみ出しているか
     public init(
-        selectedPeriod: Binding<DisplayPointPeriod>,
+        selectedPeriod: DisplayPointPeriod,
         analytics: ContributionAnalytics?,
         myUserId: String,
-        latestAchievedDate: Date?,
+        isLatestPeriod: Bool,
+        isOverStoragePeriod: Bool,
         isShowAd: Bool,
+        onSelectPeriodType: @escaping (DisplayPointPeriod.PeriodType) -> Void,
+        onTapPreviousPeriod: @escaping () -> Void,
+        onTapNextPeriod: @escaping () -> Void,
+        onTapLatestAchievedPeriod: @escaping () -> Void,
         onUpgradeTapped: @escaping () -> Void,
         onTapRemoveAdsLink: @escaping () -> Void
     ) {
-        _selectedPeriod = selectedPeriod
+        self.selectedPeriod = selectedPeriod
         self.analytics = analytics
         self.myUserId = myUserId
-        self.latestAchievedDate = latestAchievedDate
+        self.isLatestPeriod = isLatestPeriod
+        self.isOverStoragePeriod = isOverStoragePeriod
         self.isShowAd = isShowAd
+        self.onSelectPeriodType = onSelectPeriodType
+        self.onTapPreviousPeriod = onTapPreviousPeriod
+        self.onTapNextPeriod = onTapNextPeriod
+        self.onTapLatestAchievedPeriod = onTapLatestAchievedPeriod
         self.onUpgradeTapped = onUpgradeTapped
         self.onTapRemoveAdsLink = onTapRemoveAdsLink
     }
@@ -65,9 +80,15 @@ public struct ContributionAnalyticsView: View {
         }
         .background(.backgroundScreen)
         .safeAreaInset(edge: .top, spacing: 0) {
-            AnalyticsPeriodHeader(selectedPeriod: $selectedPeriod)
-                .padding(.horizontal, .space16)
-                .padding(.vertical, .space8)
+            AnalyticsPeriodHeader(
+                selectedPeriod: selectedPeriod,
+                isLatestPeriod: isLatestPeriod,
+                onSelectPeriodType: onSelectPeriodType,
+                onTapPrevious: onTapPreviousPeriod,
+                onTapNext: onTapNextPeriod
+            )
+            .padding(.horizontal, .space16)
+            .padding(.vertical, .space8)
         }
         .bottomAdBanner(.analyticsBottom, isPresented: isShowAd, onTapPromotionLink: onTapRemoveAdsLink)
     }
@@ -126,7 +147,7 @@ private extension ContributionAnalyticsView {
             Text("期間を変えると、前の記録も見られます", bundle: #bundle)
         } actions: {
             Button(.localized("直近のデータがある期間を表示")) {
-                tappedLatestAchievedPeriodShowButton()
+                onTapLatestAchievedPeriod()
             }
             .primaryButtonStyle()
         }
@@ -134,37 +155,23 @@ private extension ContributionAnalyticsView {
 
 }
 
-// MARK: プレゼンテーションロジック
-
-private extension ContributionAnalyticsView {
-
-    /// 表示中の期間が保存期間の上限より過去にはみ出しているか
-    var isOverStoragePeriod: Bool {
-        guard let range = selectedPeriod.calcDateRange(calendar: calendar) else { return false }
-
-        return !storagePolicy.isViewable(range.lowerBound, currentDate: now, calendar: calendar)
-    }
-
-    func tappedLatestAchievedPeriodShowButton() {
-        guard let latestDate = latestAchievedDate else { return }
-        let clampedAnchor = min(latestDate, now)
-        selectedPeriod = .init(type: selectedPeriod.type, anchor: clampedAnchor)
-    }
-
-}
-
 #if DEBUG
 #Preview("ContributionAnalyticsView_週間", traits: .sizeThatFitsLayout) {
-    @Previewable @State var selectedPeriod = DisplayPointPeriod(
+    let selectedPeriod = DisplayPointPeriod(
         type: .week,
         anchor: .previewDate(year: 2026, month: 4, day: 30)
     )
     ContributionAnalyticsView(
-        selectedPeriod: $selectedPeriod,
+        selectedPeriod: selectedPeriod,
         analytics: .makeForPreview(type: .week),
         myUserId: "user1",
-        latestAchievedDate: nil,
+        isLatestPeriod: true,
+        isOverStoragePeriod: false,
         isShowAd: true,
+        onSelectPeriodType: { _ in },
+        onTapPreviousPeriod: {},
+        onTapNextPeriod: {},
+        onTapLatestAchievedPeriod: {},
         onUpgradeTapped: {},
         onTapRemoveAdsLink: {}
     )
@@ -176,16 +183,21 @@ private extension ContributionAnalyticsView {
 }
 
 #Preview("ContributionAnalyticsView_月間", traits: .sizeThatFitsLayout) {
-    @Previewable @State var selectedPeriod = DisplayPointPeriod(
+    let selectedPeriod = DisplayPointPeriod(
         type: .month,
         anchor: .previewDate(year: 2026, month: 4, day: 30)
     )
     ContributionAnalyticsView(
-        selectedPeriod: $selectedPeriod,
+        selectedPeriod: selectedPeriod,
         analytics: .makeForPreview(type: .month),
         myUserId: "user1",
-        latestAchievedDate: nil,
+        isLatestPeriod: true,
+        isOverStoragePeriod: false,
         isShowAd: true,
+        onSelectPeriodType: { _ in },
+        onTapPreviousPeriod: {},
+        onTapNextPeriod: {},
+        onTapLatestAchievedPeriod: {},
         onUpgradeTapped: {},
         onTapRemoveAdsLink: {}
     )
@@ -197,16 +209,21 @@ private extension ContributionAnalyticsView {
 }
 
 #Preview("ContributionAnalyticsView_年間", traits: .sizeThatFitsLayout) {
-    @Previewable @State var selectedPeriod = DisplayPointPeriod(
+    let selectedPeriod = DisplayPointPeriod(
         type: .year,
         anchor: .previewDate(year: 2026, month: 4, day: 30)
     )
     ContributionAnalyticsView(
-        selectedPeriod: $selectedPeriod,
+        selectedPeriod: selectedPeriod,
         analytics: .makeForPreview(type: .year),
         myUserId: "user1",
-        latestAchievedDate: nil,
+        isLatestPeriod: true,
+        isOverStoragePeriod: false,
         isShowAd: true,
+        onSelectPeriodType: { _ in },
+        onTapPreviousPeriod: {},
+        onTapNextPeriod: {},
+        onTapLatestAchievedPeriod: {},
         onUpgradeTapped: {},
         onTapRemoveAdsLink: {}
     )
@@ -218,16 +235,21 @@ private extension ContributionAnalyticsView {
 }
 
 #Preview("ContributionAnalyticsView_空表示", traits: .sizeThatFitsLayout) {
-    @Previewable @State var selectedPeriod = DisplayPointPeriod(
+    let selectedPeriod = DisplayPointPeriod(
         type: .month,
         anchor: .previewDate(year: 2026, month: 4, day: 30)
     )
     ContributionAnalyticsView(
-        selectedPeriod: $selectedPeriod,
+        selectedPeriod: selectedPeriod,
         analytics: .makeForTest(displayPeriod: selectedPeriod),
         myUserId: "user1",
-        latestAchievedDate: nil,
+        isLatestPeriod: true,
+        isOverStoragePeriod: false,
         isShowAd: true,
+        onSelectPeriodType: { _ in },
+        onTapPreviousPeriod: {},
+        onTapNextPeriod: {},
+        onTapLatestAchievedPeriod: {},
         onUpgradeTapped: {},
         onTapRemoveAdsLink: {}
     )
@@ -236,16 +258,21 @@ private extension ContributionAnalyticsView {
 }
 
 #Preview("ContributionAnalyticsView_保存期間外", traits: .sizeThatFitsLayout) {
-    @Previewable @State var selectedPeriod = DisplayPointPeriod(
+    let selectedPeriod = DisplayPointPeriod(
         type: .month,
         anchor: .previewDate(year: 2025, month: 4, day: 30)
     )
     ContributionAnalyticsView(
-        selectedPeriod: $selectedPeriod,
+        selectedPeriod: selectedPeriod,
         analytics: .makeForPreview(type: .month),
         myUserId: "user1",
-        latestAchievedDate: nil,
+        isLatestPeriod: false,
+        isOverStoragePeriod: true,
         isShowAd: true,
+        onSelectPeriodType: { _ in },
+        onTapPreviousPeriod: {},
+        onTapNextPeriod: {},
+        onTapLatestAchievedPeriod: {},
         onUpgradeTapped: {},
         onTapRemoveAdsLink: {}
     )

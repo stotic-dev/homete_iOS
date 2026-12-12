@@ -12,15 +12,27 @@ public struct AnalyticsPeriodHeader: View {
 
     @Environment(\.locale) var locale
     @Environment(\.calendar) var calendar
-    @Environment(\.now) var now
     @Environment(\.timeZone) var timeZone
 
-    @Binding var selectedPeriod: DisplayPointPeriod
+    let selectedPeriod: DisplayPointPeriod
+    let isLatestPeriod: Bool
+    let onSelectPeriodType: (DisplayPointPeriod.PeriodType) -> Void
+    let onTapPrevious: () -> Void
+    let onTapNext: () -> Void
 
+    /// - Parameter isLatestPeriod: 表示している期間が、今日を基準日にした直近の期間か。次の期間へは進めない
     public init(
-        selectedPeriod: Binding<DisplayPointPeriod>
+        selectedPeriod: DisplayPointPeriod,
+        isLatestPeriod: Bool,
+        onSelectPeriodType: @escaping (DisplayPointPeriod.PeriodType) -> Void,
+        onTapPrevious: @escaping () -> Void,
+        onTapNext: @escaping () -> Void
     ) {
-        _selectedPeriod = selectedPeriod
+        self.selectedPeriod = selectedPeriod
+        self.isLatestPeriod = isLatestPeriod
+        self.onSelectPeriodType = onSelectPeriodType
+        self.onTapPrevious = onTapPrevious
+        self.onTapNext = onTapNext
     }
 
     public var body: some View {
@@ -35,7 +47,7 @@ public struct AnalyticsPeriodHeader: View {
 private extension AnalyticsPeriodHeader {
 
     func periodTypePicker() -> some View {
-        Picker(.localized("表示期間"), selection: $selectedPeriod.type) {
+        Picker(.localized("表示期間"), selection: periodType) {
             Text("週", bundle: #bundle).tag(DisplayPointPeriod.PeriodType.week)
             Text("月", bundle: #bundle).tag(DisplayPointPeriod.PeriodType.month)
             Text("年", bundle: #bundle).tag(DisplayPointPeriod.PeriodType.year)
@@ -46,7 +58,7 @@ private extension AnalyticsPeriodHeader {
     func periodNavigationHeader() -> some View {
         HStack {
             Button {
-                tappedShiftLeftButton()
+                onTapPrevious()
             } label: {
                 Image(systemName: "chevron.left")
                     .foregroundStyle(.textPrimary)
@@ -58,7 +70,7 @@ private extension AnalyticsPeriodHeader {
                 .foregroundStyle(.textPrimary)
             Spacer()
             Button {
-                tappedShiftRightButton()
+                onTapNext()
             } label: {
                 Image(systemName: "chevron.right")
                     .foregroundStyle(.textPrimary)
@@ -66,17 +78,21 @@ private extension AnalyticsPeriodHeader {
             }
             // `foregroundStyle`でtintを上書きしているとdisabled時の自動ディムが効かず、
             // 押せないのに押せるように見えるため、無効状態はデザインシステムのボタンと同じ0.5で明示する
-            .opacity(isAtCurrentDate ? 0.5 : 1)
-            .disabled(isAtCurrentDate)
+            .opacity(isLatestPeriod ? 0.5 : 1)
+            .disabled(isLatestPeriod)
         }
     }
 
-    var isAtCurrentDate: Bool {
-        calendar.isDate(selectedPeriod.anchor, inSameDayAs: now)
+    /// 週・月・年の選択。選んだ種別は呼び出し側へ渡し、表示は`selectedPeriod`に従う
+    var periodType: Binding<DisplayPointPeriod.PeriodType> {
+        .init(
+            get: { selectedPeriod.type },
+            set: { onSelectPeriodType($0) }
+        )
     }
 
     func periodTitle() -> LocalizedStringResource {
-        guard !calendar.isDate(selectedPeriod.anchor, inSameDayAs: now) else {
+        guard !isLatestPeriod else {
             // 基準日が今日の場合は直近の表示にする
             return switch selectedPeriod.type {
             case .week: .localized("直近1週間")
@@ -105,83 +121,94 @@ private extension AnalyticsPeriodHeader {
 
 }
 
-// MARK: プレゼンテーションロジック
-
-private extension AnalyticsPeriodHeader {
-
-    func tappedShiftLeftButton() {
-        selectedPeriod = selectedPeriod.shiftPeriod(by: -1, calendar: calendar)
-    }
-
-    func tappedShiftRightButton() {
-        let shifted = selectedPeriod.shiftPeriod(by: 1, calendar: calendar)
-        if shifted.anchor > now {
-            selectedPeriod = .init(type: shifted.type, anchor: now)
-        } else {
-            selectedPeriod = shifted
-        }
-    }
-
-}
-
 #if DEBUG
 #Preview("AnalyticsPeriodHeader_直近1週間の表示", traits: .sizeThatFitsLayout) {
-    @Previewable @State var selectedPeriod = DisplayPointPeriod(
+    let selectedPeriod = DisplayPointPeriod(
         type: .week,
         anchor: .previewDate(year: 2026, month: 4, day: 30)
     )
-    AnalyticsPeriodHeader(selectedPeriod: $selectedPeriod)
-        .setupEnvironmentForPreview()
-        .environment(\.now, .previewDate(year: 2026, month: 4, day: 30))
+    AnalyticsPeriodHeader(
+        selectedPeriod: selectedPeriod,
+        isLatestPeriod: true,
+        onSelectPeriodType: { _ in },
+        onTapPrevious: {},
+        onTapNext: {}
+    )
+    .setupEnvironmentForPreview()
 }
 
 #Preview("AnalyticsPeriodHeader_直近1ヶ月の表示", traits: .sizeThatFitsLayout) {
-    @Previewable @State var selectedPeriod = DisplayPointPeriod(
+    let selectedPeriod = DisplayPointPeriod(
         type: .month,
         anchor: .previewDate(year: 2026, month: 4, day: 30)
     )
-    AnalyticsPeriodHeader(selectedPeriod: $selectedPeriod)
-        .setupEnvironmentForPreview()
-        .environment(\.now, .previewDate(year: 2026, month: 4, day: 30))
+    AnalyticsPeriodHeader(
+        selectedPeriod: selectedPeriod,
+        isLatestPeriod: true,
+        onSelectPeriodType: { _ in },
+        onTapPrevious: {},
+        onTapNext: {}
+    )
+    .setupEnvironmentForPreview()
 }
 
 #Preview("AnalyticsPeriodHeader_直近1年の表示", traits: .sizeThatFitsLayout) {
-    @Previewable @State var selectedPeriod = DisplayPointPeriod(
+    let selectedPeriod = DisplayPointPeriod(
         type: .year,
         anchor: .previewDate(year: 2026, month: 4, day: 30)
     )
-    AnalyticsPeriodHeader(selectedPeriod: $selectedPeriod)
-        .setupEnvironmentForPreview()
-        .environment(\.now, .previewDate(year: 2026, month: 4, day: 30))
+    AnalyticsPeriodHeader(
+        selectedPeriod: selectedPeriod,
+        isLatestPeriod: true,
+        onSelectPeriodType: { _ in },
+        onTapPrevious: {},
+        onTapNext: {}
+    )
+    .setupEnvironmentForPreview()
 }
 
 #Preview("AnalyticsPeriodHeader_直近でない1週間の表示", traits: .sizeThatFitsLayout) {
-    @Previewable @State var selectedPeriod = DisplayPointPeriod(
+    let selectedPeriod = DisplayPointPeriod(
         type: .week,
         anchor: .previewDate(year: 2026, month: 3, day: 30)
     )
-    AnalyticsPeriodHeader(selectedPeriod: $selectedPeriod)
-        .setupEnvironmentForPreview()
-        .environment(\.now, .previewDate(year: 2026, month: 4, day: 30))
+    AnalyticsPeriodHeader(
+        selectedPeriod: selectedPeriod,
+        isLatestPeriod: false,
+        onSelectPeriodType: { _ in },
+        onTapPrevious: {},
+        onTapNext: {}
+    )
+    .setupEnvironmentForPreview()
 }
 
 #Preview("AnalyticsPeriodHeader_直近でない1ヶ月の表示", traits: .sizeThatFitsLayout) {
-    @Previewable @State var selectedPeriod = DisplayPointPeriod(
+    let selectedPeriod = DisplayPointPeriod(
         type: .month,
         anchor: .previewDate(year: 2026, month: 3, day: 30)
     )
-    AnalyticsPeriodHeader(selectedPeriod: $selectedPeriod)
-        .setupEnvironmentForPreview()
-        .environment(\.now, .previewDate(year: 2026, month: 4, day: 30))
+    AnalyticsPeriodHeader(
+        selectedPeriod: selectedPeriod,
+        isLatestPeriod: false,
+        onSelectPeriodType: { _ in },
+        onTapPrevious: {},
+        onTapNext: {}
+    )
+    .setupEnvironmentForPreview()
 }
 
 #Preview("AnalyticsPeriodHeader_直近でない1年の表示", traits: .sizeThatFitsLayout) {
-    @Previewable @State var selectedPeriod = DisplayPointPeriod(
+    let selectedPeriod = DisplayPointPeriod(
         type: .year,
         anchor: .previewDate(year: 2026, month: 3, day: 30)
     )
-    AnalyticsPeriodHeader(selectedPeriod: $selectedPeriod)
-        .setupEnvironmentForPreview()
-        .environment(\.now, .previewDate(year: 2026, month: 4, day: 30))
+    AnalyticsPeriodHeader(
+        selectedPeriod: selectedPeriod,
+        isLatestPeriod: false,
+        onSelectPeriodType: { _ in },
+        onTapPrevious: {},
+        onTapNext: {}
+    )
+    .setupEnvironmentForPreview()
 }
 #endif
