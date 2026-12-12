@@ -40,6 +40,36 @@ struct HouseworkManagerReloadUnobservedDaysTest {
         #expect(actual == ReloadResult(fetchedRanges: [pastDate ... pastDate], allItems: [writtenItem]))
     }
 
+    @Test("別のタイムゾーンで登録した家事は、保存済みの日時のまま取り直す")
+    func reloadsWithStoredIndexedDateRegisteredInOtherTimeZone() async throws {
+        // Arrange
+
+        let now = Date.now
+        // ニューヨークで登録した家事の`indexedDate.value`（ニューヨークの0時）を、日本のカレンダーで取り直す
+        var newYorkCalendar = Calendar(identifier: .gregorian)
+        newYorkCalendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let storedDate = newYorkCalendar.startOfDay(for: calendar.date(byAdding: .day, value: -30, to: now) ?? now)
+        let writtenItem = HouseworkItem.makeForTest(id: 1, indexedDate: storedDate, state: .completed)
+        let fetchedRanges = TestBox<[ClosedRange<Date>]>(value: [])
+        let manager = HouseworkManager(
+            houseworkClient: .init(fetchItemsHandler: { _, start, end in
+                fetchedRanges.value.append(start ... end)
+                return [writtenItem]
+            }),
+            allItems: [HouseworkItem.makeForTest(id: 1, indexedDate: storedDate, state: .incomplete)],
+            fetchedRange: storedDate ... now
+        )
+
+        // Act
+
+        await manager.reloadUnobservedDays([storedDate], cohabitantId: "cohabitantId", calendar: calendar)
+
+        // Assert
+
+        let actual = await ReloadResult(fetchedRanges: fetchedRanges.value, allItems: manager.allItems)
+        #expect(actual == ReloadResult(fetchedRanges: [storedDate ... storedDate], allItems: [writtenItem]))
+    }
+
     @Test("リスナーで届く期間の日は取り直さない")
     func skipsDayInsideListenerPeriod() async {
         // Arrange
