@@ -122,6 +122,43 @@ struct HouseworkCompleteBehaviorTests {
         #expect(driver.snapshot == expected)
     }
 
+    @Test("パートナーが先に完了にしていたら、上書きせずに「同居人が先に変更した」失敗を出し、一覧を最新の状態に合わせる")
+    func completedByPartnerFirst() async throws {
+        // Arrange
+
+        let driver = BehaviorDriver(.completedByPartner)
+        try driver.perform("complete", ["id": "laundry"])
+
+        // Act
+
+        try await driver.performAndSettle("save")
+
+        // Assert
+
+        let expectedSnapshot = AppSnapshot(
+            currentScreen: .houseworkComplete,
+            availableActions: completionActions(hasError: true),
+            // サーバーから取り直して、洗濯はパートナーの完了として未完了から外れる
+            todayHousework: .init(incomplete: [cleaning], completedCount: 2, totalCount: 3),
+            houseworkComplete: .init(
+                houseworkId: "laundry",
+                title: "洗濯",
+                effort: "normal",
+                selectableMemberIds: ["own", "partner"],
+                executors: [.init(userId: "own", percentage: 100)],
+                totalPoint: 10,
+                error: "houseworkChangedByOther"
+            )
+        )
+        let written = await driver.backend.items.first { $0.id == "laundry" }
+        // パートナーの完了（担当者）が残っている
+        let actual = CompletedByPartnerResult(snapshot: driver.snapshot, laundryExecutors: written?.executors)
+        #expect(actual == CompletedByPartnerResult(
+            snapshot: expectedSnapshot,
+            laundryExecutors: [.init(userId: "partner", percentage: 100, point: 10)]
+        ))
+    }
+
     @Test("閉じるボタンで閉じると、家事は未完了のまま残る")
     func closeWithoutCompleting() async throws {
         // Arrange
@@ -182,5 +219,12 @@ struct HouseworkCompleteBehaviorTests {
         )
         #expect(driver.snapshot == expected)
     }
+
+}
+
+private struct CompletedByPartnerResult: Equatable {
+
+    let snapshot: AppSnapshot
+    let laundryExecutors: [HouseworkExecutor]?
 
 }

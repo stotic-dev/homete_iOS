@@ -28,6 +28,8 @@ public struct Scenario: Sendable {
     public let summary: String
     private let root: Root
     private let items: @Sendable (_ today: Date) -> [HouseworkItem]
+    /// サーバーに保存されている家事。画面（`items`）より新しい状態から始めるときだけ渡す
+    private let serverItems: (@Sendable (_ today: Date) -> [HouseworkItem])?
     private let writeFailures: Int
 
     public init(
@@ -35,13 +37,15 @@ public struct Scenario: Sendable {
         summary: String,
         root: Root = .today,
         writeFailures: Int = 0,
-        items: @escaping @Sendable (_ today: Date) -> [HouseworkItem] = { _ in [] }
+        items: @escaping @Sendable (_ today: Date) -> [HouseworkItem] = { _ in [] },
+        serverItems: (@Sendable (_ today: Date) -> [HouseworkItem])? = nil
     ) {
         self.name = name
         self.summary = summary
         self.root = root
         self.writeFailures = writeFailures
         self.items = items
+        self.serverItems = serverItems
     }
 
     /// このシナリオのfixtureと、それを使う`AgentSession`を作る
@@ -51,7 +55,7 @@ public struct Scenario: Sendable {
         let today = calendar.startOfDay(for: Self.now)
         let items = items(today)
         let backend = FixtureHouseworkBackend(
-            items: items,
+            items: serverItems?(today) ?? items,
             now: Self.now,
             callerId: Self.account.id,
             writeFailures: writeFailures
@@ -117,6 +121,22 @@ public extension Scenario {
         items: todayItems
     )
 
+    static let completedByPartner = Scenario(
+        name: "completed-by-partner",
+        summary: "todayと同じ画面。サーバーでは、洗濯をパートナーが先に完了にしている（画面はまだ未完了のまま）",
+        items: todayItems,
+        serverItems: { today in
+            todayItems(today: today).map { item in
+                guard item.id == "laundry" else { return item }
+                return item.updateCompleted(
+                    at: today,
+                    executors: [.init(userId: "partner", percentage: 100, point: item.point)],
+                    effort: .normal
+                )
+            }
+        }
+    )
+
     static let memoNew = Scenario(
         name: "memo-new",
         summary: "メモの編集シート。メモが無い家事に新しく書く（無料プラン）",
@@ -135,7 +155,9 @@ public extension Scenario {
         root: .memoEdit(memo: nil, isPremium: true)
     )
 
-    static let all: [Scenario] = [.empty, .today, .completeFailsOnce, .memoNew, .memoEdit, .memoNewPremium]
+    static let all: [Scenario] = [
+        .empty, .today, .completeFailsOnce, .completedByPartner, .memoNew, .memoEdit, .memoNewPremium,
+    ]
 
     static func named(_ name: String) -> Scenario? {
         all.first { $0.name == name }
