@@ -15,7 +15,7 @@ struct ContributionPaywallTest {
     private let calendar = Calendar.japanese
     private let now = Date.previewDate(year: 2026, month: 1, day: 15, hour: 12)
 
-    @Test("保存期間を超えたときの案内からプレミアムプランへ進むと、その導線でペイウォールを出し、閉じても導線は残す")
+    @Test("保存期間を超えたときの案内からプレミアムプランへ進むと、その導線でペイウォールを出す")
     func upgradeTappedPresentsPaywall() {
         // Arrange
 
@@ -25,22 +25,37 @@ struct ContributionPaywallTest {
         // Act
 
         viewModel.send(.upgradeTapped)
-        let presented = viewModel.state
+
+        // Assert
+
+        let expected = ContributionAnalyticsViewModel.State(
+            selectedPeriod: .init(type: .month, anchor: now),
+            isPresentedPaywall: true,
+            paywallStep: .contributionStorageLimit
+        )
+        #expect(viewModel.state == expected)
+    }
+
+    @Test("ペイウォールを閉じると表示をやめ、出したときの導線は残す")
+    func paywallDismissedKeepsStep() {
+        // Arrange
+
+        let store = makeStore()
+        let viewModel = makeViewModel(store: store)
+        viewModel.send(.upgradeTapped)
+
+        // Act
+
         viewModel.send(.paywallDismissed)
 
         // Assert
 
-        let period = DisplayPointPeriod(type: .month, anchor: now)
-        #expect(presented == .init(
-            selectedPeriod: period,
-            isPresentedPaywall: true,
-            paywallStep: .contributionStorageLimit
-        ))
-        #expect(viewModel.state == .init(
-            selectedPeriod: period,
+        let expected = ContributionAnalyticsViewModel.State(
+            selectedPeriod: .init(type: .month, anchor: now),
             isPresentedPaywall: false,
             paywallStep: .contributionStorageLimit
-        ))
+        )
+        #expect(viewModel.state == expected)
     }
 
     @Test("広告の「広告を非表示にする」を押すと、イベントを送って広告の導線でペイウォールを出す")
