@@ -184,7 +184,7 @@ FirebaseAuthはサインインをKeychainに保存するので、ホストアプ
 
 前提:
 
-- homete_backendのチェックアウト。場所は `HOMETE_BACKEND_DIR`（既定はこのリポジトリの隣の `../homete_backend`）。最新のmainにし、`firebase/functions` で `npm ci && npm run build` を済ませておく（エミュレーターはビルドしたJSを読む。ソースのほうが新しいと警告を出す）
+- homete_backendのチェックアウト。場所は `HOMETE_BACKEND_DIR`（既定はこのリポジトリの隣の `../homete_backend`）。**homete_backendの最新のmainで `npm run build` 済みのもの**を指すこと（`firebase/functions` で `npm ci && npm run build`）。エミュレーターはビルドしたJSを読むので、既定の `../homete_backend` が古いブランチのままだと、家事の完了のCallableなどが無くて行動テストが失敗する（ソースのほうが新しいと警告は出すが、ブランチが古いことは検知できない）
 - Node・Java・Firebase CLI
 
 ```bash
