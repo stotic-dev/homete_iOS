@@ -37,13 +37,13 @@ struct EmulatorRoundTripTest {
         // Act
 
         try await firestore.write([document])
-        let written = try await firestore.fields(at: document.path)
+        let written = try await firestore.document(at: document.path)
         try await firestore.clear()
-        let cleared = try await firestore.fields(at: document.path)
+        let cleared = try await firestore.document(at: document.path)
 
         // Assert
 
-        #expect(written == document.fields)
+        #expect(written == document)
         #expect(cleared == nil)
     }
 
@@ -125,29 +125,29 @@ private extension EmulatorRoundTripTest {
         return try #require(Data(base64Encoded: base64))
     }
 
-    struct SignInRequest: Encodable {
+}
 
-        let token: String
-        let returnSecureToken: Bool
+private struct SignInRequest: Encodable {
 
-    }
+    let token: String
+    let returnSecureToken: Bool
 
-    struct SignInResponse: Decodable {
+}
 
-        let idToken: String
+private struct SignInResponse: Decodable {
 
-    }
+    let idToken: String
 
-    struct IDTokenPayload: Decodable {
+}
 
-        enum CodingKeys: String, CodingKey {
+private struct IDTokenPayload: Decodable {
 
-            case userId = "user_id"
+    enum CodingKeys: String, CodingKey {
 
-        }
-
-        let userId: String
+        case userId = "user_id"
 
     }
+
+    let userId: String
 
 }

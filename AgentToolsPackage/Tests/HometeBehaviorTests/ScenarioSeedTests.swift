@@ -86,9 +86,9 @@ struct ScenarioSeedEmulatorTests {
         let firestore = FirestoreEmulator(environment: environment)
         let seed = try Scenario.completedByPartner.makeSeed()
         try await seed.apply(to: environment)
-        var written: [String: [String: FirestoreValue]] = [:]
+        var written: [EmulatorDocument?] = []
         for document in seed.documents {
-            written[document.path] = try await firestore.fields(at: document.path)
+            try await written.append(firestore.document(at: document.path))
         }
 
         // Act
@@ -97,9 +97,8 @@ struct ScenarioSeedEmulatorTests {
 
         // Assert
 
-        let expected = Dictionary(uniqueKeysWithValues: seed.documents.map { ($0.path, $0.fields) })
-        #expect(written == expected)
-        let laundryAfterEmpty = try await firestore.fields(at: "Cohabitant/fixture-cohabitant/Houseworks/laundry")
+        #expect(written == seed.documents)
+        let laundryAfterEmpty = try await firestore.document(at: "Cohabitant/fixture-cohabitant/Houseworks/laundry")
         #expect(laundryAfterEmpty == nil)
         try await firestore.clear()
         try await AuthEmulator(environment: environment).clear()

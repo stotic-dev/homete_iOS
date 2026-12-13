@@ -49,7 +49,7 @@ public struct FirestoreEmulator: Sendable {
         for start in stride(from: 0, to: documents.count, by: Self.maxWritesPerCommit) {
             let chunk = documents[start ..< min(start + Self.maxWritesPerCommit, documents.count)]
             let body = CommitRequest(writes: chunk.map { document in
-                .init(update: .init(name: documentName(document.path), fields: document.fields))
+                CommitWrite(update: .init(name: documentName(document.path), fields: document.fields))
             })
             _ = try await client.send(
                 .post,
@@ -59,15 +59,16 @@ public struct FirestoreEmulator: Sendable {
         }
     }
 
-    /// ドキュメントのフィールドを読む。無ければ`nil`
-    public func fields(at path: String) async throws -> [String: FirestoreValue]? {
+    /// ドキュメントを読む。無ければ`nil`
+    public func document(at path: String) async throws -> EmulatorDocument? {
         let (data, statusCode) = try await client.send(
             .get,
             url("v1/\(documentName(path))"),
             allowedStatusCodes: [404]
         )
         guard statusCode != 404 else { return nil }
-        return try JSONDecoder().decode(DocumentResponse.self, from: data).fields ?? [:]
+        let response = try JSONDecoder().decode(DocumentResponse.self, from: data)
+        return EmulatorDocument(path: path, fields: response.fields ?? [:])
     }
 
 }
@@ -88,30 +89,32 @@ private extension FirestoreEmulator {
         EmulatorHTTPClient.url(host: environment.firestoreHost, path: path)
     }
 
-    struct CommitRequest: Encodable {
-
-        struct Write: Encodable {
-
-            let update: Document
-
-        }
-
-        struct Document: Encodable {
-
-            let name: String
-            let fields: [String: FirestoreValue]
-
-        }
-
-        let writes: [Write]
-
-    }
-
     struct DocumentResponse: Decodable {
 
         /// フィールドが無いドキュメントでは省かれる
         let fields: [String: FirestoreValue]? // swiftlint:disable:this discouraged_optional_collection
 
     }
+
+}
+
+// MARK: - REST APIの本文
+
+private struct CommitRequest: Encodable {
+
+    let writes: [CommitWrite]
+
+}
+
+private struct CommitWrite: Encodable {
+
+    let update: CommitDocument
+
+}
+
+private struct CommitDocument: Encodable {
+
+    let name: String
+    let fields: [String: FirestoreValue]
 
 }
