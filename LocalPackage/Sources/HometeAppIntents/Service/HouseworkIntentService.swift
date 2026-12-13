@@ -47,8 +47,13 @@ struct HouseworkIntentService {
             return isCompleted ? .alreadyCompleted : .notFound
         }
 
-        try await complete(target.originalItem, isRegistered: target.isRegistered, session: session, now: now)
-        return .completed(point: target.originalItem.point)
+        let point = try await complete(
+            target.originalItem,
+            isRegistered: target.isRegistered,
+            session: session,
+            now: now
+        )
+        return .completed(point: point)
     }
 
     /// ありがとうを伝えられる家事（今日に同居人が終えた家事のうち、まだ自分が送っていないもの）
@@ -121,16 +126,21 @@ struct HouseworkIntentService {
         let (todaySummary, resolvedTarget) = try await (summary, resolved)
         switch TodayHouseworkMatch(summary: todaySummary, title: resolvedTarget.title) {
         case let .incomplete(item):
-            try await complete(item.originalItem, isRegistered: item.isRegistered, session: session, now: now)
-            return .completed(title: item.title, point: item.originalItem.point)
+            let point = try await complete(
+                item.originalItem,
+                isRegistered: item.isRegistered,
+                session: session,
+                now: now
+            )
+            return .completed(title: item.title, point: point)
 
         case let .completed(title):
             return .alreadyCompleted(title: title)
 
         case nil:
             let item = makeNewItem(resolvedTarget, now: now, note: "")
-            try await complete(item, isRegistered: false, session: session, now: now)
-            return .completed(title: item.title, point: item.point)
+            let point = try await complete(item, isRegistered: false, session: session, now: now)
+            return .completed(title: item.title, point: point)
         }
     }
 
@@ -234,19 +244,21 @@ struct ThanksCandidate: Equatable {
 
 private extension HouseworkIntentService {
 
-    /// 家事を自分だけを担当者にして「ふつう」で完了にし、ふりかえり通知の予約にも反映する
+    /// 家事を「ふつう」で完了にし、ふりかえり通知の予約にも反映する
     ///
+    /// 担当者は送らず、サーバーが自分だけを担当者にして満額を配分する。
     /// 関数の応答を待ってから返す。`perform`から返るとプロセスが止められうるため。
+    /// - Returns: サーバーが自分に配分したポイント
     func complete(
         _ item: HouseworkItem,
         isRegistered: Bool,
         session: AppIntentSession,
         now: Date
-    ) async throws {
-        try await commandUseCase.complete(
+    ) async throws -> Int {
+        let executors = try await commandUseCase.complete(
             current: item,
             reporterId: session.account.id,
-            executors: [.solo(userId: session.account.id, point: item.point)],
+            executors: nil,
             effort: .normal,
             comment: "",
             cohabitantId: session.cohabitantId,
@@ -255,6 +267,7 @@ private extension HouseworkIntentService {
         )
         // アプリを開いていないと家事の購読でふりかえり通知を予約できないため、ここで予約する
         await dailyCompletionReminderUseCase.syncToday(hasCompletedHousework: true, now: now, calendar: calendar)
+        return executors.filter { $0.userId == session.account.id }.reduce(0) { $0 + $1.point }
     }
 
     /// 登録の書き込みを待つ

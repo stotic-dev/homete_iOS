@@ -3,9 +3,9 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
 import AuthFeatureUI
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import SwiftUI
 
@@ -96,7 +96,7 @@ private extension AccountLinkScreen {
         )
     }
 
-    func onSignInWithApple(_ result: Result<SignInWithAppleResult, any Error>) async {
+    func onSignInWithApple(_ result: Result<SignInWithAppleResult, SignInWithAppleFailure>) async {
         switch result {
         case let .success(signInResult):
             loadingState.isLoading = true
@@ -113,9 +113,11 @@ private extension AccountLinkScreen {
                 commonErrorContent = .init(error: error)
             }
 
-        case let .failure(error):
+        case let .failure(failure):
+            // Appleのシートを閉じただけなら、連携の画面に留まるので何も送らない（これまでと同じ）
+            guard failure != .canceled else { return }
             log(.failure)
-            commonErrorContent = .init(error: error)
+            commonErrorContent = .init(error: DomainError.failAuth)
         }
     }
 

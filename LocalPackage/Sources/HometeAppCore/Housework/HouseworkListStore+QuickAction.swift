@@ -21,13 +21,13 @@ public extension HouseworkListStore {
         step: HouseworkAnalyticsStep
     ) async throws -> Bool {
         switch action {
-        // 担当者やコメントを選ばずに完了にする経路では、自分だけを担当者にする
+        // 担当者やコメントを選ばずに完了にする経路では、担当者を送らない（サーバーが自分だけを担当者にする）
         case .complete:
-            // 頑張り度を選ぶ画面を通らないため「ふつう」で記録し、上乗せ前のポイントを満額配分する
+            // 頑張り度を選ぶ画面を通らないため「ふつう」で記録する。ポイントはサーバーが満額を配分する
             try await complete(
                 target: item.originalItem,
                 reporter: account,
-                executors: [.solo(userId: account.id, point: item.originalItem.point)],
+                executors: nil,
                 effort: .normal,
                 comment: "",
                 cohabitantId: cohabitantId,

@@ -6,11 +6,29 @@ import PackageDescription
 
 // Firebase・AdMob・RevenueCat・GRDBなど重い外部依存を持つモジュールだけを置く。
 // LocalPackageのユニットテストがこれらを解決・ビルドしなくて済むよう、パッケージを分けている（ADR-0046）
+#if os(Linux)
+// Linux（CLI・行動テストのCI）では端末内の保存先だけを使う。Firebase・広告・RevenueCat・UIPackageはLinuxでビルドできず、
+// `.when(platforms:)`では依存の解決から外れないため、`.package`もターゲットも書かない（ADR-0080）
+let package = Package(
+    name: "InfraPackage",
+    products: [
+        lib("HometePersistence")
+    ],
+    dependencies: [
+        .package(path: "../ProjectTools"),
+        .package(path: "../LocalPackage"),
+        grdbPackage()
+    ],
+    targets: persistenceTargets()
+)
+#else
 let package = Package(
     name: "InfraPackage",
     defaultLocalization: "ja",
     platforms: [.iOS(.v17), .macOS(.v26)],
     products: [
+        lib("HometePersistence"),
+        lib("HometeFirebaseClients"),
         lib("HometeInfrastructure"),
         lib("AppRoot")
     ],
@@ -25,17 +43,26 @@ let package = Package(
             from: "3.0.0"
         ),
         .package(url: "https://github.com/RevenueCat/purchases-ios-spm.git", from: "5.81.2"),
-        .package(url: "https://github.com/groue/GRDB.swift", from: "7.0.0"),
+        grdbPackage(),
     ],
-    targets: [
+    targets: persistenceTargets() + [
+        // Firestore・Functions（とAuth）を使うClientの実装。AppRootを通さず、CLI・行動テストからエミュレーターに向けて使えるよう、
+        // 広告・RevenueCat・UIPackageに依存させない（ADR-0081）
+        .target(
+            name: "HometeFirebaseClients",
+            dependencies: [
+                localPackage("HometeDomain"),
+                .product(name: "FirebaseAuth", package: "firebase-ios-sdk"),
+                .product(name: "FirebaseFirestore", package: "firebase-ios-sdk"),
+                .product(name: "FirebaseFunctions", package: "firebase-ios-sdk")
+            ],
+            plugins: lintPlugins()
+        ),
         .target(
             name: "HometeInfrastructure",
             dependencies: [
                 .product(name: "HometeDomain", package: "LocalPackage"),
                 .product(name: "FirebaseAppCheck", package: "firebase-ios-sdk"),
-                .product(name: "FirebaseAuth", package: "firebase-ios-sdk"),
-                .product(name: "FirebaseFirestore", package: "firebase-ios-sdk"),
-                .product(name: "FirebaseFunctions", package: "firebase-ios-sdk"),
                 .product(name: "FirebaseMessaging", package: "firebase-ios-sdk"),
                 .product(name: "FirebaseAnalytics", package: "firebase-ios-sdk"),
                 .product(name: "FirebaseCrashlytics", package: "firebase-ios-sdk"),
@@ -47,16 +74,17 @@ let package = Package(
                     package: "swift-package-manager-google-user-messaging-platform",
                     condition: .when(platforms: [.iOS])
                 ),
-                .product(name: "RevenueCat", package: "purchases-ios-spm", condition: .when(platforms: [.iOS])),
-                .product(name: "GRDB", package: "GRDB.swift")
+                .product(name: "RevenueCat", package: "purchases-ios-spm", condition: .when(platforms: [.iOS]))
             ],
             resources: [localizableStrings()],
-            plugins: [swiftLintPlugin()]
+            plugins: lintPlugins()
         ),
         .target(
             name: "AppRoot",
             dependencies: [
+                "HometeFirebaseClients",
                 "HometeInfrastructure",
+                "HometePersistence",
                 localPackage("HometeDomain"),
                 localPackage("HometeAppCore"),
                 uiPackage("HometeDomainUI"),
@@ -78,15 +106,50 @@ let package = Package(
                 uiPackage("HometeAppIntentsUI")
             ],
             resources: [localizableStrings()],
-            plugins: [swiftLintPlugin()]
+            plugins: lintPlugins()
         )
     ]
 )
 
+#endif
+
+// MARK: - 端末内の保存先（iOS・macOS・Linuxで共通）
+
+func grdbPackage() -> Package.Dependency {
+    .package(url: "https://github.com/groue/GRDB.swift", from: "7.0.0")
+}
+
+/// 端末内の保存先（GRDB・UserDefaults）。Firebaseなどに依存させず、CLI・行動テストからも本物を使えるようにする（ADR-0080）
+func persistenceTargets() -> [Target] {
+    [
+        .target(
+            name: "HometePersistence",
+            dependencies: [
+                localPackage("HometeDomain"),
+                .product(name: "GRDB", package: "GRDB.swift")
+            ],
+            plugins: lintPlugins()
+        ),
+        .testTarget(
+            name: "HometePersistenceTests",
+            dependencies: [
+                "HometePersistence",
+                localPackage("HometeDomain")
+            ],
+            plugins: lintPlugins()
+        )
+    ]
+}
+
 // MARK: - Helpers
 
-func swiftLintPlugin() -> Target.PluginUsage {
-    .plugin(name: "SwiftLintPlugin", package: "ProjectTools")
+/// SwiftLintのartifactbundleはLinux向けがx86_64だけなので、arm64のLinux（手元のDocker）では外す
+func lintPlugins() -> [Target.PluginUsage] {
+    #if os(Linux) && arch(arm64)
+    []
+    #else
+    [.plugin(name: "SwiftLintPlugin", package: "ProjectTools")]
+    #endif
 }
 
 func uiPackage(_ name: String) -> Target.Dependency {

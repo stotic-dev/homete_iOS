@@ -44,6 +44,7 @@ extension HouseworkListStoreQuickActionTest.CompleteCase {
             houseworkCommandClient: .init(complete: { commands, cohabitantId in
                 #expect(cohabitantId == inputCohabitantId)
                 calls.value.append(commands)
+                return []
             }),
             items: isRegistered ? [.makeForTest(items: [inputItem])] : []
         )
@@ -51,7 +52,7 @@ extension HouseworkListStoreQuickActionTest.CompleteCase {
             .init(
                 item: inputItem,
                 isRegistered: isRegistered,
-                executors: [.solo(userId: inputAccount.id, point: 20)],
+                executors: nil,
                 effort: .normal
             ),
         ]]
@@ -154,10 +155,11 @@ extension HouseworkListStoreQuickActionTest.SendThanksCase {
             }),
             items: [.makeForTest(items: [inputItem])]
         )
+        let expected = ThanksOutcome(calls: [.init(houseworkIds: [inputItem.id], comment: nil)], isFirst: true)
 
         // Act
 
-        let actual = try await store.perform(
+        let isFirst = try await store.perform(
             .sendThanks,
             on: .init(originalItem: inputItem, isRegistered: true),
             account: inputAccount,
@@ -167,8 +169,8 @@ extension HouseworkListStoreQuickActionTest.SendThanksCase {
 
         // Assert
 
-        #expect(calls.value == [.init(houseworkIds: [inputItem.id], comment: nil)])
-        #expect(actual == true)
+        let actual = ThanksOutcome(calls: calls.value, isFirst: isFirst)
+        #expect(actual == expected)
     }
 
 }
@@ -219,11 +221,25 @@ extension HouseworkListStoreQuickActionTest.PerformBulkCase {
             HouseworkItem.makeForTest(id: 1, indexedDate: indexedDate, state: .incomplete),
             HouseworkItem.makeForTest(id: 2, indexedDate: indexedDate, state: .incomplete),
         ]
-        let calls = TestBox<[[String]]>(value: [])
+        let calls = TestBox<[[HouseworkCompletionCommand]]>(value: [])
         let store = HouseworkListStore(
-            houseworkCommandClient: .init(complete: { commands, _ in calls.value.append(commands.map(\.item.id)) }),
+            houseworkCommandClient: .init(complete: { commands, _ in calls.value.append(commands); return [] }),
             items: [.makeForTest(items: inputItems)]
         )
+        let expected: [[HouseworkCompletionCommand]] = [[
+            .init(
+                item: inputItems[0],
+                isRegistered: true,
+                executors: nil,
+                effort: .normal
+            ),
+            .init(
+                item: inputItems[1],
+                isRegistered: true,
+                executors: nil,
+                effort: .normal
+            ),
+        ]]
 
         // Act
 
@@ -237,7 +253,7 @@ extension HouseworkListStoreQuickActionTest.PerformBulkCase {
 
         // Assert
 
-        #expect(calls.value == [["id1", "id2"]])
+        #expect(calls.value == expected)
     }
 
     @Test("一括でありがとうを伝えると、選んだ家事をまとめて1回の関数の呼び出しで送り、初めて記録したとして返す")
@@ -249,18 +265,19 @@ extension HouseworkListStoreQuickActionTest.PerformBulkCase {
             HouseworkItem.makeForTest(id: 1, indexedDate: indexedDate, state: .completed, executorId: "otherUserId"),
             HouseworkItem.makeForTest(id: 2, indexedDate: indexedDate, state: .completed, executorId: "otherUserId"),
         ]
-        let calls = TestBox<[[String]]>(value: [])
+        let calls = TestBox<[ThanksCall]>(value: [])
         let store = HouseworkListStore(
-            houseworkCommandClient: .init(sendThanks: { houseworkIds, _, _ in
-                calls.value.append(houseworkIds)
+            houseworkCommandClient: .init(sendThanks: { houseworkIds, comment, _ in
+                calls.value.append(.init(houseworkIds: houseworkIds, comment: comment))
                 return houseworkIds.map { _ in .recorded }
             }),
             items: [.makeForTest(items: inputItems)]
         )
+        let expected = ThanksOutcome(calls: [.init(houseworkIds: ["id1", "id2"], comment: nil)], isFirst: true)
 
         // Act
 
-        let actual = try await store.performBulk(
+        let isFirst = try await store.performBulk(
             .sendThanks,
             on: inputItems.map { .init(originalItem: $0, isRegistered: true) },
             account: inputAccount,
@@ -270,8 +287,8 @@ extension HouseworkListStoreQuickActionTest.PerformBulkCase {
 
         // Assert
 
-        #expect(calls.value == [["id1", "id2"]])
-        #expect(actual == true)
+        let actual = ThanksOutcome(calls: calls.value, isFirst: isFirst)
+        #expect(actual == expected)
     }
 
     @Test("ありがとう以外のアクションを一括で適用すると、ありがとうを記録したとして返さない")
@@ -306,5 +323,13 @@ private struct ThanksCall: Equatable {
 
     let houseworkIds: [String]
     let comment: String?
+
+}
+
+/// ありがとうの関数の呼び出しと、初めて記録したかの戻り値
+private struct ThanksOutcome: Equatable {
+
+    let calls: [ThanksCall]
+    let isFirst: Bool
 
 }

@@ -3,8 +3,8 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import HouseworkFeatureUI
 import SwiftUI
@@ -54,10 +54,9 @@ private extension HouseworkAddHelperSheet {
         guard let cohabitantId = account.cohabitantId else { return }
 
         do {
-            let executors = try allocation.makeExecutors()
             try await houseworkListStore.addHelpers(
                 target: item.originalItem,
-                executors: executors,
+                executors: allocation.makeShares(),
                 cohabitantId: cohabitantId,
                 step: step
             )
