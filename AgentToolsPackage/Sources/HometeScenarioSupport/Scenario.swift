@@ -99,14 +99,12 @@ public struct Scenario: Sendable {
                 root: makeRoot(houseworkListStore: houseworkListStore, calendar: calendar, tasks: tasks),
                 houseworkListStore: houseworkListStore,
                 tasks: tasks,
-                waitForBackend: {
-                    let dates = await backend.items.map(\.indexedDate.value)
-                    await houseworkManager.reloadUnobservedDays(
-                        dates,
-                        cohabitantId: Self.account.cohabitantId ?? "",
-                        calendar: calendar
-                    )
-                }
+                waitForBackend: FixtureStoreRefresher(
+                    backend: backend,
+                    houseworkManager: houseworkManager,
+                    calendar: calendar,
+                    cohabitantId: Self.account.cohabitantId ?? ""
+                ).refreshIfWritten
             )
         )
     }
