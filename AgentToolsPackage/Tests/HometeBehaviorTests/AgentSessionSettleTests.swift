@@ -36,11 +36,26 @@ struct AgentSessionSettleTests {
 
         // Assert
 
-        // 外部依存の待ちが無いfixtureで、保存を押して待ったときと同じ状態になる
-        let reference = BehaviorDriver(.today)
-        try reference.perform("complete", ["id": "laundry"])
-        try await reference.performAndSettle("save")
-        #expect(introspector.snapshot() == reference.snapshot)
+        // 反映を待つ間に始めた保存が終わり、洗濯が未完了から外れて、ほめる演出を出している
+        let expected = AppSnapshot(
+            currentScreen: .houseworkComplete,
+            availableActions: completionActions(completed: true),
+            todayHousework: .init(
+                incomplete: [.init(id: "cleaning", title: "掃除", point: 20)],
+                completedCount: 2,
+                totalCount: 3
+            ),
+            houseworkComplete: .init(
+                houseworkId: "laundry",
+                title: "洗濯",
+                effort: "normal",
+                selectableMemberIds: ["own", "partner"],
+                executors: [.init(userId: "own", percentage: 100)],
+                totalPoint: 10,
+                completedPoint: 10
+            )
+        )
+        #expect(introspector.snapshot() == expected)
         #expect(backendWait.count == 1)
     }
 
