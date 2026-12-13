@@ -5,12 +5,11 @@
 import FirebaseFunctions
 import Foundation
 import HometeDomain
-import HometeInfrastructure
 
 extension HouseworkCommandClient {
 
     /// homete_backendの「家事の状態を変える操作」の関数を呼ぶ（リクエストの形はhomete_backendの`docs/api.md`）
-    static let liveValue = HouseworkCommandClient { commands, cohabitantId in
+    public static let liveValue = HouseworkCommandClient { commands, cohabitantId in
         try await call("completehouseworks", parameters: [
             "cohabitantId": cohabitantId,
             "items": commands.map(\.parameters),

@@ -38,7 +38,7 @@ make test-packages-fast
 make build-local-package
 make build-ui-package
 
-# InfraPackage（HometePersistence・HometeInfrastructure・AppRoot）をビルド。make build-affected が必要なときに呼ぶ
+# InfraPackage（HometePersistence・HometeFirebaseClients・HometeInfrastructure・AppRoot）をビルド。make build-affected が必要なときに呼ぶ
 make build-infra-package
 
 # SwiftFormatを全体にかける
@@ -99,7 +99,8 @@ Domain Models（Codable構造体）
 - `UIPackage/Sources/Features/` - 機能ごとに、UIのみのViewとプレビューの`XxxFeatureUI`と、ロジックを持つView（Screen）の`XxxFeature`
 - `UIPackage/Sources/HometeUI/` - デザインシステム・共通コンポーネント・Viewユーティリティ（`HometeDomain`には依存しない）
 - `UIPackage/Sources/HometeDomainUI/` - `HometeDomain`をSwiftUIにつなぐ部分（Environmentへの登録・`DependenciesInjectLayer`・`RouteResolver`・`.trackScreenView`）
-- `InfraPackage/Sources/HometeInfrastructure/` - Clientの`liveValue`実装とService（Firestore、SignInWithApple、Purchase、Advertisement）
+- `InfraPackage/Sources/HometeFirebaseClients/` - Firestore・Functionsを使うClientの`liveValue`実装と`FirestoreService`・`FunctionsService`（AppRootを通さず使えるよう、広告・RevenueCat・UIに依存させない。[ADR-0081](doc/adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)）
+- `InfraPackage/Sources/HometeInfrastructure/` - それ以外のService（SignInWithApple、Purchase、Advertisement、Messaging、Storage など）
 - `InfraPackage/Sources/HometePersistence/` - 端末内の保存先（GRDBの`AppDatabase`、UserDefaultsだけを使うClientの`liveValue`）。Firebaseに依存させず、Linuxでもビルドできるようにしている（[ADR-0080](doc/adr/0080-split-persistence-target-and-linux-behavior-ci.md)）
 - `UIPackage/Sources/HometeResources/` - アセットとSwiftGen生成コード
 - `AgentToolsPackage/` - ViewModelをシミュレーターなしで動かすCLI（`homete-cli`）と行動テスト（[doc/tech/agent-cli.md](doc/tech/agent-cli.md)）
@@ -131,7 +132,7 @@ View → Store（AppDependenciesを受け取る）
 
 ### Firebase連携
 
-**Firestoreサービス** (`InfraPackage/Sources/HometeInfrastructure/Firestore/FirestoreService.swift`):
+**Firestoreサービス** (`InfraPackage/Sources/HometeFirebaseClients/Firestore/FirestoreService.swift`):
 - スレッドセーフのためにactorベース
 - 汎用CRUD: `fetch()`, `insertOrUpdate()`, `delete()`
 - `AsyncStream`を使ったリアルタイムリスナー
@@ -422,8 +423,8 @@ Swiftコードの実装完了後に使用する専用のコードレビューエ
 
 1. **Views**: UIのみのView（`XxxView`/`XxxContent`）とプレビューは `UIPackage/Sources/Features/<機能名>FeatureUI/`、ロジックを持つView（`XxxScreen`/`XxxComponent`）は `UIPackage/Sources/Features/<機能名>Feature/` に追加
 2. **ドメインモデル**: UIが使う値型は `LocalPackage/Sources/HometeModel/`、UIが使わない値型（Analytics・RemoteConfigなど）は `LocalPackage/Sources/HometeDomain/` の、ドメイン領域別のサブフォルダに追加
-3. **Clients**: `LocalPackage/Sources/HometeDomain/Dependencies/` でプロトコルと`.previewValue`を定義し、`.liveValue`は `InfraPackage/Sources/HometeInfrastructure/` に実装（GRDB・UserDefaultsだけを使うものは `InfraPackage/Sources/HometePersistence/`）
-4. **Services**: `InfraPackage/Sources/HometeInfrastructure/` のサブフォルダにインフラコードを追加
+3. **Clients**: `LocalPackage/Sources/HometeDomain/Dependencies/` でプロトコルと`.previewValue`を定義し、`.liveValue`は `InfraPackage/Sources/HometeInfrastructure/` に実装（Firestore・Functionsを使うものは `InfraPackage/Sources/HometeFirebaseClients/`、GRDB・UserDefaultsだけを使うものは `InfraPackage/Sources/HometePersistence/`）
+4. **Services**: `InfraPackage/Sources/HometeInfrastructure/` のサブフォルダにインフラコードを追加（Firestore・Functionsは `InfraPackage/Sources/HometeFirebaseClients/`）
 5. **Stores**: `LocalPackage/Sources/HometeDomain/` の該当ドメインフォルダにObservable状態管理クラスを追加（1つの画面でしか使わないものは `LocalPackage/Sources/HometeAppCore/`）。画面ごとの状態はHometeAppCoreの`XxxViewModel`に置く
 6. **共通UI**: `UIPackage/Sources/HometeUI/` に追加
 7. **Tests**: `LocalPackage/Tests/<対象モジュール>Tests/` に対象モジュールの構造をミラー
