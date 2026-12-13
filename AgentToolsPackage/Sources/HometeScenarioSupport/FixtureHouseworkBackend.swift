@@ -11,11 +11,13 @@ import HometeDomain
 /// `HouseworkClient`・`HouseworkCommandClient`の境界で、保存した家事を手元に持ち、書き込みの失敗を制御する。
 /// 家事の状態を変える関数は、サーバー（homete_backendの`docs/api.md`の「家事の状態を変える操作」）と同じ規則で
 /// 検査し、手元の家事を書き換える。本物なら失敗する操作をシナリオで通さないため、サーバーの規則を変えたらここもそろえる。
-/// - 完了・やらない: `expectedState`が今の状態と違えば`DomainError.houseworkChangedByOther`。
-///   同じ日・同じテンプレートの家事を新しく作ろうとしたら`DomainError.houseworkAlreadyRegistered`
+/// `failed-precondition`は、サーバーと同じ理由のコード（`HouseworkErrorCode`）から、本物のClientと同じく
+/// `DomainError.houseworkPreconditionFailed`でエラーにする。
+/// - 完了・やらない: `expectedState`が今の状態と違えば`housework-state-mismatch`（`DomainError.houseworkChangedByOther`）。
+///   同じ日・同じテンプレートの家事を新しく作ろうとしたら`template-housework-already-exists`（`DomainError.houseworkAlreadyRegistered`）
 /// - 担当者の割合: 合計が100でない・0ptになる担当者がいれば`DomainError.other`（サーバーの`invalid-argument`）。
 ///   ポイントはサーバーと同じ最大剰余方式で計算する。担当者を省いたら呼んだ人だけに満額を配る
-/// - 手伝った人の追加: 完了済みでなければ`houseworkChangedByOther`、もとの担当者を外したら`DomainError.other`
+/// - 手伝った人の追加: 完了済みでなければ`housework-not-completed`、もとの担当者を外したら`DomainError.other`
 /// - ありがとう: 完了済みで担当者に自分以外がいる家事だけに記録し、送り直しはコメント付きのときだけ書き直す
 /// プロセスごと・シナリオごとに作り直すので、起動をまたいで残らない。
 public actor FixtureHouseworkBackend {
@@ -97,15 +99,15 @@ private extension FixtureHouseworkBackend {
         var created: [HouseworkItem] = []
         return try targets.map { target in
             if let stored = items.first(where: { $0.id == target.item.id }) {
-                guard stored.state == target.expectedState else { throw DomainError.houseworkChangedByOther }
+                guard stored.state == target.expectedState else { throw preconditionFailed(.houseworkStateMismatch) }
                 return stored
             }
-            guard target.expectedState == .incomplete else { throw DomainError.houseworkChangedByOther }
+            guard target.expectedState == .incomplete else { throw preconditionFailed(.houseworkStateMismatch) }
             if let templateId = target.item.templateHouseworkItemId,
                (items + created).contains(where: {
                    $0.templateHouseworkItemId == templateId && $0.indexedDate == target.item.indexedDate
                }) {
-                throw DomainError.houseworkAlreadyRegistered
+                throw preconditionFailed(.templateHouseworkAlreadyExists)
             }
             let item = target.item.updateCreatedAt(now)
             created.append(item)
@@ -116,7 +118,7 @@ private extension FixtureHouseworkBackend {
     /// 今の合計ポイントを割合で配り直す
     func addHelpers(_ houseworkId: String, shares: [HouseworkExecutorShare]) throws -> [HouseworkExecutor] {
         guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
-        guard stored.state == .completed else { throw DomainError.houseworkChangedByOther }
+        guard stored.state == .completed else { throw preconditionFailed(.houseworkNotCompleted) }
         // もとの担当者は外せない
         let sharedIds = Set(shares.map(\.userId))
         guard stored.executors.allSatisfy({ sharedIds.contains($0.userId) }) else { throw DomainError.other }
@@ -149,7 +151,7 @@ private extension FixtureHouseworkBackend {
 
     func redo(_ houseworkId: String) throws {
         guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
-        guard stored.state == .completed else { throw DomainError.houseworkChangedByOther }
+        guard stored.state == .completed else { throw preconditionFailed(.houseworkNotCompleted) }
         try write([stored.makeRedone(id: UUID().uuidString, at: now, executor: callerId)])
     }
 
@@ -160,6 +162,11 @@ private extension FixtureHouseworkBackend {
             return transform(stored)
         }
         try write(written)
+    }
+
+    /// サーバーが`failed-precondition`で返す理由のコードを、本物のClientと同じくエラーにする
+    func preconditionFailed(_ code: HouseworkErrorCode) -> DomainError {
+        .houseworkPreconditionFailed(serverCode: code.rawValue, message: "")
     }
 
     func write(_ written: [HouseworkItem]) throws {
