@@ -179,7 +179,7 @@ try await driver.performAndSettle("save")
 
 - 非同期の処理の完了は `performAndSettle` / `introspector.settle()` で待つ。固定時間のsleepは使わない
 - 書き込んだ家事は `driver.backend.items` で確かめる
-- iOSでは家事のリスナーが書き込んだ家事を届けるが、CLI・行動テストにはリスナーが無い。`settle()` は処理が終わった後に保存先から家事の一覧を取り直してStoreへ届ける（メモの保存・別の日へまわすのように、書いた後に一覧を取り直さない操作も反映するため）
+- iOSでは家事のリスナーが書き込んだ家事を届けるが、CLI・行動テストにはリスナーが無い。`settle()` は処理が終わった後、保存先に書き込みがあったときだけ家事の一覧を取り直してStoreへ届ける（`FixtureStoreRefresher`。メモの保存・別の日へまわすのように、書いた後に一覧を取り直さない操作も反映するため）。書き込みが無ければ取り直さないので、競合のシナリオは操作する前の古い画面のまま始まる
 - CLIのプロセスそのもの（JSONの入出力）は `CLIProcessTests` で確かめている。操作を足しただけなら、行動テストはIntrospection経由で書けばよい
 
 CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift:6.3-noble` を使って流す。端末内の保存先とエミュレーターのREST APIの道具のテスト（InfraPackageの `HometePersistenceTests`・`HometeEmulatorSupportTests`）も同じジョブで流す。

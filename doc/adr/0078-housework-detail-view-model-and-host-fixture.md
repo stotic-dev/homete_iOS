@@ -35,7 +35,8 @@
   * iOSでシートが閉じきったときに届く`sheetDisappeared`は、CLIでは閉じる操作・日を選ぶ操作に続けて送る
   * まわす日は、iOSのカレンダーで選べる範囲（`HouseworkPostponeDateRange`）だけを受け付ける
   * シナリオ`detail`・`detail-completed`・`detail-postpone-same-title`を足す
-* CLI・行動テストの`AgentSession.settle()`は、処理が終わった後に保存先から家事の一覧を取り直してStoreへ届ける
+* CLI・行動テストの`AgentSession.settle()`は、処理が終わった後、保存先に書き込みがあったときだけ家事の一覧を取り直してStoreへ届ける（`waitForBackend`に渡す`FixtureStoreRefresher`）
+  * 書き込みが無ければ取り直さない。CLIは操作を受け付ける前にも`settle()`を呼ぶので、競合のシナリオで操作する前の古い画面を保つため
   * iOSでは家事のリスナーが届けるが、CLIにはリスナーが無い。メモの保存・別の日へまわすのように、書いた後に一覧を取り直さない操作も反映するため
 
 ## 考慮した選択肢
