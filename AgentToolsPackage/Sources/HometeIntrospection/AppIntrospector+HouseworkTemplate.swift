@@ -48,7 +48,7 @@ extension AppIntrospector {
         }
         if let itemEdit = template.itemEdit {
             if let memoEdit = itemEdit.memoEdit {
-                return memoEditActions(memoEdit, host: TemplateItemMemoEditHost(itemEdit: itemEdit))
+                return memoEditActions(memoEdit) { itemEdit.send(.memoDismissed) }
             }
             return templateItemEditActions(itemEdit, template: template)
         }
@@ -360,38 +360,6 @@ private extension AppIntrospector {
             )
         }
         return day
-    }
-
-}
-
-// MARK: - メモの編集シート
-
-/// テンプレートの家事の追加・編集モーダルを、メモの編集シートを開く元の画面として扱う
-///
-/// メモの編集シートの操作（`memoEditActions`）を、ほかの画面と同じものにするため
-@MainActor
-private final class TemplateItemMemoEditHost: MemoEditHosting {
-
-    let itemEdit: HouseworkTemplateItemEditViewModel
-
-    init(itemEdit: HouseworkTemplateItemEditViewModel) {
-        self.itemEdit = itemEdit
-    }
-
-    var memo: HouseworkMemo? {
-        itemEdit.state.input.memo
-    }
-
-    var memoEdit: HouseworkMemoEditViewModel? {
-        itemEdit.memoEdit
-    }
-
-    func openMemoEdit() {
-        itemEdit.send(.memoTapped)
-    }
-
-    func dismissMemoEdit() {
-        itemEdit.send(.memoDismissed)
     }
 
 }
