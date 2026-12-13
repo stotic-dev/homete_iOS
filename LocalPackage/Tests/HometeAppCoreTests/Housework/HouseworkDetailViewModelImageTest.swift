@@ -14,17 +14,15 @@ struct HouseworkDetailViewModelImageTest {
 
     private let fixture = HouseworkDetailViewModelFixture()
     /// 自分が添えた画像
-    private let ownImage = HouseworkImage.make(
+    private let ownImage = HouseworkImage(
         id: "own-image",
-        houseworkId: "laundry",
-        cohabitantId: "cohabitant",
+        storagePath: "Cohabitant/cohabitant/Houseworks/laundry/own-image.jpg",
         uploaderId: "own"
     )
     /// 同居人が添えた画像
-    private let partnerImage = HouseworkImage.make(
+    private let partnerImage = HouseworkImage(
         id: "partner-image",
-        houseworkId: "laundry",
-        cohabitantId: "cohabitant",
+        storagePath: "Cohabitant/cohabitant/Houseworks/laundry/partner-image.jpg",
         uploaderId: "partner"
     )
 
@@ -84,10 +82,9 @@ struct HouseworkDetailViewModelImageTest {
 
         // Assert
 
-        let expectedImage = HouseworkImage.make(
+        let expectedImage = HouseworkImage(
             id: "image-1",
-            houseworkId: "laundry",
-            cohabitantId: "cohabitant",
+            storagePath: "Cohabitant/cohabitant/Houseworks/laundry/image-1.jpg",
             uploaderId: "own"
         )
         #expect(added.value == [ImageCall(houseworkId: "laundry", images: [expectedImage])])
