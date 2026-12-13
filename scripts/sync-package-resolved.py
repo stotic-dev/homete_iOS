@@ -31,6 +31,8 @@ TARGETS = [
     ("InfraPackage/Package.resolved", "UIPackage/Package.resolved"),
     ("homete.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved", "InfraPackage/Package.resolved"),
     ("hometeVRT.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved", "UIPackage/Package.resolved"),
+    # エミュレーター版の行動テスト（ADR-0081）。InfraPackage・AgentToolsPackage・LocalPackageを参照する
+    ("hometeEmulator.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved", "InfraPackage/Package.resolved"),
 ]
 
 # Linuxで使うパッケージ（identity）。InfraPackageのマニフェストがLinuxで書く依存と合わせる

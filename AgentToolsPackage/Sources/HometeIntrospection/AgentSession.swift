@@ -60,6 +60,29 @@ public final class AgentSession {
         await settleTasks()
     }
 
+    /// 条件が満たされるまで、`settle()`をくり返して待つ
+    ///
+    /// Functionsが書いたドキュメントが購読に届くなど、アプリの外で起きる変化を確かめるときに使う。
+    /// fixtureでは変化が同期的に起きるので、最初の`settle()`で決まる。
+    /// - Parameters:
+    ///   - timeout: 待つ上限。過ぎたら、条件が満たされていなくても返る
+    ///   - condition: 待つ条件
+    /// - Returns: 条件が満たされたか
+    public func waitUntil(timeout: Duration = .seconds(5), _ condition: () -> Bool) async -> Bool {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: timeout)
+        while true {
+            await settle()
+            if condition() {
+                return true
+            }
+            guard clock.now < deadline else {
+                return false
+            }
+            try? await Task.sleep(for: Self.waitUntilInterval)
+        }
+    }
+
 }
 
 private extension AgentSession {
@@ -73,5 +96,8 @@ private extension AgentSession {
 
     /// 書き込みの後、Storeに通知が届くまでにMainActorの順番を譲る回数
     static let yieldCountForStoreUpdates = 20
+
+    /// `waitUntil`が条件を確かめ直す間隔
+    static let waitUntilInterval = Duration.milliseconds(50)
 
 }

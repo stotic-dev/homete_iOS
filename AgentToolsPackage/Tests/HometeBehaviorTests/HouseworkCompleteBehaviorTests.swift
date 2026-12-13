@@ -23,7 +23,7 @@ struct HouseworkCompleteBehaviorTests {
     func completeWithPartner() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.today)
+        let driver = try await BehaviorDriver(.today)
         try driver.perform("complete", ["id": "laundry"])
         try driver.perform("selectEffort", ["effort": "hard"])
         try driver.perform("toggleMember", ["userId": "partner"])
@@ -42,7 +42,7 @@ struct HouseworkCompleteBehaviorTests {
             houseworkComplete: nil
         )
         #expect(driver.snapshot == expected)
-        let written = await driver.backend.items.first { $0.id == "laundry" }
+        let written = try await driver.serverItems().first { $0.id == "laundry" }
         // 10ptを「がんばった」の1.2倍にした12ptを、2人で6ptずつ分ける
         let expectedItem = HouseworkItem(
             id: "laundry",
@@ -55,7 +55,7 @@ struct HouseworkCompleteBehaviorTests {
                 .init(userId: "partner", percentage: 50, point: 6),
             ],
             effort: .hard,
-            executedAt: now,
+            executedAt: driver.expectedServerTime(written?.executedAt, fixture: now),
             templateHouseworkItemId: nil,
             createdAt: today
         )
@@ -66,7 +66,7 @@ struct HouseworkCompleteBehaviorTests {
     func praiseAfterCompletion() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.today)
+        let driver = try await BehaviorDriver(.today)
         try driver.perform("complete", ["id": "laundry"])
 
         // Act
@@ -92,11 +92,11 @@ struct HouseworkCompleteBehaviorTests {
         #expect(driver.snapshot == expected)
     }
 
-    @Test("書き込みに失敗したら、入力を残したまま失敗を出し、もう一度完了にできる")
+    @Test("書き込みに失敗したら、入力を残したまま失敗を出し、もう一度完了にできる", .supported(by: .completeFailsOnce))
     func completeFailsOnce() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.completeFailsOnce)
+        let driver = try await BehaviorDriver(.completeFailsOnce)
         try driver.perform("complete", ["id": "laundry"])
 
         // Act
@@ -126,7 +126,7 @@ struct HouseworkCompleteBehaviorTests {
     func completedByPartnerFirst() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.completedByPartner)
+        let driver = try await BehaviorDriver(.completedByPartner)
         try driver.perform("complete", ["id": "laundry"])
 
         // Act
@@ -150,7 +150,7 @@ struct HouseworkCompleteBehaviorTests {
                 error: "houseworkChangedByOther"
             )
         )
-        let written = await driver.backend.items.first { $0.id == "laundry" }
+        let written = try await driver.serverItems().first { $0.id == "laundry" }
         // パートナーの完了（担当者）が残っている
         let actual = CompletedByPartnerResult(snapshot: driver.snapshot, laundryExecutors: written?.executors)
         #expect(actual == CompletedByPartnerResult(
@@ -163,7 +163,7 @@ struct HouseworkCompleteBehaviorTests {
     func templateRegisteredByPartnerFirst() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.templateRegisteredByPartner)
+        let driver = try await BehaviorDriver(.templateRegisteredByPartner)
         try driver.perform("complete", ["id": "template-trash-20260101"])
 
         // Act
@@ -188,7 +188,7 @@ struct HouseworkCompleteBehaviorTests {
             )
         )
         // テンプレートから出していた家事は作らない
-        let writtenIds = await driver.backend.items.map(\.id).sorted()
+        let writtenIds = try await driver.serverItems().map(\.id).sorted()
         let actual = TemplateRegisteredByPartnerResult(snapshot: driver.snapshot, writtenIds: writtenIds)
         #expect(actual == TemplateRegisteredByPartnerResult(
             snapshot: expectedSnapshot,
@@ -200,7 +200,7 @@ struct HouseworkCompleteBehaviorTests {
     func closeWithoutCompleting() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.today)
+        let driver = try await BehaviorDriver(.today)
         try driver.perform("complete", ["id": "laundry"])
 
         // Act
@@ -219,10 +219,10 @@ struct HouseworkCompleteBehaviorTests {
     }
 
     @Test("シートを出している間は、背景の「今日の家事」の操作を受け付けない")
-    func backgroundActionNotAvailable() throws {
+    func backgroundActionNotAvailable() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.today)
+        let driver = try await BehaviorDriver(.today)
         try driver.perform("complete", ["id": "laundry"])
 
         // Act
@@ -241,10 +241,10 @@ struct HouseworkCompleteBehaviorTests {
     }
 
     @Test("今日の家事が無いときは、操作が並ばない")
-    func emptyHasNoActions() {
+    func emptyHasNoActions() async throws {
         // Act
 
-        let driver = BehaviorDriver(.empty)
+        let driver = try await BehaviorDriver(.empty)
 
         // Assert
 

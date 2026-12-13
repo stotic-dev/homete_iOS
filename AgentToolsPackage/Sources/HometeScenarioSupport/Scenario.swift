@@ -66,24 +66,46 @@ public struct Scenario: Sendable {
     /// - Parameter storage: 端末内の保存先。行動テストはテストごとのメモリ上のDB、CLIは一時ファイルのDBを渡す
     @MainActor
     public func makeEnvironment(storage: ScenarioStorage) -> ScenarioEnvironment {
-        let calendar = Self.calendar
-        let today = calendar.startOfDay(for: Self.now)
-        let items = items(today)
         let backend = FixtureHouseworkBackend(
-            items: storedItems(today: today),
+            items: storedItems(today: Self.startOfToday),
             now: Self.now,
             callerId: Self.account.id,
             writeFailures: writeFailures
         )
-        let client = backend.client
+        return makeEnvironment(
+            storage: storage,
+            clients: .init(houseworkClient: backend.client, houseworkCommandClient: backend.commandClient),
+            server: backend
+        )
+    }
+
+    /// 渡した外部依存（Client）で、このシナリオの`AgentSession`を作る
+    ///
+    /// エミュレーターに向けるときは、本物のClientと、サーバーに保存された家事の読み方・反映の待ち方を渡す（ADR-0081）。
+    /// 画面の初期状態（`items`）はどの向き先でも同じにする。
+    /// - Parameters:
+    ///   - storage: 端末内の保存先
+    ///   - clients: 外部依存のClient
+    ///   - server: サーバーに保存されている家事を読む先
+    ///   - waitForBackend: 外部依存の書き込みや購読の反映を待つ処理（`AgentSession.settle()`が待つ）
+    @MainActor
+    public func makeEnvironment(
+        storage: ScenarioStorage,
+        clients: ScenarioClients,
+        server: any ScenarioServer,
+        waitForBackend: (@MainActor () async -> Void)? = nil
+    ) -> ScenarioEnvironment {
+        let calendar = Self.calendar
+        let today = Self.startOfToday
+        let items = items(today)
         let houseworkManager = HouseworkManager(
-            houseworkClient: client,
+            houseworkClient: clients.houseworkClient,
             allItems: items,
             fetchedRange: today ... Self.now
         )
         let houseworkListStore = HouseworkListStore(
-            houseworkClient: client,
-            houseworkCommandClient: backend.commandClient,
+            houseworkClient: clients.houseworkClient,
+            houseworkCommandClient: clients.houseworkCommandClient,
             houseworkManager: houseworkManager,
             calendar: calendar,
             now: { Self.now },
@@ -91,12 +113,13 @@ public struct Scenario: Sendable {
         )
         let tasks = TaskTracker()
         return ScenarioEnvironment(
-            backend: backend,
+            server: server,
             storage: storage,
             session: AgentSession(
                 root: makeRoot(houseworkListStore: houseworkListStore, calendar: calendar, tasks: tasks),
                 houseworkListStore: houseworkListStore,
-                tasks: tasks
+                tasks: tasks,
+                waitForBackend: waitForBackend
             )
         )
     }
@@ -114,6 +137,11 @@ public extension Scenario {
     )
     /// シナリオの現在日時（2026/1/1 12:00 JST）
     static let now = Date(timeIntervalSince1970: 1_767_236_400)
+
+    /// シナリオの今日（`now`の日の0時）
+    static var startOfToday: Date {
+        calendar.startOfDay(for: now)
+    }
 
     static var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -280,12 +308,45 @@ private extension Scenario {
 
 }
 
-/// シナリオのfixture・端末内の保存先と、それを使う`AgentSession`
+/// シナリオの外部依存・端末内の保存先と、それを使う`AgentSession`
 public struct ScenarioEnvironment {
 
-    public let backend: FixtureHouseworkBackend
+    /// サーバーに保存されている家事を読む先（fixtureか、エミュレーター）
+    public let server: any ScenarioServer
     /// 端末内の保存先。環境を手放すまで中身を残す
     public let storage: ScenarioStorage
     public let session: AgentSession
+
+}
+
+/// シナリオの`AgentSession`が使う外部依存のClient
+public struct ScenarioClients: Sendable {
+
+    public let houseworkClient: HouseworkClient
+    public let houseworkCommandClient: HouseworkCommandClient
+
+    public init(houseworkClient: HouseworkClient, houseworkCommandClient: HouseworkCommandClient) {
+        self.houseworkClient = houseworkClient
+        self.houseworkCommandClient = houseworkCommandClient
+    }
+
+}
+
+/// サーバーに保存されている家事を読む先
+///
+/// 行動テストが、操作の結果としてサーバーに書かれた家事を確かめるのに使う。
+/// fixtureは手元に持っている家事を、エミュレーターはサーバーから読んだ家事を返す。
+public protocol ScenarioServer: Sendable {
+
+    /// サーバーに保存されている、グループの家事
+    func houseworkItems() async throws -> [HouseworkItem]
+
+}
+
+extension FixtureHouseworkBackend: ScenarioServer {
+
+    public func houseworkItems() async throws -> [HouseworkItem] {
+        items
+    }
 
 }
