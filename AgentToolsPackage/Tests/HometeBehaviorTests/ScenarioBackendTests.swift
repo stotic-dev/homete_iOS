@@ -9,7 +9,7 @@ import Testing
 /// シナリオごとに動かせる外部依存の向き先
 struct ScenarioBackendTests {
 
-    @Test("書き込みの失敗を注入するシナリオはfixtureだけ、それ以外はfixtureとエミュレーターの両方で動く")
+    @Test("書き込みの失敗・テンプレートの保存の競合を注入するシナリオはfixtureだけ、それ以外はfixtureとエミュレーターの両方で動く")
     func supportedBackendsPerScenario() {
         // Act
 
@@ -26,6 +26,10 @@ struct ScenarioBackendTests {
             "memo-new": [.fixture, .emulator],
             "memo-edit": [.fixture, .emulator],
             "memo-new-premium": [.fixture, .emulator],
+            "template-none": [.fixture, .emulator],
+            "template-weekly": [.fixture, .emulator],
+            "template-other-editor": [.fixture, .emulator],
+            "template-conflict": [.fixture],
         ]
         #expect(actual == expected)
     }

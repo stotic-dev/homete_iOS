@@ -54,9 +54,17 @@ public struct Scenario: Sendable {
         self.serverItems = serverItems
     }
 
-    /// 外部依存の失敗を注入するか。注入できるのはfixtureだけ
+    /// 外部依存の失敗・競合を注入するか。注入できるのはfixtureだけ
+    ///
+    /// 書き込みの失敗のほか、テンプレートを最初に保存しようとしたときに先にパートナーが保存している状態（`partnerSave`）も含む
     var injectsFailures: Bool {
-        writeFailures > 0
+        if writeFailures > 0 {
+            return true
+        }
+        if case let .houseworkTemplate(setup) = root, setup.partnerSave != nil {
+            return true
+        }
+        return false
     }
 
     /// サーバーに保存されている家事。fixtureの初期値とエミュレーターのシードに使う
