@@ -33,8 +33,14 @@ public struct TemplateItemEditInput: Equatable, Sendable {
     }
 
     public static func initial(_ id: UUID) -> Self {
+        initial(itemId: .init(uuid: id))
+    }
+
+    /// 新しく追加する家事の、何も入力していない状態
+    /// - Parameter itemId: 追加する家事のID
+    public static func initial(itemId: HouseworkTemplateItem.ItemId) -> Self {
         TemplateItemEditInput(
-            itemId: .init(uuid: id),
+            itemId: itemId,
             title: "",
             point: nil,
             recurrence: .init(kind: .weekly)
