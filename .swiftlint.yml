@@ -8,6 +8,8 @@ excluded:
   - UIPackage/Package.swift
   - AgentToolsPackage/.build
   - AgentToolsPackage/Package.swift
+  - AgentToolsPackage/KeychainShim/.build
+  - AgentToolsPackage/KeychainShim/Package.swift
   - InfraPackage/.build
   - InfraPackage/Package.swift
   - vendor
