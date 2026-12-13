@@ -177,6 +177,23 @@ struct HometeKeychainShimTests {
         #expect(result == nil)
     }
 
+    @Test("差し替わっているかは、起動時にこのライブラリを読み込んだときだけtrueになる")
+    func isInterposed() {
+        // Arrange
+
+        // テストバンドルにリンクしただけでは差し替わらず、DYLD_INSERT_LIBRARIESで読み込んだときだけ差し替わる
+        let insertedLibraries = ProcessInfo.processInfo.environment["DYLD_INSERT_LIBRARIES"] ?? ""
+        let expected = insertedLibraries.contains("libHometeKeychainShim.dylib")
+
+        // Act
+
+        let actual = HometeKeychainShimIsInterposed()
+
+        // Assert
+
+        #expect(actual == expected)
+    }
+
 }
 
 private extension HometeKeychainShimTests {

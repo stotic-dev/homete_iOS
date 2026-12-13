@@ -12,6 +12,7 @@
 
 #include <CoreFoundation/CoreFoundation.h>
 #include <Security/Security.h>
+#include <stdbool.h>
 
 CF_ASSUME_NONNULL_BEGIN
 
@@ -30,6 +31,22 @@ OSStatus HometeKeychainShimUpdate(CFDictionaryRef query, CFDictionaryRef attribu
 OSStatus HometeKeychainShimDelete(CFDictionaryRef query);
 /// メモリに持っている項目をすべて消す（テストで使う）
 void HometeKeychainShimReset(void);
+
+/// このプロセスで、SecItem*がメモリ上の保存に差し替わっているか
+///
+/// interposeは呼び出し側のバイナリのSecItem*の参照に効くので、このライブラリの中ではなく呼び出し側で
+/// `SecItemCopyMatching`を呼ぶようにinlineにしている。差し替わっていなければ本物のKeychainを引くが、
+/// 確かめ用のserviceの項目は無いので何も読まず、許可のダイアログも出ない
+static inline bool HometeKeychainShimIsInterposed(void) {
+    const void *keys[] = { kSecClass, kSecAttrService };
+    const void *values[] = { kSecClassGenericPassword, CFSTR(HOMETE_KEYCHAIN_SHIM_PROBE_SERVICE) };
+    CFDictionaryRef query = CFDictionaryCreate(
+        kCFAllocatorDefault, keys, values, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks
+    );
+    OSStatus status = SecItemCopyMatching(query, NULL);
+    CFRelease(query);
+    return status == errSecSuccess;
+}
 
 CF_ASSUME_NONNULL_END
 
