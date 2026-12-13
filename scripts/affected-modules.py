@@ -62,7 +62,8 @@ VRT_ALL_PATTERNS = [
     r"snapshotTesting\.xctestplan$",
     r"hometeSnapshotTestsForCI\.xctestplan$",
     # swift-snapshot-testing・Prefireの更新で描画が変わる（#451で約30枚変わった）
-    r"(^|/)Package\.resolved$",
+    # エミュレーター版の行動テストのxcodeproj（ADR-0081）はVRTに関わらないので除く
+    r"^(?!hometeEmulator\.xcodeproj/)(.*/)?Package\.resolved$",
 ]
 # 変わったら全プレビューが対象になるターゲット。テストの実行とスナップショットの撮り方を持つ
 VRT_ALL_TARGETS = {"HometeSnapshotTestSupport"}
