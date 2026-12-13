@@ -31,6 +31,7 @@ let package = Package(
         lib("HometePersistence"),
         lib("HometeEmulatorSupport"),
         lib("HometeFirebaseClients"),
+        lib("HometeEmulatorClients"),
         lib("HometeInfrastructure"),
         lib("AppRoot")
     ],
@@ -54,6 +55,21 @@ let package = Package(
             name: "HometeFirebaseClients",
             dependencies: [
                 localPackage("HometeDomain"),
+                .product(name: "FirebaseAuth", package: "firebase-ios-sdk"),
+                .product(name: "FirebaseFirestore", package: "firebase-ios-sdk"),
+                .product(name: "FirebaseFunctions", package: "firebase-ios-sdk")
+            ],
+            plugins: lintPlugins()
+        ),
+        // HometeFirebaseClientsのClientを、Firebase Emulator Suiteに向けて使うための構成（`demo-homete`・App Check・サインイン・
+        // 反映の待ち方）。iOSシミュレーターの行動テストとmacOSのCLIから使う。アプリ本体からは使わない（ADR-0081）
+        .target(
+            name: "HometeEmulatorClients",
+            dependencies: [
+                "HometeEmulatorSupport",
+                "HometeFirebaseClients",
+                localPackage("HometeDomain"),
+                .product(name: "FirebaseAppCheck", package: "firebase-ios-sdk"),
                 .product(name: "FirebaseAuth", package: "firebase-ios-sdk"),
                 .product(name: "FirebaseFirestore", package: "firebase-ios-sdk"),
                 .product(name: "FirebaseFunctions", package: "firebase-ios-sdk")
