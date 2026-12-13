@@ -6,6 +6,8 @@
 import Foundation
 
 /// 家事に添えた画像の実体を、保存先（Firebase Storage）に読み書きするClient
+///
+/// 保存先のパスだけで読み書きするので、プロフィール画像（`ProfileImageUseCase`）も同じClientを使う（ADR-0082）。
 /// - Note: 家事のドキュメントに持たせる参照（`HouseworkItem.images`）は`HouseworkClient`で書く（ADR-0067）
 public struct HouseworkImageClient: Sendable {
 
