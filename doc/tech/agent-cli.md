@@ -121,20 +121,17 @@ printf '%s\n' \
 | Firestore・Cloud Functionsなど | fixture（`FixtureHouseworkBackend` など）。成功・失敗はシナリオで決める |
 
 外部依存の向き先（`ScenarioBackend`）には、fixtureのほかにFirebase Emulator Suite（`emulator`）がある（[ADR-0081](../adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)）。
-エミュレーターで動かす入口（CLI・iOSシミュレーター）はまだ無く、いまあるのは次の土台だけ。
+エミュレーターでは、`HometeFirebaseClients` の本物のClientを通して、クエリ・データの変換・セキュリティルール・Callableまで確かめられる。
+いまエミュレーターに向けて動かせる入口は、iOSシミュレーターの行動テスト（下の「エミュレーターに向けて行動テストを流す」）。CLIの入口はこれから足す。
 
 - シナリオごとに、どの向き先で動くか（`Scenario.supportedBackends`）。書き込みの失敗を注入するシナリオ（`writeFailures`）はfixtureだけで動く
 - エミュレーターに入れるユーザーとドキュメント（`Scenario.makeSeed()`）。fixtureと同じメンバー・サーバーに保存されている家事から作り、`ScenarioSeed.apply(to:)` でエミュレーターの中身を消してから入れる
-- エミュレーターのREST API（InfraPackageの `HometeEmulatorSupport`）。ホストはFirebaseの標準の環境変数（`FIRESTORE_EMULATOR_HOST`・`FIREBASE_AUTH_EMULATOR_HOST`）から読む
-- `AgentSession.settle()` に、書き込み・購読の反映を待つ処理を差し込む口（fixtureでは何もしない）
+- エミュレーターのREST API（InfraPackageの `HometeEmulatorSupport`）。ホストはFirebaseの標準の環境変数（`FIRESTORE_EMULATOR_HOST`・`FIREBASE_AUTH_EMULATOR_HOST`）と `FIREBASE_FUNCTIONS_EMULATOR_HOST` から読む
+- エミュレーターに向けたFirebaseの構成（InfraPackageの `HometeEmulatorClients`）。`EmulatorFirebase.configure()` が `demo-homete` の `FirebaseApp` を作ってAuth・Firestore・Functionsを向け、ダミーのApp Checkのトークンを付ける。`signIn(uid:)` は署名の無いカスタムトークンでサインインする
+- エミュレーターに向けたシナリオの環境（AgentToolsPackageの `HometeScenarioEmulator`）。`Scenario.makeEmulatorEnvironment(storage:firebase:)` がシードを入れて本人（`own`）でサインインし、本物のClientで `AgentSession` を作る
+- `AgentSession.settle()` は、エミュレーターでは書き込みがサーバーに届き、購読の反映が落ち着くまで（`EmulatorFirebase.waitForSync`）も待つ。Functionsが書いた結果など、アプリの外で起きる変化は `AgentSession.waitUntil(timeout:_:)` で条件が満たされるまで待つ
 
-起動したエミュレーターに向けるテスト（`ScenarioSeedEmulatorTests`・InfraPackageの `EmulatorRoundTripTest`）は、`FIRESTORE_EMULATOR_HOST` があるときだけ流れる。CIでは飛ばされる。手元では、homete_backendの `firebase/` の設定をworktreeの `Build/` などへコピーして流す。
-
-```bash
-cd Build/emulator   # homete_backend の firebase/ から firebase.json・*.rules・firestore.indexes.json をコピーしたディレクトリ
-firebase emulators:exec --only auth,firestore --project demo-homete --config firebase.json \
-  "make -C ../.. test-behavior FILTER=ScenarioSeed"
-```
+起動したエミュレーターに向けるテスト（`ScenarioSeedEmulatorTests`・InfraPackageの `EmulatorRoundTripTest`）は、`FIRESTORE_EMULATOR_HOST` があるときだけ流れる。CIでは飛ばされる。
 
 - CLIは、起動ごとに一時ディレクトリへDBのファイルを作り、そのパスを標準エラー出力に出す。動かしている間は `sqlite3 <パス>` で中身を見られる。終了すると、DBのファイルとUserDefaultsのsuiteを消す
 - 行動テストは、テストごとにメモリ上のDBと使い捨てのsuiteを使う（`BehaviorDriver` が作る）
@@ -150,7 +147,7 @@ make test-behavior FILTER=HouseworkCompleteBehaviorTests
 テストは `AgentToolsPackage/Tests/HometeBehaviorTests/` に置き、`BehaviorDriver` でCLIと同じ `AppIntrospector` を通して操作する。
 
 ```swift
-let driver = BehaviorDriver(.today)
+let driver = try await BehaviorDriver(.today)
 try driver.perform("complete", ["id": "laundry"])
 try await driver.performAndSettle("save")
 
@@ -158,8 +155,35 @@ try await driver.performAndSettle("save")
 ```
 
 - 非同期の処理の完了は `performAndSettle` / `introspector.settle()` で待つ。固定時間のsleepは使わない
-- 書き込んだ家事は `driver.backend.items` で確かめる
+- サーバーに書かれた家事は `driver.serverItems()` で確かめる（fixtureなら手元の家事、エミュレーターならFirestoreから読んだ家事）
+- `BehaviorDriver` は `try await BehaviorDriver(.today)` で作る。向き先は環境変数 `HOMETE_BACKEND`（`fixture`・`emulator`）で決まり、既定はfixture
+- fixtureでしか動かないシナリオ（失敗を注入するもの）のテストには、`@Test(…, .supported(by: .completeFailsOnce))` を付ける。エミュレーターに向けたときは飛ばされる
 - CLIのプロセスそのもの（JSONの入出力）は `CLIProcessTests` で確かめている。操作を足しただけなら、行動テストはIntrospection経由で書けばよい
+
+### エミュレーターに向けて行動テストを流す
+
+同じ行動テストを、iOSシミュレーターでFirebase Emulator Suiteに向けて流せる。CIでは流さないので、Clientの実装・シナリオのシード・セキュリティルール・Callableに関わる変更をしたら手元で流す。
+
+FirebaseAuthはサインインをKeychainに保存するので、ホストアプリのないテスト（`swift test`・SwiftPMのテスト）では `-34018` で失敗する。
+そのため専用のxcodeproj（`hometeEmulator.xcodeproj`）のホストアプリ `hometeEmulatorHost` の中で、`AgentToolsPackage/Tests/HometeBehaviorTests` と同じソースを動かす（`CLIProcessTests` だけは外している）。
+向き先（`HOMETE_BACKEND=emulator` とエミュレーターのホスト）はテストプラン `hometeEmulatorTests.xctestplan` で渡す。
+
+前提:
+
+- homete_backendのチェックアウト。場所は `HOMETE_BACKEND_DIR`（既定はこのリポジトリの隣の `../homete_backend`）。最新のmainにし、`firebase/functions` で `npm ci && npm run build` を済ませておく（エミュレーターはビルドしたJSを読む。ソースのほうが新しいと警告を出す）
+- Node・Java・Firebase CLI
+
+```bash
+make emulator-start HOMETE_BACKEND_DIR=~/work/homete_backend   # バックグラウンドで起動し、使えるようになるまで待つ
+xq run --label "homete エミュレーターの行動テスト" --sim "iPhone 17" -- make test-behavior-simulator
+xq run --label "homete エミュレーターの行動テスト" --sim "iPhone 17" -- make test-behavior-simulator FILTER=HouseworkCompleteBehaviorTests
+make emulator-stop                                               # startで起動したものだけを止める
+```
+
+- エミュレーターのプロジェクトIDは `demo-homete`。ログ・PIDはworktreeの `Build/firebase-emulator/`、DerivedDataは `Build/EmulatorDerivedData` に置く。homete_backendのファイルは書き換えない
+- ポート（Auth 9099・Firestore 8080・Functions 5001）をほかのエミュレーターが使っていれば、起動せずに止まる。ほかの人が起動したエミュレーターは止めない
+- シミュレーターはxqで借りたもの（`XQ_SIM_UDID`）を使う。xqを通さないときは `SIMULATOR=<名前>`（既定は `iPhone 17`）
+- テストは並べずに1件ずつ流す（テストプランで並列を切っている）。シナリオを始めるたびにエミュレーターの中身を消してシードを入れ直す
 
 CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift:6.3-noble` を使って流す。端末内の保存先とエミュレーターのREST APIの道具のテスト（InfraPackageの `HometePersistenceTests`・`HometeEmulatorSupportTests`）も同じジョブで流す。
 
