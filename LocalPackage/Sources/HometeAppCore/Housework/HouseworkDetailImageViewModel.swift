@@ -274,7 +274,7 @@ private extension HouseworkDetailImageViewModel {
         let target = state.item
         let uploaderId = context.account.id
         let policy = policy
-        tasks.run { [weak self, houseworkListStore] in
+        tasks.run { [houseworkListStore] in
             let result: Result<Void, any Error>
             do {
                 let uploads = try await Self.makeUploads(loading: originals)
@@ -293,7 +293,7 @@ private extension HouseworkDetailImageViewModel {
             } catch {
                 result = .failure(error)
             }
-            self?.update(.uploadFinished(result))
+            self.update(.uploadFinished(result))
         }
     }
 
