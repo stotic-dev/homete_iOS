@@ -60,14 +60,16 @@ public struct Scenario: Sendable {
         self.serverItems = serverItems
     }
 
-    /// 外部依存の失敗・競合を注入するか。注入できるのはfixtureだけ
+    /// fixtureでしか動かせないか
     ///
-    /// 書き込みの失敗のほか、テンプレートを最初に保存しようとしたときに先にパートナーが保存している状態（`partnerSave`）も含む
-    var injectsFailures: Bool {
+    /// 書き込みの失敗の注入はfixtureでしか作れない。家事テンプレートの画面は、テンプレートのClientを
+    /// fixture（`FixtureHouseworkTemplateBackend`）にしか向けていないので、エミュレーターに向けても確かめられない
+    /// （テンプレートを最初に保存しようとしたときの競合`partnerSave`の注入も、fixtureでしか作れない）
+    var requiresFixture: Bool {
         if writeFailures > 0 {
             return true
         }
-        if case let .houseworkTemplate(setup) = root, setup.partnerSave != nil {
+        if case .houseworkTemplate = root {
             return true
         }
         return false

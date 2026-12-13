@@ -17,9 +17,9 @@ public extension Scenario {
 
     /// このシナリオを動かせる向き先
     ///
-    /// 書き込みの失敗の注入（`writeFailures`）はfixtureでしか作れないので、失敗を注入するシナリオはfixtureだけで動かす
+    /// 失敗を注入するシナリオと、家事テンプレートの画面のシナリオはfixtureだけで動かす（`Scenario.requiresFixture`）
     var supportedBackends: [ScenarioBackend] {
-        injectsFailures ? [.fixture] : ScenarioBackend.allCases
+        requiresFixture ? [.fixture] : ScenarioBackend.allCases
     }
 
     func supports(_ backend: ScenarioBackend) -> Bool {

@@ -7,7 +7,9 @@ import HometeIntrospection
 import HometeScenarioSupport
 import Testing
 
+/// 家事テンプレートの画面のシナリオは、どれもfixtureでしか動かせない（`Scenario.requiresFixture`）
 @MainActor
+@Suite(.supported(by: .templateWeekly))
 struct HouseworkTemplateBehaviorTests {
 
     @Test("テンプレートを開くと、曜日ごとの家事と毎月の家事を出し、変更が無いので元に戻す・保存はできない")
