@@ -49,7 +49,8 @@ enum HometeCLI {
             exit(64)
         }
         guard scenario.supports(backend) else {
-            printToStandardError("シナリオ \(scenario.name) は \(backend.rawValue) では動かせません（失敗を注入するシナリオはfixtureだけ）")
+            let names = scenario.supportedBackends.map(\.rawValue).joined(separator: ", ")
+            printToStandardError("シナリオ \(scenario.name) は \(backend.rawValue) では動かせません（動かせる向き先: \(names)）")
             exit(64)
         }
 
