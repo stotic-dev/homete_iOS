@@ -61,9 +61,25 @@ build-cli: ## CLI（homete-cli）と行動テストをビルド（AgentToolsPack
 	scripts/with-local-package-lock.sh $(CURDIR)/AgentToolsPackage -- \
 		swift build --package-path $(CURDIR)/AgentToolsPackage --disable-sandbox --build-tests
 
-test-behavior: ## HometeAppCoreのViewModelをCLIと同じ入口で動かす行動テストを実行。FILTER=<Suite名>で絞り込める（doc/tech/agent-cli.md）
+# macOSでエミュレーターに向けるときに、テストのプロセスへ読み込ませるKeychainの差し替え（doc/adr/0081）
+KEYCHAIN_SHIM_DYLIB := $(CURDIR)/AgentToolsPackage/.build/debug/libHometeKeychainShim.dylib
+
+test-behavior: ## HometeAppCoreのViewModelをCLIと同じ入口で動かす行動テストを実行。FILTER=<Suite名>で絞り込める。BACKEND=emulatorでFirebase Emulator Suiteに向ける（macOS。先に make emulator-start。doc/tech/agent-cli.md）
+ifeq ($(BACKEND),emulator)
+	@# /usr/bin/swift はSIPで守られていて、子プロセスにDYLD_*を渡さない。ツールチェーンのswift-testを直接呼んで、
+	@# テストのプロセスにKeychainの差し替えを読み込ませる。テストバンドルにリンクしただけでは差し替わらない。
+	@# エミュレーターは1つなので、シナリオごとに中身を入れ直すテストを並べずに1件ずつ流す
+	scripts/with-local-package-lock.sh $(CURDIR)/AgentToolsPackage -- \
+		swift build --package-path $(CURDIR)/AgentToolsPackage --disable-sandbox --build-tests
+	HOMETE_BACKEND=emulator DYLD_INSERT_LIBRARIES=$(KEYCHAIN_SHIM_DYLIB) \
+		FIRESTORE_EMULATOR_HOST=$(or $(FIRESTORE_EMULATOR_HOST),127.0.0.1:8080) \
+		FIREBASE_AUTH_EMULATOR_HOST=$(or $(FIREBASE_AUTH_EMULATOR_HOST),127.0.0.1:9099) \
+		"$$(dirname "$$(xcrun --find swift)")/swift-test" --package-path $(CURDIR)/AgentToolsPackage --disable-sandbox \
+		--skip-build --no-parallel $(if $(FILTER),--filter '$(FILTER)')
+else
 	scripts/with-local-package-lock.sh $(CURDIR)/AgentToolsPackage -- \
 		swift test --package-path $(CURDIR)/AgentToolsPackage --disable-sandbox $(if $(FILTER),--filter '$(FILTER)')
+endif
 
 test-behavior-simulator: ## 行動テストを、iOSシミュレーターでFirebase Emulator Suiteに向けて流す。先に make emulator-start。FILTER=<Suite名>で絞り込める。xq run --sim で流す（doc/tech/agent-cli.md）
 	scripts/test-behavior-simulator.sh $(FILTER)
@@ -74,10 +90,10 @@ emulator-start: ## エミュレーター版の行動テスト・CLIのためにF
 emulator-stop: ## make emulator-start で起動したエミュレーターを止める
 	scripts/firebase-emulator.sh stop
 
-run-cli: ## CLIを起動する。標準入力の ls / do <JSON> に標準出力のJSONで答える（SCENARIO=<名前>、既定はtoday）
+run-cli: ## CLIを起動する。標準入力の ls / do <JSON> に標準出力のJSONで答える（SCENARIO=<名前>、既定はtoday。BACKEND=emulatorでFirebase Emulator Suiteに向ける。macOSだけ）
 	@scripts/with-local-package-lock.sh $(CURDIR)/AgentToolsPackage -- \
 		swift build --package-path $(CURDIR)/AgentToolsPackage --disable-sandbox --product homete-cli 1>&2
-	@$(CURDIR)/AgentToolsPackage/.build/debug/homete-cli --scenario $(or $(SCENARIO),today)
+	@$(CURDIR)/AgentToolsPackage/.build/debug/homete-cli --scenario $(or $(SCENARIO),today) --backend $(or $(BACKEND),fixture)
 
 snapshot-affected: ## 直接変えたHometeUI・FeatureUIのプレビューだけ、ローカルでVRTを流す（BASE=<ref>）。参照スナップショットは更新しない
 	scripts/run-affected-snapshots.sh $(BASE)

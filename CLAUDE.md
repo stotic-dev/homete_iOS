@@ -29,9 +29,11 @@ make test-affected
 make test-behavior
 make run-cli SCENARIO=<名前>   # 標準入力の ls / do <JSON> に標準出力のJSONで答える
 
-# 行動テストをiOSシミュレーターでFirebase Emulator Suiteに向けて流す（CIでは流さない。手順は doc/tech/agent-cli.md）
+# 行動テスト・CLIをFirebase Emulator Suiteに向ける（CIでは流さない。手順は doc/tech/agent-cli.md）
 make emulator-start            # HOMETE_BACKEND_DIR=<homete_backend>（既定は ../homete_backend）
-xq run --sim "iPhone 17" -- make test-behavior-simulator
+xq run --sim "iPhone 17" -- make test-behavior-simulator   # iOSシミュレーター
+make test-behavior BACKEND=emulator                         # macOS（Keychainをメモリ上の保存に差し替える）
+make run-cli SCENARIO=<名前> BACKEND=emulator
 make emulator-stop
 
 # 直接変えたHometeUI・FeatureUIのプレビューだけ、iOS 27.0のiPhone 16でVRTを流す（参照スナップショットは更新しない）
@@ -220,6 +222,7 @@ launching → notLoggedIn → 説明画面（「はじめる」で匿名サイ�
 **行動テスト** (`AgentToolsPackage/Tests/HometeBehaviorTests/`):
 - `HometeAppCore`のViewModelを、CLI（`homete-cli`）と同じ入口（`AppIntrospector`）で動かし、一連の振る舞いを確かめる。`make test-behavior`（`make test-affected`の対象外。要否は`make affected`が出す）
 - 同じテストを、`hometeEmulator.xcodeproj`のホストアプリの中でFirebase Emulator Suiteに向けて流せる（`make test-behavior-simulator`。FirebaseAuthがKeychainを使うためホストアプリが要る。[ADR-0081](doc/adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)）
+- macOSでも`make test-behavior BACKEND=emulator`でエミュレーターに向けられる。FirebaseAuthのKeychainを`AgentToolsPackage/KeychainShim`のCのライブラリがメモリ上の保存に差し替える（dyldのinterpose）
 - CI: `.github/workflows/ci_agent_tools.yml`。書き方・CLIの使い方は [doc/tech/agent-cli.md](doc/tech/agent-cli.md)
 
 **スナップショットテスト** (`hometeSnapshotTests/`):

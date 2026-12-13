@@ -12,11 +12,15 @@ import Testing
 import HometeEmulatorClients
 import HometeScenarioEmulator
 #endif
+#if HOMETE_EMULATOR_TESTS && os(macOS)
+import HometeKeychainShim
+#endif
 
 /// CLIと同じ`AppIntrospector`を通して、シナリオのアプリを操作する
 ///
 /// 外部依存の向き先は環境変数`HOMETE_BACKEND`で選ぶ（ADR-0081）。既定はfixture。
-/// `emulator`は、iOSシミュレーターのホストアプリ（hometeEmulator.xcodeproj。`HOMETE_EMULATOR_TESTS`を定義している）でだけ動かせる。
+/// `emulator`は、`HOMETE_EMULATOR_TESTS`を定義したビルドで動かせる。iOSシミュレーターのホストアプリ（hometeEmulator.xcodeproj）と、
+/// macOSの`make test-behavior BACKEND=emulator`（Keychainの差し替えを`DYLD_INSERT_LIBRARIES`で読み込む）。
 @MainActor
 struct BehaviorDriver {
 
@@ -34,6 +38,12 @@ struct BehaviorDriver {
 
         case .emulator:
             #if HOMETE_EMULATOR_TESTS
+            #if os(macOS)
+            // 差し替わっていないと、FirebaseAuthがログインキーチェーンへ書きにいき、-34018で失敗するか許可のダイアログが出る
+            guard HometeKeychainShimIsInterposed() else {
+                throw BehaviorBackendError.keychainShimNotLoaded
+            }
+            #endif
             environment = try await scenario.makeEmulatorEnvironment(
                 storage: .inMemory(),
                 firebase: EmulatorFirebase.configure()
@@ -94,8 +104,11 @@ extension ScenarioBackend {
 
 enum BehaviorBackendError: Error {
 
-    /// エミュレーター版は、iOSシミュレーターのホストアプリでしか動かせない（`make test-behavior-simulator`）
+    /// エミュレーター版は、iOSシミュレーターのホストアプリ（`make test-behavior-simulator`）か
+    /// macOS（`make test-behavior BACKEND=emulator`）でしか動かせない
     case emulatorUnavailable
+    /// macOSでエミュレーターに向けるのに、Keychainの差し替えが読み込まれていない（`make test-behavior BACKEND=emulator`で流す）
+    case keychainShimNotLoaded
 
 }
 

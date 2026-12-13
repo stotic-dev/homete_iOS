@@ -56,7 +56,8 @@ AgentToolsPackageの行動テストは`make test-affected`の対象にならな�
 | `HometeIntrospection`（AgentToolsPackage） | ViewModelの今の画面・状態・実行できる操作をJSONにし、JSONの操作をViewModelの`send(_:)`へ渡す | `HometeAppCore`, `HometeDomain` |
 | `HometeScenarioSupport`（AgentToolsPackage） | シナリオごとの端末内の保存先（`ScenarioStorage`。本物の`HometePersistence`に渡す）、Firestoreなどのfixture（`FixtureHouseworkBackend`・`FixtureHouseworkTemplateBackend`）、メモの編集シートを開く元の画面の代役（`FixtureMemoEditHost`）と`Scenario`。シナリオの外部依存の向き先（`ScenarioBackend`）と、エミュレーターに入れるシード（`ScenarioSeed`） | `HometeIntrospection`, `HometeAppCore`, `HometeDomain`, `HometePersistence`, `HometeEmulatorSupport` |
 | `HometeScenarioEmulator`（AgentToolsPackage） | シナリオの環境をエミュレーターに向けて作る（`Scenario.makeEmulatorEnvironment`）。シードを入れて本人でサインインし、本物のClientで`AgentSession`を作る | `HometeScenarioSupport`, `HometeEmulatorClients`, `HometeDomain` |
-| `HometeCLI`（AgentToolsPackage） | `homete-cli`。標準入力のコマンドを受け、標準出力へJSONを返す | `HometeIntrospection`, `HometeScenarioSupport` |
+| `HometeCLI`（AgentToolsPackage） | `homete-cli`。標準入力のコマンドを受け、標準出力へJSONを返す。macOSでは`--backend emulator`でエミュレーターに向けられる | `HometeIntrospection`, `HometeScenarioSupport`, `HometeScenarioEmulator`・`HometeKeychainShim`（macOSだけ） |
+| `HometeKeychainShim`（AgentToolsPackage/KeychainShim） | Keychainの汎用パスワードの項目をプロセスの中のメモリに置き換えるCのライブラリ（`.dynamic`）。署名していないmacOSのCLI・`swift test`でFirebaseAuthを動かすため。別のパッケージにしているのは、dyldのinterposeが起動時に読み込む動的ライブラリでしか効かないため | Security |
 | `homete`（メインターゲット） | アプリエントリーポイント（`HometeApp.swift`）・App Shortcuts（`AppShortcutsProvider`はアプリ本体に置く必要がある） | `AppRoot`, `HometeInfrastructure`, `HometeAppIntents`, `HometeAppIntentsUI` |
 | `hometeNotificationService`（拡張ターゲット） | 古いアプリから届く家事の完了通知を受けて、今日のふりかえり通知を予約する Notification Service Extension（メンテナンス中は予約しない） | `HometeLocalNotification` |
 | `hometeWidgetExtension`（拡張ターゲット） | ありがとうを促すLive Activity（ロック画面・Dynamic Island）。見た目は`ThanksLiveActivityFeatureUI`を並べるだけにし、タップで開くURLは`HometeDomain`の`ThanksLiveActivityLink`から取る（[ADR-0073](adr/0073-thanks-live-activity-push-to-start.md)） | `HometeLiveActivity`, `ThanksLiveActivityFeatureUI`, `HometeDomain` |
@@ -111,6 +112,7 @@ AgentToolsPackage/
   ├── Sources/HometeScenarioSupport/ Scenario・ScenarioBackend・ScenarioSeed・FixtureHouseworkBackend
   ├── Sources/HometeScenarioEmulator/ Scenario.makeEmulatorEnvironment
   ├── Sources/HometeCLI/    homete-cli
+  ├── KeychainShim/         HometeKeychainShim（macOSだけ。Keychainをメモリ上の保存に差し替える）
   └── Tests/HometeBehaviorTests/
 
 homete（メインターゲット）/
