@@ -3,6 +3,7 @@
 //  AgentToolsPackage
 //
 
+import Foundation
 import HometeAppCore
 import HometeDomain
 
@@ -26,6 +27,10 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case houseworkAddHelper
     /// 家事詳細から開く、まわす日を選ぶカレンダー
     case houseworkPostponeDatePicker
+    /// ダッシュボードの貢献度のサマリーカード
+    case contributionSummary
+    /// 貢献度の分析画面（家事の記録）
+    case contributionAnalytics
 
 }
 
@@ -46,6 +51,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var houseworkDetailHost: HouseworkDetailHostSnapshot?
     /// 家事詳細を開いていなければ`nil`
     public var houseworkDetail: HouseworkDetailSnapshot?
+    /// 一番下が貢献度のサマリーカードでなければ`nil`
+    public var contributionSummary: ContributionSummarySnapshot?
+    /// 貢献度の分析画面を出していなければ`nil`
+    public var contributionAnalytics: ContributionAnalyticsSnapshot?
     /// 今の画面で実行できる操作
     public var availableActions: [ActionDescriptor]
 
@@ -57,7 +66,9 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         memoEditHost: MemoEditHostSnapshot? = nil,
         houseworkMemoEdit: HouseworkMemoEditSnapshot? = nil,
         houseworkDetailHost: HouseworkDetailHostSnapshot? = nil,
-        houseworkDetail: HouseworkDetailSnapshot? = nil
+        houseworkDetail: HouseworkDetailSnapshot? = nil,
+        contributionSummary: ContributionSummarySnapshot? = nil,
+        contributionAnalytics: ContributionAnalyticsSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -66,6 +77,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.houseworkMemoEdit = houseworkMemoEdit
         self.houseworkDetailHost = houseworkDetailHost
         self.houseworkDetail = houseworkDetail
+        self.contributionSummary = contributionSummary
+        self.contributionAnalytics = contributionAnalytics
         self.availableActions = availableActions
     }
 
@@ -239,6 +252,26 @@ enum SnapshotName {
         case .other:
             "other"
         }
+    }
+
+}
+
+// MARK: 貢献度
+
+extension SnapshotName {
+
+    static let periodTypes: [(name: String, type: DisplayPointPeriod.PeriodType)] = [
+        ("week", .week),
+        ("month", .month),
+        ("year", .year),
+    ]
+
+    static func periodType(_ type: DisplayPointPeriod.PeriodType) -> String {
+        periodTypes.first { $0.type == type }?.name ?? "unknown"
+    }
+
+    static func periodType(named name: String) -> DisplayPointPeriod.PeriodType? {
+        periodTypes.first { $0.name == name }?.type
     }
 
 }

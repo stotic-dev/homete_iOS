@@ -16,11 +16,14 @@
 
 見た目（レイアウト・文言）は確かめられない。それはVRTとシミュレーターで確かめる（`swift-code-verification`・`simulator-e2e-check` スキル）。
 
-いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・まわす日のカレンダー）。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
+いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・まわす日のカレンダー）、貢献度のサマリーカードと分析画面。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
 
 一番下の画面はシナリオで決まる。メモの編集シートは家事・テンプレート・いつもの家事のどこからでも開く共通のシートなので、開く元の画面は代役（`FixtureMemoEditHost`。画面名 `memoEditHost`）にしている。代役は、保存されたメモを自分のメモにして `memoEditHost.memo` に出すことと、シートを開き直すことだけをする。
 
 家事詳細も、今日の家事・家事ボードなどいくつもの画面から開くので、開く元の画面は代役（`FixtureHouseworkDetailHost`。画面名 `houseworkDetailHost`）にしている。代役は、家事の一覧にある最新の記録で詳細を開くことと、「やらない」にした・別の日へまわして詳細が閉じた結果を `houseworkDetailHost.outcome` に出すことだけをする。`houseworkDetailHost.housework` には、家事の一覧にあるその家事の最新の記録が入る。
+
+貢献度のサマリーカードは、ダッシュボードの一部だがダッシュボード全体はまだViewModelになっていないため、カード（`ContributionSummaryViewModel`。画面名 `contributionSummary`）を一番下の画面にする。
+メモの編集シートと違って開く元の代役は置かない。分析画面へ進むかはカード自身のViewModelが持っていて、代わりに受け持つ役目が無いため。ダッシュボードをViewModelにしたら、カードをその子にする。
 
 ## CLIを動かす
 
@@ -110,6 +113,15 @@ printf '%s\n' \
 | `houseworkPostponeDatePicker` | `close` / `dismiss` | `.sheetDismissed` と `.sheetDisappeared` |
 | `houseworkThanks`・`houseworkAddHelper` | `dismiss` | `.sheetDismissed` と `.sheetDisappeared` |
 | `houseworkComplete`・`houseworkMemoEdit`（家事詳細から開いたとき） | 上と同じ。`dismiss` だけ送り先が変わる | `HouseworkDetailViewModel.Action.completionDismissed` / `.memoEditDismissed` |
+| `contributionSummary` | `showAnalytics`（今月の記録があるときだけ） | `ContributionSummaryViewModel.Action.analyticsTapped` |
+| `contributionAnalytics` | `selectPeriodType`（`type`: `week`・`month`・`year`） | `ContributionAnalyticsViewModel.Action.periodTypeSelected` |
+| `contributionAnalytics` | `showPreviousPeriod` | `.previousPeriodTapped` |
+| `contributionAnalytics` | `showNextPeriod`（直近の期間でないときだけ） | `.nextPeriodTapped` |
+| `contributionAnalytics` | `showLatestAchievedPeriod`（期間中に記録が無いときだけ） | `.latestAchievedPeriodTapped` |
+| `contributionAnalytics` | `showPremium`（無料プランで保存期間を超えたときだけ） | `.upgradeTapped` |
+| `contributionAnalytics` | `removeAds`（広告を出しているときだけ） | `.removeAdsTapped` |
+| `contributionAnalytics` | `back` | `ContributionSummaryViewModel.Action.analyticsDismissed`（戻る） |
+| `contributionAnalytics` | `closePaywall`（ペイウォールを出している間だけ。ほかの操作は並ばない） | `.paywallDismissed` |
 
 シートの上でプレミアムプランを購読して戻る操作は、CLIには無い（購読はペイウォールの中で行われ、ViewModelは`.planChanged`を受け取るだけのため）。上限がその場で変わることは`HometeAppCoreTests`の`HouseworkMemoEditViewModelTest`で確かめている。
 
@@ -130,6 +142,8 @@ printf '%s\n' \
 | `detail` | 家事詳細を開いた状態。今日の未完了の洗濯 `laundry`（メモ: チェック済みの洗剤 `detergent`・未チェックの柔軟剤 `softener`）。ほかにパートナーが完了にした料理 `cooking` がある |
 | `detail-completed` | `detail` と同じ家事で、パートナーが完了にした料理 `cooking` の詳細を開く |
 | `detail-postpone-same-title` | `detail` と同じ。明日にも洗濯 `laundry-tomorrow` があり、明日へまわすと確認のアラートを出す |
+| `contribution` | 貢献度のサマリーカード。今日に自分の洗濯 `laundry`（10pt）とパートナーの料理 `cooking`（30pt）、40日前に自分の掃除 `cleaning`（20pt）、半年前にパートナーの買い物 `shopping`（15pt）を終えている。起動時に取得済みなのは今日の分だけで、前の期間へ戻ると追加でフェッチする（無料プラン。3ヶ月より前は保存期間の案内を出す） |
+| `contribution-premium` | `contribution` と同じ。プレミアムプランを購読中（保存期間の制限と広告が無い） |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 

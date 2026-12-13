@@ -29,6 +29,8 @@ struct ScenarioBackendTests {
             "detail": [.fixture, .emulator],
             "detail-completed": [.fixture, .emulator],
             "detail-postpone-same-title": [.fixture, .emulator],
+            "contribution": [.fixture, .emulator],
+            "contribution-premium": [.fixture, .emulator],
         ]
         #expect(actual == expected)
     }
