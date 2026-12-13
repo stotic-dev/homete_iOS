@@ -118,6 +118,7 @@ printf '%s\n' \
 | `today` | 今日の家事が3件（洗濯 `laundry`・掃除 `cleaning` が未完了、料理 `cooking` が完了済み）。自分 `own` とパートナー `partner` の2人 |
 | `complete-fails-once` | `today` と同じ。最初の書き込みだけ失敗する |
 | `completed-by-partner` | `today` と同じ画面。サーバーでは、洗濯をパートナーが先に完了にしている（画面はまだ未完了のまま） |
+| `template-registered-by-partner` | `today` に、未登録のテンプレートの家事（ゴミ出し `template-trash-20260101`）を足した画面。サーバーでは、パートナーが別のID `partner-trash` で同じゴミ出しを登録して完了にしている |
 | `memo-new` | メモの編集シートを出した状態。メモが無い家事に新しく書く（無料プラン。上限200文字） |
 | `memo-edit` | `memo-new` と同じ画面で、書いてあるメモ（テキスト「駅前のスーパーで」と、チェック済みの牛乳 `milk`・未チェックの卵 `egg`）を直す（無料プラン） |
 | `memo-new-premium` | `memo-new` と同じ。プレミアムプランを購読中（上限5,000文字） |
@@ -132,6 +133,22 @@ printf '%s\n' \
 |---|---|
 | 端末内の保存（GRDBのDB・UserDefaults） | 本物（InfraPackageの `HometePersistence`）。シナリオの環境ごとに分けた保存先（`ScenarioStorage`）を使う |
 | Firestore・Cloud Functionsなど | fixture（`FixtureHouseworkBackend` など）。成功・失敗はシナリオで決める |
+
+外部依存の向き先（`ScenarioBackend`）には、fixtureのほかにFirebase Emulator Suite（`emulator`）がある（[ADR-0081](../adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)）。
+エミュレーターで動かす入口（CLI・iOSシミュレーター）はまだ無く、いまあるのは次の土台だけ。
+
+- シナリオごとに、どの向き先で動くか（`Scenario.supportedBackends`）。書き込みの失敗を注入するシナリオ（`writeFailures`）はfixtureだけで動く
+- エミュレーターに入れるユーザーとドキュメント（`Scenario.makeSeed()`）。fixtureと同じメンバー・サーバーに保存されている家事から作り、`ScenarioSeed.apply(to:)` でエミュレーターの中身を消してから入れる
+- エミュレーターのREST API（InfraPackageの `HometeEmulatorSupport`）。ホストはFirebaseの標準の環境変数（`FIRESTORE_EMULATOR_HOST`・`FIREBASE_AUTH_EMULATOR_HOST`）から読む
+- `AgentSession.settle()` に、書き込み・購読の反映を待つ処理を差し込む口（fixtureでは何もしない）
+
+起動したエミュレーターに向けるテスト（`ScenarioSeedEmulatorTests`・InfraPackageの `EmulatorRoundTripTest`）は、`FIRESTORE_EMULATOR_HOST` があるときだけ流れる。CIでは飛ばされる。手元では、homete_backendの `firebase/` の設定をworktreeの `Build/` などへコピーして流す。
+
+```bash
+cd Build/emulator   # homete_backend の firebase/ から firebase.json・*.rules・firestore.indexes.json をコピーしたディレクトリ
+firebase emulators:exec --only auth,firestore --project demo-homete --config firebase.json \
+  "make -C ../.. test-behavior FILTER=ScenarioSeed"
+```
 
 - CLIは、起動ごとに一時ディレクトリへDBのファイルを作り、そのパスを標準エラー出力に出す。動かしている間は `sqlite3 <パス>` で中身を見られる。終了すると、DBのファイルとUserDefaultsのsuiteを消す
 - 行動テストは、テストごとにメモリ上のDBと使い捨てのsuiteを使う（`BehaviorDriver` が作る）
@@ -158,7 +175,7 @@ try await driver.performAndSettle("save")
 - 書き込んだ家事は `driver.backend.items` で確かめる
 - CLIのプロセスそのもの（JSONの入出力）は `CLIProcessTests` で確かめている。操作を足しただけなら、行動テストはIntrospection経由で書けばよい
 
-CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift:6.3-noble` を使って流す。端末内の保存先のテスト（InfraPackageの `HometePersistenceTests`）も同じジョブで流す。
+CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift:6.3-noble` を使って流す。端末内の保存先とエミュレーターのREST APIの道具のテスト（InfraPackageの `HometePersistenceTests`・`HometeEmulatorSupportTests`）も同じジョブで流す。
 
 - Linuxでは文言の訳を引かない。文言を比べるときは日本語（String Catalogのキー）になる
 - CLI・行動テストが通る経路に、Apple専用のフレームワーク（CoreGraphics・AuthenticationServicesなど）を使うコードを入れると、CIのビルドが落ちる。`#if canImport(...)` で分けるか、経路の外に置く

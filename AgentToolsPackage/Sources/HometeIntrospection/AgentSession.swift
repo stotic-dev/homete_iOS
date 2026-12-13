@@ -35,28 +35,46 @@ public final class AgentSession {
     public let houseworkListStore: HouseworkListStore
     /// ViewModelが始めた非同期の処理
     public let tasks: TaskTracker
+    /// 外部依存の向き先ごとの、書き込みや購読の反映を待つ処理。fixtureは同期的に反映するので`nil`
+    private let waitForBackend: (@MainActor () async -> Void)?
 
-    public init(root: Root, houseworkListStore: HouseworkListStore, tasks: TaskTracker) {
+    /// - Parameter waitForBackend: 外部依存の書き込みや購読の反映を待つ処理（エミュレーターに向けるときに渡す）
+    public init(
+        root: Root,
+        houseworkListStore: HouseworkListStore,
+        tasks: TaskTracker,
+        waitForBackend: (@MainActor () async -> Void)? = nil
+    ) {
         self.root = root
         self.houseworkListStore = houseworkListStore
         self.tasks = tasks
+        self.waitForBackend = waitForBackend
     }
 
     /// ViewModelが始めた非同期の処理がすべて終わり、書き込んだ家事がStoreに届くまで待つ
+    ///
+    /// 外部依存の反映を待つ処理（`waitForBackend`）があれば、それを待ったあと、反映を受けて始まった処理もまた待つ。
     ///
     /// - Note: `HouseworkListStore`は書き込んだ家事を`HouseworkManager`（actor）の通知から受け取るので、
     ///         処理が終わった後にMainActorの順番を譲って、通知を受け取る処理を先に進める。
     ///         通知の経路にactorの移り先が増えて行動テストが不安定になったら、`yieldCountForStoreUpdates`を増やす
     public func settle() async {
-        await tasks.waitUntilIdle()
-        for _ in 0 ..< Self.yieldCountForStoreUpdates {
-            await Task.yield()
-        }
+        await settleTasks()
+        guard let waitForBackend else { return }
+        await waitForBackend()
+        await settleTasks()
     }
 
 }
 
 private extension AgentSession {
+
+    func settleTasks() async {
+        await tasks.waitUntilIdle()
+        for _ in 0 ..< Self.yieldCountForStoreUpdates {
+            await Task.yield()
+        }
+    }
 
     /// 書き込みの後、Storeに通知が届くまでにMainActorの順番を譲る回数
     static let yieldCountForStoreUpdates = 20

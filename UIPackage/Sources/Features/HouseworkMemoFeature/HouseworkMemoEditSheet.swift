@@ -42,6 +42,30 @@ public extension View {
         }
     }
 
+    /// 家事メモの編集シートを、開く元の画面のViewModelが持つシートとして出す
+    ///
+    /// 閉じる判断は親のViewModelに任せる。下へのスワイプで閉じたら`onDismiss`を呼ぶだけで、シートのViewModelは閉じない。
+    /// - Parameters:
+    ///   - viewModel: 親のViewModelが出しているシートのViewModel。出していなければ`nil`
+    ///   - onDismiss: 下へのスワイプで閉じたときに呼ぶ。親のViewModelへ伝える
+    func houseworkMemoEditSheet(
+        _ viewModel: HouseworkMemoEditViewModel?,
+        onDismiss: @escaping () -> Void
+    ) -> some View {
+        sheet(
+            item: .init(
+                get: { viewModel },
+                set: { newValue in
+                    if newValue == nil {
+                        onDismiss()
+                    }
+                }
+            )
+        ) { presented in
+            HouseworkMemoEditScreen(viewModel: presented)
+        }
+    }
+
 }
 
 private extension View {

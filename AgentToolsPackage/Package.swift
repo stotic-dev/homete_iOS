@@ -6,7 +6,8 @@ import PackageDescription
 
 // AIエージェントがシミュレーターを起動せずにアプリの振る舞いを確かめるための道具を置く。
 // HometeAppCoreのViewModelの状態と操作をJSONで公開し、CLIと行動テストから同じ入口で動かす（doc/adr/0072）。
-// ホスト（macOS・Linux）向けにだけビルドする。UIPackageには依存せず、InfraPackageは端末内の保存先（HometePersistence）だけを使う（doc/adr/0080）
+// ホスト（macOS・Linux）向けにだけビルドする。UIPackageには依存せず、InfraPackageは端末内の保存先（HometePersistence）と
+// エミュレーターのREST APIの道具（HometeEmulatorSupport）だけを使う（doc/adr/0080・0081）
 let package = Package(
     name: "AgentToolsPackage",
     platforms: [.macOS(.v26)],
@@ -32,12 +33,14 @@ let package = Package(
             plugins: lintPlugins()
         ),
         // シナリオごとに独立した保存先を作る。端末内の保存は本物（HometePersistence）を使い、
-        // Firestoreなどはfixtureにして、成功・失敗を外部依存の境界で制御する
+        // Firestoreなどはfixtureにして、成功・失敗を外部依存の境界で制御する。
+        // エミュレーターで動かすときのシードも、同じシナリオの定義から作る（HometeEmulatorSupport、ADR-0081）
         .target(
             name: "HometeScenarioSupport",
             dependencies: [
                 "HometeIntrospection",
                 infraPackage("HometePersistence"),
+                infraPackage("HometeEmulatorSupport"),
                 localPackage("HometeAppCore"),
                 localPackage("HometeDomain"),
             ],
@@ -61,6 +64,7 @@ let package = Package(
                 localPackage("HometeAppCore"),
                 localPackage("HometeDomain"),
                 infraPackage("HometePersistence"),
+                infraPackage("HometeEmulatorSupport"),
                 // CLIのプロセスを起動するテストのため、実行ファイルを先にビルドさせる
                 "HometeCLI",
             ],

@@ -2,11 +2,13 @@ name: agent_tools_test
 
 # HometeAppCoreのViewModelをCLIと同じ入口で動かす行動テスト（doc/adr/0072、doc/tech/agent-cli.md）。
 # make test-affected はLocalPackageだけを流すので、AgentToolsPackageはこのワークフローで流す。
-# 行動テストが動かすLocalPackage・端末内の保存先（HometePersistence）・CLIの道具・Makefileの変更でも流す。
+# 行動テストが動かすLocalPackage・端末内の保存先（HometePersistence）・エミュレーターのREST APIの道具（HometeEmulatorSupport）・
+# CLIの道具・Makefileの変更でも流す。
 #
 # Ubuntuで流す（doc/adr/0080）。macOSのランナーより速く安く、Apple専用のAPIがCLI・行動テストの経路に入り込んだことにも気づける。
-# 端末内の保存先のテスト（HometePersistenceTests）もここで流す。macOSでInfraPackageにswift testを流すと、
-# iOS向けのUIPackageなどまでビルドしようとして失敗するため、LinuxのマニフェストがHometePersistenceだけになるここで流す
+# InfraPackageのうちLinuxでビルドできるもののテスト（HometePersistenceTests・HometeEmulatorSupportTests）もここで流す。
+# macOSでInfraPackageにswift testを流すと、iOS向けのUIPackageなどまでビルドしようとして失敗するため、
+# Linuxのマニフェストがそれらだけになるここで流す。起動したエミュレーターに向けるテストは、エミュレーターが無いので飛ばされる（doc/adr/0081）
 on:
   push:
     branches: ["main"]
@@ -14,6 +16,8 @@ on:
       - "AgentToolsPackage/**"
       - "InfraPackage/Sources/HometePersistence/**"
       - "InfraPackage/Tests/HometePersistenceTests/**"
+      - "InfraPackage/Sources/HometeEmulatorSupport/**"
+      - "InfraPackage/Tests/HometeEmulatorSupportTests/**"
       - "InfraPackage/Package.swift"
       - "InfraPackage/Package.resolved"
       - "InfraPackage/Package.linux.resolved"
@@ -29,6 +33,8 @@ on:
       - "AgentToolsPackage/**"
       - "InfraPackage/Sources/HometePersistence/**"
       - "InfraPackage/Tests/HometePersistenceTests/**"
+      - "InfraPackage/Sources/HometeEmulatorSupport/**"
+      - "InfraPackage/Tests/HometeEmulatorSupportTests/**"
       - "InfraPackage/Package.swift"
       - "InfraPackage/Package.resolved"
       - "InfraPackage/Package.linux.resolved"
@@ -96,6 +102,6 @@ jobs:
       - name: Run behavior tests
         run: make test-behavior
 
-      # Linuxのマニフェストでは、InfraPackageのテストはHometePersistenceTestsだけ
-      - name: Run HometePersistenceTests
+      # Linuxのマニフェストでは、InfraPackageのテストはHometePersistenceTests・HometeEmulatorSupportTestsだけ
+      - name: Run InfraPackage tests on Linux
         run: swift test --package-path InfraPackage
