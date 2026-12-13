@@ -82,8 +82,9 @@ public struct Scenario: Sendable {
     /// - Parameter storage: 端末内の保存先。行動テストはテストごとのメモリ上のDB、CLIは一時ファイルのDBを渡す
     @MainActor
     public func makeEnvironment(storage: ScenarioStorage) -> ScenarioEnvironment {
+        let serverItems = storedItems(today: Self.startOfToday)
         let backend = FixtureHouseworkBackend(
-            items: storedItems(today: Self.startOfToday),
+            items: serverItems,
             now: Self.now,
             callerId: Self.account.id,
             writeFailures: writeFailures
@@ -92,35 +93,28 @@ public struct Scenario: Sendable {
             storage: storage,
             clients: .init(houseworkClient: backend.client, houseworkCommandClient: backend.commandClient),
             server: backend,
-            makeWaitForBackend: { houseworkManager in
-                FixtureStoreRefresher(
-                    backend: backend,
-                    houseworkManager: houseworkManager,
-                    calendar: Self.calendar,
-                    cohabitantId: Self.cohabitantId
-                ).refreshIfWritten
-            }
+            serverItemsAtStart: serverItems
         )
     }
 
     /// 渡した外部依存（Client）で、このシナリオの`AgentSession`を作る
     ///
-    /// エミュレーターに向けるときは、本物のClientと、サーバーに保存された家事の読み方・反映の待ち方を渡す（ADR-0081）。
+    /// エミュレーターに向けるときは、本物のClientと、サーバーに保存された家事の読み方・書き込みの待ち方を渡す（ADR-0081）。
     /// 画面の初期状態（`items`）はどの向き先でも同じにする。Firestoreの購読（`HouseworkManager.setupObserver`）は
     /// どの向き先でも始めない。サーバーより古い画面から始めるシナリオがあり、購読すると開始時点で画面が変わってしまうため。
     /// サーバー側だけで起きた変化を画面で確かめるシナリオを足すときに、購読と、環境を手放すときの解除を足す。
+    /// 購読の代わりに、`AgentSession.settle()`は書き込みでサーバーの家事が変わったときだけ一覧を取り直す（`ScenarioStoreRefresher`）。
     /// - Parameters:
     ///   - storage: 端末内の保存先
     ///   - clients: 外部依存のClient
     ///   - server: サーバーに保存されている家事を読む先
-    ///   - makeWaitForBackend: 外部依存の書き込みや購読の反映を待つ処理（`AgentSession.settle()`が待つ）を、
-    ///     画面が使う`HouseworkManager`から作る
+    ///   - serverItemsAtStart: シナリオを始めた時点のサーバーの家事。ここから変わったら一覧を取り直す
     @MainActor
     public func makeEnvironment(
         storage: ScenarioStorage,
         clients: ScenarioClients,
         server: any ScenarioServer,
-        makeWaitForBackend: @MainActor (HouseworkManager) -> (@MainActor () async -> Void)?
+        serverItemsAtStart: [HouseworkItem]
     ) -> ScenarioEnvironment {
         let calendar = Self.calendar
         let today = Self.startOfToday
@@ -154,7 +148,13 @@ public struct Scenario: Sendable {
                 ),
                 houseworkListStore: houseworkListStore,
                 tasks: tasks,
-                waitForBackend: makeWaitForBackend(houseworkManager)
+                waitForBackend: ScenarioStoreRefresher(
+                    server: server,
+                    itemsAtStart: serverItemsAtStart,
+                    houseworkManager: houseworkManager,
+                    calendar: calendar,
+                    cohabitantId: Self.cohabitantId
+                ).refreshIfChanged
             )
         )
     }

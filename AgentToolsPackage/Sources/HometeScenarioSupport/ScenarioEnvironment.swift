@@ -39,6 +39,18 @@ public protocol ScenarioServer: Sendable {
     /// サーバーに保存されている、グループの家事
     func houseworkItems() async throws -> [HouseworkItem]
 
+    /// 端末から書いた家事がサーバーに届くまで待つ
+    @MainActor
+    func waitForSync() async
+
+}
+
+public extension ScenarioServer {
+
+    /// サーバーへ同期的に書く向き先（fixture）は、待たない
+    @MainActor
+    func waitForSync() async {}
+
 }
 
 extension FixtureHouseworkBackend: ScenarioServer {

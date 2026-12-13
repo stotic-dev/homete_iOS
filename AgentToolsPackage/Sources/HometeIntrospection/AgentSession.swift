@@ -39,10 +39,11 @@ public final class AgentSession {
     public let houseworkListStore: HouseworkListStore
     /// ViewModelが始めた非同期の処理
     public let tasks: TaskTracker
-    /// 外部依存の向き先ごとの、書き込みや購読の反映を待つ処理
+    /// 外部依存の向き先ごとの、書き込みの反映を待つ処理
     ///
-    /// iOSでは家事のリスナーが書き込んだ家事を届けるが、fixtureにはリスナーが無い。fixtureでは、書き込んだ後に一覧を取り直さない操作
-    /// （メモの保存・別の日へまわす）も反映されるよう、保存先から家事を取り直してStoreへ届ける処理を渡す
+    /// iOSでは家事のリスナーが書き込んだ家事を届けるが、シナリオの環境は購読しない。書き込んだ後に一覧を取り直さない操作
+    /// （メモの保存・別の日へまわす）も反映されるよう、書き込みがサーバーに届くのを待ち、サーバーから家事を取り直して
+    /// Storeへ届ける処理を渡す（fixtureもエミュレーターも`ScenarioStoreRefresher`）
     private let waitForBackend: (@MainActor () async -> Void)?
 
     /// - Parameter waitForBackend: 外部依存の書き込みや購読の反映を待つ処理
