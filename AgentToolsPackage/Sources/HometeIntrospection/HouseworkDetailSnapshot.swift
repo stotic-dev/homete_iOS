@@ -367,7 +367,7 @@ extension SnapshotName {
         }
     }
 
-    /// 日付を`yyyy-MM-dd`にする
+    /// 日付を`yyyy-MM-dd`にする。`calendar`のタイムゾーンで数える
     static func day(_ date: Date, calendar: Calendar) -> String {
         let components = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", components.year ?? 0, components.month ?? 0, components.day ?? 0)
