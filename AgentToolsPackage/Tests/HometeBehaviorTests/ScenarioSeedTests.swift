@@ -4,16 +4,12 @@
 //
 
 import Foundation
-import HometeDomain
 import HometeEmulatorSupport
 import HometeScenarioSupport
 import Testing
 
 /// シナリオの定義から作る、エミュレーターのシード
 struct ScenarioSeedTests {
-
-    /// シナリオの現在日時（2026/1/1 12:00 JST）の0時
-    private static let today = Date(timeIntervalSince1970: 1_767_193_200)
 
     @Test("メンバーのユーザー・アカウント・グループと、サーバーに保存されている家事（画面より新しい状態）を入れる")
     func seedFromScenario() throws {
@@ -23,50 +19,7 @@ struct ScenarioSeedTests {
 
         // Assert
 
-        let expected = try ScenarioSeed(
-            users: [.init(uid: "own", displayName: "たいち"), .init(uid: "partner", displayName: "はなこ")],
-            documents: [
-                EmulatorDocument(
-                    path: "Account/own",
-                    encoding: Account(id: "own", userName: "たいち", cohabitantId: "fixture-cohabitant")
-                ),
-                EmulatorDocument(
-                    path: "Account/partner",
-                    encoding: Account(id: "partner", userName: "はなこ", cohabitantId: "fixture-cohabitant")
-                ),
-                EmulatorDocument(
-                    path: "Cohabitant/fixture-cohabitant",
-                    encoding: CohabitantData(id: "fixture-cohabitant", members: ["own", "partner"])
-                ),
-                EmulatorDocument(
-                    path: "Cohabitant/fixture-cohabitant/Houseworks/laundry",
-                    encoding: Self.item(
-                        id: "laundry",
-                        title: "洗濯",
-                        point: 10,
-                        createdOrder: 0,
-                        state: .completed,
-                        executors: [.init(userId: "partner", percentage: 100, point: 10)]
-                    )
-                ),
-                EmulatorDocument(
-                    path: "Cohabitant/fixture-cohabitant/Houseworks/cleaning",
-                    encoding: Self.item(id: "cleaning", title: "掃除", point: 20, createdOrder: 1)
-                ),
-                EmulatorDocument(
-                    path: "Cohabitant/fixture-cohabitant/Houseworks/cooking",
-                    encoding: Self.item(
-                        id: "cooking",
-                        title: "料理",
-                        point: 30,
-                        createdOrder: 2,
-                        state: .completed,
-                        executors: [.init(userId: "partner", percentage: 100, point: 30)]
-                    )
-                ),
-            ]
-        )
-        #expect(actual == expected)
+        #expect(actual == ExpectedSeed.completedByPartner)
     }
 
 }
@@ -87,7 +40,7 @@ struct ScenarioSeedEmulatorTests {
         let seed = try Scenario.completedByPartner.makeSeed()
         try await seed.apply(to: environment)
         var written: [EmulatorDocument?] = []
-        for document in seed.documents {
+        for document in ExpectedSeed.completedByPartner.documents {
             try await written.append(firestore.document(at: document.path))
         }
 
@@ -97,7 +50,7 @@ struct ScenarioSeedEmulatorTests {
 
         // Assert
 
-        #expect(written == seed.documents)
+        #expect(written == ExpectedSeed.completedByPartner.documents)
         let laundryAfterEmpty = try await firestore.document(at: "Cohabitant/fixture-cohabitant/Houseworks/laundry")
         #expect(laundryAfterEmpty == nil)
         try await firestore.clear()
@@ -106,28 +59,88 @@ struct ScenarioSeedEmulatorTests {
 
 }
 
-private extension ScenarioSeedTests {
+/// `completed-by-partner`のシードの期待値
+///
+/// シードの変換（`FirestoreValueEncoder`）を通さず、アプリの`Firestore.Encoder`が書く形をFirestoreの値で直接書く
+private enum ExpectedSeed {
 
-    static func item(
+    /// シナリオの現在日時（2026/1/1 12:00 JST）の0時
+    static let today = Date(timeIntervalSince1970: 1_767_193_200)
+
+    static let completedByPartner = ScenarioSeed(
+        users: [.init(uid: "own", displayName: "たいち"), .init(uid: "partner", displayName: "はなこ")],
+        documents: [
+            .init(path: "Account/own", fields: [
+                "id": .string("own"),
+                "userName": .string("たいち"),
+                "cohabitantId": .string("fixture-cohabitant"),
+                "isPremium": .boolean(false),
+            ]),
+            .init(path: "Account/partner", fields: [
+                "id": .string("partner"),
+                "userName": .string("はなこ"),
+                "cohabitantId": .string("fixture-cohabitant"),
+                "isPremium": .boolean(false),
+            ]),
+            .init(path: "Cohabitant/fixture-cohabitant", fields: [
+                "id": .string("fixture-cohabitant"),
+                "members": .array([.string("own"), .string("partner")]),
+            ]),
+            .init(path: "Cohabitant/fixture-cohabitant/Houseworks/laundry", fields: housework(
+                id: "laundry",
+                title: "洗濯",
+                point: 10,
+                createdOrder: 0,
+                completedBy: "partner"
+            )),
+            .init(path: "Cohabitant/fixture-cohabitant/Houseworks/cleaning", fields: housework(
+                id: "cleaning",
+                title: "掃除",
+                point: 20,
+                createdOrder: 1,
+                completedBy: nil
+            )),
+            .init(path: "Cohabitant/fixture-cohabitant/Houseworks/cooking", fields: housework(
+                id: "cooking",
+                title: "料理",
+                point: 30,
+                createdOrder: 2,
+                completedBy: "partner"
+            )),
+        ]
+    )
+
+    /// 家事のドキュメントのフィールド。完了済みなら、担当者1人が満額を受け取り、今日の0時に完了した形
+    static func housework(
         id: String,
         title: String,
-        point: Int,
+        point: Int64,
         createdOrder: Int,
-        state: HouseworkState = .incomplete,
-        executors: [HouseworkExecutor] = []
-    ) -> HouseworkItem {
-        HouseworkItem(
-            id: id,
-            indexedDate: .init(value: today),
-            title: title,
-            point: point,
-            state: state,
-            executors: executors,
-            effort: .normal,
-            executedAt: state == .completed ? today : nil,
-            templateHouseworkItemId: nil,
-            createdAt: today.addingTimeInterval(TimeInterval(createdOrder))
-        )
+        completedBy executorId: String?
+    ) -> [String: FirestoreValue] {
+        var fields: [String: FirestoreValue] = [
+            "id": .string(id),
+            "indexedDate": .map(["value": .timestamp(today)]),
+            "title": .string(title),
+            "point": .integer(point),
+            "effort": .string("normal"),
+            "thanks": .map([:]),
+            "createdAt": .timestamp(today.addingTimeInterval(TimeInterval(createdOrder))),
+        ]
+        if let executorId {
+            fields["state"] = .map(["completed": .map([:])])
+            fields["executors"] = .array([.map([
+                "userId": .string(executorId),
+                "percentage": .integer(100),
+                "point": .integer(point),
+            ])])
+            fields["executorId"] = .string(executorId)
+            fields["executedAt"] = .timestamp(today)
+        } else {
+            fields["state"] = .map(["incomplete": .map([:])])
+            fields["executors"] = .array([])
+        }
+        return fields
     }
 
 }

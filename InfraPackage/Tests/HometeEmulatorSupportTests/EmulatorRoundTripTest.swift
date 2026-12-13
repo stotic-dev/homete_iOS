@@ -24,14 +24,19 @@ struct EmulatorRoundTripTest {
 
         let firestore = FirestoreEmulator(environment: environment)
         try await firestore.clear()
-        let document = try EmulatorDocument(
+        // 変換（FirestoreValueEncoder）を通さず、Firestoreの値で直接書く。値の種類をひととおり入れる
+        let document = EmulatorDocument(
             path: "Cohabitant/round-trip/Houseworks/洗濯",
-            encoding: RoundTripItem(
-                title: "洗濯",
-                point: 10,
-                createdAt: Date(timeIntervalSince1970: 1_767_236_400),
-                executors: [.init(userId: "own", percentage: 100)]
-            )
+            fields: [
+                "title": .string("洗濯"),
+                "point": .integer(10),
+                "ratio": .double(0.5),
+                "isDone": .boolean(true),
+                "createdAt": .timestamp(Date(timeIntervalSince1970: 1_767_236_400)),
+                "memo": .null,
+                "executors": .array([.map(["userId": .string("own"), "percentage": .integer(100)])]),
+                "thanks": .map([:]),
+            ]
         )
 
         // Act
@@ -65,22 +70,6 @@ struct EmulatorRoundTripTest {
         #expect(signedInUid == "own")
         try await auth.clear()
     }
-
-}
-
-private struct RoundTripItem: Encodable {
-
-    struct Executor: Encodable {
-
-        let userId: String
-        let percentage: Int
-
-    }
-
-    let title: String
-    let point: Int
-    let createdAt: Date
-    let executors: [Executor]
 
 }
 
