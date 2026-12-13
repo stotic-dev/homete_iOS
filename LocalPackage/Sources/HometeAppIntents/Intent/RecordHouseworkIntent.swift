@@ -65,11 +65,6 @@ public struct RecordHouseworkIntent: AppIntent {
         case let .recorded(.alreadyCompleted(title)):
             return .result(dialog: .init(.localized("\(title)はもう終わっています")))
 
-        case let .recorded(.pendingSync(title)):
-            return .result(dialog: .init(.localized(
-                "おつかれさまでした。通信がつながりにくいため、\(title)の記録はオンラインになってから反映されます"
-            )))
-
         case .cancelled:
             return .result(dialog: .init(.localized("記録しませんでした")))
         }
@@ -92,9 +87,6 @@ private extension RecordHouseworkIntent {
 
             case .recorded(.alreadyCompleted):
                 .alreadyCompleted
-
-            case .recorded(.pendingSync):
-                .pendingSync
 
             case .cancelled:
                 .cancelled

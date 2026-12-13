@@ -49,6 +49,19 @@ Firebase Analytics（GA4）へ送信するイベントの一覧と、送信タ�
 成立していないため、他の指標から除外して見る必要がある。`is_anonymous`で分けると、匿名で始めた人と
 Appleでログインした人のファネル（ニックネーム登録 → パートナー登録 → Apple連携 → グループ参加）を比べられる。
 
+### ユーザーID
+
+Firebase AuthのuidをAnalytics・CrashlyticsのユーザーIDとして送る（`AnalyticsClient.setId`）。BigQueryの`user_id`列に入り、
+Firestoreのユーザーと行動を結びつけるのに使う。
+
+| 設定タイミング | 実装 |
+|---|---|
+| サインイン・匿名サインイン・既存のアカウントへの切り替えに成功した直後（その操作の`login`イベントに付けるため） | `AccountAuthStore` |
+| 認証状態が決まるたび（ログインしたまま起動し直したとき・アップデート後を含む。アカウント未登録のオンボーディング中も） | `LaunchStateStore` |
+
+以前はサインインした瞬間にしか設定しておらず、ログインしたまま起動し直した人のイベントに`user_id`が付いていなかった
+（[#588](https://github.com/stotic-dev/homete_iOS/issues/588)）。解除は下のリセットで行う。
+
 ### ログアウト・退会時のリセット
 
 ユーザープロパティとユーザーIDはSDK側にアプリ再インストールまで残るため、明示的に消さないと、
@@ -76,8 +89,14 @@ Appleでログインした人のファネル（ニックネーム登録 → パ�
 | パラメータ | 必須 | 値 | 説明 |
 |---|---|---|---|
 | `screen_name` | ○ | 下表の`screen_name` | 表示された画面 |
+| `screen_class` | ○ | `screen_name`と同じ値 | 画面のクラス。BigQueryでは`firebase_screen_class`、GA4の「ページとスクリーン」の既定の軸（ページタイトルとスクリーンクラス）に入る |
 
 Firebase Analyticsの自動収集`screen_view`は`UIViewController`単位で動作するため、SwiftUIのみで構成している本アプリでは画面遷移が記録されない。そのため自動収集に頼らず、全画面から手動で送信する。
+
+`screen_class`は必ず明示する。省くとSDKが前面の`UIHostingController`のクラス名（SwiftUIのジェネリクスを含み数百文字）を入れ、
+上限の100文字を超えて「Screen class name is invalid」となり、画面名（`firebase_screen`）ごと捨てられる。以前はこれで
+`screen_view`に画面名が載っていなかった（[#588](https://github.com/stotic-dev/homete_iOS/issues/588)）。
+自動の画面計測は切っていないので、アラート（`PlatformAlertController`）やカメラなどUIKitの画面は自動の`screen_view`として記録される。
 
 | `screen_name` | 実装View |
 |---|---|
@@ -141,13 +160,37 @@ Firebase Analyticsの自動収集`screen_view`は`UIViewController`単位で動�
 
 | 項目 | 内容 |
 |---|---|
-| 送信タイミング | Sign in with Apple、または説明画面の「はじめる」での匿名サインインが完了したとき（成功・失敗とも） |
-| 実装 | `AccountAuthStore`、`LoginMethod` |
+| 送信タイミング | Sign in with Apple、または説明画面の「はじめる」での匿名サインインが完了したとき（成功・失敗とも）。ログイン画面でAppleのシートをキャンセルした・シートが失敗したとき |
+| 実装 | `AccountAuthStore`、`LoginMethod`、`SignInWithAppleFailure` |
 
-| パラメータ | 値 | 説明 |
+| パラメータ | 必須 | 値 | 説明 |
+|---|---|---|---|
+| `result` | ○ | `success` / `failure` / `cancel` | 認証に成功したかどうか。`cancel`はログイン画面でAppleのシートを閉じたとき |
+| `method` | ○ | `apple` / `anonymous` | サインインの方法。匿名で始めた人とAppleでログインした人を分けて見る（[ADR-0054](adr/0054-start-with-anonymous-auth-and-link-apple-later.md)） |
+| `kind` | — | 下表 | Appleのシートでの失敗の種類。Firebaseへのサインインに進む前に失敗した`failure`のみ付与。`encouragement_comment`・`housework`の`kind`と同じキーを使い回し、カスタムディメンションを増やさない |
+
+送信されるパターンと、その送信タイミング:
+
+| `result` | `kind` | 送信タイミング |
 |---|---|---|
-| `result` | `success` / `failure` | 認証に成功したかどうか |
-| `method` | `apple` / `anonymous` | サインインの方法。匿名で始めた人とAppleでログインした人を分けて見る（[ADR-0054](adr/0054-start-with-anonymous-auth-and-link-apple-later.md)） |
+| `success` | — | Firebaseへのサインインに成功した |
+| `failure` | — | Firebaseへのサインインに失敗した（Appleのシートは通った、または匿名サインイン） |
+| `failure` | あり | ログイン画面で、Appleのシートがキャンセル以外のエラーで失敗した、または受け取った資格情報からトークンを取り出せなかった |
+| `cancel` | — | ログイン画面で、Appleのシートを閉じた（エラーのアラートは出さない） |
+
+| `kind` | 意味 |
+|---|---|
+| `unknown` | `ASAuthorizationError.unknown`（Appleアカウントにサインインしていない端末などで返る） |
+| `invalid_response` / `not_handled` / `failed` / `not_interactive` | 同名の`ASAuthorizationError`のコード |
+| `code_<数値>` | 上のどれでもない`ASAuthorizationError`のコード（新しいOSで増えたものなど） |
+| `other_error` | `ASAuthorizationError`ではないエラー |
+| `invalid_credential` | 認証は通ったが、受け取った資格情報からトークンを取り出せなかった |
+
+Apple連携の画面（`AccountLinkScreen`）でのシートの失敗は`login`ではなく`account_link`の`failure`で見る（シートのキャンセルはこれまでどおり送らない）。
+
+**分析での使い方:** ログイン画面の`screen_view`に対して`login`の`result`の内訳を見ると、ログイン画面で離脱した人が
+Appleのシートを開いたのか、開いて閉じたのか、失敗し続けたのかが分かる。`failure`を`kind`で分けると、アプリの不具合か
+ユーザーの端末の状態（`unknown`の多さなど）かを切り分けられる（[#588](https://github.com/stotic-dev/homete_iOS/issues/588)）。
 
 ### `account_link`
 
@@ -691,22 +734,45 @@ App Intent（Siri・Spotlight・ショートカットApp・アクションボタ
 
 | `action` | 送信タイミング |
 |---|---|
-| `complete_housework` | アプリを開かずに家事を完了にしようとした。今日の家事に同じ名前が無ければ`not_found`、もう終わっていれば`already_completed`。通信できず、書き込みを端末に保存して返したときは`pending_sync`（書き込みが10秒待ってもサーバーに届かなかった。オンラインになったら反映される。同居人への通知にかかる時間は含めない） |
+| `complete_housework` | アプリを開かずに家事を完了にしようとした。今日の家事に同じ名前が無ければ`not_found`、もう終わっていれば`already_completed`。通信できず完了にできなかったときは`failure` |
 | `open_housework_complete` | アプリを開いて家事の完了シートを出すIntentを実行した（常に`success`。シートを出せたかは含めない） |
-| `send_thanks` | アプリを開かずにありがとうを伝えようとした。伝えられる家事が無い・送信済みなら`not_found`、通信できず端末に保存して返したときは`pending_sync`。伝える家事をSiriが聞き返し、選ばずに閉じたときは送らない |
+| `send_thanks` | アプリを開かずにありがとうを伝えようとした。伝えられる家事が無い・送信済み（同居人が未完了に戻していた場合も含む）なら`not_found`、通信できず伝えられなかったときは`failure`。伝える家事をSiriが聞き返し、選ばずに閉じたときは送らない |
 | `show_contribution_summary` | 今月のがんばりをSiriの結果に出した |
 | `open_contribution_analytics` | アプリを開いてがんばりの分析画面を出すIntentを実行した（常に`success`） |
-| `record_housework` | アプリを開かずに、やった家事を名前で記録しようとした（[siri-voice-housework.md](strategy/siri-voice-housework.md)）。今日の家事・いつもの家事・新しく作った家事のどれを完了にしても`success`。今日の同じ名前の家事がもう終わっていれば`already_completed`、確認に「いいえ」と答えて記録しなかったときは`cancelled`、通信できず端末に保存して返したときは`pending_sync`。候補をSiriが聞き返し、選ばずに閉じたときは送らない |
+| `record_housework` | アプリを開かずに、やった家事を名前で記録しようとした（[siri-voice-housework.md](strategy/siri-voice-housework.md)）。今日の家事・いつもの家事・新しく作った家事のどれを完了にしても`success`。今日の同じ名前の家事がもう終わっていれば`already_completed`、確認に「いいえ」と答えて記録しなかったときは`cancelled`、通信できず記録できなかったときは`failure`。候補をSiriが聞き返し、選ばずに閉じたときは送らない |
 | `register_housework` | アプリを開かずに、これからやる家事を名前で今日の家事に登録しようとした。今日の家事に同じ名前の未完了の家事があれば`already_registered`、補足のメモが書ける文字数を超えていれば`memo_limit_exceeded`、確認に「いいえ」と答えたときは`cancelled`、通信できず端末に保存して返したときは`pending_sync`。候補をSiriが聞き返し、選ばずに閉じたときは送らない |
 
 ログインしていない・グループに所属していない・強制アップデートが必要なバージョンのときは、それぞれ`not_logged_in` / `no_cohabitant` / `update_required`になる。
 メンテナンス中は、読むだけのIntentも含めてどの`action`でも`under_maintenance`になる（ほかの理由より優先する）。`open_contribution_analytics`はアプリを開いてメンテナンス画面を出すだけなので`success`のまま。`open_housework_complete`は、家事の候補を出す段階でメンテナンス中と伝えて止まるため、イベントを送らない。
 
-家事の完了・ありがとう・登録は、書き込めたときに`housework`イベント（`step=app_intent`）も送る（`record_housework`は`complete`、`register_housework`は`register`。`register`の`source`はいつもの家事なら`frequent`、名前だけなら`manual`）。`pending_sync`のときは、プロセスが動いている間に書き込みがサーバーに届いた場合だけ送られる。二重に数えないよう、家事の件数は`housework`、入口の使われ方は`app_intent`で見る。
+家事の完了・ありがとう・登録は、書き込めたときに`housework`イベント（`step=app_intent`）も送る（`record_housework`は`complete`、`register_housework`は`register`。`register`の`source`はいつもの家事なら`frequent`、名前だけなら`manual`）。`register_housework`が`pending_sync`のときは、プロセスが動いている間に書き込みがサーバーに届いた場合だけ送られる（完了・ありがとうはサーバーの関数で書き込むため`pending_sync`にならない）。二重に数えないよう、家事の件数は`housework`、入口の使われ方は`app_intent`で見る。
 
 **分析での使い方:** `action`ごとの件数で、どのIntentが使われているかが分かる。`housework`の`complete`・`send_thanks`のうち`step=app_intent`の割合が、アプリを開かずに記録された割合（このIntentの主指標）になる。
 `not_found`が多い場合は、OSの提案やSiriで指定された家事が今日の家事に無い（名前の変更・登録していない）と読める。
 `record_housework`・`register_housework`の`cancelled`が多い場合は、似ている家事の提案や音声の聞き取りが意図とずれていると読める。
+
+### `thanks_live_activity`
+
+ありがとうを促すLive Activity（21:00〜0:00・日本時間、[ADR-0073](adr/0073-thanks-live-activity-push-to-start.md)）に関する行動。表示した回数はサーバーの送信件数（homete_backend の`startthanksliveactivities`のログ）で見るため、アプリからは送らない。
+
+| 項目 | 内容 |
+|---|---|
+| 実装 | `ThanksLiveActivityAnalyticsAction`、`ThanksLiveActivityUseCase`（`setting_change`）、`RootView`（`open`） |
+
+| パラメータ | 必須 | 値 | 説明 |
+|---|---|---|---|
+| `action` | ○ | `open` / `setting_change` | 行動 |
+| `is_enabled` | — | `true` / `false` | 切り替えた後の設定。`setting_change`のときのみ付与 |
+
+送信されるパターンと、その送信タイミング:
+
+| `action` | `is_enabled` | 送信タイミング |
+|---|---|---|
+| `open` | — | Live Activityをタップしてアプリが開いた（ログイン中・メンテナンス中でないとき） |
+| `setting_change` | 切り替えた後の値 | 通知設定画面で「Live Activityを表示する」を切り替えた |
+
+**分析での使い方:** サーバーの送信件数に対する`open`の割合で、Live Activityからありがとうの一覧を開いた人の多さが分かる。
+`setting_change`の`false`が多ければ、表示が煩わしく感じられていないかを見直す。
 
 ## イベントを追加するときの手順
 

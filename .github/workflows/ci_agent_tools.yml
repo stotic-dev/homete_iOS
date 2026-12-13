@@ -2,24 +2,42 @@ name: agent_tools_test
 
 # HometeAppCoreのViewModelをCLIと同じ入口で動かす行動テスト（doc/adr/0072、doc/tech/agent-cli.md）。
 # make test-affected はLocalPackageだけを流すので、AgentToolsPackageはこのワークフローで流す。
-# 行動テストが動かすLocalPackage・CLIの道具・Makefileの変更でも流す
+# 行動テストが動かすLocalPackage・端末内の保存先（HometePersistence）・CLIの道具・Makefileの変更でも流す。
+#
+# Ubuntuで流す（doc/adr/0080）。macOSのランナーより速く安く、Apple専用のAPIがCLI・行動テストの経路に入り込んだことにも気づける。
+# 端末内の保存先のテスト（HometePersistenceTests）もここで流す。macOSでInfraPackageにswift testを流すと、
+# iOS向けのUIPackageなどまでビルドしようとして失敗するため、LinuxのマニフェストがHometePersistenceだけになるここで流す
 on:
   push:
     branches: ["main"]
     paths:
       - "AgentToolsPackage/**"
+      - "InfraPackage/Sources/HometePersistence/**"
+      - "InfraPackage/Tests/HometePersistenceTests/**"
+      - "InfraPackage/Package.swift"
+      - "InfraPackage/Package.resolved"
+      - "InfraPackage/Package.linux.resolved"
       - "LocalPackage/Sources/**"
       - "LocalPackage/Package.swift"
       - "ProjectTools/**"
       - "Makefile"
+      - "scripts/sync-package-resolved.py"
+      - ".github/workflows/ci_agent_tools.yml"
   pull_request:
     branches: ["**"]
     paths:
       - "AgentToolsPackage/**"
+      - "InfraPackage/Sources/HometePersistence/**"
+      - "InfraPackage/Tests/HometePersistenceTests/**"
+      - "InfraPackage/Package.swift"
+      - "InfraPackage/Package.resolved"
+      - "InfraPackage/Package.linux.resolved"
       - "LocalPackage/Sources/**"
       - "LocalPackage/Package.swift"
       - "ProjectTools/**"
       - "Makefile"
+      - "scripts/sync-package-resolved.py"
+      - ".github/workflows/ci_agent_tools.yml"
   workflow_dispatch:
 
 permissions:
@@ -27,20 +45,34 @@ permissions:
 
 jobs:
   test:
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
+    # 手元のDocker（colima）で確かめるときと同じイメージを使う
+    container: swift:6.3-noble
     timeout-minutes: 20
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app
     steps:
       - uses: actions/checkout@v4.2.2
 
-      - name: Select Xcode version
-        run: sudo xcode-select -s '${{ env.DEVELOPER_DIR }}/Contents/Developer'
+      # 公式のswiftイメージに入っていないものを入れる。GRDBのビルドにSQLiteのヘッダ、
+      # Package.linux.resolvedの確認にpython3、行動テスト（make test-behavior）にmakeが要る
+      - name: Install libsqlite3-dev, python3 and make
+        run: apt-get update && apt-get install -y --no-install-recommends libsqlite3-dev python3 make
 
       - name: Show Swift version
         run: swift --version
 
-      - name: Cache AgentToolsPackage
+      # InfraPackageのGRDBを上げたのに、Linux用のPackage.resolvedをそろえ忘れていないか
+      - name: Check Package.linux.resolved
+        run: python3 scripts/sync-package-resolved.py --check
+
+      # macOSで解決したPackage.resolvedを使うと、Linuxで使わないFirebaseなどのピンまで取ってくる。
+      # Linuxで使うピンだけのファイルを置き、その版だけで解決する
+      - name: Use Package.linux.resolved
+        run: |
+          cp AgentToolsPackage/Package.linux.resolved AgentToolsPackage/Package.resolved
+          cp InfraPackage/Package.linux.resolved InfraPackage/Package.resolved
+
+      # 中身を変えたらキーの v<N> を上げる
+      - name: Cache SwiftPM checkouts
         uses: actions/cache@v4
         with:
           path: |
@@ -48,9 +80,22 @@ jobs:
             AgentToolsPackage/.build/repositories
             AgentToolsPackage/.build/artifacts
             AgentToolsPackage/.build/workspace-state.json
-          key: agent-tools-v1-${{ runner.os }}-${{ hashFiles('AgentToolsPackage/Package.swift', 'ProjectTools/Package.resolved') }}
+            InfraPackage/.build/checkouts
+            InfraPackage/.build/repositories
+            InfraPackage/.build/artifacts
+            InfraPackage/.build/workspace-state.json
+          key: agent-tools-v2-${{ runner.os }}-${{ hashFiles('AgentToolsPackage/Package.linux.resolved', 'ProjectTools/Package.resolved') }}
           restore-keys: |
-            agent-tools-v1-${{ runner.os }}-
+            agent-tools-v2-${{ runner.os }}-
+
+      - name: Resolve packages
+        run: |
+          swift package resolve --package-path AgentToolsPackage --only-use-versions-from-resolved-file
+          swift package resolve --package-path InfraPackage --only-use-versions-from-resolved-file
 
       - name: Run behavior tests
         run: make test-behavior
+
+      # Linuxのマニフェストでは、InfraPackageのテストはHometePersistenceTestsだけ
+      - name: Run HometePersistenceTests
+        run: swift test --package-path InfraPackage

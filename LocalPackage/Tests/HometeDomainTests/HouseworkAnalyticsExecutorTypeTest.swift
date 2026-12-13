@@ -15,17 +15,16 @@ struct HouseworkAnalyticsExecutorTypeTest {
             (["other"], .others),
             (["other", "another"], .others),
             (["reporter", "other"], .shared),
+            // 担当者を送らないとサーバーが本人だけを担当者にする
+            ([], .ownOnly),
         ]
     )
     func init_executors_returnsType(
         userIds: [String],
         expected: HouseworkAnalyticsExecutorType
     ) {
-        // Arrange
-        let executors = userIds.map { HouseworkExecutor(userId: $0, percentage: 50, point: 1) }
-
         // Act
-        let actual = HouseworkAnalyticsExecutorType(executors: executors, reporterId: "reporter")
+        let actual = HouseworkAnalyticsExecutorType(executorIds: userIds, reporterId: "reporter")
 
         // Assert
         #expect(actual == expected)

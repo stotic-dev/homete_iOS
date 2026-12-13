@@ -11,12 +11,16 @@ import Testing
 @MainActor
 struct BehaviorDriver {
 
-    let backend: FixtureHouseworkBackend
     let introspector: AppIntrospector
+    /// テストが終わるまで、端末内の保存先を残す
+    private let environment: ScenarioEnvironment
+
+    var backend: FixtureHouseworkBackend {
+        environment.backend
+    }
 
     init(_ scenario: Scenario) {
-        let environment = scenario.makeEnvironment()
-        backend = environment.backend
+        environment = scenario.makeEnvironment(storage: .inMemory())
         introspector = AppIntrospector(session: environment.session)
     }
 
