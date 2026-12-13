@@ -59,6 +59,12 @@ extension CohabitantRegistrationPeerIDTest.MakeCase {
             (userName: "aあいうえおかきくけ", expectedUserName: "aあいうえおかき…"),
             // 1文字で25バイトの合成の絵文字は、途中で切らずに丸ごと落とす
             (userName: "👨‍👩‍👧‍👦👨‍👩‍👧‍👦", expectedUserName: "…"),
+            // 4バイトの絵文字10文字（40バイト）→ 5文字（20バイト）＋「…」
+            (userName: "😀😀😀😀😀😀😀😀😀😀", expectedUserName: "😀😀😀😀😀…"),
+            // 1文字で25バイトの合成の絵文字3文字（75バイト）→ 1文字も入らず「…」だけ
+            (userName: "👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦", expectedUserName: "…"),
+            // 1文字で8バイトの国旗10文字（80バイト）→ 2文字（16バイト）＋「…」
+            (userName: "🇯🇵🇯🇵🇯🇵🇯🇵🇯🇵🇯🇵🇯🇵🇯🇵🇯🇵🇯🇵", expectedUserName: "🇯🇵🇯🇵…"),
         ]
     )
     func make_exceedsLimit_truncatesUserName(userName: String, expectedUserName: String) {
@@ -75,29 +81,6 @@ extension CohabitantRegistrationPeerIDTest.MakeCase {
 
         // Assert
         #expect(actual == expected)
-    }
-
-    @Test(
-        "どんなユーザー名でも、displayNameはMCPeerIDの上限（UTF-8で63バイト）に収まる",
-        arguments: [
-            "abcdefghij",
-            "あいうえおかきく",
-            "あいうえおかきくけ",
-            "あいうえおかきくけこ",
-            "😀😀😀😀😀😀😀😀😀😀",
-            "👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦",
-            "🇯🇵🇯🇵🇯🇵🇯🇵🇯🇵🇯🇵🇯🇵🇯🇵🇯🇵🇯🇵",
-        ]
-    )
-    func make_anyUserName_fitsMCPeerIDLimit(userName: String) {
-        // Act
-        let actual = CohabitantRegistrationPeerID.make(
-            userName: userName,
-            uniqueId: CohabitantRegistrationPeerIDTest.uniqueId
-        )
-
-        // Assert
-        #expect(actual.displayName.utf8.count <= 63)
     }
 
     @Test("切り詰めたIDの一覧に出す名前は、切り詰めたユーザー名になる")
