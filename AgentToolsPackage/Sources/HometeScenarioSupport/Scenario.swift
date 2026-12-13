@@ -21,6 +21,11 @@ public struct Scenario: Sendable {
         ///   - memo: 開く元の画面のメモ。新しく書く場合は`nil`
         ///   - isPremium: プレミアムプランを購読中か
         case memoEdit(memo: HouseworkMemo?, isPremium: Bool)
+        /// 設定画面から開くプロフィール設定
+        /// - Parameters:
+        ///   - profileImageStoragePath: 登録してあるプロフィール画像の保存先。未登録なら`nil`
+        ///   - failsWrites: アカウント・画像の書き込みを失敗させるか
+        case profileSetting(profileImageStoragePath: String?, failsWrites: Bool)
 
     }
 
@@ -57,6 +62,11 @@ public struct Scenario: Sendable {
         writeFailures > 0
     }
 
+    /// Firebase Storageを使うか。エミュレーターの向き先（`HometeEmulatorSupport`）はStorageを持たないので、fixtureだけで動かす
+    var usesStorage: Bool {
+        if case .profileSetting = root { true } else { false }
+    }
+
     /// サーバーに保存されている家事。fixtureの初期値とエミュレーターのシードに使う
     func storedItems(today: Date) -> [HouseworkItem] {
         serverItems?(today) ?? items(today)
@@ -90,11 +100,18 @@ public struct Scenario: Sendable {
             items: StoredAllHouseworkList.makeMultiDateList(items: items).value
         )
         let tasks = TaskTracker()
+        let profileBackend = makeProfileBackend()
         return ScenarioEnvironment(
             backend: backend,
+            profileBackend: profileBackend,
             storage: storage,
             session: AgentSession(
-                root: makeRoot(houseworkListStore: houseworkListStore, calendar: calendar, tasks: tasks),
+                root: makeRoot(
+                    houseworkListStore: houseworkListStore,
+                    profileBackend: profileBackend,
+                    calendar: calendar,
+                    tasks: tasks
+                ),
                 houseworkListStore: houseworkListStore,
                 tasks: tasks
             )
@@ -192,9 +209,30 @@ public extension Scenario {
         root: .memoEdit(memo: nil, isPremium: true)
     )
 
+    static let profile = Scenario(
+        name: "profile",
+        summary: "プロフィール設定。ユーザー名は「たいち」、プロフィール画像は未登録",
+        root: .profileSetting(profileImageStoragePath: nil, failsWrites: false)
+    )
+
+    static let profileWithImage = Scenario(
+        name: "profile-with-image",
+        summary: "profileと同じ。プロフィール画像を登録してある",
+        root: .profileSetting(profileImageStoragePath: registeredProfileImagePath, failsWrites: false)
+    )
+
+    static let profileSaveFails = Scenario(
+        name: "profile-save-fails",
+        summary: "profile-with-imageと同じ。アカウント・画像の書き込みがすべて失敗する",
+        root: .profileSetting(profileImageStoragePath: registeredProfileImagePath, failsWrites: true)
+    )
+
+    /// プロフィール画像を登録してあるシナリオの、画像の保存先
+    static let registeredProfileImagePath = ProfileImage.storagePath(userId: account.id, imageId: "registered")
+
     static let all: [Scenario] = [
         .empty, .today, .completeFailsOnce, .completedByPartner, .templateRegisteredByPartner, .memoNew, .memoEdit,
-        .memoNewPremium,
+        .memoNewPremium, .profile, .profileWithImage, .profileSaveFails,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -219,8 +257,24 @@ private extension Scenario {
         items: [.init(id: .init(id: "trash"), title: "ゴミ出し", point: 5, updatedAt: .distantPast)]
     )
 
+    /// 自分のアカウントの保存先。プロフィール設定のシナリオだけ、画像・書き込みの失敗を決める
+    func makeProfileBackend() -> FixtureProfileBackend {
+        guard case let .profileSetting(profileImageStoragePath, failsWrites) = root else {
+            return FixtureProfileBackend(account: Self.account)
+        }
+        return FixtureProfileBackend(
+            account: Self.account.replacingProfileImageStoragePath(profileImageStoragePath),
+            failsWrites: failsWrites
+        )
+    }
+
     @MainActor
-    func makeRoot(houseworkListStore: HouseworkListStore, calendar: Calendar, tasks: TaskTracker) -> AgentSession.Root {
+    func makeRoot(
+        houseworkListStore: HouseworkListStore,
+        profileBackend: FixtureProfileBackend,
+        calendar: Calendar,
+        tasks: TaskTracker
+    ) -> AgentSession.Root {
         switch root {
         case .today:
             return .today(TodayHouseworkViewModel(
@@ -234,6 +288,20 @@ private extension Scenario {
             let host = FixtureMemoEditHost(memo: memo, isPremium: isPremium)
             host.openMemoEdit()
             return .memoEdit(host)
+
+        case let .profileSetting(profileImageStoragePath, _):
+            let accountStore = AccountStore(
+                accountInfoClient: profileBackend.accountInfoClient,
+                account: Self.account.replacingProfileImageStoragePath(profileImageStoragePath)
+            )
+            return .profileSetting(
+                ProfileSettingViewModel(
+                    accountStore: accountStore,
+                    useCase: profileBackend.profileImageUseCase,
+                    tasks: tasks
+                ),
+                accountStore
+            )
         }
     }
 
@@ -284,6 +352,8 @@ private extension Scenario {
 public struct ScenarioEnvironment {
 
     public let backend: FixtureHouseworkBackend
+    /// 自分のアカウントとプロフィール画像の保存先
+    public let profileBackend: FixtureProfileBackend
     /// 端末内の保存先。環境を手放すまで中身を残す
     public let storage: ScenarioStorage
     public let session: AgentSession

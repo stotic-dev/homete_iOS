@@ -17,9 +17,10 @@ public extension Scenario {
 
     /// このシナリオを動かせる向き先
     ///
-    /// 書き込みの失敗の注入（`writeFailures`）はfixtureでしか作れないので、失敗を注入するシナリオはfixtureだけで動かす
+    /// 書き込みの失敗の注入（`writeFailures`）はfixtureでしか作れないので、失敗を注入するシナリオはfixtureだけで動かす。
+    /// Storageを使うシナリオ（プロフィール画像）も、エミュレーターの向き先にStorageが無いのでfixtureだけで動かす
     var supportedBackends: [ScenarioBackend] {
-        injectsFailures ? [.fixture] : ScenarioBackend.allCases
+        injectsFailures || usesStorage ? [.fixture] : ScenarioBackend.allCases
     }
 
     func supports(_ backend: ScenarioBackend) -> Bool {

@@ -16,6 +16,8 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case memoEditHost
     /// 家事メモの編集シート
     case houseworkMemoEdit
+    /// プロフィール設定
+    case profileSetting
 
 }
 
@@ -32,6 +34,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var memoEditHost: MemoEditHostSnapshot?
     /// メモの編集シートを出していなければ`nil`
     public var houseworkMemoEdit: HouseworkMemoEditSnapshot?
+    /// 一番下がプロフィール設定でなければ`nil`
+    public var profileSetting: ProfileSettingSnapshot?
     /// 今の画面で実行できる操作
     public var availableActions: [ActionDescriptor]
 
@@ -41,13 +45,15 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         todayHousework: TodayHouseworkSnapshot? = nil,
         houseworkComplete: HouseworkCompleteSnapshot? = nil,
         memoEditHost: MemoEditHostSnapshot? = nil,
-        houseworkMemoEdit: HouseworkMemoEditSnapshot? = nil
+        houseworkMemoEdit: HouseworkMemoEditSnapshot? = nil,
+        profileSetting: ProfileSettingSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
         self.houseworkComplete = houseworkComplete
         self.memoEditHost = memoEditHost
         self.houseworkMemoEdit = houseworkMemoEdit
+        self.profileSetting = profileSetting
         self.availableActions = availableActions
     }
 

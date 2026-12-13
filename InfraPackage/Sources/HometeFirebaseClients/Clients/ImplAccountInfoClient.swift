@@ -5,9 +5,9 @@
 import FirebaseFirestore
 import HometeDomain
 
-extension AccountInfoClient {
+public extension AccountInfoClient {
 
-    public static let liveValue: AccountInfoClient = .init { account in
+    static let liveValue: AccountInfoClient = .init { account in
         try await FirestoreService.shared.insertOrUpdate(data: account) {
             $0.accountRef(id: account.id)
         }
@@ -26,6 +26,10 @@ extension AccountInfoClient {
                 ["fcmToken": FieldValue.delete()],
                 forDocument: firestore.accountRef(id: accountId)
             )
+        }
+    } updateProfileImageStoragePath: { accountId, storagePath in
+        try await FirestoreService.shared.update(fieldPath: "profileImageStoragePath", value: storagePath) {
+            $0.accountRef(id: accountId)
         }
     } addSnapshotListener: { listenerId, accountId in
         await FirestoreService.shared.addSnapshotListener(id: listenerId) {

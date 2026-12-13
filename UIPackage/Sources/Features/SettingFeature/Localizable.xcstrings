@@ -96,6 +96,26 @@
     "データを消せませんでした" : {
       "shouldTranslate" : false
     },
+    "プロフィール画像を保存できませんでした" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't Save Profile Photo"
+          }
+        }
+      }
+    },
+    "ユーザー名を保存できませんでした" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't Save Username"
+          }
+        }
+      }
+    },
     "ログアウト" : {
       "localizations" : {
         "en" : {
@@ -134,6 +154,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Discard what you’ve written?"
+          }
+        }
+      }
+    },
+    "写真を読み込めませんでした" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't Load the Photo"
+          }
+        }
+      }
+    },
+    "別の写真を選んでください。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please choose a different photo."
           }
         }
       }
@@ -308,6 +348,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn’t Send"
+          }
+        }
+      }
+    },
+    "通信環境の良いところで、もう一度お試しください。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please try again with a better connection."
+          }
+        }
+      }
+    },
+    "通信環境の良いところで、もう一度お試しください。前の画像はそのまま残っています。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please try again with a better connection. Your previous photo hasn't changed."
           }
         }
       }

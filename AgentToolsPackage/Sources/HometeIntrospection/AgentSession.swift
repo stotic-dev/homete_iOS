@@ -23,6 +23,8 @@ public final class AgentSession {
         case today(TodayHouseworkViewModel)
         /// 家事メモの編集シートを開く元の画面
         case memoEdit(any MemoEditHosting)
+        /// 設定画面から開くプロフィール設定。`AccountStore`はほかの画面が読む自分のアカウント
+        case profileSetting(ProfileSettingViewModel, AccountStore)
 
     }
 

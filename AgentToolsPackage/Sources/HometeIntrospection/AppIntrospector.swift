@@ -3,6 +3,7 @@
 //  AgentToolsPackage
 //
 
+import Foundation
 import HometeAppCore
 import HometeDomain
 
@@ -35,6 +36,13 @@ public final class AppIntrospector {
                 availableActions: actions,
                 memoEditHost: MemoEditHostSnapshot(host),
                 houseworkMemoEdit: host.memoEdit.map(HouseworkMemoEditSnapshot.init)
+            )
+
+        case let .profileSetting(profileSetting, accountStore):
+            return AppSnapshot(
+                currentScreen: currentScreen,
+                availableActions: actions,
+                profileSetting: ProfileSettingSnapshot(profileSetting, accountStore: accountStore)
             )
         }
     }
@@ -90,7 +98,7 @@ private extension AppIntrospector {
     static let allActionNames: Set<String> = [
         "complete", "selectEffort", "toggleMember", "save", "close", "dismiss", "finishPraise", "dismissError",
         "openMemo", "inputText", "addItem", "editItem", "removeItem", "confirmDiscard", "cancelDiscard",
-        "showPremium", "closePaywall",
+        "showPremium", "closePaywall", "inputUserName", "saveUserName", "pickImage", "pickUnreadableImage",
     ]
 
     var currentScreen: ScreenName {
@@ -100,6 +108,9 @@ private extension AppIntrospector {
 
         case let .memoEdit(host):
             host.memoEdit == nil ? .memoEditHost : .houseworkMemoEdit
+
+        case .profileSetting:
+            .profileSetting
         }
     }
 
@@ -120,6 +131,9 @@ private extension AppIntrospector {
                 ]
             }
             return memoEditActions(memoEdit, host: host)
+
+        case let .profileSetting(profileSetting, _):
+            return profileSettingActions(profileSetting)
         }
     }
 
@@ -271,6 +285,47 @@ private extension AppIntrospector {
         }
         return actions
     }
+
+    func profileSettingActions(_ profileSetting: ProfileSettingViewModel) -> [AvailableAction] {
+        let state = profileSetting.state
+        // ユーザー名の入力欄は、保存している途中も入力できる
+        var actions = [
+            AvailableAction(
+                "inputUserName",
+                summary: "ユーザー名を入力する（入力欄の内容を置き換える）",
+                arguments: ["name"]
+            ) { arguments in
+                profileSetting.send(.userNameChanged(arguments["name", default: ""]))
+            },
+        ]
+        if state.canSaveUserName {
+            actions.append(AvailableAction("saveUserName", summary: "右上の✓を押してユーザー名を保存する") { _ in
+                profileSetting.send(.saveUserNameTapped)
+            })
+        }
+        if state.canPickImage {
+            actions += [
+                AvailableAction("pickImage", summary: "「プロフィール画像を変更」から写真を選ぶ") { _ in
+                    profileSetting.send(.imagePicked(.init { Self.pickedJPEG }))
+                },
+                AvailableAction(
+                    "pickUnreadableImage",
+                    summary: "「プロフィール画像を変更」から、読み込めない写真（iCloudから取り寄せられないなど）を選ぶ"
+                ) { _ in
+                    profileSetting.send(.imagePicked(.init { throw ProfileSettingError.imageUnreadable }))
+                },
+            ]
+        }
+        if state.error != nil {
+            actions.append(AvailableAction("dismissError", summary: "エラーのアラートを閉じる") { _ in
+                profileSetting.send(.errorDismissed)
+            })
+        }
+        return actions
+    }
+
+    /// 写真を選んだときに、縮小・圧縮した結果として渡すJPEG。中身は確かめないので、JPEGの先頭の印だけにする
+    nonisolated static let pickedJPEG = Data([0xFF, 0xD8, 0xFF, 0xD9])
 
     static func checklistItemId(
         _ arguments: [String: String],

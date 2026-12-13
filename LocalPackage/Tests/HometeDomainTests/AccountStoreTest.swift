@@ -119,6 +119,58 @@ struct AccountStoreTest {
         #expect(store.account == expectedAccount)
     }
 
+    @Test("ユーザー名を変えると、ほかの項目はそのままのアカウントを書き込み、オンメモリの状態も更新する")
+    func updateUserName() async throws {
+        // Arrange
+        let initialAccount = Account(
+            id: "testId",
+            userName: "testUser",
+            cohabitantId: "cohabitantId",
+            isPremium: true,
+            profileImageStoragePath: "Account/testId/ProfileImages/a.jpg"
+        )
+        let expectedAccount = Account(
+            id: "testId",
+            userName: "newName",
+            cohabitantId: "cohabitantId",
+            isPremium: true,
+            profileImageStoragePath: "Account/testId/ProfileImages/a.jpg"
+        )
+
+        try await confirmation(expectedCount: 1) { confirmation in
+            let accountInfoClient = AccountInfoClient(insertOrUpdate: { account in
+                confirmation()
+                #expect(account == expectedAccount)
+            })
+            let store = AccountStore(accountInfoClient: accountInfoClient, account: initialAccount)
+
+            // Act
+            try await store.updateUserName(.init(value: "newName"))
+
+            // Assert
+            #expect(store.account == expectedAccount)
+        }
+    }
+
+    @Test("ユーザー名の書き込みに失敗した場合は、エラーを投げ、オンメモリの状態は変えない")
+    func updateUserName_writeFailed() async {
+        // Arrange
+        let initialAccount = Account(id: "testId", userName: "testUser", cohabitantId: nil)
+        let accountInfoClient = AccountInfoClient(insertOrUpdate: { _ in
+            throw DomainError.noNetwork
+        })
+        let store = AccountStore(accountInfoClient: accountInfoClient, account: initialAccount)
+
+        // Act
+        let actual = await #expect(throws: DomainError.self) {
+            try await store.updateUserName(.init(value: "newName"))
+        }
+
+        // Assert
+        #expect(actual == .noNetwork)
+        #expect(store.account == initialAccount)
+    }
+
     @Test("FCMトークンをログイン中のアカウントに紐づけて保存し、保持しているアカウント情報は変えない")
     func registerFcmToken() async {
         await confirmation(expectedCount: 1) { confirmation in

@@ -5,6 +5,7 @@
 //  Created by 佐藤汰一 on 2025/08/11.
 //
 
+import HometeAppCore
 import HometeDomain
 import HometeDomainUI
 import HometeUI
@@ -16,6 +17,8 @@ public struct SettingViewScreen: View {
     @Environment(\.routeResolver) var router
     @Environment(\.scenePhase) var scenePhase
     @Environment(PendingRouteStore.self) var pendingRouteStore
+    @Environment(AccountStore.self) var accountStore
+    @Environment(\.appDependencies.profileImageUseCase) var profileImageUseCase
 
     @State var navigationPath = AppNavigationPath<SettingRoute>()
     @State var isShowHouseworkTemplate = false
@@ -87,6 +90,9 @@ private extension SettingViewScreen {
             LicenseDetailView(license: license)
                 .trackScreenView(.licenseDetail)
 
+        case .profileSetting:
+            ProfileSettingScreen(viewModel: .init(accountStore: accountStore, useCase: profileImageUseCase))
+
         case .subscriptionManagement:
             SubscriptionManagementScreen()
 
@@ -144,19 +150,19 @@ struct SettingMenuScreen: View {
     @State var isShowPaywall = false
     @State var isShowAccountLink = false
 
-    init(isShowHouseworkTemplate: Binding<Bool>, isShowFrequentHousework: Binding<Bool>) {
-        _isShowHouseworkTemplate = isShowHouseworkTemplate
-        _isShowFrequentHousework = isShowFrequentHousework
-    }
-
     var body: some View {
         SettingView(
             userName: loginContext.account.userName,
+            profileImageStoragePath: loginContext.account.profileImageStoragePath,
             plan: subscriptionStore.plan,
             otherMembers: cohabitantMembers.others,
             menuGroups: menuGroups,
             unreadInquiryCount: inquiryListStore.state.unreadCount,
             isAnonymous: loginContext.isAnonymous,
+            profileIcon: { storagePath, diameter in
+                ProfileImageComponent(storagePath: storagePath, diameter: diameter)
+            },
+            onTapProfile: { navigationPath.push(.profileSetting) },
             onTapMenuItem: tappedSettingMenuItem,
             onTapAccountLink: { tappedAccountLinkButton() },
             onTapLogout: { tappedLogoutRowButton() },

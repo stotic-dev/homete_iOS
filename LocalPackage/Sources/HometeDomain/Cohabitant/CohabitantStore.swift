@@ -91,7 +91,11 @@ public final class CohabitantStore {
                                 print("Not found account(cohabitantId: \(cohabitantId), userId: \(member))")
                                 continue
                             }
-                            members.insert(.init(id: member, userName: account.userName))
+                            members.insert(.init(
+                                id: member,
+                                userName: account.userName,
+                                profileImageStoragePath: account.profileImageStoragePath
+                            ))
                             print("loaded cohabitant members: \(members)")
                         } catch {
                             print("error occurred: \(error)")

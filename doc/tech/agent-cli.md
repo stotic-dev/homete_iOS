@@ -15,7 +15,7 @@
 
 見た目（レイアウト・文言）は確かめられない。それはVRTとシミュレーターで確かめる（`swift-code-verification`・`simulator-e2e-check` スキル）。
 
-いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
+いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、設定画面から開くプロフィール設定。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
 
 一番下の画面はシナリオで決まる。メモの編集シートは家事・テンプレート・いつもの家事のどこからでも開く共通のシートなので、開く元の画面は代役（`FixtureMemoEditHost`。画面名 `memoEditHost`）にしている。代役は、保存されたメモを自分のメモにして `memoEditHost.memo` に出すことと、シートを開き直すことだけをする。
 
@@ -25,6 +25,7 @@
 make run-cli                                  # シナリオ today（今日の家事が3件）で起動
 make run-cli SCENARIO=complete-fails-once     # シナリオを選ぶ
 make run-cli SCENARIO=memo-edit               # メモの編集シートから始める
+make run-cli SCENARIO=profile                 # プロフィール設定から始める
 ```
 
 標準入力から1行に1つのコマンドを受け取り、標準出力へ1行に1つのJSONを返す。ビルドのログ・Storeの`print`などの診断は標準エラー出力に出るので、
@@ -95,6 +96,10 @@ printf '%s\n' \
 | `houseworkMemoEdit` | `dismiss`（変更が無いときだけ） | 代役がViewModelを閉じてシートを外す（シートを下へスワイプ） |
 | `houseworkMemoEdit` | `confirmDiscard` / `cancelDiscard`（破棄の確認を出している間だけ。ほかの操作は並ばない） | `.discardConfirmed` / `.discardConfirmDismissed` |
 | `houseworkMemoEdit` | `closePaywall`（ペイウォールを出している間だけ。ほかの操作は並ばない） | `.paywallDismissed` |
+| `profileSetting` | `inputUserName`（`name`。入力欄の内容を置き換える。保存している途中も並ぶ） | `ProfileSettingViewModel.Action.userNameChanged` |
+| `profileSetting` | `saveUserName`（アカウント登録と同じ規則を満たし、保存済みの名前から変わっていて、何も保存していないときだけ） | `.saveUserNameTapped` |
+| `profileSetting` | `pickImage` / `pickUnreadableImage`（何も保存していないときだけ。後者は読み込めない写真を選ぶ） | `.imagePicked` |
+| `profileSetting` | `dismissError`（エラーが出ているときだけ） | `.errorDismissed` |
 
 シートの上でプレミアムプランを購読して戻る操作は、CLIには無い（購読はペイウォールの中で行われ、ViewModelは`.planChanged`を受け取るだけのため）。上限がその場で変わることは`HometeAppCoreTests`の`HouseworkMemoEditViewModelTest`で確かめている。
 
@@ -110,6 +115,9 @@ printf '%s\n' \
 | `memo-new` | メモの編集シートを出した状態。メモが無い家事に新しく書く（無料プラン。上限200文字） |
 | `memo-edit` | `memo-new` と同じ画面で、書いてあるメモ（テキスト「駅前のスーパーで」と、チェック済みの牛乳 `milk`・未チェックの卵 `egg`）を直す（無料プラン） |
 | `memo-new-premium` | `memo-new` と同じ。プレミアムプランを購読中（上限5,000文字） |
+| `profile` | プロフィール設定。ユーザー名は「たいち」、プロフィール画像は未登録 |
+| `profile-with-image` | `profile` と同じ。プロフィール画像を登録してある（`Account/own/ProfileImages/registered.jpg`） |
+| `profile-save-fails` | `profile-with-image` と同じ。アカウント・画像の書き込みがすべて失敗する |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 
@@ -118,12 +126,12 @@ printf '%s\n' \
 | 外部依存 | CLI・行動テストでの扱い |
 |---|---|
 | 端末内の保存（GRDBのDB・UserDefaults） | 本物（InfraPackageの `HometePersistence`）。シナリオの環境ごとに分けた保存先（`ScenarioStorage`）を使う |
-| Firestore・Cloud Functionsなど | fixture（`FixtureHouseworkBackend` など）。成功・失敗はシナリオで決める |
+| Firestore・Cloud Functions・Storageなど | fixture（`FixtureHouseworkBackend`・`FixtureProfileBackend` など）。成功・失敗はシナリオで決める。`FixtureProfileBackend` は上げた画像の保存先だけを持ち、画像のIDを `image-1` から順に振る |
 
 外部依存の向き先（`ScenarioBackend`）には、fixtureのほかにFirebase Emulator Suite（`emulator`）がある（[ADR-0081](../adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)）。
 エミュレーターで動かす入口（CLI・iOSシミュレーター）はまだ無く、いまあるのは次の土台だけ。
 
-- シナリオごとに、どの向き先で動くか（`Scenario.supportedBackends`）。書き込みの失敗を注入するシナリオ（`writeFailures`）はfixtureだけで動く
+- シナリオごとに、どの向き先で動くか（`Scenario.supportedBackends`）。書き込みの失敗を注入するシナリオ（`writeFailures`）と、Storageを使うプロフィール設定のシナリオ（エミュレーターの向き先にStorageが無い）はfixtureだけで動く
 - エミュレーターに入れるユーザーとドキュメント（`Scenario.makeSeed()`）。fixtureと同じメンバー・サーバーに保存されている家事から作り、`ScenarioSeed.apply(to:)` でエミュレーターの中身を消してから入れる
 - エミュレーターのREST API（InfraPackageの `HometeEmulatorSupport`）。ホストはFirebaseの標準の環境変数（`FIRESTORE_EMULATOR_HOST`・`FIREBASE_AUTH_EMULATOR_HOST`）から読む
 - `AgentSession.settle()` に、書き込み・購読の反映を待つ処理を差し込む口（fixtureでは何もしない）

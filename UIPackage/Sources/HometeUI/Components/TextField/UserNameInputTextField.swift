@@ -7,9 +7,11 @@
 
 import HometeModel
 import HometeResources
-import HometeUI
 import SwiftUI
 
+/// ユーザー名の入力欄。上限の文字数（`UserName`）までの残りと、超えたときの案内を出す
+///
+/// アカウント登録とプロフィール設定で同じ入力のルールにするため、共通の部品にしている
 public struct UserNameInputTextField: View {
 
     @Binding var userName: UserName
