@@ -122,7 +122,7 @@ printf '%s\n' \
 
 外部依存の向き先（`ScenarioBackend`）には、fixtureのほかにFirebase Emulator Suite（`emulator`）がある（[ADR-0081](../adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)）。
 エミュレーターでは、`HometeFirebaseClients` の本物のClientを通して、クエリ・データの変換・セキュリティルール・Callableまで確かめられる。
-いまエミュレーターに向けて動かせる入口は、iOSシミュレーターの行動テスト（下の「エミュレーターに向けて行動テストを流す」）。CLIの入口はこれから足す。
+エミュレーターに向けて動かせる入口は、iOSシミュレーターの行動テストと、macOSのCLI・行動テスト（下の「エミュレーターに向けて行動テストを流す」「macOSのCLI・行動テストをエミュレーターに向ける」）。Linuxでは動かせない。
 
 - シナリオごとに、どの向き先で動くか（`Scenario.supportedBackends`）。書き込みの失敗を注入するシナリオ（`writeFailures`）はfixtureだけで動く
 - エミュレーターに入れるユーザーとドキュメント（`Scenario.makeSeed()`）。fixtureと同じメンバー・サーバーに保存されている家事から作り、`ScenarioSeed.apply(to:)` でエミュレーターの中身を消してから入れる
@@ -164,7 +164,7 @@ try await driver.performAndSettle("save")
 
 同じ行動テストを、iOSシミュレーターでFirebase Emulator Suiteに向けて流せる。CIでは流さないので、Clientの実装・シナリオのシード・セキュリティルール・Callableに関わる変更をしたら手元で流す。
 
-FirebaseAuthはサインインをKeychainに保存するので、ホストアプリのないテスト（`swift test`・SwiftPMのテスト）では `-34018` で失敗する。
+FirebaseAuthはサインインをKeychainに保存するので、ホストアプリのないシミュレーターのテストでは `-34018` で失敗する。
 そのため専用のxcodeproj（`hometeEmulator.xcodeproj`）のホストアプリ `hometeEmulatorHost` の中で、`AgentToolsPackage/Tests/HometeBehaviorTests` と同じソースを動かす（`CLIProcessTests` だけは外している）。
 向き先（`HOMETE_BACKEND=emulator` とエミュレーターのホスト）はテストプラン `hometeEmulatorTests.xctestplan` で渡す。
 
@@ -184,6 +184,27 @@ make emulator-stop                                               # startで起�
 - ポート（Auth 9099・Firestore 8080・Functions 5001）をほかのエミュレーターが使っていれば、起動せずに止まる。ほかの人が起動したエミュレーターは止めない
 - シミュレーターはxqで借りたもの（`XQ_SIM_UDID`）を使う。xqを通さないときは `SIMULATOR=<名前>`（既定は `iPhone 17`）
 - テストは並べずに1件ずつ流す（テストプランで並列を切っている）。シナリオを始めるたびにエミュレーターの中身を消してシードを入れ直す
+
+### macOSのCLI・行動テストをエミュレーターに向ける
+
+CLIと行動テストは、macOSでもシミュレーターを使わずにエミュレーターに向けられる。前提とエミュレーターの起動・停止は、上の「エミュレーターに向けて行動テストを流す」と同じ。
+
+```bash
+make emulator-start HOMETE_BACKEND_DIR=~/work/homete_backend
+make run-cli SCENARIO=today BACKEND=emulator
+xq run --label "homete エミュレーターの行動テスト（macOS）" -- make test-behavior BACKEND=emulator
+xq run --label "homete エミュレーターの行動テスト（macOS）" -- make test-behavior BACKEND=emulator FILTER=HouseworkCompleteBehaviorTests
+make emulator-stop
+```
+
+署名していないmacOSのプロセスでは、FirebaseAuthのKeychainへの保存が `-34018` で失敗する。そのため `AgentToolsPackage/KeychainShim` のCのライブラリ（`libHometeKeychainShim.dylib`）が、`SecItemAdd`・`SecItemCopyMatching`・`SecItemUpdate`・`SecItemDelete` を、汎用パスワードの項目だけプロセスの中のメモリ上の保存に差し替える（dyldのinterpose。[ADR-0081](../adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)）。ログインキーチェーンには何も書かず、許可のダイアログも出ない。
+
+- CLIは、実行ファイルにこのライブラリをリンクしているので、そのままで差し替わる。`--backend emulator` を直接渡してもよい（`homete-cli --scenario today --backend emulator`）
+- 行動テストのテストバンドルは起動の後に読み込まれるので、リンクしても差し替わらない。`make test-behavior BACKEND=emulator` は、ツールチェーンの `swift-test` を直接呼んで `DYLD_INSERT_LIBRARIES` で読み込ませる。`/usr/bin/swift` はSIPで守られていて、子プロセスに `DYLD_*` を渡さないので、`swift test` に環境変数を付けるだけでは効かない
+- 差し替わっていないままエミュレーターに向けると、CLIは起動を止め、行動テストは `keychainShimNotLoaded` で失敗する
+- 行動テストは並べずに1件ずつ流す（`--no-parallel`）。`FIRESTORE_EMULATOR_HOST` などを既定のホストで渡すので、`ScenarioSeedEmulatorTests` も流れる
+- 失敗を注入するシナリオ（`complete-fails-once`）は、CLIでは起動できず、行動テストでは飛ばされる
+- 差し替えの単体テストは `swift test --package-path AgentToolsPackage/KeychainShim` で流す（macOSだけ。CIでは流れない）
 
 CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift:6.3-noble` を使って流す。端末内の保存先とエミュレーターのREST APIの道具のテスト（InfraPackageの `HometePersistenceTests`・`HometeEmulatorSupportTests`）も同じジョブで流す。
 
