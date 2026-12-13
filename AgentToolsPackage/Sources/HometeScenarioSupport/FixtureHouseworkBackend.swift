@@ -47,8 +47,8 @@ public actor FixtureHouseworkBackend {
             insertOrUpdateItemsHandler: { items, _ in
                 try await self.write(items)
             },
-            fetchItemsHandler: { _, _, _ in
-                await self.items
+            fetchItemsHandler: { _, from, to in
+                await self.items(from: from, to: to)
             }
         )
     }
@@ -73,6 +73,11 @@ public actor FixtureHouseworkBackend {
 }
 
 private extension FixtureHouseworkBackend {
+
+    /// 指定した期間の日付の家事。Firestoreと同じく、期間の外の家事は返さない
+    func items(from: Date, to: Date) -> [HouseworkItem] {
+        items.filter { (from ... to).contains($0.indexedDate.value) }
+    }
 
     /// 完了にする。担当者を省いたら呼んだ人だけに満額を、割合を送ったら上乗せ後のポイントを配分する
     func complete(_ commands: [HouseworkCompletionCommand]) throws -> [HouseworkCompletionResult] {
