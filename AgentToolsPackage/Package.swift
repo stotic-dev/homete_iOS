@@ -6,16 +6,18 @@ import PackageDescription
 
 // AIエージェントがシミュレーターを起動せずにアプリの振る舞いを確かめるための道具を置く。
 // HometeAppCoreのViewModelの状態と操作をJSONで公開し、CLIと行動テストから同じ入口で動かす（doc/adr/0072）。
-// ホスト（macOS・Linux）向けにだけビルドする。UIPackageには依存せず、InfraPackageは端末内の保存先（HometePersistence）と
-// エミュレーターのREST APIの道具（HometeEmulatorSupport）だけを使う（doc/adr/0080・0081）
+// CLIと行動テストはホスト（macOS・Linux）で動かす。UIPackageには依存せず、InfraPackageは端末内の保存先（HometePersistence）と
+// エミュレーターのREST APIの道具（HometeEmulatorSupport）だけを使う（doc/adr/0080・0081）。
+// エミュレーター版の行動テストはiOSシミュレーターのホストアプリ（hometeEmulator.xcodeproj）でも動かすので、iOS向けにもビルドできるようにする。
+// Firebase SDKを使うエミュレーターの部分（HometeScenarioEmulator）はLinuxではビルドしない（doc/adr/0081）
 let package = Package(
     name: "AgentToolsPackage",
-    platforms: [.macOS(.v26)],
+    platforms: [.iOS(.v17), .macOS(.v26)],
     products: [
         .library(name: "HometeIntrospection", targets: ["HometeIntrospection"]),
         .library(name: "HometeScenarioSupport", targets: ["HometeScenarioSupport"]),
         .executable(name: "homete-cli", targets: ["HometeCLI"]),
-    ],
+    ] + emulatorProducts(),
     dependencies: [
         .package(path: "../ProjectTools"),
         .package(path: "../LocalPackage"),
@@ -70,8 +72,38 @@ let package = Package(
             ],
             plugins: lintPlugins()
         ),
-    ]
+    ] + emulatorTargets()
 )
+
+// MARK: - エミュレーター（Firebase SDK）
+
+// シナリオをFirebase Emulator Suiteに向けて始める部分。Firebase SDKはLinuxでビルドできず、
+// `.when(platforms:)`では依存の解決から外れないため、Linuxではプロダクトもターゲットも書かない（doc/adr/0080・0081）
+func emulatorProducts() -> [Product] {
+    #if os(Linux)
+    []
+    #else
+    [.library(name: "HometeScenarioEmulator", targets: ["HometeScenarioEmulator"])]
+    #endif
+}
+
+func emulatorTargets() -> [Target] {
+    #if os(Linux)
+    []
+    #else
+    [
+        .target(
+            name: "HometeScenarioEmulator",
+            dependencies: [
+                "HometeScenarioSupport",
+                infraPackage("HometeEmulatorClients"),
+                localPackage("HometeDomain"),
+            ],
+            plugins: lintPlugins()
+        ),
+    ]
+    #endif
+}
 
 // MARK: - Helpers
 

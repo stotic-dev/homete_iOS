@@ -40,7 +40,7 @@ public extension Scenario {
 
     /// エミュレーターに入れておくユーザーとドキュメント
     func makeSeed() throws -> ScenarioSeed {
-        let today = Self.calendar.startOfDay(for: Self.now)
+        let today = Self.startOfToday
         let cohabitantId = Self.cohabitantId
         let members = Self.members.value
         let accounts = members.map { member in
@@ -60,8 +60,9 @@ public extension Scenario {
 
 }
 
-private extension Scenario {
+public extension Scenario {
 
+    /// 本人が入っているグループのID
     static var cohabitantId: String {
         guard let cohabitantId = account.cohabitantId else {
             preconditionFailure("シナリオの本人はグループに入っている")
