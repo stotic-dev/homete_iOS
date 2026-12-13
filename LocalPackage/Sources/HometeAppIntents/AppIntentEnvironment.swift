@@ -36,10 +36,8 @@ public struct AppIntentEnvironment: Sendable {
             ),
             commandUseCase: .init(
                 houseworkClient: dependencies.houseworkClient,
-                cohabitantPushNotificationClient: dependencies.cohabitantPushNotificationClient,
-                analyticsClient: dependencies.analyticsClient,
-                dailyCompletionReminderUseCase: dependencies.dailyCompletionReminderUseCase,
-                calendar: calendar
+                commandClient: dependencies.houseworkCommandClient,
+                analyticsClient: dependencies.analyticsClient
             ),
             dailyCompletionReminderUseCase: dependencies.dailyCompletionReminderUseCase,
             calendar: calendar

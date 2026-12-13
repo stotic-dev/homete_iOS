@@ -5,9 +5,6 @@
     "%lld回" : {
       "shouldTranslate" : false
     },
-    "1日1回の制限を外す" : {
-      "shouldTranslate" : false
-    },
     "2週間後のありがとう" : {
       "shouldTranslate" : false
     },
@@ -68,16 +65,6 @@
     },
     "なし" : {
       "shouldTranslate" : false
-    },
-    "ふりかえり通知" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Daily Recap"
-          }
-        }
-      }
     },
     "まだ記録がありません。ホーム画面を開くと記録が始まります。" : {
       "shouldTranslate" : false
@@ -161,9 +148,6 @@
       "shouldTranslate" : false
     },
     "失効させる（アプリはこのまま）" : {
-      "shouldTranslate" : false
-    },
-    "家事が完了するたびに、設定した時刻の通知を別々に予約します。設定時刻を過ぎていると予約されないため、動作確認では通知設定の時刻を数分後にしてください。" : {
       "shouldTranslate" : false
     },
     "家事登録シートと家事テンプレート画面を次に開いたときに、チュートリアルがもう一度表示されます。" : {

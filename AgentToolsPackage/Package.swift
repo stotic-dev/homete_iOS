@@ -6,7 +6,7 @@ import PackageDescription
 
 // AIエージェントがシミュレーターを起動せずにアプリの振る舞いを確かめるための道具を置く。
 // HometeAppCoreのViewModelの状態と操作をJSONで公開し、CLIと行動テストから同じ入口で動かす（doc/adr/0072）。
-// ホスト（macOS）向けにだけビルドする。UIPackage・InfraPackageには依存しない
+// ホスト（macOS・Linux）向けにだけビルドする。UIPackageには依存せず、InfraPackageは端末内の保存先（HometePersistence）だけを使う（doc/adr/0080）
 let package = Package(
     name: "AgentToolsPackage",
     platforms: [.macOS(.v26)],
@@ -18,6 +18,7 @@ let package = Package(
     dependencies: [
         .package(path: "../ProjectTools"),
         .package(path: "../LocalPackage"),
+        .package(path: "../InfraPackage"),
     ],
     targets: [
         // 今の画面・状態・実行できる操作をJSONにし、JSONの操作をViewModelのActionへ渡す。
@@ -28,17 +29,19 @@ let package = Package(
                 localPackage("HometeAppCore"),
                 localPackage("HometeDomain"),
             ],
-            plugins: [swiftLintPlugin()]
+            plugins: lintPlugins()
         ),
-        // シナリオごとに独立した保存先（fixture）を作り、成功・失敗を外部依存の境界で制御する
+        // シナリオごとに独立した保存先を作る。端末内の保存は本物（HometePersistence）を使い、
+        // Firestoreなどはfixtureにして、成功・失敗を外部依存の境界で制御する
         .target(
             name: "HometeScenarioSupport",
             dependencies: [
                 "HometeIntrospection",
+                infraPackage("HometePersistence"),
                 localPackage("HometeAppCore"),
                 localPackage("HometeDomain"),
             ],
-            plugins: [swiftLintPlugin()]
+            plugins: lintPlugins()
         ),
         // 標準入力の1行ごとのコマンドを受け、標準出力へJSONを1行ずつ返す。診断は標準エラー出力へ出す
         .executableTarget(
@@ -47,7 +50,7 @@ let package = Package(
                 "HometeIntrospection",
                 "HometeScenarioSupport",
             ],
-            plugins: [swiftLintPlugin()]
+            plugins: lintPlugins()
         ),
         // Introspection・ViewModelを通した行動テストと、CLIのプロセスのJSONの入出力のテスト
         .testTarget(
@@ -57,20 +60,31 @@ let package = Package(
                 "HometeScenarioSupport",
                 localPackage("HometeAppCore"),
                 localPackage("HometeDomain"),
+                infraPackage("HometePersistence"),
                 // CLIのプロセスを起動するテストのため、実行ファイルを先にビルドさせる
                 "HometeCLI",
             ],
-            plugins: [swiftLintPlugin()]
+            plugins: lintPlugins()
         ),
     ]
 )
 
 // MARK: - Helpers
 
-func swiftLintPlugin() -> Target.PluginUsage {
-    .plugin(name: "SwiftLintPlugin", package: "ProjectTools")
+/// SwiftLintのプラグイン。SwiftLintのartifactbundleはLinux向けがx86_64しか無いため、arm64のLinux（Apple SiliconのDockerなど）では外す。
+/// lintはmacOSのビルドで流れる
+func lintPlugins() -> [Target.PluginUsage] {
+    #if os(Linux) && arch(arm64)
+    []
+    #else
+    [.plugin(name: "SwiftLintPlugin", package: "ProjectTools")]
+    #endif
 }
 
 func localPackage(_ name: String) -> Target.Dependency {
     .product(name: name, package: "LocalPackage")
+}
+
+func infraPackage(_ name: String) -> Target.Dependency {
+    .product(name: name, package: "InfraPackage")
 }

@@ -1,14 +1,14 @@
 //
-//  SettingView.swift
+//  SettingViewScreen.swift
 //  homete
 //
 //  Created by 佐藤汰一 on 2025/08/11.
 //
 
-import HometeDomainUI
 import HometeDomain
-import SettingFeatureUI
+import HometeDomainUI
 import HometeUI
+import SettingFeatureUI
 import SwiftUI
 
 public struct SettingViewScreen: View {
@@ -132,6 +132,7 @@ struct SettingMenuScreen: View {
     @Environment(\.settingNavigationPath) var navigationPath
     @Environment(\.appDependencies.cohabitantInvitationClient) var cohabitantInvitationClient
     @Environment(\.appDependencies.analyticsClient) var analyticsClient
+    @Environment(\.appDependencies.thanksLiveActivityUseCase) var thanksLiveActivityUseCase
     @LoadingState var loadingState
     @CommonError var errorContent
 
@@ -177,7 +178,9 @@ struct SettingMenuScreen: View {
         .fullScreenLoadingIndicator(loadingState)
         .alert(.localized("ログアウトしますか？"), isPresented: $isPresentedLogoutConfirmAlert) {
             Button(.localized("ログアウト"), role: .destructive) {
-                tappedLogoutAlertOkButton()
+                loadingState.task {
+                    await tappedLogoutAlertOkButton()
+                }
             }
         }
         .alert(.localized("退会しますか？"), isPresented: $isPresentedAccountDeletionConfirmAlert) {
@@ -326,7 +329,9 @@ private extension SettingMenuScreen {
         isPresentedLogoutConfirmAlert = true
     }
 
-    func tappedLogoutAlertOkButton() {
+    func tappedLogoutAlertOkButton() async {
+        // ルールで本人しか消せないため、サインアウトする前にLive Activityのトークンを消す
+        await thanksLiveActivityUseCase.prepareForLogOut(now: .now)
         accountAuthStore.logOut()
     }
 

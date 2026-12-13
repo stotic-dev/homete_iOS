@@ -45,8 +45,9 @@ public struct ContributionAnalyticsScreen: View {
         )
         .navigationTitle(.localized("家事の記録"))
         .softTopScrollEdgeEffect()
-        // 出した時点の集計はViewModelが始めているので、変わったときだけ伝える
-        .onChange(of: contributionStore.contiribution) {
+        // 出した時点の集計はViewModelが始めているが、出してからこの画面が表示されるまでに
+        // 最初の購読が届くこともあるので、表示したときにも最新の貢献度で集計し直す
+        .onChange(of: contributionStore.contiribution, initial: true) {
             viewModel.send(.contributionChanged)
         }
         .fullScreenCoverOnIOS(

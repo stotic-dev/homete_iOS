@@ -14,10 +14,7 @@ let package = Package(
         lib("HometeModel"),
         lib("HometeDomain"),
         lib("HometeAppCore"),
-        lib("HometeLocalNotification"),
-        lib("HometeLiveActivity"),
-        lib("HometeAppIntents"),
-    ],
+    ] + appleOnlyProducts(),
     dependencies: [
         .package(path: "../ProjectTools"),
     ],
@@ -29,43 +26,19 @@ let package = Package(
         .target(
             name: "HometeModel",
             resources: [localizableStrings()],
-            plugins: [swiftLintPlugin()]
+            plugins: lintPlugins()
         ),
         .target(
             name: "HometeDomain",
             dependencies: ["HometeModel"],
             resources: [localizableStrings()],
-            plugins: [swiftLintPlugin()]
+            plugins: lintPlugins()
         ),
         // 画面単位の状態と操作（Feature固有のStore・ViewModel）。iOSのUIとCLI・行動テストが同じものを使う（doc/adr/0072）
         .target(
             name: "HometeAppCore",
             dependencies: ["HometeDomain"],
-            plugins: [swiftLintPlugin()]
-        ),
-
-        // MARK: Others
-
-        // Notification Service Extensionからも使うため、Firebaseなど重い依存を持たせない
-        .target(
-            name: "HometeLocalNotification",
-            dependencies: ["HometeDomain"],
-            plugins: [swiftLintPlugin()]
-        ),
-        // アプリ本体とWidget Extensionで共有するLive Activityの型。拡張からも使うため、Firebaseなど重い依存を持たせない。
-        // ActivityKitはmacOSでもimportできるが`ActivityAttributes`が使えないため、中身は`#if os(iOS)`で囲む
-        .target(
-            name: "HometeLiveActivity",
-            dependencies: ["HometeDomain"],
-            plugins: [swiftLintPlugin()]
-        ),
-        // Siri・Spotlight・ショートカットAppから実行するApp Intent。Firebaseの実装はアプリから受け取るため、
-        // HometeInfrastructureに依存させない。結果をSwiftUIで描くIntentはUIPackageのHometeAppIntentsUIに置く
-        .target(
-            name: "HometeAppIntents",
-            dependencies: ["HometeDomain", "HometeAppCore"],
-            resources: [localizableStrings()],
-            plugins: [swiftLintPlugin()]
+            plugins: lintPlugins()
         ),
 
         // MARK: Test Targets
@@ -73,30 +46,85 @@ let package = Package(
         .testTarget(
             name: "HometeModelTests",
             dependencies: ["HometeModel"],
-            plugins: [swiftLintPlugin()]
+            plugins: lintPlugins()
         ),
         .testTarget(
             name: "HometeAppCoreTests",
             dependencies: ["HometeAppCore"],
-            plugins: [swiftLintPlugin()]
+            plugins: lintPlugins()
         ),
         .testTarget(
             name: "HometeDomainTests",
             dependencies: ["HometeDomain"],
-            plugins: [swiftLintPlugin()]
+            plugins: lintPlugins()
         ),
+    ] + appleOnlyTargets()
+)
+
+// MARK: - Appleのプラットフォームだけのモジュール
+
+// UserNotifications・ActivityKit・AppIntentsを使うため、Linux（CIの行動テスト）ではビルドしない（doc/adr/0080）。
+// CLI・行動テストはHometeModel・HometeDomain・HometeAppCoreだけを使う
+func appleOnlyProducts() -> [Product] {
+    #if os(Linux)
+    []
+    #else
+    [
+        lib("HometeLocalNotification"),
+        lib("HometeLiveActivity"),
+        lib("HometeAppIntents"),
+    ]
+    #endif
+}
+
+func appleOnlyTargets() -> [Target] {
+    #if os(Linux)
+    []
+    #else
+    [
+        // Notification Service Extensionからも使うため、Firebaseなど重い依存を持たせない
+        .target(
+            name: "HometeLocalNotification",
+            dependencies: ["HometeDomain"],
+            plugins: lintPlugins()
+        ),
+        // アプリ本体とWidget Extensionで共有するLive Activityの型。拡張からも使うため、Firebaseなど重い依存を持たせない。
+        // ActivityKitはmacOSでもimportできるが`ActivityAttributes`が使えないため、中身は`#if os(iOS)`で囲む
+        .target(
+            name: "HometeLiveActivity",
+            dependencies: ["HometeDomain"],
+            plugins: lintPlugins()
+        ),
+        // Siri・Spotlight・ショートカットAppから実行するApp Intent。Firebaseの実装はアプリから受け取るため、
+        // HometeInfrastructureに依存させない。結果をSwiftUIで描くIntentはUIPackageのHometeAppIntentsUIに置く
+        .target(
+            name: "HometeAppIntents",
+            dependencies: ["HometeDomain", "HometeAppCore"],
+            resources: [localizableStrings()],
+            plugins: lintPlugins()
+        ),
+
+        // MARK: Test Targets
+
         .testTarget(
             name: "HometeAppIntentsTests",
             dependencies: ["HometeAppIntents"],
-            plugins: [swiftLintPlugin()]
+            plugins: lintPlugins()
         ),
     ]
-)
+    #endif
+}
 
 // MARK: - Helpers
 
-func swiftLintPlugin() -> Target.PluginUsage {
-    .plugin(name: "SwiftLintPlugin", package: "ProjectTools")
+/// SwiftLintのプラグイン。SwiftLintのartifactbundleはLinux向けがx86_64しか無いため、arm64のLinux（Apple SiliconのDockerなど）では外す。
+/// lintはmacOSのビルドで流れる
+func lintPlugins() -> [Target.PluginUsage] {
+    #if os(Linux) && arch(arm64)
+    []
+    #else
+    [.plugin(name: "SwiftLintPlugin", package: "ProjectTools")]
+    #endif
 }
 
 /// 画面に出す文言のString Catalog。キーは日本語の文言そのもので、英語などの訳はXcodeの「Generate Translation」で入れる

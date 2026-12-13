@@ -11,6 +11,22 @@ struct AppIntentMessageError: Error, CustomLocalizedStringResourceConvertible {
 
     let localizedStringResource: LocalizedStringResource
 
+    /// 通信できず、記録できなかった
+    /// - Note: 完了・ありがとうはバックエンドの関数で書くため、オフラインでは端末に保存されず失敗する
+    static let noNetwork = AppIntentMessageError(
+        localizedStringResource: .localized("通信できなかったため、記録できませんでした。電波のよいところで、もう一度お試しください")
+    )
+
+    /// 同居人が先に家事を変えていた・同じ家事を登録していたため、記録できなかった
+    /// - Note: サーバーが、操作したときに見ていた家事の状態と今の状態を比べて弾いたとき
+    static let changedByOther = AppIntentMessageError(
+        localizedStringResource: .localized("同居人が先にこの家事を記録していたため、記録できませんでした。アプリで最新の状態をご確認ください")
+    )
+
+    init(localizedStringResource: LocalizedStringResource) {
+        self.localizedStringResource = localizedStringResource
+    }
+
     init(_ failure: AppIntentFailure) {
         switch failure {
         case .notLoggedIn:
@@ -48,6 +64,13 @@ extension AppIntentEnvironment {
         } catch let failure as AppIntentFailure {
             analyticsClient.log(.appIntent(intent, result: .init(failure)))
             throw AppIntentMessageError(failure)
+        } catch DomainError.noNetwork {
+            analyticsClient.log(.appIntent(intent, result: .failure))
+            throw AppIntentMessageError.noNetwork
+        } catch let error as DomainError
+            where error == .houseworkChangedByOther || error == .houseworkAlreadyRegistered {
+            analyticsClient.log(.appIntent(intent, result: .failure))
+            throw AppIntentMessageError.changedByOther
         } catch let interruption as AppIntentUserInteractionInterrupted {
             // 聞き返した選択肢をユーザーが選ばずに閉じたときは、実行の失敗として数えない
             throw interruption.underlyingError

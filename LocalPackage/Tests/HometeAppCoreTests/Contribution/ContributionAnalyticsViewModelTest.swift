@@ -19,6 +19,10 @@ struct ContributionAnalyticsViewModelTest {
         ownId: "own"
     )
     /// 今月（1/10）に自分が終えた家事
+    private var expectation: ContributionAnalyticsExpectation {
+        .init(calendar: calendar, members: members)
+    }
+
     private let januaryItem = HouseworkItem.makeForTest(
         id: "january",
         indexedDate: .previewDate(year: 2026, month: 1, day: 10),
@@ -60,9 +64,12 @@ struct ContributionAnalyticsViewModelTest {
         // Assert
 
         let period = DisplayPointPeriod(type: .month, anchor: now)
-        let expected = await ContributionAnalyticsViewModel.State(
+        let expected = ContributionAnalyticsViewModel.State(
             selectedPeriod: period,
-            analytics: makeAnalytics(store: store, period: period)
+            analytics: expectation.onJanuary15(
+                period,
+                achieved: ["own": [.previewDate(year: 2026, month: 1, day: 10): 30]]
+            )
         )
         #expect(viewModel.state == expected)
     }
@@ -85,9 +92,10 @@ struct ContributionAnalyticsViewModelTest {
         // Assert
 
         let period = DisplayPointPeriod(type: .month, anchor: .previewDate(year: 2025, month: 12, day: 15, hour: 12))
-        let expected = await ContributionAnalyticsViewModel.State(
+        // 1/10の家事は、12/15までの週・月・年のどれにも入らない
+        let expected = ContributionAnalyticsViewModel.State(
             selectedPeriod: period,
-            analytics: makeAnalytics(store: store, period: period)
+            analytics: expectation.onDecember15(period)
         )
         #expect(viewModel.state == expected)
         #expect(!viewModel.isLatestPeriod)
@@ -133,9 +141,12 @@ struct ContributionAnalyticsViewModelTest {
         // Assert
 
         let period = DisplayPointPeriod(type: .month, anchor: now)
-        let expected = await ContributionAnalyticsViewModel.State(
+        let expected = ContributionAnalyticsViewModel.State(
             selectedPeriod: period,
-            analytics: makeAnalytics(store: store, period: period)
+            analytics: expectation.onJanuary15(
+                period,
+                achieved: ["own": [.previewDate(year: 2026, month: 1, day: 10): 30]]
+            )
         )
         #expect(viewModel.state == expected)
         #expect(viewModel.isLatestPeriod)
@@ -159,9 +170,15 @@ struct ContributionAnalyticsViewModelTest {
         // Assert
 
         let period = DisplayPointPeriod(type: .week, anchor: .previewDate(year: 2026, month: 1, day: 10))
-        let expected = await ContributionAnalyticsViewModel.State(
+        let expected = ContributionAnalyticsViewModel.State(
             selectedPeriod: period,
-            analytics: makeAnalytics(store: store, period: period)
+            analytics: expectation.make(
+                period: period,
+                weekFrom: .previewDate(year: 2026, month: 1, day: 4),
+                monthFrom: .previewDate(year: 2025, month: 12, day: 11),
+                yearFrom: .previewDate(year: 2025, month: 2, day: 1),
+                achieved: ["own": [.previewDate(year: 2026, month: 1, day: 10): 30]]
+            )
         )
         #expect(viewModel.state == expected)
     }
@@ -235,20 +252,10 @@ struct ContributionAnalyticsViewModelTest {
         // Assert
 
         let period = DisplayPointPeriod(type: .month, anchor: .previewDate(year: 2025, month: 12, day: 15, hour: 12))
-        let expectedAnalytics = await ContributionAnalytics.make(
-            contribution: .makeForTest(
-                list: [
-                    "own": [.init(indexedDay: .previewDate(year: 2026, month: 1, day: 10), point: .init(value: 30))],
-                    "partner": [.init(
-                        indexedDay: .previewDate(year: 2025, month: 12, day: 20),
-                        point: .init(value: 20)
-                    )],
-                ],
-                calendar: calendar
-            ),
-            members: members,
-            displayPeriod: period,
-            calendar: calendar
+        // 12/20の家事は12/15までの週・月には入らず、2025年1〜12月の年にだけ入る
+        let expectedAnalytics = expectation.onDecember15(
+            period,
+            achieved: ["partner": [.previewDate(year: 2025, month: 12, day: 20): 20]]
         )
         #expect(viewModel.state == .init(selectedPeriod: period, analytics: expectedAnalytics))
     }
@@ -278,20 +285,12 @@ struct ContributionAnalyticsViewModelTest {
         // Assert
 
         let period = DisplayPointPeriod(type: .year, anchor: now)
-        let expectedAnalytics = await ContributionAnalytics.make(
-            contribution: .makeForTest(
-                list: [
-                    "own": [.init(indexedDay: .previewDate(year: 2026, month: 1, day: 10), point: .init(value: 30))],
-                    "partner": [.init(
-                        indexedDay: .previewDate(year: 2025, month: 12, day: 20),
-                        point: .init(value: 20)
-                    )],
-                ],
-                calendar: calendar
-            ),
-            members: members,
-            displayPeriod: period,
-            calendar: calendar
+        let expectedAnalytics = expectation.onJanuary15(
+            period,
+            achieved: [
+                "own": [.previewDate(year: 2026, month: 1, day: 10): 30],
+                "partner": [.previewDate(year: 2025, month: 12, day: 20): 20],
+            ]
         )
         #expect(viewModel.state == .init(selectedPeriod: period, analytics: expectedAnalytics))
     }
@@ -315,9 +314,14 @@ struct ContributionAnalyticsViewModelTest {
         // Assert
 
         let period = DisplayPointPeriod(type: .year, anchor: .previewDate(year: 2025, month: 1, day: 15, hour: 12))
-        let expected = await ContributionAnalyticsViewModel.State(
+        let expected = ContributionAnalyticsViewModel.State(
             selectedPeriod: period,
-            analytics: makeAnalytics(store: store, period: period)
+            analytics: expectation.make(
+                period: period,
+                weekFrom: .previewDate(year: 2025, month: 1, day: 9),
+                monthFrom: .previewDate(year: 2024, month: 12, day: 16),
+                yearFrom: .previewDate(year: 2024, month: 2, day: 1)
+            )
         )
         #expect(viewModel.state == expected)
         #expect(viewModel.isOverStoragePeriod)
@@ -341,9 +345,10 @@ struct ContributionAnalyticsViewModelTest {
         // Assert
 
         let period = DisplayPointPeriod(type: .month, anchor: .previewDate(year: 2025, month: 12, day: 15, hour: 12))
-        let expected = await ContributionAnalyticsViewModel.State(
+        // 1/10の家事は、12/15までの週・月・年のどれにも入らない
+        let expected = ContributionAnalyticsViewModel.State(
             selectedPeriod: period,
-            analytics: makeAnalytics(store: store, period: period)
+            analytics: expectation.onDecember15(period)
         )
         #expect(viewModel.state == expected)
     }
@@ -407,16 +412,6 @@ private extension ContributionAnalyticsViewModelTest {
         )
         await store.waitUntilLoaded()
         return store
-    }
-
-    /// 期間の集計はHometeModelの`ContributionAnalytics`で確かめているので、ここではStoreの貢献度と期間を渡したことを確かめる
-    func makeAnalytics(store: ContributionStore, period: DisplayPointPeriod) async -> ContributionAnalytics {
-        await ContributionAnalytics.make(
-            contribution: store.contiribution,
-            members: members,
-            displayPeriod: period,
-            calendar: calendar
-        )
     }
 
 }

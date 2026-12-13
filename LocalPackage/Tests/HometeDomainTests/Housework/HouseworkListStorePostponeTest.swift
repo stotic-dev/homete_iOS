@@ -42,7 +42,6 @@ struct HouseworkListStorePostponeTest {
                     #expect(cohabitantId == inputCohabitantId)
                     confirmation()
                 }),
-                cohabitantPushNotificationClient: .init { _, _ in Issue.record() },
                 analyticsClient: .init(log: { event in logger.value.append(event) }),
                 calendar: .japanese,
                 items: [.makeForTest(items: [inputItem])]
@@ -81,7 +80,6 @@ struct HouseworkListStorePostponeTest {
         )
         let store = HouseworkListStore(
             houseworkClient: .init(insertOrUpdateItemsHandler: { _, _ in Issue.record() }),
-            cohabitantPushNotificationClient: .init { _, _ in Issue.record() },
             analyticsClient: .init(log: { _ in Issue.record() }),
             calendar: .japanese,
             items: [.makeForTest(items: [latestItem])]
@@ -121,7 +119,6 @@ struct HouseworkListStorePostponeTest {
         )
         let store = HouseworkListStore(
             houseworkClient: .init(insertOrUpdateItemsHandler: { _, _ in Issue.record() }),
-            cohabitantPushNotificationClient: .init { _, _ in Issue.record() },
             analyticsClient: .init(log: { _ in Issue.record() }),
             calendar: .japanese,
             items: [.makeForTest(items: [registeredByPartner])]

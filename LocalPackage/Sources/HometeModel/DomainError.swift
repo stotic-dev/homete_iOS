@@ -11,6 +11,13 @@ public enum DomainError: Error, Equatable, Sendable {
     case noNetwork
     /// ログイン中にFirestore上のアカウントが見つからない（サーバ側で消えているなど）
     case accountNotFound
+    /// 家事の状態が、操作したときに見ていた状態と違っていた（同居人が先に変えた）
+    ///
+    /// サーバーが`expectedState`と今の状態を比べて弾いたとき（`failed-precondition`）。
+    /// 手伝った人の追加で、画面を開いている間に同居人が未完了に戻した・完了をやり直したときも含む
+    case houseworkChangedByOther
+    /// 同じ日・同じテンプレートの家事を、同居人が先に登録していた
+    case houseworkAlreadyRegistered
     case other
 
 }
