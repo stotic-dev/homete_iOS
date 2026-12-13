@@ -27,6 +27,8 @@ public struct Scenario: Sendable {
     public let name: String
     public let summary: String
     private let root: Root
+    /// 今日のテンプレート。未登録のテンプレートの家事も「今日の家事」に並ぶ
+    private let template: HouseworkTemplateDay?
     private let items: @Sendable (_ today: Date) -> [HouseworkItem]
     /// サーバーに保存されている家事。画面（`items`）より新しい状態から始めるときだけ渡す
     private let serverItems: (@Sendable (_ today: Date) -> [HouseworkItem])?
@@ -36,6 +38,7 @@ public struct Scenario: Sendable {
         name: String,
         summary: String,
         root: Root = .today,
+        template: HouseworkTemplateDay? = nil,
         writeFailures: Int = 0,
         items: @escaping @Sendable (_ today: Date) -> [HouseworkItem] = { _ in [] },
         serverItems: (@Sendable (_ today: Date) -> [HouseworkItem])? = nil
@@ -43,6 +46,7 @@ public struct Scenario: Sendable {
         self.name = name
         self.summary = summary
         self.root = root
+        self.template = template
         self.writeFailures = writeFailures
         self.items = items
         self.serverItems = serverItems
@@ -149,6 +153,27 @@ public extension Scenario {
         }
     )
 
+    static let templateRegisteredByPartner = Scenario(
+        name: "template-registered-by-partner",
+        summary: "todayに、未登録のテンプレートの家事（ゴミ出し）を足した画面。サーバーでは、パートナーが別のIDで同じゴミ出しを登録して完了にしている",
+        template: trashTemplate,
+        items: todayItems,
+        serverItems: { today in
+            todayItems(today: today) + [
+                item(
+                    id: "partner-trash",
+                    title: "ゴミ出し",
+                    point: 5,
+                    today: today,
+                    createdOrder: 3,
+                    state: .completed,
+                    executors: [.init(userId: "partner", percentage: 100, point: 5)],
+                    templateHouseworkItemId: trashTemplate.items[0].id
+                ),
+            ]
+        }
+    )
+
     static let memoNew = Scenario(
         name: "memo-new",
         summary: "メモの編集シート。メモが無い家事に新しく書く（無料プラン）",
@@ -168,7 +193,8 @@ public extension Scenario {
     )
 
     static let all: [Scenario] = [
-        .empty, .today, .completeFailsOnce, .completedByPartner, .memoNew, .memoEdit, .memoNewPremium,
+        .empty, .today, .completeFailsOnce, .completedByPartner, .templateRegisteredByPartner, .memoNew, .memoEdit,
+        .memoNewPremium,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -187,12 +213,18 @@ private extension Scenario {
         ]
     )
 
+    /// 2026/1/1（木）のテンプレート。ゴミ出しが1件
+    static let trashTemplate = HouseworkTemplateDay(
+        dayOfWeek: .thursday,
+        items: [.init(id: .init(id: "trash"), title: "ゴミ出し", point: 5, updatedAt: .distantPast)]
+    )
+
     @MainActor
     func makeRoot(houseworkListStore: HouseworkListStore, calendar: Calendar, tasks: TaskTracker) -> AgentSession.Root {
         switch root {
         case .today:
             return .today(TodayHouseworkViewModel(
-                context: .init(now: Self.now, template: nil, members: Self.members, account: Self.account),
+                context: .init(now: Self.now, template: template, members: Self.members, account: Self.account),
                 houseworkListStore: houseworkListStore,
                 calendar: calendar,
                 tasks: tasks
@@ -228,7 +260,8 @@ private extension Scenario {
         today: Date,
         createdOrder: Int,
         state: HouseworkState = .incomplete,
-        executors: [HouseworkExecutor] = []
+        executors: [HouseworkExecutor] = [],
+        templateHouseworkItemId: HouseworkTemplateItem.ItemId? = nil
     ) -> HouseworkItem {
         HouseworkItem(
             id: id,
@@ -239,7 +272,7 @@ private extension Scenario {
             executors: executors,
             effort: .normal,
             executedAt: state == .completed ? today : nil,
-            templateHouseworkItemId: nil,
+            templateHouseworkItemId: templateHouseworkItemId,
             // 登録した順に並ぶよう、作った日時をずらす
             createdAt: today.addingTimeInterval(TimeInterval(createdOrder))
         )
