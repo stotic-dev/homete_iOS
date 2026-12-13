@@ -1,0 +1,386 @@
+//
+//  HouseworkDetailViewModel.swift
+//  LocalPackage
+//
+
+import Foundation
+import HometeDomain
+import Observation
+
+/// 家事詳細の画面の状態と操作
+///
+/// iOSの`HouseworkDetailScreen`とCLI・行動テストが同じものを使う（doc/adr/0072）。
+/// UIからは`state`を読み、操作は`send(_:)`で送る。状態の変更は`update(_:)`に集め、非同期の結果も`Message`で戻す。
+/// 完了にするシートとメモの編集シートは、子のViewModel（`completion`・`memoEdit`）として持つ。
+/// ありがとう・手伝った人の追加・まわす日のカレンダーは、まだ中身のViewModelが無いため、出すかどうか（`State.presentedSheet`）だけを持つ。
+/// 画像の欄は`HouseworkDetailImageComponent`が受け持つ。
+@MainActor
+@Observable
+public final class HouseworkDetailViewModel {
+
+    public private(set) var state: State
+    public private(set) var context: Context
+    /// 出している、完了にするシート
+    public private(set) var completion: HouseworkCompleteViewModel?
+    /// 出している、メモの編集シート
+    public private(set) var memoEdit: HouseworkMemoEditViewModel?
+    /// 結果を返したか、呼び出し側が提示をやめたか。以降に届いた操作・非同期の結果は捨てる
+    public private(set) var isClosed = false
+    /// 家事の一覧の変化で、表示している家事を最新の記録に合わせた回数
+    ///
+    /// iOSで、一覧の変化で変わったときだけアニメーションを付けるのに使う。チェックの切り替えのように操作ですぐ変えたときは付けない
+    public private(set) var storeSyncCount = 0
+
+    /// 副作用（`HouseworkDetailViewModel+Effects.swift`）からも使う
+    @ObservationIgnored let houseworkListStore: HouseworkListStore
+    @ObservationIgnored private let makeMemoItemId: @MainActor () -> String
+    @ObservationIgnored let tasks: TaskTracker
+    /// 結果を返したら手放す。iOSの呼び出し側はViewで、`dismiss`などを捕まえるため
+    @ObservationIgnored private var onFinish: (@MainActor (Outcome) -> Void)?
+
+    /// - Parameters:
+    ///   - item: 開いた家事
+    ///   - makeMemoItemId: メモの編集シートで追加するチェックリストの項目のID。iOSではUUID、CLI・テストでは決まった値にする
+    ///   - onFinish: 「やらない」にした・別の日へまわしたときに呼ぶ。呼び出し側は詳細を閉じる。呼んだ後は手放す
+    public init(
+        item: HouseworkBoardItem,
+        context: Context,
+        houseworkListStore: HouseworkListStore,
+        makeMemoItemId: @escaping @MainActor () -> String,
+        tasks: TaskTracker = TaskTracker(),
+        onFinish: @escaping @MainActor (Outcome) -> Void
+    ) {
+        state = State(item: item)
+        self.context = context
+        self.houseworkListStore = houseworkListStore
+        self.makeMemoItemId = makeMemoItemId
+        self.tasks = tasks
+        self.onFinish = onFinish
+        observeStoredItems()
+    }
+
+    /// この家事に対して行えるアクション（ナビゲーションバーとメニューに出す順番）
+    public var actions: [HouseworkDetailAction] {
+        HouseworkDetailAction.actions(
+            for: state.item,
+            ownUserId: context.account.id,
+            canAddHelper: state.item.canAddHelper(members: context.members)
+        )
+    }
+
+    /// ナビゲーションバーに単独のボタンとして出すアクション
+    public var primaryAction: HouseworkDetailAction? {
+        actions.first(where: \.isPrimary)
+    }
+
+    /// 「その他」のメニューに入れるアクション
+    public var menuActions: [HouseworkDetailAction] {
+        actions.filter { !$0.isPrimary }
+    }
+
+    public func send(_ action: Action) {
+        update(.action(action))
+    }
+
+    /// 呼び出し側が画面を閉じたときに呼ぶ。以降の操作と、途中だった処理の結果を反映しない
+    public func close() {
+        isClosed = true
+        onFinish = nil
+        completion?.close()
+        completion = nil
+        memoEdit?.close()
+        memoEdit = nil
+    }
+
+}
+
+// MARK: - 状態の変更
+
+extension HouseworkDetailViewModel {
+
+    /// 状態の変更はここに集める。副作用の結果もここへ戻す
+    func update(_ message: Message) {
+        guard !isClosed else { return }
+        switch message {
+        case let .action(action):
+            handle(action)
+
+        case .storedItemsChanged:
+            syncItemWithStore()
+
+        case let .commandFinished(action, result):
+            state.isProcessing = false
+            commandFinished(action, result)
+
+        case let .memoSaveFinished(result):
+            state.isProcessing = false
+            if case let .failure(error) = result {
+                handleMemoError(error)
+            }
+
+        case let .memoCheckSaveFinished(target, result):
+            state.isSavingMemoCheck = false
+            if case let .failure(error) = result {
+                // 保存を待たずに反映したチェックを、最新の記録（無ければ切り替える前の家事）に戻す
+                state.item = houseworkListStore.items.item(target.originalItem)
+                    .map { .init(originalItem: $0, isRegistered: true) } ?? target
+                handleMemoError(error)
+            }
+
+        case let .postponeFinished(result):
+            state.isProcessing = false
+            postponeFinished(result)
+        }
+    }
+
+}
+
+private extension HouseworkDetailViewModel {
+
+    /// 画面からの操作。`update(_:)`の`Message.action`から呼ぶ
+    func handle(_ action: Action) {
+        switch action {
+        case let .contextChanged(context):
+            self.context = context
+
+        case let .actionTapped(detailAction):
+            tapped(detailAction)
+
+        case .sheetDismissed, .sheetDisappeared, .firstThanksSent:
+            handleSheet(action)
+
+        case .postponeDateSelected, .postponeConfirmed, .postponeConfirmationDismissed:
+            handlePostpone(action)
+
+        case .completionDismissed, .editMemoTapped, .memoEditDismissed:
+            handleChild(action)
+
+        case let .memoChecklistItemToggled(checklistItemId):
+            toggleMemoCheck(checklistItemId)
+
+        case .memoNotEditableAlertDismissed:
+            state.isPresentedMemoNotEditableAlert = false
+
+        case .errorDismissed:
+            state.error = nil
+        }
+    }
+
+    func tapped(_ action: HouseworkDetailAction) {
+        // ボタンの非活性だけに頼らず、処理の途中の操作と、今の家事に出していないアクションはここで捨てる
+        guard !state.isProcessing, actions.contains(action) else { return }
+        switch action {
+        case .complete:
+            presentCompletion()
+
+        case .sendThanks, .addThanksMessage, .editThanksMessage:
+            state.presentedSheet = .thanks
+
+        case .addHelper:
+            state.presentedSheet = .addHelper
+
+        case .postpone:
+            state.presentedSheet = .postponeDatePicker
+
+        case .redo, .returnToIncomplete, .remove:
+            guard let cohabitantId = context.account.cohabitantId else { return }
+            state.isProcessing = true
+            startCommand(action, target: state.item, cohabitantId: cohabitantId)
+        }
+    }
+
+    /// ありがとう・手伝った人の追加・カレンダーのシートの操作
+    func handleSheet(_ action: Action) {
+        switch action {
+        case .sheetDismissed:
+            state.presentedSheet = nil
+
+        case .sheetDisappeared(.thanks):
+            // シートの上ではなく、閉じた後の詳細画面に演出を出す。シートを閉じるのを演出で待たせないため
+            guard state.hasPendingThanksFeedback else { return }
+            state.hasPendingThanksFeedback = false
+            state.thanksFeedbackCount += 1
+
+        case .sheetDisappeared(.postponeDatePicker):
+            // 確認のアラートを出すことがあるため、カレンダーが閉じきってからまわす。閉じている途中に出すと表示されないことがある
+            guard let date = state.pendingPostponeDate else { return }
+            state.pendingPostponeDate = nil
+            guard let cohabitantId = context.account.cohabitantId else { return }
+            state.isProcessing = true
+            startPostponeIfNeeded(state.item, to: date, cohabitantId: cohabitantId)
+
+        case .firstThanksSent:
+            state.hasPendingThanksFeedback = true
+
+        default:
+            break
+        }
+    }
+
+    /// まわす日の選択と、確認のアラートの操作
+    func handlePostpone(_ action: Action) {
+        switch action {
+        case let .postponeDateSelected(date):
+            guard state.presentedSheet == .postponeDatePicker else { return }
+            state.pendingPostponeDate = date
+            state.presentedSheet = nil
+
+        case let .postponeConfirmed(confirmation):
+            state.postponeConfirmation = nil
+            guard let cohabitantId = context.account.cohabitantId else { return }
+            startPostpone(confirmation, cohabitantId: cohabitantId)
+
+        case .postponeConfirmationDismissed:
+            state.postponeConfirmation = nil
+
+        default:
+            break
+        }
+    }
+
+    /// 完了にするシートとメモの編集シート（子のViewModel）の出し入れ
+    func handleChild(_ action: Action) {
+        switch action {
+        case .completionDismissed:
+            // 完了にしている途中は閉じられない
+            guard let completion, completion.state.canDismiss else { return }
+            closeCompletion()
+
+        case .editMemoTapped:
+            presentMemoEdit()
+
+        case .memoEditDismissed:
+            // 書きかけのメモがあるときは閉じられない（#558）
+            guard let memoEdit, memoEdit.state.canDismiss else { return }
+            closeMemoEdit()
+
+        default:
+            break
+        }
+    }
+
+    var memoLimitPolicy: HouseworkMemoLimitPolicy {
+        .init(isPremium: context.isPremium)
+    }
+
+    func toggleMemoCheck(_ checklistItemId: HouseworkMemoChecklistItem.ID) {
+        let target = state.item
+        guard let cohabitantId = context.account.cohabitantId,
+              let memo = target.originalItem.memo,
+              !state.isSavingMemoCheck,
+              let toggledItem = try? target.originalItem.updateMemo(
+                  memo.toggled(checklistItemId),
+                  limitPolicy: memoLimitPolicy
+              ) else { return }
+
+        // 保存を待たずにチェックを反映し、失敗したら元に戻す
+        state.item = .init(originalItem: toggledItem, isRegistered: target.isRegistered)
+        state.isSavingMemoCheck = true
+        startMemoCheckSave(checklistItemId, target: target, cohabitantId: cohabitantId, limitPolicy: memoLimitPolicy)
+    }
+
+    func syncItemWithStore() {
+        // テンプレートの家事を別の日へまわすと、元の日に同じIDの記録が残る。画面を閉じる前にその記録
+        // （「やらない」）へ切り替わって見えないよう、反映しない
+        guard let storedItem = houseworkListStore.items.item(state.item.originalItem),
+              !storedItem.isPostponedRecord else { return }
+        state.item = .init(originalItem: storedItem, isRegistered: true)
+        storeSyncCount += 1
+    }
+
+    func commandFinished(_ action: HouseworkDetailAction, _ result: Result<Void, any Error>) {
+        switch result {
+        case .success:
+            if action == .remove {
+                finish(.removed)
+            }
+
+        case let .failure(error):
+            state.error = DomainError.make(error)
+        }
+    }
+
+    func handleMemoError(_ error: any Error) {
+        if error as? HouseworkMemoError == .notEditable {
+            state.isPresentedMemoNotEditableAlert = true
+        } else {
+            state.error = DomainError.make(error)
+        }
+    }
+
+    func postponeFinished(_ result: Result<HouseworkPostponeResult, any Error>) {
+        switch result {
+        case .success(.postponed):
+            finish(.postponed)
+
+        case let .success(.needsConfirmation(confirmation)):
+            state.postponeConfirmation = confirmation
+
+        case .success(.skipped):
+            break
+
+        case let .failure(error):
+            state.error = DomainError.make(error)
+        }
+    }
+
+    /// 結果を返す。続けて届いた非同期の結果で2度返さないよう、先に閉じる
+    func finish(_ outcome: Outcome) {
+        let onFinish = onFinish
+        close()
+        onFinish?(outcome)
+    }
+
+}
+
+// MARK: - 子のシート
+
+private extension HouseworkDetailViewModel {
+
+    func presentCompletion() {
+        guard completion == nil else { return }
+        completion = HouseworkCompleteViewModel(
+            item: state.item,
+            step: .detail,
+            members: context.members,
+            account: context.account,
+            houseworkListStore: houseworkListStore,
+            tasks: tasks,
+            onFinish: { [weak self] _ in
+                self?.closeCompletion()
+            }
+        )
+    }
+
+    func closeCompletion() {
+        completion?.close()
+        completion = nil
+    }
+
+    func presentMemoEdit() {
+        guard memoEdit == nil, state.item.originalItem.canEditMemo else { return }
+        memoEdit = HouseworkMemoEditViewModel(
+            memo: state.item.originalItem.memo,
+            isPremium: context.isPremium,
+            makeItemId: makeMemoItemId,
+            onFinish: { [weak self] outcome in
+                self?.memoEditFinished(outcome)
+            }
+        )
+    }
+
+    func memoEditFinished(_ outcome: HouseworkMemoEditViewModel.Outcome) {
+        // シートのViewModelは結果を返したときに自分で閉じている
+        memoEdit = nil
+        guard case let .saved(memo) = outcome,
+              let cohabitantId = context.account.cohabitantId else { return }
+        state.isProcessing = true
+        startMemoSave(memo, target: state.item, cohabitantId: cohabitantId, limitPolicy: memoLimitPolicy)
+    }
+
+    func closeMemoEdit() {
+        memoEdit?.close()
+        memoEdit = nil
+    }
+
+}

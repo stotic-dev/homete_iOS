@@ -3,8 +3,8 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
 import HometeDomain
+import HometeDomainUI
 import SwiftUI
 
 // MARK: - 編集のプレゼンテーションロジック
@@ -20,6 +20,27 @@ extension HouseworkTemplateScreen {
     /// - Note: 表示中のアイテムは必ずどこかに登録されているため、見つからないのは表示直後に削除された場合だけ
     func recurrence(for item: HouseworkTemplateItem) -> HouseworkRecurrence {
         editingDraft.recurrence(for: item.id) ?? .weekly([])
+    }
+
+    func tappedAddButton() {
+        itemEdit = .make(mode: .create, isPremium: subscriptionStore.isPremium) { outcome in
+            itemEdit = nil
+            if case let .confirmed(input) = outcome {
+                tappedCreateItemButton(input: input)
+            }
+        }
+    }
+
+    func tappedEditButton(item: HouseworkTemplateItem) {
+        itemEdit = .make(
+            mode: .edit(before: .init(item: item, recurrence: recurrence(for: item))),
+            isPremium: subscriptionStore.isPremium
+        ) { outcome in
+            itemEdit = nil
+            if case let .confirmed(input) = outcome {
+                tappedEditItemButton(input: input)
+            }
+        }
     }
 
     func tappedCreateItemButton(input: TemplateItemEditInput) {

@@ -3,8 +3,9 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
+import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import HouseworkTemplateFeatureUI
 import SwiftUI
@@ -14,8 +15,10 @@ struct HouseworkTemplateItemDetailScreen: View {
 
     @Environment(\.dismiss) var dismiss
     @Environment(\.now) var now
+    @Environment(SubscriptionStore.self) var subscriptionStore
 
-    @State var isPresentingEditModal = false
+    /// 出している、家事の編集モーダル
+    @State var itemEdit: HouseworkTemplateItemEditViewModel?
     @State var item: HouseworkTemplateItem
 
     let recurrence: HouseworkRecurrence
@@ -26,17 +29,10 @@ struct HouseworkTemplateItemDetailScreen: View {
         HouseworkTemplateItemDetailView(
             item: item,
             recurrence: recurrence,
-            onTapEdit: { isPresentingEditModal = true },
+            onTapEdit: { tappedEditButton() },
             onTapDelete: { tappedDeleteButton() }
         )
-        .sheet(isPresented: $isPresentingEditModal) {
-            HouseworkTemplateItemEditModalScreen(
-                mode: .edit(before: .init(item: item, recurrence: recurrence)),
-                onConfirm: { input in
-                    onEdited(input)
-                }
-            )
-        }
+        .houseworkTemplateItemEditSheet($itemEdit)
         .trackScreenView(.houseworkTemplateDetail)
     }
 
@@ -45,6 +41,18 @@ struct HouseworkTemplateItemDetailScreen: View {
 // MARK: - プレゼンテーションロジック
 
 private extension HouseworkTemplateItemDetailScreen {
+
+    func tappedEditButton() {
+        itemEdit = .make(
+            mode: .edit(before: .init(item: item, recurrence: recurrence)),
+            isPremium: subscriptionStore.isPremium
+        ) { outcome in
+            itemEdit = nil
+            if case let .confirmed(input) = outcome {
+                onEdited(input)
+            }
+        }
+    }
 
     func tappedDeleteButton() {
         onDelete()
