@@ -26,6 +26,9 @@ struct ScenarioBackendTests {
             "memo-new": [.fixture, .emulator],
             "memo-edit": [.fixture, .emulator],
             "memo-new-premium": [.fixture, .emulator],
+            "detail": [.fixture, .emulator],
+            "detail-completed": [.fixture, .emulator],
+            "detail-postpone-same-title": [.fixture, .emulator],
             "contribution": [.fixture, .emulator],
             "contribution-premium": [.fixture, .emulator],
         ]

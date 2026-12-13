@@ -17,6 +17,16 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case memoEditHost
     /// 家事メモの編集シート
     case houseworkMemoEdit
+    /// 家事詳細を開く元の画面（代役）。詳細を閉じた後に出る
+    case houseworkDetailHost
+    /// 家事詳細
+    case houseworkDetail
+    /// 家事詳細から開く、ありがとうを伝えるシート（中身はCLIでは動かせない）
+    case houseworkThanks
+    /// 家事詳細から開く、手伝った人を足すシート（中身はCLIでは動かせない）
+    case houseworkAddHelper
+    /// 家事詳細から開く、まわす日を選ぶカレンダー
+    case houseworkPostponeDatePicker
     /// ダッシュボードの貢献度のサマリーカード
     case contributionSummary
     /// 貢献度の分析画面（家事の記録）
@@ -37,6 +47,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var memoEditHost: MemoEditHostSnapshot?
     /// メモの編集シートを出していなければ`nil`
     public var houseworkMemoEdit: HouseworkMemoEditSnapshot?
+    /// 一番下が家事詳細を開く元の画面でなければ`nil`
+    public var houseworkDetailHost: HouseworkDetailHostSnapshot?
+    /// 家事詳細を開いていなければ`nil`
+    public var houseworkDetail: HouseworkDetailSnapshot?
     /// 一番下が貢献度のサマリーカードでなければ`nil`
     public var contributionSummary: ContributionSummarySnapshot?
     /// 貢献度の分析画面を出していなければ`nil`
@@ -51,6 +65,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         houseworkComplete: HouseworkCompleteSnapshot? = nil,
         memoEditHost: MemoEditHostSnapshot? = nil,
         houseworkMemoEdit: HouseworkMemoEditSnapshot? = nil,
+        houseworkDetailHost: HouseworkDetailHostSnapshot? = nil,
+        houseworkDetail: HouseworkDetailSnapshot? = nil,
         contributionSummary: ContributionSummarySnapshot? = nil,
         contributionAnalytics: ContributionAnalyticsSnapshot? = nil
     ) {
@@ -59,6 +75,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.houseworkComplete = houseworkComplete
         self.memoEditHost = memoEditHost
         self.houseworkMemoEdit = houseworkMemoEdit
+        self.houseworkDetailHost = houseworkDetailHost
+        self.houseworkDetail = houseworkDetail
         self.contributionSummary = contributionSummary
         self.contributionAnalytics = contributionAnalytics
         self.availableActions = availableActions
@@ -254,12 +272,6 @@ extension SnapshotName {
 
     static func periodType(named name: String) -> DisplayPointPeriod.PeriodType? {
         periodTypes.first { $0.name == name }?.type
-    }
-
-    /// 日付（yyyy-MM-dd）。`calendar`のタイムゾーンで数える
-    static func day(_ date: Date, calendar: Calendar) -> String {
-        let components = calendar.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", components.year ?? 0, components.month ?? 0, components.day ?? 0)
     }
 
 }

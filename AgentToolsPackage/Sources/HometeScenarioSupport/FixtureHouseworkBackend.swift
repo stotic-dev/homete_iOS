@@ -24,6 +24,8 @@ public actor FixtureHouseworkBackend {
 
     /// 保存している家事
     public private(set) var items: [HouseworkItem]
+    /// 書き込んだ回数。CLI・行動テストが、書き込みがあったときだけ一覧を取り直すために使う
+    public private(set) var writeCount = 0
     /// 書き込みを失敗させる残りの回数
     private var remainingWriteFailures: Int
     /// サーバーの時刻として書く日時
@@ -46,6 +48,9 @@ public actor FixtureHouseworkBackend {
             },
             insertOrUpdateItemsHandler: { items, _ in
                 try await self.write(items)
+            },
+            updateMemoHandler: { houseworkId, memo, _ in
+                try await self.updateMemo(houseworkId, memo: memo)
             },
             fetchItemsHandler: { _, from, to in
                 await self.items(from: from, to: to)
@@ -154,6 +159,12 @@ private extension FixtureHouseworkBackend {
         return results
     }
 
+    /// メモを書き換える。上限はアプリが確かめるので、ここではプレミアムプランの上限で受け付ける
+    func updateMemo(_ houseworkId: String, memo: HouseworkMemo) throws {
+        guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
+        try write([stored.updateMemo(memo, limitPolicy: .init(isPremium: true))])
+    }
+
     func redo(_ houseworkId: String) throws {
         guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
         guard stored.state == .completed else { throw preconditionFailed(.houseworkNotCompleted) }
@@ -186,6 +197,7 @@ private extension FixtureHouseworkBackend {
                 items.append(item)
             }
         }
+        writeCount += 1
     }
 
 }

@@ -21,6 +21,8 @@ public struct Scenario: Sendable {
         ///   - memo: 開く元の画面のメモ。新しく書く場合は`nil`
         ///   - isPremium: プレミアムプランを購読中か
         case memoEdit(memo: HouseworkMemo?, isPremium: Bool)
+        /// 家事詳細を開く元の画面。家事の一覧にある`houseworkId`の家事の詳細を開いた状態から始める
+        case houseworkDetail(houseworkId: String)
         /// ダッシュボードの貢献度のサマリーカード
         /// - Parameter isPremium: プレミアムプランを購読中か。閲覧できる期間と広告の表示が変わる
         case contribution(isPremium: Bool)
@@ -79,9 +81,10 @@ public struct Scenario: Sendable {
             writeFailures: writeFailures
         )
         let client = backend.client
-        // 起動時のフェッチは今日の分までを終えた状態から始める。それより前の家事は、遡ったときに追加でフェッチする
+        // 起動時のフェッチは今日以降の分を終えた状態から始める。それより前の家事は、遡ったときに追加でフェッチする
+        // （明日以降の家事は、家事詳細で別の日へまわす先にあるかを確かめるのに要る）
         let fetchedRange = today ... Self.now
-        let fetchedItems = items.filter { fetchedRange.contains($0.indexedDate.value) }
+        let fetchedItems = items.filter { $0.indexedDate.value >= today }
         let houseworkManager = HouseworkManager(
             houseworkClient: client,
             allItems: fetchedItems,
@@ -107,7 +110,13 @@ public struct Scenario: Sendable {
                     tasks: tasks
                 ),
                 houseworkListStore: houseworkListStore,
-                tasks: tasks
+                tasks: tasks,
+                waitForBackend: FixtureStoreRefresher(
+                    backend: backend,
+                    houseworkManager: houseworkManager,
+                    calendar: calendar,
+                    cohabitantId: Self.account.cohabitantId ?? ""
+                ).refreshIfWritten
             )
         )
     }
@@ -219,7 +228,8 @@ public extension Scenario {
 
     static let all: [Scenario] = [
         .empty, .today, .completeFailsOnce, .completedByPartner, .templateRegisteredByPartner, .memoNew, .memoEdit,
-        .memoNewPremium, .contribution, .contributionPremium,
+        .memoNewPremium, .houseworkDetail, .houseworkDetailCompleted, .houseworkDetailPostponeSameTitle,
+        .contribution, .contributionPremium,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -265,24 +275,21 @@ private extension Scenario {
             host.openMemoEdit()
             return .memoEdit(host)
 
-        case let .contribution(isPremium):
-            let summary = ContributionSummaryViewModel(
-                context: .init(
-                    now: Self.now,
-                    members: Self.members,
-                    account: Self.account,
-                    isPremium: isPremium,
-                    isAdsEnabled: true
-                ),
-                contributionStore: ContributionStore(houseworkManager: houseworkManager, calendar: calendar),
-                analyticsClient: .init(),
-                intentDonationClient: .init(),
+        case let .houseworkDetail(houseworkId):
+            return Self.makeHouseworkDetailRoot(
+                houseworkId: houseworkId,
+                houseworkListStore: houseworkListStore,
                 calendar: calendar,
                 tasks: tasks
             )
-            // iOSでカードが出たときと同じく、集計を始める
-            summary.send(.contributionChanged)
-            return .contribution(summary, calendar: calendar)
+
+        case let .contribution(isPremium):
+            return Self.makeContributionRoot(
+                isPremium: isPremium,
+                houseworkManager: houseworkManager,
+                calendar: calendar,
+                tasks: tasks
+            )
         }
     }
 

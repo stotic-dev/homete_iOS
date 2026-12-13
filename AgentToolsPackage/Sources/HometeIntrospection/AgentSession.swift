@@ -24,6 +24,8 @@ public final class AgentSession {
         case today(TodayHouseworkViewModel)
         /// 家事メモの編集シートを開く元の画面
         case memoEdit(any MemoEditHosting)
+        /// 家事詳細を開く元の画面
+        case houseworkDetail(any HouseworkDetailHosting)
         /// ダッシュボードの貢献度のサマリーカード。分析画面はここから出す。
         /// ダッシュボード全体はまだViewModelになっていないため、カードを一番下の画面にする（開く元の代役は置かない）
         /// - Parameter calendar: 分析画面の期間を日付で出すのに使う
@@ -35,10 +37,13 @@ public final class AgentSession {
     public let houseworkListStore: HouseworkListStore
     /// ViewModelが始めた非同期の処理
     public let tasks: TaskTracker
-    /// 外部依存の向き先ごとの、書き込みや購読の反映を待つ処理。fixtureは同期的に反映するので`nil`
+    /// 外部依存の向き先ごとの、書き込みや購読の反映を待つ処理
+    ///
+    /// iOSでは家事のリスナーが書き込んだ家事を届けるが、fixtureにはリスナーが無い。fixtureでは、書き込んだ後に一覧を取り直さない操作
+    /// （メモの保存・別の日へまわす）も反映されるよう、保存先から家事を取り直してStoreへ届ける処理を渡す
     private let waitForBackend: (@MainActor () async -> Void)?
 
-    /// - Parameter waitForBackend: 外部依存の書き込みや購読の反映を待つ処理（エミュレーターに向けるときに渡す）
+    /// - Parameter waitForBackend: 外部依存の書き込みや購読の反映を待つ処理
     public init(
         root: Root,
         houseworkListStore: HouseworkListStore,
