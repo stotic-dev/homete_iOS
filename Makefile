@@ -1,4 +1,4 @@
-.PHONY: help resolve-packages build-local-package build-ui-package build-infra-package build-cli test-behavior run-cli test-packages test-packages-fast affected build-affected test-affected snapshot-affected clean-vrt-derived-data check-previews check-translations setup-project install-hooks format copy-xcode-cloud-secret xcode-cloud
+.PHONY: help resolve-packages build-local-package build-ui-package build-infra-package build-cli test-behavior test-behavior-simulator emulator-start emulator-stop run-cli test-packages test-packages-fast affected build-affected test-affected snapshot-affected clean-vrt-derived-data check-previews check-translations setup-project install-hooks format copy-xcode-cloud-secret xcode-cloud
 
 .DEFAULT_GOAL := setup-project
 
@@ -65,6 +65,15 @@ test-behavior: ## HometeAppCoreのViewModelをCLIと同じ入口で動かす行�
 	scripts/with-local-package-lock.sh $(CURDIR)/AgentToolsPackage -- \
 		swift test --package-path $(CURDIR)/AgentToolsPackage --disable-sandbox $(if $(FILTER),--filter '$(FILTER)')
 
+test-behavior-simulator: ## 行動テストを、iOSシミュレーターでFirebase Emulator Suiteに向けて流す。先に make emulator-start。FILTER=<Suite名>で絞り込める。xq run --sim で流す（doc/tech/agent-cli.md）
+	scripts/test-behavior-simulator.sh $(FILTER)
+
+emulator-start: ## エミュレーター版の行動テスト・CLIのためにFirebase Emulator Suiteをバックグラウンドで起動する（HOMETE_BACKEND_DIR=<homete_backend>、既定は../homete_backend）
+	scripts/firebase-emulator.sh start
+
+emulator-stop: ## make emulator-start で起動したエミュレーターを止める
+	scripts/firebase-emulator.sh stop
+
 run-cli: ## CLIを起動する。標準入力の ls / do <JSON> に標準出力のJSONで答える（SCENARIO=<名前>、既定はtoday）
 	@scripts/with-local-package-lock.sh $(CURDIR)/AgentToolsPackage -- \
 		swift build --package-path $(CURDIR)/AgentToolsPackage --disable-sandbox --product homete-cli 1>&2
@@ -97,7 +106,7 @@ format: ## プロダクション+テストコード全体にSwiftFormatを実行
 		--allow-writing-to-package-directory \
 		--allow-writing-to-directory $(CURDIR) \
 		swiftformat --config .swiftformat \
-		homete hometeSnapshotTests LocalPackage UIPackage InfraPackage AgentToolsPackage
+		homete hometeSnapshotTests hometeEmulatorHost hometeEmulatorTests LocalPackage UIPackage InfraPackage AgentToolsPackage
 
 setup-project: ## iOSプロジェクトのセットアップ
 	@bash scripts/setup_ruby.sh
