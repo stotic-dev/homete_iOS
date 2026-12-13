@@ -121,8 +121,16 @@ public final class AccountStore {
             id: account.id,
             userName: account.userName,
             cohabitantId: cohabitantId,
-            isPremium: account.isPremium
+            isPremium: account.isPremium,
+            profileImageStoragePath: account.profileImageStoragePath
         )
+    }
+
+    /// 保持しているアカウント情報のプロフィール画像の保存先のみを差し替える
+    /// - Note: 保存先は`ProfileImageUseCase`が書き込み済み。購読の反映を待たずに、保存した画像を画面に出すため
+    public func applyProfileImageStoragePath(_ storagePath: String) {
+        guard let account, account.profileImageStoragePath != storagePath else { return }
+        self.account = account.replacingProfileImageStoragePath(storagePath)
     }
 
 }
