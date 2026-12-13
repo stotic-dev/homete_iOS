@@ -51,27 +51,78 @@ extension HouseworkTemplateItemEditViewModelTest.InputCase {
         #expect(viewModel.state == expected)
     }
 
-    @Test("名前・ポイント・繰り返し方を入力すると、入力中の内容が変わる")
-    func inputChanged() {
+    @Test("名前を入力すると、名前だけが変わる")
+    func titleChanged() {
         // Arrange
 
-        let viewModel = makeItemEditTestViewModel(mode: .create)
+        let viewModel = makeItemEditTestViewModel(mode: .edit(before: itemEditTestLaundryInput))
 
         // Act
 
         viewModel.send(.titleChanged("掃除"))
+
+        // Assert
+
+        let expected = HouseworkTemplateItemEditViewModel.State(
+            mode: .edit(before: itemEditTestLaundryInput),
+            input: .init(
+                itemId: .init(id: "laundry"),
+                title: "掃除",
+                point: 10,
+                recurrence: .init(kind: .weekly, weekdays: [.monday, .thursday]),
+                memo: itemEditTestLaundryMemo
+            ),
+            isPremium: false
+        )
+        #expect(viewModel.state == expected)
+    }
+
+    @Test("ポイントを選ぶと、ポイントだけが変わる")
+    func pointChanged() {
+        // Arrange
+
+        let viewModel = makeItemEditTestViewModel(mode: .edit(before: itemEditTestLaundryInput))
+
+        // Act
+
         viewModel.send(.pointChanged(20))
+
+        // Assert
+
+        let expected = HouseworkTemplateItemEditViewModel.State(
+            mode: .edit(before: itemEditTestLaundryInput),
+            input: .init(
+                itemId: .init(id: "laundry"),
+                title: "洗濯",
+                point: 20,
+                recurrence: .init(kind: .weekly, weekdays: [.monday, .thursday]),
+                memo: itemEditTestLaundryMemo
+            ),
+            isPremium: false
+        )
+        #expect(viewModel.state == expected)
+    }
+
+    @Test("繰り返し方を選ぶと、繰り返し方だけが変わる")
+    func recurrenceChanged() {
+        // Arrange
+
+        let viewModel = makeItemEditTestViewModel(mode: .edit(before: itemEditTestLaundryInput))
+
+        // Act
+
         viewModel.send(.recurrenceChanged(.init(kind: .monthly, dayOfMonth: 25)))
 
         // Assert
 
         let expected = HouseworkTemplateItemEditViewModel.State(
-            mode: .create,
+            mode: .edit(before: itemEditTestLaundryInput),
             input: .init(
-                itemId: itemEditTestNewItemId,
-                title: "掃除",
-                point: 20,
-                recurrence: .init(kind: .monthly, dayOfMonth: 25)
+                itemId: .init(id: "laundry"),
+                title: "洗濯",
+                point: 10,
+                recurrence: .init(kind: .monthly, dayOfMonth: 25),
+                memo: itemEditTestLaundryMemo
             ),
             isPremium: false
         )
