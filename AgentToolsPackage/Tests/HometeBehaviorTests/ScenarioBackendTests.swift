@@ -22,6 +22,7 @@ struct ScenarioBackendTests {
             "today": [.fixture, .emulator],
             "complete-fails-once": [.fixture],
             "completed-by-partner": [.fixture, .emulator],
+            "template-registered-by-partner": [.fixture, .emulator],
             "memo-new": [.fixture, .emulator],
             "memo-edit": [.fixture, .emulator],
             "memo-new-premium": [.fixture, .emulator],
