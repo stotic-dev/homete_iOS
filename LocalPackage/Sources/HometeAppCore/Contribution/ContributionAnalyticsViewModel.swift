@@ -95,8 +95,8 @@ public final class ContributionAnalyticsViewModel: Identifiable {
     enum Message {
 
         case action(Action)
-        /// 集計を終えた。`number`は始めた順の番号
-        case analyticsCalculated(ContributionAnalytics, number: Int)
+        /// 集計を終えた。`contribution`は集計に使った貢献度、`number`は始めた順の番号
+        case analyticsCalculated(ContributionAnalytics, contribution: HouseworkContribution, number: Int)
 
     }
 
@@ -112,6 +112,8 @@ public final class ContributionAnalyticsViewModel: Identifiable {
     @ObservationIgnored private let tasks: TaskTracker
     /// 始めた集計の数。最後に始めた集計の結果だけを反映するために使う
     @ObservationIgnored private var startedCalculationCount = 0
+    /// `state.analytics`を集計したときの貢献度。期間を変えたとき、前の集計を使い回せるかを確かめるために使う
+    @ObservationIgnored private var calculatedContribution: HouseworkContribution?
 
     /// - Parameter context: 最初に表示する期間は、`context.now`を基準日にした直近1ヶ月にする
     public init(
@@ -174,10 +176,11 @@ private extension ContributionAnalyticsViewModel {
         case let .action(action):
             handle(action)
 
-        case let .analyticsCalculated(analytics, number):
+        case let .analyticsCalculated(analytics, contribution, number):
             // 期間を続けて切り替えると集計が並んで走る。先に始めた（前の期間・前の貢献度の）集計が後から終わっても反映しない
             guard number == startedCalculationCount else { return }
             state.analytics = analytics
+            calculatedContribution = contribution
         }
     }
 
@@ -250,7 +253,7 @@ private extension ContributionAnalyticsViewModel {
                 displayPeriod: period,
                 calendar: calendar
             )
-            self?.update(.analyticsCalculated(analytics, number: number))
+            self?.update(.analyticsCalculated(analytics, contribution: contribution, number: number))
         }
     }
 
@@ -268,13 +271,12 @@ private extension ContributionAnalyticsViewModel {
         let calendar = calendar
         tasks.run { [weak self] in
             guard let self else { return }
-            let contributionBeforeFetch = contributionStore.contiribution
             await fetchIfNeeded(for: period)
             let contribution = contributionStore.contiribution
-            // 次のときは前の集計を使い回せないので、初めから集計する。
-            // - 画面が出た直後の集計を終える前に期間を変えた（その集計は反映しない）
-            // - 追加でフェッチして貢献度が変わった（`updatePeriod`は基準日が同じなら前の集計を使い回す）
-            let analytics = if let analytics = state.analytics, contribution == contributionBeforeFetch {
+            // `updatePeriod`は基準日が同じなら前の集計を使い回すので、前の集計が今の貢献度から作ったものでなければ、初めから集計する。
+            // - 画面が出た直後の集計・貢献度が変わった後の集計を終える前に期間を変えた（その集計は反映しない）
+            // - 追加でフェッチして貢献度が変わった
+            let analytics = if let analytics = state.analytics, contribution == calculatedContribution {
                 await analytics.updatePeriod(
                     displayPeriod: period,
                     members: context.members,
@@ -289,7 +291,7 @@ private extension ContributionAnalyticsViewModel {
                     calendar: calendar
                 )
             }
-            update(.analyticsCalculated(analytics, number: number))
+            update(.analyticsCalculated(analytics, contribution: contribution, number: number))
         }
     }
 
