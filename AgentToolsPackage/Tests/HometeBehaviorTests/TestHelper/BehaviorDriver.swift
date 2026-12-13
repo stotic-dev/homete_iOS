@@ -19,6 +19,10 @@ struct BehaviorDriver {
         environment.backend
     }
 
+    var profileBackend: FixtureProfileBackend {
+        environment.profileBackend
+    }
+
     init(_ scenario: Scenario) {
         environment = scenario.makeEnvironment(storage: .inMemory())
         introspector = AppIntrospector(session: environment.session)
