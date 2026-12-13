@@ -6,10 +6,10 @@ import FirebaseFunctions
 import Foundation
 import HometeDomain
 
-extension HouseworkCommandClient {
+public extension HouseworkCommandClient {
 
     /// homete_backendの「家事の状態を変える操作」の関数を呼ぶ（リクエストの形はhomete_backendの`docs/api.md`）
-    public static let liveValue = HouseworkCommandClient { commands, cohabitantId in
+    static let liveValue = HouseworkCommandClient { commands, cohabitantId in
         let response = try await call("completehouseworks", parameters: [
             "cohabitantId": cohabitantId,
             "items": commands.map(\.parameters),
@@ -120,9 +120,8 @@ private extension HouseworkCommandClient {
     ///
     /// サーバーに届かなかったと言い切れるとき（オフライン・接続できない）だけ`DomainError.noNetwork`にして、画面で通信のエラーを出す。
     /// タイムアウトはサーバーで書けている可能性があるため、通信のエラーにはせず元のエラーのまま返す。
-    /// 家事の状態が操作の前提と合わないとき（`failed-precondition`）は、画面で「同居人が先に変更した」と伝えられるよう
-    /// `DomainError.houseworkChangedByOther`にする。同じ日・同じテンプレートの家事がもうあるときも同じコードで返るため、
-    /// サーバーのメッセージで見分けて`DomainError.houseworkAlreadyRegistered`にする（homete_backendの`assertNoDuplicateTemplateHousework`）。
+    /// 家事の状態が操作の前提と合わないとき（`failed-precondition`）は、`details`の理由のコードで
+    /// 「登録済み」と「同居人が先に変更した」に分ける（`DomainError.houseworkPreconditionFailed`）。
     static func convert(_ error: any Error) -> any Error {
         let nsError = error as NSError
         if nsError.domain == NSURLErrorDomain {
@@ -136,9 +135,11 @@ private extension HouseworkCommandClient {
             return DomainError.noNetwork
 
         case .failedPrecondition:
-            return nsError.localizedDescription.hasPrefix(duplicateTemplateMessagePrefix)
-                ? DomainError.houseworkAlreadyRegistered
-                : DomainError.houseworkChangedByOther
+            let details = nsError.userInfo[FunctionsErrorDetailsKey] as? [String: Any]
+            return DomainError.houseworkPreconditionFailed(
+                serverCode: details?[HouseworkErrorCode.serverCodeKey] as? String,
+                message: nsError.localizedDescription
+            )
 
         case .unauthenticated:
             return DomainError.failAuth
@@ -147,9 +148,6 @@ private extension HouseworkCommandClient {
             return error
         }
     }
-
-    /// 同じ日・同じテンプレートの家事がもうあるときの、サーバーのエラーメッセージの書き出し
-    static let duplicateTemplateMessagePrefix = "Template housework "
 
     /// リクエストがサーバーに届いていないと言い切れる`NSURLErrorDomain`のコード（途中で切れた`networkConnectionLost`は届いている可能性があるため含めない）
     static let unreachableURLErrorCodes: Set<Int> = [
