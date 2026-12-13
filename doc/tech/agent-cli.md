@@ -106,6 +106,7 @@ printf '%s\n' \
 | `today` | 今日の家事が3件（洗濯 `laundry`・掃除 `cleaning` が未完了、料理 `cooking` が完了済み）。自分 `own` とパートナー `partner` の2人 |
 | `complete-fails-once` | `today` と同じ。最初の書き込みだけ失敗する |
 | `completed-by-partner` | `today` と同じ画面。サーバーでは、洗濯をパートナーが先に完了にしている（画面はまだ未完了のまま） |
+| `template-registered-by-partner` | `today` に、未登録のテンプレートの家事（ゴミ出し `template-trash-20260101`）を足した画面。サーバーでは、パートナーが別のID `partner-trash` で同じゴミ出しを登録して完了にしている |
 | `memo-new` | メモの編集シートを出した状態。メモが無い家事に新しく書く（無料プラン。上限200文字） |
 | `memo-edit` | `memo-new` と同じ画面で、書いてあるメモ（テキスト「駅前のスーパーで」と、チェック済みの牛乳 `milk`・未チェックの卵 `egg`）を直す（無料プラン） |
 | `memo-new-premium` | `memo-new` と同じ。プレミアムプランを購読中（上限5,000文字） |

@@ -159,6 +159,43 @@ struct HouseworkCompleteBehaviorTests {
         ))
     }
 
+    @Test("パートナーが同じテンプレートの家事を別のIDで先に登録していたら、作らずに「登録済み」の失敗を出し、一覧を最新の状態に合わせる")
+    func templateRegisteredByPartnerFirst() async throws {
+        // Arrange
+
+        let driver = BehaviorDriver(.templateRegisteredByPartner)
+        try driver.perform("complete", ["id": "template-trash-20260101"])
+
+        // Act
+
+        try await driver.performAndSettle("save")
+
+        // Assert
+
+        let expectedSnapshot = AppSnapshot(
+            currentScreen: .houseworkComplete,
+            availableActions: completionActions(hasError: true),
+            // サーバーから取り直して、ゴミ出しはパートナーの完了として未完了から外れる
+            todayHousework: .init(incomplete: [cleaning, laundry], completedCount: 2, totalCount: 4),
+            houseworkComplete: .init(
+                houseworkId: "template-trash-20260101",
+                title: "ゴミ出し",
+                effort: "normal",
+                selectableMemberIds: ["own", "partner"],
+                executors: [.init(userId: "own", percentage: 100)],
+                totalPoint: 5,
+                error: "houseworkAlreadyRegistered"
+            )
+        )
+        // テンプレートから出していた家事は作らない
+        let writtenIds = await driver.backend.items.map(\.id).sorted()
+        let actual = TemplateRegisteredByPartnerResult(snapshot: driver.snapshot, writtenIds: writtenIds)
+        #expect(actual == TemplateRegisteredByPartnerResult(
+            snapshot: expectedSnapshot,
+            writtenIds: ["cleaning", "cooking", "laundry", "partner-trash"]
+        ))
+    }
+
     @Test("閉じるボタンで閉じると、家事は未完了のまま残る")
     func closeWithoutCompleting() async throws {
         // Arrange
@@ -226,5 +263,12 @@ private struct CompletedByPartnerResult: Equatable {
 
     let snapshot: AppSnapshot
     let laundryExecutors: [HouseworkExecutor]?
+
+}
+
+private struct TemplateRegisteredByPartnerResult: Equatable {
+
+    let snapshot: AppSnapshot
+    let writtenIds: [String]
 
 }
