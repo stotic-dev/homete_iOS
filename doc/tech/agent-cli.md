@@ -267,7 +267,7 @@ make emulator-stop
 - 行動テストのテストバンドルは起動の後に読み込まれるので、リンクしても差し替わらない。`make test-behavior BACKEND=emulator` は、ツールチェーンの `swift-test` を直接呼んで `DYLD_INSERT_LIBRARIES` で読み込ませる。`/usr/bin/swift` はSIPで守られていて、子プロセスに `DYLD_*` を渡さないので、`swift test` に環境変数を付けるだけでは効かない
 - 差し替わっていないままエミュレーターに向けると、CLIは起動を止め、行動テストは `keychainShimNotLoaded` で失敗する
 - 行動テストは並べずに1件ずつ流す（`--no-parallel`）。`FIRESTORE_EMULATOR_HOST` などを既定のホストで渡すので、`ScenarioSeedEmulatorTests` も流れる
-- 失敗を注入するシナリオ（`complete-fails-once`）は、CLIでは起動できず、行動テストでは飛ばされる
+- fixtureでしか動かないシナリオ（失敗を注入する `complete-fails-once`・家事テンプレートの画面の `template-*`）は、CLIでは起動できず、行動テストでは飛ばされる
 - 差し替えの単体テストは `swift test --package-path AgentToolsPackage/KeychainShim` で流す（macOSだけ。CIでは流れない）
 
 CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift:6.3-noble` を使って流す。端末内の保存先とエミュレーターのREST APIの道具のテスト（InfraPackageの `HometePersistenceTests`・`HometeEmulatorSupportTests`）も同じジョブで流す。
