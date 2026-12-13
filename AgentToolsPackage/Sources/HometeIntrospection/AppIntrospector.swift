@@ -36,13 +36,27 @@ public final class AppIntrospector {
                 memoEditHost: MemoEditHostSnapshot(host),
                 houseworkMemoEdit: host.memoEdit.map(HouseworkMemoEditSnapshot.init)
             )
+
+        case let .houseworkTemplate(template):
+            return houseworkTemplateSnapshot(template, actions: actions)
+
+        case let .houseworkDetail(host):
+            return houseworkDetailSnapshot(host, availableActions: actions)
+
+        case let .contribution(summary, calendar):
+            return AppSnapshot(
+                currentScreen: currentScreen,
+                availableActions: actions,
+                contributionSummary: ContributionSummarySnapshot(summary),
+                contributionAnalytics: summary.analytics.map { ContributionAnalyticsSnapshot($0, calendar: calendar) }
+            )
         }
     }
 
     /// 操作を実行する。非同期の処理の完了は待たないので、結果を見るときは`settle()`を待つ
     public func perform(_ request: ActionRequest) throws(IntrospectionError) {
         guard let action = availableActions().first(where: { $0.descriptor.name == request.action }) else {
-            if Self.allActionNames.contains(request.action) {
+            if Self.allActionNames.union(Self.houseworkTemplateActionNames).contains(request.action) {
                 throw IntrospectionError(
                     code: .actionNotAvailable,
                     message: "\(request.action) は今の画面（\(currentScreen.rawValue)）では実行できません"
@@ -68,7 +82,8 @@ public final class AppIntrospector {
 
 }
 
-private extension AppIntrospector {
+/// 画面ごとの操作を別のファイル（`AppIntrospector+HouseworkTemplate.swift`など）にも書くため、モジュール内に開く
+extension AppIntrospector {
 
     struct AvailableAction {
 
@@ -87,11 +102,13 @@ private extension AppIntrospector {
 
     }
 
-    static let allActionNames: Set<String> = [
+    static let allActionNames: Set<String> = Set([
         "complete", "selectEffort", "toggleMember", "save", "close", "dismiss", "finishPraise", "dismissError",
         "openMemo", "inputText", "addItem", "editItem", "removeItem", "confirmDiscard", "cancelDiscard",
         "showPremium", "closePaywall",
-    ]
+        "showAnalytics", "selectPeriodType", "showPreviousPeriod", "showNextPeriod", "showLatestAchievedPeriod",
+        "removeAds", "back",
+    ]).union(houseworkDetailActionNames)
 
     var currentScreen: ScreenName {
         switch session.root {
@@ -100,6 +117,15 @@ private extension AppIntrospector {
 
         case let .memoEdit(host):
             host.memoEdit == nil ? .memoEditHost : .houseworkMemoEdit
+
+        case let .houseworkTemplate(template):
+            houseworkTemplateScreen(template)
+
+        case let .houseworkDetail(host):
+            houseworkDetailScreen(host)
+
+        case let .contribution(summary, _):
+            summary.analytics == nil ? .contributionSummary : .contributionAnalytics
         }
     }
 
@@ -109,7 +135,7 @@ private extension AppIntrospector {
             guard let completion = today.completion else {
                 return todayActions(today)
             }
-            return completionActions(completion, today: today)
+            return completionActions(completion) { today.send(.completionDismissed) }
 
         case let .memoEdit(host):
             guard let memoEdit = host.memoEdit else {
@@ -119,7 +145,16 @@ private extension AppIntrospector {
                     },
                 ]
             }
-            return memoEditActions(memoEdit, host: host)
+            return memoEditActions(memoEdit) { host.dismissMemoEdit() }
+
+        case let .houseworkDetail(host):
+            return houseworkDetailActions(host)
+
+        case let .houseworkTemplate(template):
+            return houseworkTemplateActions(template)
+
+        case let .contribution(summary, _):
+            return contributionActions(summary)
         }
     }
 
@@ -133,9 +168,10 @@ private extension AppIntrospector {
         ]
     }
 
+    /// - Parameter dismiss: シートを下へスワイプして閉じたことを、シートを出している親へ伝える
     func completionActions(
         _ completion: HouseworkCompleteViewModel,
-        today: TodayHouseworkViewModel
+        dismiss: @escaping @MainActor () -> Void
     ) -> [AvailableAction] {
         let state = completion.state
         var actions: [AvailableAction] = []
@@ -171,7 +207,7 @@ private extension AppIntrospector {
         }
         if state.canDismiss {
             actions.append(AvailableAction("dismiss", summary: "シートを下へスワイプして閉じる") { _ in
-                today.send(.completionDismissed)
+                dismiss()
             })
         }
         if state.isPraising {
@@ -187,7 +223,11 @@ private extension AppIntrospector {
         return actions
     }
 
-    func memoEditActions(_ memoEdit: HouseworkMemoEditViewModel, host: any MemoEditHosting) -> [AvailableAction] {
+    /// - Parameter dismiss: シートを下へスワイプして閉じたことを、シートを出している親へ伝える
+    func memoEditActions(
+        _ memoEdit: HouseworkMemoEditViewModel,
+        dismiss: @escaping @MainActor () -> Void
+    ) -> [AvailableAction] {
         let state = memoEdit.state
         // ペイウォールは全画面で出るので、閉じるまでシートの操作はできない
         if state.isPresentedPaywall {
@@ -207,7 +247,7 @@ private extension AppIntrospector {
                 },
             ]
         }
-        return memoInputActions(memoEdit) + memoClosingActions(memoEdit, host: host)
+        return memoInputActions(memoEdit) + memoClosingActions(memoEdit, dismiss: dismiss)
     }
 
     /// テキスト・チェックリストの入力と、上限の案内
@@ -253,7 +293,10 @@ private extension AppIntrospector {
     }
 
     /// 保存・閉じる
-    func memoClosingActions(_ memoEdit: HouseworkMemoEditViewModel, host: any MemoEditHosting) -> [AvailableAction] {
+    func memoClosingActions(
+        _ memoEdit: HouseworkMemoEditViewModel,
+        dismiss: @escaping @MainActor () -> Void
+    ) -> [AvailableAction] {
         let state = memoEdit.state
         var actions: [AvailableAction] = []
         if state.canSave {
@@ -266,7 +309,7 @@ private extension AppIntrospector {
         })
         if state.canDismiss {
             actions.append(AvailableAction("dismiss", summary: "シートを下へスワイプして閉じる") { _ in
-                host.dismissMemoEdit()
+                dismiss()
             })
         }
         return actions

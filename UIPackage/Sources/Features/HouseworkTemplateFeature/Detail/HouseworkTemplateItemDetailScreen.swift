@@ -3,62 +3,29 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
+import HometeAppCore
 import HometeDomain
-import HometeUI
+import HometeDomainUI
 import HouseworkTemplateFeatureUI
 import SwiftUI
 
 /// テンプレートの家事の詳細画面（テンプレートからpushで開く）
+///
+/// 表示する家事と操作は`HouseworkTemplateViewModel`が持ち、ここでは受け取った内容を出して操作を返すだけにする
 struct HouseworkTemplateItemDetailScreen: View {
 
-    @Environment(\.dismiss) var dismiss
-    @Environment(\.now) var now
-
-    @State var isPresentingEditModal = false
-    @State var item: HouseworkTemplateItem
-
-    let recurrence: HouseworkRecurrence
-    let onEdit: (TemplateItemEditInput) -> Void
-    let onDelete: () -> Void
+    let detail: HouseworkTemplateViewModel.Detail
+    let onTapEdit: () -> Void
+    let onTapDelete: () -> Void
 
     var body: some View {
         HouseworkTemplateItemDetailView(
-            item: item,
-            recurrence: recurrence,
-            onTapEdit: { isPresentingEditModal = true },
-            onTapDelete: { tappedDeleteButton() }
+            item: detail.item,
+            recurrence: detail.recurrence,
+            onTapEdit: onTapEdit,
+            onTapDelete: onTapDelete
         )
-        .sheet(isPresented: $isPresentingEditModal) {
-            HouseworkTemplateItemEditModalScreen(
-                mode: .edit(before: .init(item: item, recurrence: recurrence)),
-                onConfirm: { input in
-                    onEdited(input)
-                }
-            )
-        }
         .trackScreenView(.houseworkTemplateDetail)
-    }
-
-}
-
-// MARK: - プレゼンテーションロジック
-
-private extension HouseworkTemplateItemDetailScreen {
-
-    func tappedDeleteButton() {
-        onDelete()
-        dismiss()
-    }
-
-    func onEdited(_ editedInput: TemplateItemEditInput) {
-        item = .init(
-            id: editedInput.itemId,
-            title: editedInput.title,
-            point: editedInput.point ?? 0,
-            updatedAt: now
-        )
-        onEdit(editedInput)
     }
 
 }

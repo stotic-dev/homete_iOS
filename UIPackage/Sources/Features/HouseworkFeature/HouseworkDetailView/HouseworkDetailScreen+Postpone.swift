@@ -3,63 +3,46 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
 import HometeAppCore
-import HouseworkFeatureUI
 import HometeDomain
+import HometeDomainUI
 import HometeUI
+import HouseworkFeatureUI
 import SwiftUI
 
-/// 「別の日にまわす…」から開く、まわす日を選ぶカレンダーと、選んだ日へまわす処理
+/// 「別の日にまわす…」から開く、まわす日を選ぶカレンダー
 extension HouseworkDetailScreen {
 
     func postponeDatePicker() -> some View {
+        HouseworkDetailPostponeDatePicker(
+            itemDate: viewModel.state.item.originalItem.indexedDate.value,
+            onSelect: { viewModel.send(.postponeDateSelected($0)) },
+            onTapClose: { viewModel.send(.sheetDismissed) }
+        )
+    }
+
+}
+
+/// まわせる日の範囲を、今日の日付から決めて出す
+private struct HouseworkDetailPostponeDatePicker: View {
+
+    @Environment(\.now) var now
+    @Environment(\.calendar) var calendar
+
+    let itemDate: Date
+    let onSelect: (Date) -> Void
+    let onTapClose: () -> Void
+
+    var body: some View {
         NavigationStack {
             HouseworkPostponeDatePickerView(
-                dateRange: .init(itemDate: item.originalItem.indexedDate.value, now: now, calendar: calendar),
-                onSelect: { selectedPostponeDate($0) },
-                onTapClose: { isPresentedPostponeDatePicker = false }
+                dateRange: .init(itemDate: itemDate, now: now, calendar: calendar),
+                onSelect: onSelect,
+                onTapClose: onTapClose
             )
         }
         .presentationDragIndicator(.visible)
         .trackScreenView(.houseworkPostponeDatePicker)
-    }
-
-    func selectedPostponeDate(_ date: Date) {
-        pendingPostponeDate = date
-        isPresentedPostponeDatePicker = false
-    }
-
-    func dismissedPostponeDatePicker() {
-        guard let date = pendingPostponeDate else { return }
-        pendingPostponeDate = nil
-        guard let cohabitantId = account.cohabitantId else { return }
-
-        let target = item
-        loadingState.task {
-            do {
-                let result = try await houseworkListStore.postponeIfNeeded(
-                    target,
-                    to: date,
-                    templateContext: templateContext,
-                    cohabitantId: cohabitantId,
-                    step: .detail
-                )
-                switch result {
-                case .postponed:
-                    // まわした家事はこの日の一覧から消えるため、詳細を閉じて家事ボードへ戻る
-                    dismiss()
-
-                case let .needsConfirmation(confirmation):
-                    postponeConfirmation = confirmation
-
-                case .skipped:
-                    break
-                }
-            } catch {
-                commonErrorContent = .init(error: error)
-            }
-        }
     }
 
 }

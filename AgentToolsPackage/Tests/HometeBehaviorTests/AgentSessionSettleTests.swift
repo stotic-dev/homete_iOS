@@ -68,7 +68,7 @@ struct AgentSessionSettleTests {
 
         // Act
 
-        // 外部依存の反映を3回待ったところで、条件が満たされる（Functionsの結果が購読に届いた、にあたる）
+        // 外部依存の反映を3回待ったところで、条件が満たされる（非同期に進む変化が反映された、にあたる）
         let satisfied = await session.waitUntil { backendWait.count >= 3 }
 
         // Assert
