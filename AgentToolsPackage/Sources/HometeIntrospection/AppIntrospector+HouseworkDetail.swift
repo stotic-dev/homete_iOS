@@ -13,10 +13,12 @@ import HometeDomain
 /// ありがとう・手伝った人の追加のシートは中身のViewModelがまだ無いので、閉じる操作だけを並べる。
 extension AppIntrospector {
 
-    static let houseworkDetailActionNames: Set<String> = Set(SnapshotName.detailActions.map(\.name)).union([
-        "openDetail", "back", "editMemo", "toggleMemoItem", "selectPostponeDate", "confirmPostpone",
-        "cancelPostpone", "closeMemoAlert",
-    ])
+    static let houseworkDetailActionNames: Set<String> = Set(SnapshotName.detailActions.map(\.name))
+        .union([
+            "openDetail", "back", "editMemo", "toggleMemoItem", "selectPostponeDate", "confirmPostpone",
+            "cancelPostpone", "closeMemoAlert",
+        ])
+        .union(houseworkDetailImageActionNames)
 
     func houseworkDetailSnapshot(
         _ host: any HouseworkDetailHosting,
@@ -52,7 +54,7 @@ extension AppIntrospector {
             return .houseworkPostponeDatePicker
 
         case nil:
-            return .houseworkDetail
+            return houseworkDetailImageScreen(detail.image) ?? .houseworkDetail
         }
     }
 
@@ -74,6 +76,14 @@ extension AppIntrospector {
             return detailSheetActions(sheet, detail: detail, host: host)
         }
         let state = detail.state
+        // 画像を上げている途中は、詳細画面と同じ全画面の通信中の表示で操作できない
+        if detail.image.state.isUploading {
+            return []
+        }
+        let imageModalActions = houseworkDetailImageModalActions(detail.image, host: host)
+        if !imageModalActions.isEmpty {
+            return imageModalActions
+        }
         if state.isProcessing || state.postponeConfirmation != nil || state.isPresentedMemoNotEditableAlert
             || state.error != nil {
             return detailModalActions(detail)
@@ -173,6 +183,7 @@ private extension AppIntrospector {
                 })
             }
         }
+        actions += houseworkDetailImageActions(detail.image)
         actions.append(AvailableAction("back", summary: "戻るボタンを押す（家事詳細を閉じる）") { _ in
             host.closeDetail()
         })

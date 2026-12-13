@@ -27,6 +27,10 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case houseworkAddHelper
     /// 家事詳細から開く、まわす日を選ぶカレンダー
     case houseworkPostponeDatePicker
+    /// 家事詳細の画像の欄から開く、画像を選ぶ画面（フォトライブラリ・カメラ）
+    case houseworkImagePicker
+    /// 家事詳細の画像の欄から開く、画像の拡大表示（消す操作はCLIでは動かせない）
+    case houseworkImageViewer
     /// ダッシュボードの貢献度のサマリーカード
     case contributionSummary
     /// 貢献度の分析画面（家事の記録）

@@ -28,6 +28,10 @@ public protocol HouseworkDetailHosting: AnyObject {
     /// まわす日の読み書きに使う暦
     var calendar: Calendar { get }
 
+    /// 画像を選ぶ画面で選んだ`count`枚の画像を読み込む処理
+    ///
+    /// iOSではフォトライブラリ・カメラが渡す。CLI・行動テストでは、画像として読める決まったデータを返す
+    func pickedImages(count: Int) -> [@Sendable () async -> Data?]
     /// 家事を押して、詳細を開く
     func openDetail()
     /// 戻るボタンを押して、詳細を閉じる

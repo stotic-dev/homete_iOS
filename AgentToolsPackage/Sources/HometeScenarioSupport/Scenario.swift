@@ -22,7 +22,7 @@ public struct Scenario: Sendable {
         ///   - isPremium: プレミアムプランを購読中か
         case memoEdit(memo: HouseworkMemo?, isPremium: Bool)
         /// 家事詳細を開く元の画面。家事の一覧にある`houseworkId`の家事の詳細を開いた状態から始める
-        case houseworkDetail(houseworkId: String)
+        case houseworkDetail(houseworkId: String, isPremium: Bool)
         /// ダッシュボードの貢献度のサマリーカード
         /// - Parameter isPremium: プレミアムプランを購読中か。閲覧できる期間と広告の表示が変わる
         case contribution(isPremium: Bool)
@@ -229,7 +229,7 @@ public extension Scenario {
     static let all: [Scenario] = [
         .empty, .today, .completeFailsOnce, .completedByPartner, .templateRegisteredByPartner, .memoNew, .memoEdit,
         .memoNewPremium, .houseworkDetail, .houseworkDetailCompleted, .houseworkDetailPostponeSameTitle,
-        .contribution, .contributionPremium,
+        .houseworkDetailImages, .contribution, .contributionPremium,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -275,9 +275,10 @@ private extension Scenario {
             host.openMemoEdit()
             return .memoEdit(host)
 
-        case let .houseworkDetail(houseworkId):
+        case let .houseworkDetail(houseworkId, isPremium):
             return Self.makeHouseworkDetailRoot(
                 houseworkId: houseworkId,
+                isPremium: isPremium,
                 houseworkListStore: houseworkListStore,
                 calendar: calendar,
                 tasks: tasks

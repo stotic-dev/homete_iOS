@@ -108,6 +108,8 @@ public struct HouseworkDetailSnapshot: Codable, Equatable, Sendable {
     }
 
     public var housework: HouseworkDetailItemSnapshot
+    /// 画像の欄
+    public var image: HouseworkDetailImageSnapshot
     /// ナビゲーションバーに単独のボタンとして出すアクション（`HouseworkDetailAction`の名前）
     public var primaryAction: String?
     /// 「その他」のメニューに入れるアクション
@@ -126,6 +128,7 @@ public struct HouseworkDetailSnapshot: Codable, Equatable, Sendable {
 
     public init(
         housework: HouseworkDetailItemSnapshot,
+        image: HouseworkDetailImageSnapshot,
         primaryAction: String?,
         menuActions: [String],
         isProcessing: Bool = false,
@@ -137,6 +140,7 @@ public struct HouseworkDetailSnapshot: Codable, Equatable, Sendable {
         thanksFeedbackCount: Int = 0
     ) {
         self.housework = housework
+        self.image = image
         self.primaryAction = primaryAction
         self.menuActions = menuActions
         self.isProcessing = isProcessing
@@ -154,6 +158,7 @@ public struct HouseworkDetailSnapshot: Codable, Equatable, Sendable {
         let calendar = host.calendar
         self.init(
             housework: .init(state.item.originalItem),
+            image: .init(viewModel.image),
             primaryAction: viewModel.primaryAction.map(SnapshotName.detailAction),
             menuActions: viewModel.menuActions.map(SnapshotName.detailAction),
             isProcessing: state.isProcessing,
@@ -177,6 +182,133 @@ public struct HouseworkDetailSnapshot: Codable, Equatable, Sendable {
             error: state.error.map(SnapshotName.error),
             thanksFeedbackCount: state.thanksFeedbackCount
         )
+    }
+
+}
+
+/// 家事詳細の画像の欄
+public struct HouseworkDetailImageSnapshot: Codable, Equatable, Sendable {
+
+    /// 添えてある画像（並べる順）
+    public struct Image: Codable, Equatable, Sendable {
+
+        public var id: String
+        /// 追加した人のユーザーID
+        public var uploaderId: String
+
+        public init(id: String, uploaderId: String) {
+            self.id = id
+            self.uploaderId = uploaderId
+        }
+
+    }
+
+    public var images: [Image]
+    /// 追加ボタンの状態（`available`・`limitReached`・`premiumRequired`・`hidden`）
+    public var addState: String
+    /// あと何枚選べるか
+    public var remainingCount: Int
+    /// 拡大表示の画面で消せる画像のID（ID順）
+    public var deletableImageIds: [String]
+    /// 出している、画像を選ぶ画面（`library`・`camera`）
+    public var pickSource: String?
+    /// 拡大表示の画面で最初に出した画像のID
+    public var viewerImageId: String?
+    public var isPresentedPaywall: Bool
+    /// 選んだ画像を上げている途中か。途中は全画面の通信中の表示で操作できない
+    public var isUploading: Bool
+    /// 画像を添えられなかった理由（`HouseworkImageError`の名前）
+    public var imageError: String?
+    /// `DomainError`の名前
+    public var error: String?
+
+    public init(
+        addState: String,
+        images: [Image] = [],
+        remainingCount: Int = 0,
+        deletableImageIds: [String] = [],
+        pickSource: String? = nil,
+        viewerImageId: String? = nil,
+        isPresentedPaywall: Bool = false,
+        isUploading: Bool = false,
+        imageError: String? = nil,
+        error: String? = nil
+    ) {
+        self.images = images
+        self.addState = addState
+        self.remainingCount = remainingCount
+        self.deletableImageIds = deletableImageIds
+        self.pickSource = pickSource
+        self.viewerImageId = viewerImageId
+        self.isPresentedPaywall = isPresentedPaywall
+        self.isUploading = isUploading
+        self.imageError = imageError
+        self.error = error
+    }
+
+    @MainActor
+    init(_ viewModel: HouseworkDetailImageViewModel) {
+        let state = viewModel.state
+        self.init(
+            addState: SnapshotName.imageAddState(viewModel.addState),
+            images: viewModel.images.map { .init(id: $0.id, uploaderId: $0.uploaderId) },
+            remainingCount: viewModel.remainingCount,
+            deletableImageIds: viewModel.deletableIds.sorted(),
+            pickSource: state.pickSource.map(SnapshotName.imagePickSource),
+            viewerImageId: state.viewerImageId,
+            isPresentedPaywall: state.isPresentedPaywall,
+            isUploading: state.isUploading,
+            imageError: state.imageError.map(SnapshotName.imageError),
+            error: state.error.map(SnapshotName.error)
+        )
+    }
+
+}
+
+extension SnapshotName {
+
+    static let imagePickSources: [(name: String, source: HouseworkImagePickSource)] = [
+        ("library", .library),
+        ("camera", .camera),
+    ]
+
+    static func imagePickSource(_ source: HouseworkImagePickSource) -> String {
+        imagePickSources.first { $0.source == source }?.name ?? "unknown"
+    }
+
+    static func imageAddState(_ state: HouseworkImageAddState) -> String {
+        switch state {
+        case .available:
+            "available"
+
+        case .limitReached:
+            "limitReached"
+
+        case .premiumRequired:
+            "premiumRequired"
+
+        case .hidden:
+            "hidden"
+        }
+    }
+
+    static func imageError(_ error: HouseworkImageError) -> String {
+        switch error {
+        case .notEditable:
+            "notEditable"
+
+        case .premiumRequired:
+            "premiumRequired"
+
+        case .limitExceeded:
+            "limitExceeded"
+
+        case .notDeletable:
+            "notDeletable"
+
+        case .unreadable:
+            "unreadable"
+        }
     }
 
 }
