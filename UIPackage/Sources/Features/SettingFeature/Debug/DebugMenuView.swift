@@ -16,7 +16,6 @@ import SwiftUI
 struct DebugMenuView: View {
 
     @Environment(\.routeResolver) var router
-    @Environment(\.appDependencies.dailyCompletionReminderUseCase) var dailyCompletionReminderUseCase
     @Environment(\.appDependencies.debugAuthClient) var debugAuthClient
     @Environment(\.appDependencies.appReviewStateClient) var appReviewStateClient
     @Environment(\.appDependencies.screenTutorialStateClient) var screenTutorialStateClient
@@ -30,7 +29,6 @@ struct DebugMenuView: View {
     @State var isShowOnboarding = false
     @State var isShowPaywall = false
     @State var isShowCohabitantRegistration = false
-    @State var isDailyCompletionReminderLimitDisabled = false
     @State var isShowRevokeResult = false
     @State var revokeResultMessage = ""
     @State var appReviewState: AppReviewState?
@@ -81,12 +79,6 @@ struct DebugMenuView: View {
                     resetScreenTutorials()
                 }
                 Text("家事登録シートと家事テンプレート画面を次に開いたときに、チュートリアルがもう一度表示されます。", bundle: #bundle)
-                    .font(with: .caption)
-                    .foregroundStyle(.textSecondary)
-            }
-            Section(.localized("ふりかえり通知")) {
-                Toggle(.localized("1日1回の制限を外す"), isOn: dailyCompletionReminderLimitBinding)
-                Text("家事が完了するたびに、設定した時刻の通知を別々に予約します。設定時刻を過ぎていると予約されないため、動作確認では通知設定の時刻を数分後にしてください。", bundle: #bundle)
                     .font(with: .caption)
                     .foregroundStyle(.textSecondary)
             }
@@ -193,24 +185,6 @@ struct DebugMenuView: View {
         }
         .onAppear {
             appReviewState = appReviewStateClient.load()
-        }
-        .task {
-            isDailyCompletionReminderLimitDisabled = await dailyCompletionReminderUseCase.loadIsDailyLimitDisabled()
-        }
-    }
-
-}
-
-private extension DebugMenuView {
-
-    var dailyCompletionReminderLimitBinding: Binding<Bool> {
-        .init {
-            isDailyCompletionReminderLimitDisabled
-        } set: { isDisabled in
-            isDailyCompletionReminderLimitDisabled = isDisabled
-            Task {
-                await dailyCompletionReminderUseCase.updateIsDailyLimitDisabled(isDisabled)
-            }
         }
     }
 

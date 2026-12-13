@@ -5,9 +5,9 @@
 //  Created by Taichi Sato on 2026/05/09.
 //
 
-import HometeDomainUI
 import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import HouseworkFeatureUI
 import SwiftUI
@@ -311,7 +311,6 @@ private extension HouseworkBoardScreen {
             let isFirstThanks = try await store.perform(
                 .sendThanks,
                 on: item,
-                now: now,
                 account: loginContext.account,
                 cohabitantId: cohabitantId,
                 step: .board
@@ -346,7 +345,6 @@ private extension HouseworkBoardScreen {
                 let hasSentFirstThanks = try await store.performBulk(
                     action,
                     on: targets,
-                    now: now,
                     account: loginContext.account,
                     cohabitantId: cohabitantId,
                     step: .board

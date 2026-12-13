@@ -6,8 +6,10 @@ import HometeAppIntents
 import HometeAppIntentsUI
 import HometeDomain
 import HometeDomainUI
+import HometeFirebaseClients
 import HometeLiveActivity
 import HometeLocalNotification
+import HometePersistence
 
 // MARK: Live用の定義
 
@@ -23,8 +25,8 @@ public extension AppDependencies {
         cohabitantInvitationClient: .liveValue,
         sentInvitationClient: .liveValue,
         houseworkClient: .liveValue,
+        houseworkCommandClient: .liveValue,
         houseworkImageClient: .liveValue,
-        cohabitantPushNotificationClient: .liveValue,
         signInWithAppleClient: .liveValue,
         purchaseClient: livePurchaseClient,
         houseworkTemplateClient: .liveValue,
@@ -47,6 +49,9 @@ public extension AppDependencies {
         inquiryClient: .liveValue,
         announcementClient: .liveValue,
         announcementTopicClient: .liveValue,
+        thanksLiveActivityClient: liveThanksLiveActivityClient,
+        liveActivityTokenClient: .liveValue,
+        thanksLiveActivityPreferenceClient: .liveValue,
         debugAuthClient: liveDebugAuthClient,
         debugLocalDataClient: liveDebugLocalDataClient,
         debugLiveActivityClient: liveDebugLiveActivityClient
@@ -59,11 +64,13 @@ private let livePurchaseClient: PurchaseClient = .liveValue
 private let liveConsentClient: ConsentClient = .liveValue
 private let liveNotificationPermissionClient: NotificationPermissionClient = .liveValue
 private let livePasteboardClient: PasteboardClient = .liveValue
+private let liveThanksLiveActivityClient: ThanksLiveActivityClient = .liveValue
 #else
 private let livePurchaseClient: PurchaseClient = .previewValue
 private let liveConsentClient: ConsentClient = .previewValue
 private let liveNotificationPermissionClient: NotificationPermissionClient = .previewValue
 private let livePasteboardClient: PasteboardClient = .previewValue
+private let liveThanksLiveActivityClient: ThanksLiveActivityClient = .previewValue
 #endif
 
 // デバッグメニューからしか使わないため、リリースビルドには実装を持ち込まない

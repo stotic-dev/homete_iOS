@@ -173,8 +173,6 @@ private extension HouseworkDetailScreen {
             case .redo:
                 try await houseworkListStore.redo(
                     target: item.originalItem,
-                    now: now,
-                    executor: account,
                     cohabitantId: cohabitantId,
                     step: .detail
                 )

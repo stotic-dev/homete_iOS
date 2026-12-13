@@ -84,94 +84,13 @@ struct DailyCompletionReminderRequestTest {
         #expect(actual == nil)
     }
 
-    @Test("1日1回の制限を外している場合は、予約ごとに別の識別子にする")
-    func make_allowsMultiplePerDay_returnsRequestWithPerScheduleIdentifier() {
-        // Arrange
-
-        let expected = DailyCompletionReminderRequest(
-            identifier: "dailyCompletionReminder-2026-9-25#1790298000",
-            fireDateComponents: DateComponents(year: 2026, month: 9, day: 25, hour: 21, minute: 30)
-        )
-
-        // Act
-
-        let actual = DailyCompletionReminderRequest.make(
-            day: .previewDate(year: 2026, month: 9, day: 25, hour: 10),
-            setting: .init(isEnabled: true, hour: 21, minute: 30),
-            now: .previewDate(year: 2026, month: 9, day: 25, hour: 10),
-            calendar: .japanese,
-            allowsMultiplePerDay: true
-        )
-
-        // Assert
-
-        #expect(actual == expected)
-    }
-
-    @Test("きっかけを指定した場合は、きっかけと予約した時刻を本文の末尾に載せる")
-    func make_withDebugTrigger_appendsDebugNoteToBody() {
-        // Arrange
-
-        let expected = DailyCompletionReminderRequest(
-            identifier: "dailyCompletionReminder-2026-9-25",
-            fireDateComponents: DateComponents(year: 2026, month: 9, day: 25, hour: 21, minute: 30),
-            debugNote: "[DEBUG] 家事一覧 / 09:05予約"
-        )
-
-        // Act
-
-        let actual = DailyCompletionReminderRequest.make(
-            day: .previewDate(year: 2026, month: 9, day: 25, hour: 9, minute: 5),
-            setting: .init(isEnabled: true, hour: 21, minute: 30),
-            now: .previewDate(year: 2026, month: 9, day: 25, hour: 9, minute: 5),
-            calendar: .japanese,
-            debugTrigger: .houseworkList
-        )
-
-        // Assert
-
-        #expect(actual == expected)
-    }
-
-    @Test(
-        "その日の識別子、または制限を外して予約したその日の識別子なら、その日の通知と判定する",
-        arguments: [
-            ("dailyCompletionReminder-2026-9-2", true),
-            ("dailyCompletionReminder-2026-9-2#1790298000", true),
-            ("dailyCompletionReminder-2026-9-25", false),
-            ("dailyCompletionReminder-2026-9-25#1790298000", false),
-        ]
-    )
-    func isIdentifier_returnsWhetherSameDay(requestIdentifier: String, expected: Bool) {
-        // Act
-
-        let actual = DailyCompletionReminderRequest.isIdentifier(
-            requestIdentifier,
-            ofDay: "dailyCompletionReminder-2026-9-2"
-        )
-
-        // Assert
-
-        #expect(actual == expected)
-    }
-
-    @Test(
-        "本文は、動作確認用の一文があれば次の行に載せる",
-        arguments: [
-            (debugNote: String?.none, expected: "今日終わった家事があります。ふりかえって、ありがとうを伝え合いませんか"),
-            (
-                debugNote: "[DEBUG] 家事一覧 / 09:05予約",
-                expected: "今日終わった家事があります。ふりかえって、ありがとうを伝え合いませんか\n[DEBUG] 家事一覧 / 09:05予約"
-            ),
-        ]
-    )
-    func body_returnsBodyWithDebugNote(debugNote: String?, expected: String) {
+    @Test("本文はふりかえりを促す一文にする")
+    func body_returnsBody() {
         // Arrange
 
         let sut = DailyCompletionReminderRequest(
             identifier: "dailyCompletionReminder-2026-9-25",
-            fireDateComponents: DateComponents(year: 2026, month: 9, day: 25, hour: 21, minute: 30),
-            debugNote: debugNote
+            fireDateComponents: DateComponents(year: 2026, month: 9, day: 25, hour: 21, minute: 30)
         )
 
         // Act
@@ -181,7 +100,7 @@ struct DailyCompletionReminderRequestTest {
 
         // Assert
 
-        #expect(actual == expected)
+        #expect(actual == "今日終わった家事があります。ふりかえって、ありがとうを伝え合いませんか")
     }
 
 }

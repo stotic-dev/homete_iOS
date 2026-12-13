@@ -8,7 +8,15 @@ import HometeDomain
 
 /// シナリオごとに独立した、家事の保存先
 ///
-/// `HouseworkClient`の境界で、保存した家事を手元に持ち、書き込みの失敗を制御する。
+/// `HouseworkClient`・`HouseworkCommandClient`の境界で、保存した家事を手元に持ち、書き込みの失敗を制御する。
+/// 家事の状態を変える関数は、サーバー（homete_backendの`docs/api.md`の「家事の状態を変える操作」）と同じ規則で
+/// 検査し、手元の家事を書き換える。本物なら失敗する操作をシナリオで通さないため、サーバーの規則を変えたらここもそろえる。
+/// - 完了・やらない: `expectedState`が今の状態と違えば`DomainError.houseworkChangedByOther`。
+///   同じ日・同じテンプレートの家事を新しく作ろうとしたら`DomainError.houseworkAlreadyRegistered`
+/// - 担当者の割合: 合計が100でない・0ptになる担当者がいれば`DomainError.other`（サーバーの`invalid-argument`）。
+///   ポイントはサーバーと同じ最大剰余方式で計算する。担当者を省いたら呼んだ人だけに満額を配る
+/// - 手伝った人の追加: 完了済みでなければ`houseworkChangedByOther`、もとの担当者を外したら`DomainError.other`
+/// - ありがとう: 完了済みで担当者に自分以外がいる家事だけに記録し、送り直しはコメント付きのときだけ書き直す
 /// プロセスごと・シナリオごとに作り直すので、起動をまたいで残らない。
 public actor FixtureHouseworkBackend {
 
@@ -16,10 +24,16 @@ public actor FixtureHouseworkBackend {
     public private(set) var items: [HouseworkItem]
     /// 書き込みを失敗させる残りの回数
     private var remainingWriteFailures: Int
+    /// サーバーの時刻として書く日時
+    private let now: Date
+    /// 関数を呼んだ人（操作している本人）
+    private let callerId: String
 
-    public init(items: [HouseworkItem], writeFailures: Int = 0) {
+    public init(items: [HouseworkItem], now: Date, callerId: String, writeFailures: Int = 0) {
         self.items = items
         remainingWriteFailures = writeFailures
+        self.now = now
+        self.callerId = callerId
     }
 
     /// この保存先を使う`HouseworkClient`
@@ -37,9 +51,116 @@ public actor FixtureHouseworkBackend {
         )
     }
 
+    /// この保存先を使う`HouseworkCommandClient`
+    public nonisolated var commandClient: HouseworkCommandClient {
+        HouseworkCommandClient { commands, _ in
+            try await self.complete(commands)
+        } sendThanks: { houseworkIds, comment, _ in
+            try await self.sendThanks(houseworkIds, comment: comment)
+        } redo: { houseworkId, _ in
+            try await self.redo(houseworkId)
+        } addHelpers: { houseworkId, shares, _ in
+            try await self.addHelpers(houseworkId, shares: shares)
+        } returnToIncomplete: { houseworkIds, _ in
+            try await self.update(houseworkIds) { $0.updateIncomplete() }
+        } skip: { commands, _ in
+            try await self.skip(commands)
+        }
+    }
+
 }
 
 private extension FixtureHouseworkBackend {
+
+    /// 完了にする。担当者を省いたら呼んだ人だけに満額を、割合を送ったら上乗せ後のポイントを配分する
+    func complete(_ commands: [HouseworkCompletionCommand]) throws -> [HouseworkCompletionResult] {
+        let bases = try prepare(commands.map { ($0.item, $0.expectedState) })
+        let written = try zip(commands, bases).map { command, base in
+            let totalPoint = command.effort.boostedPoint(base.point)
+            let executors = try command.executors.map { try FixtureExecutorPoints.allocate(totalPoint, to: $0) }
+                ?? [.solo(userId: callerId, point: totalPoint)]
+            return base.updateCompleted(at: now, executors: executors, effort: command.effort)
+        }
+        try write(written)
+        return written.map { .init(houseworkId: $0.id, executors: $0.executors) }
+    }
+
+    func skip(_ commands: [HouseworkSkipCommand]) throws {
+        let bases = try prepare(commands.map { ($0.item, $0.expectedState) })
+        try write(bases.map { $0.updateNotTodo() })
+    }
+
+    /// 書き換える前の家事をそろえ、前提の状態と、テンプレートの家事の重複を確かめる
+    ///
+    /// 保存している家事があればそれを、無ければ渡された家事から作る（今の状態は未完了とみなす）
+    func prepare(_ targets: [(item: HouseworkItem, expectedState: HouseworkState)]) throws -> [HouseworkItem] {
+        var created: [HouseworkItem] = []
+        return try targets.map { target in
+            if let stored = items.first(where: { $0.id == target.item.id }) {
+                guard stored.state == target.expectedState else { throw DomainError.houseworkChangedByOther }
+                return stored
+            }
+            guard target.expectedState == .incomplete else { throw DomainError.houseworkChangedByOther }
+            if let templateId = target.item.templateHouseworkItemId,
+               (items + created).contains(where: {
+                   $0.templateHouseworkItemId == templateId && $0.indexedDate == target.item.indexedDate
+               }) {
+                throw DomainError.houseworkAlreadyRegistered
+            }
+            let item = target.item.updateCreatedAt(now)
+            created.append(item)
+            return item
+        }
+    }
+
+    /// 今の合計ポイントを割合で配り直す
+    func addHelpers(_ houseworkId: String, shares: [HouseworkExecutorShare]) throws -> [HouseworkExecutor] {
+        guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
+        guard stored.state == .completed else { throw DomainError.houseworkChangedByOther }
+        // もとの担当者は外せない
+        let sharedIds = Set(shares.map(\.userId))
+        guard stored.executors.allSatisfy({ sharedIds.contains($0.userId) }) else { throw DomainError.other }
+
+        let executors = try FixtureExecutorPoints.allocate(stored.earnedPoint, to: shares)
+        try write([stored.updateExecutors(executors)])
+        return executors
+    }
+
+    func sendThanks(_ houseworkIds: [String], comment: String?) throws -> [HouseworkThanksCommandResult] {
+        let comment = comment.flatMap { $0.isEmpty ? nil : $0 }
+        var written: [HouseworkItem] = []
+        let results = try houseworkIds.map { houseworkId -> HouseworkThanksCommandResult in
+            guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
+            guard stored.state == .completed,
+                  stored.executors.contains(where: { $0.userId != callerId }) else { return .skipped }
+
+            if let sent = stored.thanks[callerId] {
+                // 送り直しは、書いたコメントを消さないよう、コメント付きのときだけ書き直す
+                guard let comment else { return .skipped }
+                written.append(stored.replacingThanks(.init(comment: comment, sentAt: sent.sentAt), of: callerId))
+                return .updated
+            }
+            written.append(stored.replacingThanks(.init(comment: comment, sentAt: now), of: callerId))
+            return .recorded
+        }
+        try write(written)
+        return results
+    }
+
+    func redo(_ houseworkId: String) throws {
+        guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
+        guard stored.state == .completed else { throw DomainError.houseworkChangedByOther }
+        try write([stored.makeRedone(id: UUID().uuidString, at: now, executor: callerId)])
+    }
+
+    /// 保存している家事を書き換える。本物の関数と同じく、1件でも見つからなければどれも書かない
+    func update(_ houseworkIds: [String], transform: (HouseworkItem) -> HouseworkItem) throws {
+        let written = try houseworkIds.map { houseworkId in
+            guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
+            return transform(stored)
+        }
+        try write(written)
+    }
 
     func write(_ written: [HouseworkItem]) throws {
         if remainingWriteFailures > 0 {
@@ -53,6 +174,63 @@ private extension FixtureHouseworkBackend {
                 items.append(item)
             }
         }
+    }
+
+}
+
+private extension HouseworkItem {
+
+    func replacingThanks(_ newThanks: HouseworkThanks, of senderId: String) -> Self {
+        var thanks = thanks
+        thanks[senderId] = newThanks
+        return .init(
+            id: id,
+            indexedDate: indexedDate,
+            title: title,
+            point: point,
+            state: state,
+            executors: executors,
+            effort: effort,
+            executedAt: executedAt,
+            templateHouseworkItemId: templateHouseworkItemId,
+            thanks: thanks,
+            createdAt: createdAt,
+            memo: memo,
+            postponedFrom: postponedFrom,
+            postponedTo: postponedTo,
+            images: images
+        )
+    }
+
+}
+
+/// サーバー（homete_backendの`docs/api.md`の`HouseworkExecutor`）と同じ規則で、割合をポイントに換算する
+///
+/// 最大剰余方式。全員分を切り捨て、余りを小数部分の大きい人から1ptずつ配る。小数部分が同じなら配列の前の人を優先する。
+/// 割合の合計が100でない、または0ptになる担当者がいれば`DomainError.other`（サーバーの`invalid-argument`）。
+/// 配るポイントが0の家事だけ、1人で0ptを許す
+enum FixtureExecutorPoints {
+
+    static func allocate(_ totalPoint: Int, to shares: [HouseworkExecutorShare]) throws -> [HouseworkExecutor] {
+        guard !shares.isEmpty,
+              Set(shares.map(\.userId)).count == shares.count,
+              shares.reduce(0, { $0 + $1.percentage }) == 100 else { throw DomainError.other }
+
+        let products = shares.map { totalPoint * $0.percentage }
+        var points = products.map { $0 / 100 }
+        let leftover = totalPoint - points.reduce(0, +)
+        let priority = products.indices.sorted { lhs, rhs in
+            let lhsRemainder = products[lhs] % 100
+            let rhsRemainder = products[rhs] % 100
+            return lhsRemainder == rhsRemainder ? lhs < rhs : lhsRemainder > rhsRemainder
+        }
+        for index in priority.prefix(leftover) {
+            points[index] += 1
+        }
+        let allowsZeroPoint = totalPoint == 0 && shares.count == 1
+        guard allowsZeroPoint || points.allSatisfy({ $0 >= 1 }) else { throw DomainError.other }
+
+        return zip(shares, points).map { .init(userId: $0.userId, percentage: $0.percentage, point: $1) }
     }
 
 }

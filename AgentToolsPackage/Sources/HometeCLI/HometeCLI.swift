@@ -46,7 +46,7 @@ enum HometeCLI {
             exit(64)
         }
 
-        let environment = scenario.makeEnvironment()
+        let environment = scenario.makeEnvironment(storage: makeStorage())
         let introspector = AppIntrospector(session: environment.session)
         await introspector.settle()
         printToStandardError("scenario: \(scenario.name)（コマンド: ls / do <JSON> / scenarios / quit）")
@@ -82,6 +82,20 @@ private extension HometeCLI {
 
     static var scenarioSummaries: [CLIResponse.ScenarioSummary] {
         Scenario.all.map { .init(name: $0.name, summary: $0.summary) }
+    }
+
+    /// 一時ディレクトリにDBのファイルを作り、`sqlite3`で見られるようにパスを出す。終了すると消える
+    static func makeStorage() -> ScenarioStorage {
+        do {
+            let storage = try ScenarioStorage.temporaryFile()
+            if let databaseURL = storage.databaseURL {
+                printToStandardError("端末内のDB: \(databaseURL.path)（終了すると消える）")
+            }
+            return storage
+        } catch {
+            printToStandardError("端末内の保存先を作れません: \(error)")
+            exit(1)
+        }
     }
 
     @MainActor

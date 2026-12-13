@@ -22,7 +22,6 @@ public struct HouseworkCompleteSheet: View {
     @Environment(\.cohabitantMembers) var members
     @Environment(\.loginContext.account) var account
     @Environment(\.dismiss) var dismiss
-    @Environment(\.now) var now
 
     let item: HouseworkBoardItem
     let step: HouseworkAnalyticsStep
@@ -52,7 +51,6 @@ public struct HouseworkCompleteSheet: View {
                 members: members,
                 account: account,
                 houseworkListStore: houseworkListStore,
-                now: { [now] in now },
                 onFinish: { [dismiss] _ in dismiss() }
             ))
         }
