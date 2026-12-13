@@ -62,6 +62,11 @@ public struct Scenario: Sendable {
         writeFailures > 0
     }
 
+    /// Firebase Storageを使うか。エミュレーターの向き先（`HometeEmulatorSupport`）はStorageを持たないので、fixtureだけで動かす
+    var usesStorage: Bool {
+        if case .profileSetting = root { true } else { false }
+    }
+
     /// サーバーに保存されている家事。fixtureの初期値とエミュレーターのシードに使う
     func storedItems(today: Date) -> [HouseworkItem] {
         serverItems?(today) ?? items(today)

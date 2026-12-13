@@ -131,7 +131,7 @@ printf '%s\n' \
 外部依存の向き先（`ScenarioBackend`）には、fixtureのほかにFirebase Emulator Suite（`emulator`）がある（[ADR-0081](../adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)）。
 エミュレーターで動かす入口（CLI・iOSシミュレーター）はまだ無く、いまあるのは次の土台だけ。
 
-- シナリオごとに、どの向き先で動くか（`Scenario.supportedBackends`）。書き込みの失敗を注入するシナリオ（`writeFailures`）はfixtureだけで動く
+- シナリオごとに、どの向き先で動くか（`Scenario.supportedBackends`）。書き込みの失敗を注入するシナリオ（`writeFailures`）と、Storageを使うプロフィール設定のシナリオ（エミュレーターの向き先にStorageが無い）はfixtureだけで動く
 - エミュレーターに入れるユーザーとドキュメント（`Scenario.makeSeed()`）。fixtureと同じメンバー・サーバーに保存されている家事から作り、`ScenarioSeed.apply(to:)` でエミュレーターの中身を消してから入れる
 - エミュレーターのREST API（InfraPackageの `HometeEmulatorSupport`）。ホストはFirebaseの標準の環境変数（`FIRESTORE_EMULATOR_HOST`・`FIREBASE_AUTH_EMULATOR_HOST`）から読む
 - `AgentSession.settle()` に、書き込み・購読の反映を待つ処理を差し込む口（fixtureでは何もしない）
