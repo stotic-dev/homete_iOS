@@ -46,6 +46,17 @@ public struct Account: Equatable, Codable, Sendable {
             .flatMap { $0.isEmpty ? nil : $0 }
     }
 
+    /// ユーザー名だけを差し替えたアカウント
+    public func replacingUserName(_ userName: String) -> Self {
+        .init(
+            id: id,
+            userName: userName,
+            cohabitantId: cohabitantId,
+            isPremium: isPremium,
+            profileImageStoragePath: profileImageStoragePath
+        )
+    }
+
     /// プロフィール画像の保存先だけを差し替えたアカウント
     public func replacingProfileImageStoragePath(_ storagePath: String?) -> Self {
         .init(
