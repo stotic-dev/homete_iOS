@@ -6,6 +6,11 @@
 import Foundation
 import HometeIntrospection
 import HometeScenarioSupport
+#if canImport(HometeScenarioEmulator)
+import HometeEmulatorClients
+import HometeKeychainShim
+import HometeScenarioEmulator
+#endif
 
 /// HometeAppCoreのViewModelを、シミュレーターを起動せずに動かすCLI（doc/tech/agent-cli.md）
 @main
@@ -27,15 +32,8 @@ enum HometeCLI {
             return
         }
 
-        var scenarioName = Scenario.today.name
-        if let index = arguments.firstIndex(of: "--scenario") {
-            guard arguments.indices.contains(index + 1) else {
-                printToStandardError("--scenario にシナリオ名を指定してください")
-                exit(64)
-            }
-            scenarioName = arguments[index + 1]
-            arguments.removeSubrange(index ... (index + 1))
-        }
+        let scenarioName = takeOption("--scenario", from: &arguments) ?? Scenario.today.name
+        let backendName = takeOption("--backend", from: &arguments) ?? ScenarioBackend.fixture.rawValue
         guard arguments.isEmpty else {
             printToStandardError("不明な引数: \(arguments.joined(separator: " "))\n\n\(usage)")
             exit(64)
@@ -45,11 +43,22 @@ enum HometeCLI {
             printToStandardError("シナリオ \(scenarioName) はありません（\(names)）")
             exit(64)
         }
+        guard let backend = ScenarioBackend(rawValue: backendName) else {
+            let names = ScenarioBackend.allCases.map(\.rawValue).joined(separator: ", ")
+            printToStandardError("向き先 \(backendName) はありません（\(names)）")
+            exit(64)
+        }
+        guard scenario.supports(backend) else {
+            printToStandardError("シナリオ \(scenario.name) は \(backend.rawValue) では動かせません（失敗を注入するシナリオはfixtureだけ）")
+            exit(64)
+        }
 
-        let environment = scenario.makeEnvironment(storage: makeStorage())
+        let environment = await makeEnvironment(scenario: scenario, backend: backend)
         let introspector = AppIntrospector(session: environment.session)
         await introspector.settle()
-        printToStandardError("scenario: \(scenario.name)（コマンド: ls / do <JSON> / scenarios / quit）")
+        printToStandardError(
+            "scenario: \(scenario.name)・backend: \(backend.rawValue)（コマンド: ls / do <JSON> / scenarios / quit）"
+        )
 
         // 標準入力の読み込みはMainActorの外で待ち、MainActorを占有しない
         for await line in standardInputLines() {
@@ -69,8 +78,11 @@ private extension HometeCLI {
     @MainActor static var standardOutput = FileHandle.standardOutput
 
     static let usage = """
-    使い方: homete-cli [--scenario <名前>]
+    使い方: homete-cli [--scenario <名前>] [--backend fixture|emulator]
            homete-cli scenarios
+
+    --backend emulator は、Firebase Emulator Suite（make emulator-start）に向けて、本物のClientで動かします（macOSだけ）。
+    シナリオを始めるたびに、エミュレーターの中身を消してシードを入れ直します。
 
     標準入力から1行に1つのコマンドを受け取り、標準出力へ1行に1つのJSONを返します。
       ls             今の画面・状態・実行できる操作を出す
@@ -82,6 +94,55 @@ private extension HometeCLI {
 
     static var scenarioSummaries: [CLIResponse.ScenarioSummary] {
         Scenario.all.map { .init(name: $0.name, summary: $0.summary) }
+    }
+
+    /// `--name 値`を引数から取り出す。無ければnil
+    static func takeOption(_ name: String, from arguments: inout [String]) -> String? {
+        guard let index = arguments.firstIndex(of: name) else { return nil }
+        guard arguments.indices.contains(index + 1) else {
+            printToStandardError("\(name) に値を指定してください")
+            exit(64)
+        }
+        let value = arguments[index + 1]
+        arguments.removeSubrange(index ... (index + 1))
+        return value
+    }
+
+    @MainActor
+    static func makeEnvironment(scenario: Scenario, backend: ScenarioBackend) async -> ScenarioEnvironment {
+        switch backend {
+        case .fixture:
+            scenario.makeEnvironment(storage: makeStorage())
+
+        case .emulator:
+            await makeEmulatorEnvironment(scenario: scenario)
+        }
+    }
+
+    /// シナリオをFirebase Emulator Suiteに向けて始める（ADR-0081）
+    @MainActor
+    static func makeEmulatorEnvironment(scenario: Scenario) async -> ScenarioEnvironment {
+        #if canImport(HometeScenarioEmulator)
+        // 差し替わっていないと、FirebaseAuthがログインキーチェーンへ書きにいき、-34018で失敗するか許可のダイアログが出る
+        guard HometeKeychainShimIsInterposed() else {
+            printToStandardError(
+                "Keychainの差し替え（libHometeKeychainShim.dylib）が読み込まれていません。make run-cli BACKEND=emulator で起動してください"
+            )
+            exit(1)
+        }
+        let firebase = EmulatorFirebase.configure()
+        let environment = firebase.environment
+        printToStandardError("エミュレーター: \(environment.projectId)（Firestore \(environment.firestoreHost)）")
+        do {
+            return try await scenario.makeEmulatorEnvironment(storage: makeStorage(), firebase: firebase)
+        } catch {
+            printToStandardError("エミュレーターでシナリオを始められません。make emulator-start で起動しているか確かめてください: \(error)")
+            exit(1)
+        }
+        #else
+        printToStandardError("--backend emulator はmacOSでだけ使えます")
+        exit(64)
+        #endif
     }
 
     /// 一時ディレクトリにDBのファイルを作り、`sqlite3`で見られるようにパスを出す。終了すると消える

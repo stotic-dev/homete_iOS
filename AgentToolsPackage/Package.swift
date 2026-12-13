@@ -22,7 +22,7 @@ let package = Package(
         .package(path: "../ProjectTools"),
         .package(path: "../LocalPackage"),
         .package(path: "../InfraPackage"),
-    ],
+    ] + keychainShimPackage(),
     targets: [
         // 今の画面・状態・実行できる操作をJSONにし、JSONの操作をViewModelのActionへ渡す。
         // 業務ロジックや画面の分岐はここに書かず、ViewModelに任せる
@@ -54,7 +54,7 @@ let package = Package(
             dependencies: [
                 "HometeIntrospection",
                 "HometeScenarioSupport",
-            ],
+            ] + macOSEmulatorDependencies(),
             plugins: lintPlugins()
         ),
         // Introspection・ViewModelを通した行動テストと、CLIのプロセスのJSONの入出力のテスト
@@ -101,6 +101,32 @@ func emulatorTargets() -> [Target] {
             ],
             plugins: lintPlugins()
         ),
+    ]
+    #endif
+}
+
+// MARK: - macOSでエミュレーターに向ける（CLI・swift test）
+
+/// FirebaseAuthのKeychainをプロセスの中のメモリに置き換えるCのライブラリ（KeychainShim、doc/adr/0081）。
+/// 署名していないmacOSのプロセスでは、FirebaseAuthのKeychainへの保存が-34018で失敗するため。
+/// dyldのinterposeは起動時に読み込まれる動的ライブラリでしか効かないので、別のパッケージの`.dynamic`のプロダクトにしている。
+/// LinuxにはSecurityもFirebase SDKも無いので、パッケージごと書かない
+func keychainShimPackage() -> [Package.Dependency] {
+    #if os(Linux)
+    []
+    #else
+    [.package(path: "KeychainShim")]
+    #endif
+}
+
+/// CLIをmacOSでエミュレーターに向けるための依存。実行ファイルは差し替えをリンクするだけで効く
+func macOSEmulatorDependencies() -> [Target.Dependency] {
+    #if os(Linux)
+    []
+    #else
+    [
+        .target(name: "HometeScenarioEmulator", condition: .when(platforms: [.macOS])),
+        .product(name: "HometeKeychainShim", package: "KeychainShim", condition: .when(platforms: [.macOS])),
     ]
     #endif
 }
