@@ -186,12 +186,12 @@ printf '%s\n' \
 エミュレーターでは、`HometeFirebaseClients` の本物のClientを通して、クエリ・データの変換・セキュリティルール・Callableまで確かめられる。
 いまエミュレーターに向けて動かせる入口は、iOSシミュレーターの行動テスト（下の「エミュレーターに向けて行動テストを流す」）。CLIの入口はこれから足す。
 
-- シナリオごとに、どの向き先で動くか（`Scenario.supportedBackends`）。書き込みの失敗を注入するシナリオ（`writeFailures`）はfixtureだけで動く
+- シナリオごとに、どの向き先で動くか（`Scenario.supportedBackends`）。書き込みの失敗を注入するシナリオ（`writeFailures`）と、家事テンプレートの画面のシナリオ（`template-*`。テンプレートのClientを`FixtureHouseworkTemplateBackend`にしか向けていない）はfixtureだけで動く
 - エミュレーターに入れるユーザーとドキュメント（`Scenario.makeSeed()`）。fixtureと同じメンバー・サーバーに保存されている家事から作り、`ScenarioSeed.apply(to:)` でエミュレーターの中身を消してから入れる
 - エミュレーターのREST API（InfraPackageの `HometeEmulatorSupport`）。ホストはFirebaseの標準の環境変数（`FIRESTORE_EMULATOR_HOST`・`FIREBASE_AUTH_EMULATOR_HOST`）と `FIREBASE_FUNCTIONS_EMULATOR_HOST` から読む
 - エミュレーターに向けたFirebaseの構成（InfraPackageの `HometeEmulatorClients`）。`EmulatorFirebase.configure()` が `demo-homete` の `FirebaseApp` を作ってAuth・Firestore・Functionsを向け、ダミーのApp Checkのトークンを付ける。`signIn(uid:)` は署名の無いカスタムトークンでサインインする
 - エミュレーターに向けたシナリオの環境（AgentToolsPackageの `HometeScenarioEmulator`）。`Scenario.makeEmulatorEnvironment(storage:firebase:)` がシードを入れて本人（`own`）でサインインし、本物のClientで `AgentSession` を作る
-- `AgentSession.settle()` は、エミュレーターでは書き込みがサーバーに届き、購読の反映が落ち着くまで（`EmulatorFirebase.waitForSync`）も待つ。操作のあと非同期に進む変化は `AgentSession.waitUntil(timeout:_:)` で条件が満たされるまで待つ
+- `AgentSession.settle()` は、エミュレーターでは書き込みがサーバーに届くまで（`EmulatorFirebase.waitForSync`）も待つ。操作のあと非同期に進む変化は `AgentSession.waitUntil(timeout:_:)` で条件が満たされるまで待つ
 - シナリオの環境は、fixtureでもエミュレーターでもFirestoreを購読しない。`completed-by-partner` のように、サーバーより古い画面から始めるシナリオがあるため。サーバー側だけで起きた変化（パートナーの操作・Functionsが書いたドキュメント）は画面に届かないので、確かめるときは `driver.serverItems()` でサーバーを読む。画面で確かめたいシナリオを足すときは、購読と、環境を手放すときの解除を足す
 
 起動したエミュレーターに向けるテスト（`ScenarioSeedEmulatorTests`・InfraPackageの `EmulatorRoundTripTest`）は、`FIRESTORE_EMULATOR_HOST` があるときだけ流れる。CIでは飛ばされる。
@@ -220,8 +220,8 @@ try await driver.performAndSettle("save")
 - 非同期の処理の完了は `performAndSettle` / `introspector.settle()` で待つ。固定時間のsleepは使わない
 - サーバーに書かれた家事は `driver.serverItems()` で確かめる（fixtureなら手元の家事、エミュレーターならFirestoreから読んだ家事）
 - `BehaviorDriver` は `try await BehaviorDriver(.today)` で作る。向き先は環境変数 `HOMETE_BACKEND`（`fixture`・`emulator`）で決まり、既定はfixture
-- fixtureでしか動かないシナリオ（失敗を注入するもの）のテストには、`@Test(…, .supported(by: .completeFailsOnce))` を付ける。エミュレーターに向けたときは飛ばされる
-- iOSでは家事のリスナーが書き込んだ家事を届けるが、CLI・行動テストにはリスナーが無い。`settle()` は処理が終わった後、保存先に書き込みがあったときだけ家事の一覧を取り直してStoreへ届ける（`FixtureStoreRefresher`。メモの保存・別の日へまわすのように、書いた後に一覧を取り直さない操作も反映するため）。書き込みが無ければ取り直さないので、競合のシナリオは操作する前の古い画面のまま始まる
+- fixtureでしか動かないシナリオ（失敗を注入するもの・家事テンプレートの画面）のテストには、`@Test(…, .supported(by: .completeFailsOnce))` を付ける（Suiteの全部が当てはまるなら`@Suite`に付ける）。エミュレーターに向けたときは飛ばされる
+- iOSでは家事のリスナーが書き込んだ家事を届けるが、CLI・行動テストにはリスナーが無い。`settle()` は処理が終わった後、書き込みがサーバーに届くのを待ち、サーバーの家事が前に見たときから変わっていれば家事の一覧を取り直してStoreへ届ける（`ScenarioStoreRefresher`。fixtureでもエミュレーターでも同じ。メモの保存・別の日へまわす・画像を添えるのように、書いた後に一覧を取り直さない操作も反映するため）。変わっていなければ取り直さないので、競合のシナリオは操作する前の古い画面のまま始まる
 - CLIのプロセスそのもの（JSONの入出力）は `CLIProcessTests` で確かめている。操作を足しただけなら、行動テストはIntrospection経由で書けばよい
 
 ### エミュレーターに向けて行動テストを流す
