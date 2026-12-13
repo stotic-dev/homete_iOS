@@ -241,11 +241,14 @@ extension SnapshotName {
         return String(format: "%04d-%02d-%02d", components.year ?? 0, components.month ?? 0, components.day ?? 0)
     }
 
-    /// `yyyy-MM-dd`をその日の始まりの日時にする。読めなければ`nil`
+    /// `yyyy-MM-dd`をその日の始まりの日時にする。形が違う・実在しない日（`2025-13-02`など）なら`nil`
     static func day(named name: String, calendar: Calendar) -> Date? {
-        let parts = name.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3 else { return nil }
-        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+        let parts = name.split(separator: "-", omittingEmptySubsequences: false).map { Int($0) }
+        guard parts.count == 3, let year = parts[0], let month = parts[1], let day = parts[2],
+              let date = calendar.date(from: DateComponents(year: year, month: month, day: day)),
+              // 範囲外の月日は`Calendar`が別の日へ繰り上げるので、書き戻して元と同じかで確かめる
+              self.day(date, calendar: calendar) == name else { return nil }
+        return date
     }
 
 }

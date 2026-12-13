@@ -178,6 +178,31 @@ struct HouseworkDetailBehaviorTests {
         #expect(error == expected)
     }
 
+    @Test(
+        "まわす日は、yyyy-MM-ddの形でない日・実在しない日を別の日に読み替えずに受け付けない",
+        arguments: ["2025-13-02", "2026-01-garbage-02", "2026-02-30", "2026-1-02"]
+    )
+    func selectMalformedDateRejected(date: String) throws {
+        // Arrange
+
+        let driver = BehaviorDriver(.houseworkDetail)
+        try driver.perform("postpone")
+
+        // Act
+
+        let error = #expect(throws: IntrospectionError.self) {
+            try driver.perform("selectPostponeDate", ["date": date])
+        }
+
+        // Assert
+
+        let expected = IntrospectionError(
+            code: .invalidArguments,
+            message: "date \(date) は yyyy-MM-dd の形の、実在する日で指定してください"
+        )
+        #expect(error == expected)
+    }
+
     @Test("ありがとうのシートは中身を動かせないので、下へスワイプして閉じることだけができる")
     func thanksSheetCanOnlyBeDismissed() throws {
         // Arrange

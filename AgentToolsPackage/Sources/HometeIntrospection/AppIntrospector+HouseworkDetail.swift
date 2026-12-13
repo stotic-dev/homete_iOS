@@ -216,8 +216,13 @@ private extension AppIntrospector {
         host: any HouseworkDetailHosting
     ) throws(IntrospectionError) -> Date {
         let name = arguments["date", default: ""]
-        guard let date = SnapshotName.day(named: name, calendar: host.calendar),
-              let range = host.postponeDateRange,
+        guard let date = SnapshotName.day(named: name, calendar: host.calendar) else {
+            throw IntrospectionError(
+                code: .invalidArguments,
+                message: "date \(name) は yyyy-MM-dd の形の、実在する日で指定してください"
+            )
+        }
+        guard let range = host.postponeDateRange,
               range.canPostpone(to: date, calendar: host.calendar) else {
             throw IntrospectionError(
                 code: .invalidArguments,
