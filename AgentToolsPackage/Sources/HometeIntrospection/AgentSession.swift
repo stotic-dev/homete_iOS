@@ -32,40 +32,49 @@ public final class AgentSession {
     public let houseworkListStore: HouseworkListStore
     /// ViewModelが始めた非同期の処理
     public let tasks: TaskTracker
-    /// 保存先に書いた家事を、Storeへ届ける
+    /// 外部依存の向き先ごとの、書き込みや購読の反映を待つ処理
     ///
-    /// iOSでは家事のリスナーが届けるが、CLI・行動テストにはリスナーが無い。書いた後に一覧を取り直さない操作
-    /// （メモの保存・別の日へまわす）も反映されるよう、`settle()`で保存先から取り直す
-    private let refreshStore: @MainActor () async -> Void
+    /// iOSでは家事のリスナーが書き込んだ家事を届けるが、fixtureにはリスナーが無い。fixtureでは、書き込んだ後に一覧を取り直さない操作
+    /// （メモの保存・別の日へまわす）も反映されるよう、保存先から家事を取り直してStoreへ届ける処理を渡す
+    private let waitForBackend: (@MainActor () async -> Void)?
 
+    /// - Parameter waitForBackend: 外部依存の書き込みや購読の反映を待つ処理
     public init(
         root: Root,
         houseworkListStore: HouseworkListStore,
         tasks: TaskTracker,
-        refreshStore: @escaping @MainActor () async -> Void
+        waitForBackend: (@MainActor () async -> Void)? = nil
     ) {
         self.root = root
         self.houseworkListStore = houseworkListStore
         self.tasks = tasks
-        self.refreshStore = refreshStore
+        self.waitForBackend = waitForBackend
     }
 
     /// ViewModelが始めた非同期の処理がすべて終わり、書き込んだ家事がStoreに届くまで待つ
+    ///
+    /// 外部依存の反映を待つ処理（`waitForBackend`）があれば、それを待ったあと、反映を受けて始まった処理もまた待つ。
     ///
     /// - Note: `HouseworkListStore`は書き込んだ家事を`HouseworkManager`（actor）の通知から受け取るので、
     ///         処理が終わった後にMainActorの順番を譲って、通知を受け取る処理を先に進める。
     ///         通知の経路にactorの移り先が増えて行動テストが不安定になったら、`yieldCountForStoreUpdates`を増やす
     public func settle() async {
-        await tasks.waitUntilIdle()
-        await refreshStore()
-        for _ in 0 ..< Self.yieldCountForStoreUpdates {
-            await Task.yield()
-        }
+        await settleTasks()
+        guard let waitForBackend else { return }
+        await waitForBackend()
+        await settleTasks()
     }
 
 }
 
 private extension AgentSession {
+
+    func settleTasks() async {
+        await tasks.waitUntilIdle()
+        for _ in 0 ..< Self.yieldCountForStoreUpdates {
+            await Task.yield()
+        }
+    }
 
     /// 書き込みの後、Storeに通知が届くまでにMainActorの順番を譲る回数
     static let yieldCountForStoreUpdates = 20

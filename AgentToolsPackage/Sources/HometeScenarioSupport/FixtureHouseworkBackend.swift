@@ -24,6 +24,8 @@ public actor FixtureHouseworkBackend {
 
     /// 保存している家事
     public private(set) var items: [HouseworkItem]
+    /// 書き込んだ回数。CLI・行動テストが、書き込みがあったときだけ一覧を取り直すために使う
+    public private(set) var writeCount = 0
     /// 書き込みを失敗させる残りの回数
     private var remainingWriteFailures: Int
     /// サーバーの時刻として書く日時
@@ -220,6 +222,7 @@ private extension FixtureHouseworkBackend {
                 items.append(item)
             }
         }
+        writeCount += 1
     }
 
 }
