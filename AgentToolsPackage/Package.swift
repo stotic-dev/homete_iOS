@@ -69,7 +69,8 @@ let package = Package(
                 infraPackage("HometeEmulatorSupport"),
                 // CLIのプロセスを起動するテストのため、実行ファイルを先にビルドさせる
                 "HometeCLI",
-            ],
+            ] + macOSEmulatorDependencies(),
+            swiftSettings: macOSEmulatorTestSettings(),
             plugins: lintPlugins()
         ),
     ] + emulatorTargets()
@@ -119,7 +120,10 @@ func keychainShimPackage() -> [Package.Dependency] {
     #endif
 }
 
-/// CLIをmacOSでエミュレーターに向けるための依存。実行ファイルは差し替えをリンクするだけで効く
+/// CLIと行動テストをmacOSでエミュレーターに向けるための依存。iOS（シミュレーターのホストアプリ）は自分のKeychainで動くので要らない
+///
+/// CLIの実行ファイルは差し替えをリンクするだけで効く。テストバンドルは起動の後に読み込まれるので、リンクしても効かず、
+/// `make test-behavior BACKEND=emulator`が`DYLD_INSERT_LIBRARIES`で読み込ませる
 func macOSEmulatorDependencies() -> [Target.Dependency] {
     #if os(Linux)
     []
@@ -128,6 +132,16 @@ func macOSEmulatorDependencies() -> [Target.Dependency] {
         .target(name: "HometeScenarioEmulator", condition: .when(platforms: [.macOS])),
         .product(name: "HometeKeychainShim", package: "KeychainShim", condition: .when(platforms: [.macOS])),
     ]
+    #endif
+}
+
+/// 行動テストのエミュレーター版（`HOMETE_EMULATOR_TESTS`）を、macOSの`swift test`でもビルドする。
+/// iOSシミュレーターのホストアプリ（hometeEmulator.xcodeproj）は、同じ名前の条件を自分で定義している
+func macOSEmulatorTestSettings() -> [SwiftSetting] {
+    #if os(Linux)
+    []
+    #else
+    [.define("HOMETE_EMULATOR_TESTS", .when(platforms: [.macOS]))]
     #endif
 }
 
