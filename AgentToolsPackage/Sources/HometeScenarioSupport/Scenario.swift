@@ -21,6 +21,11 @@ public struct Scenario: Sendable {
         ///   - memo: 開く元の画面のメモ。新しく書く場合は`nil`
         ///   - isPremium: プレミアムプランを購読中か
         case memoEdit(memo: HouseworkMemo?, isPremium: Bool)
+        /// 家事テンプレートの画面。画面を開いて、編集を始めた状態から始める
+        case houseworkTemplate(HouseworkTemplateSetup)
+
+        /// 家事詳細を開く元の画面。家事の一覧にある`houseworkId`の家事の詳細を開いた状態から始める
+        case houseworkDetail(houseworkId: String, isPremium: Bool)
         /// ダッシュボードの貢献度のサマリーカード
         /// - Parameter isPremium: プレミアムプランを購読中か。閲覧できる期間と広告の表示が変わる
         case contribution(isPremium: Bool)
@@ -55,9 +60,17 @@ public struct Scenario: Sendable {
         self.serverItems = serverItems
     }
 
-    /// 外部依存の失敗を注入するか。注入できるのはfixtureだけ
+    /// 外部依存の失敗・競合を注入するか。注入できるのはfixtureだけ
+    ///
+    /// 書き込みの失敗のほか、テンプレートを最初に保存しようとしたときに先にパートナーが保存している状態（`partnerSave`）も含む
     var injectsFailures: Bool {
-        writeFailures > 0
+        if writeFailures > 0 {
+            return true
+        }
+        if case let .houseworkTemplate(setup) = root, setup.partnerSave != nil {
+            return true
+        }
+        return false
     }
 
     /// サーバーに保存されている家事。fixtureの初期値とエミュレーターのシードに使う
@@ -78,7 +91,15 @@ public struct Scenario: Sendable {
         return makeEnvironment(
             storage: storage,
             clients: .init(houseworkClient: backend.client, houseworkCommandClient: backend.commandClient),
-            server: backend
+            server: backend,
+            makeWaitForBackend: { houseworkManager in
+                FixtureStoreRefresher(
+                    backend: backend,
+                    houseworkManager: houseworkManager,
+                    calendar: Self.calendar,
+                    cohabitantId: Self.cohabitantId
+                ).refreshIfWritten
+            }
         )
     }
 
@@ -92,19 +113,21 @@ public struct Scenario: Sendable {
     ///   - storage: 端末内の保存先
     ///   - clients: 外部依存のClient
     ///   - server: サーバーに保存されている家事を読む先
-    ///   - waitForBackend: 外部依存の書き込みや購読の反映を待つ処理（`AgentSession.settle()`が待つ）
+    ///   - makeWaitForBackend: 外部依存の書き込みや購読の反映を待つ処理（`AgentSession.settle()`が待つ）を、
+    ///     画面が使う`HouseworkManager`から作る
     @MainActor
     public func makeEnvironment(
         storage: ScenarioStorage,
         clients: ScenarioClients,
         server: any ScenarioServer,
-        waitForBackend: (@MainActor () async -> Void)? = nil
+        makeWaitForBackend: @MainActor (HouseworkManager) -> (@MainActor () async -> Void)?
     ) -> ScenarioEnvironment {
         let calendar = Self.calendar
         let today = Self.startOfToday
-        // 起動時のフェッチは今日の分までを終えた状態から始める。それより前の家事は、遡ったときに追加でフェッチする
+        // 起動時のフェッチは今日以降の分を終えた状態から始める。それより前の家事は、遡ったときに追加でフェッチする
+        // （明日以降の家事は、家事詳細で別の日へまわす先にあるかを確かめるのに要る）
         let fetchedRange = today ... Self.now
-        let fetchedItems = items(today).filter { fetchedRange.contains($0.indexedDate.value) }
+        let fetchedItems = items(today).filter { $0.indexedDate.value >= today }
         let houseworkManager = HouseworkManager(
             houseworkClient: clients.houseworkClient,
             allItems: fetchedItems,
@@ -131,7 +154,7 @@ public struct Scenario: Sendable {
                 ),
                 houseworkListStore: houseworkListStore,
                 tasks: tasks,
-                waitForBackend: waitForBackend
+                waitForBackend: makeWaitForBackend(houseworkManager)
             )
         )
     }
@@ -226,7 +249,9 @@ public extension Scenario {
 
     static let all: [Scenario] = [
         .empty, .today, .completeFailsOnce, .completedByPartner, .templateRegisteredByPartner, .memoNew, .memoEdit,
-        .memoNewPremium, .contribution, .contributionPremium,
+        .memoNewPremium, .templateNone, .templateWeekly, .templateOtherEditor, .templateConflict, .houseworkDetail,
+        .houseworkDetailCompleted, .houseworkDetailPostponeSameTitle, .houseworkDetailImages, .contribution,
+        .contributionPremium,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -272,24 +297,25 @@ private extension Scenario {
             host.openMemoEdit()
             return .memoEdit(host)
 
-        case let .contribution(isPremium):
-            let summary = ContributionSummaryViewModel(
-                context: .init(
-                    now: Self.now,
-                    members: Self.members,
-                    account: Self.account,
-                    isPremium: isPremium,
-                    isAdsEnabled: true
-                ),
-                contributionStore: ContributionStore(houseworkManager: houseworkManager, calendar: calendar),
-                analyticsClient: .init(),
-                intentDonationClient: .init(),
+        case let .houseworkTemplate(setup):
+            return makeHouseworkTemplateRoot(setup, tasks: tasks)
+
+        case let .houseworkDetail(houseworkId, isPremium):
+            return Self.makeHouseworkDetailRoot(
+                houseworkId: houseworkId,
+                isPremium: isPremium,
+                houseworkListStore: houseworkListStore,
                 calendar: calendar,
                 tasks: tasks
             )
-            // iOSでカードが出たときと同じく、集計を始める
-            summary.send(.contributionChanged)
-            return .contribution(summary, calendar: calendar)
+
+        case let .contribution(isPremium):
+            return Self.makeContributionRoot(
+                isPremium: isPremium,
+                houseworkManager: houseworkManager,
+                calendar: calendar,
+                tasks: tasks
+            )
         }
     }
 

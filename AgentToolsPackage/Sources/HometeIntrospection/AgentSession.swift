@@ -24,6 +24,10 @@ public final class AgentSession {
         case today(TodayHouseworkViewModel)
         /// 家事メモの編集シートを開く元の画面
         case memoEdit(any MemoEditHosting)
+        /// 家事テンプレートの画面
+        case houseworkTemplate(HouseworkTemplateViewModel)
+        /// 家事詳細を開く元の画面
+        case houseworkDetail(any HouseworkDetailHosting)
         /// ダッシュボードの貢献度のサマリーカード。分析画面はここから出す。
         /// ダッシュボード全体はまだViewModelになっていないため、カードを一番下の画面にする（開く元の代役は置かない）
         /// - Parameter calendar: 分析画面の期間を日付で出すのに使う
@@ -35,10 +39,13 @@ public final class AgentSession {
     public let houseworkListStore: HouseworkListStore
     /// ViewModelが始めた非同期の処理
     public let tasks: TaskTracker
-    /// 外部依存の向き先ごとの、書き込みや購読の反映を待つ処理。fixtureは同期的に反映するので`nil`
+    /// 外部依存の向き先ごとの、書き込みや購読の反映を待つ処理
+    ///
+    /// iOSでは家事のリスナーが書き込んだ家事を届けるが、fixtureにはリスナーが無い。fixtureでは、書き込んだ後に一覧を取り直さない操作
+    /// （メモの保存・別の日へまわす）も反映されるよう、保存先から家事を取り直してStoreへ届ける処理を渡す
     private let waitForBackend: (@MainActor () async -> Void)?
 
-    /// - Parameter waitForBackend: 外部依存の書き込みや購読の反映を待つ処理（エミュレーターに向けるときに渡す）
+    /// - Parameter waitForBackend: 外部依存の書き込みや購読の反映を待つ処理
     public init(
         root: Root,
         houseworkListStore: HouseworkListStore,
@@ -58,6 +65,8 @@ public final class AgentSession {
     /// - Note: `HouseworkListStore`は書き込んだ家事を`HouseworkManager`（actor）の通知から受け取るので、
     ///         処理が終わった後にMainActorの順番を譲って、通知を受け取る処理を先に進める。
     ///         通知の経路にactorの移り先が増えて行動テストが不安定になったら、`yieldCountForStoreUpdates`を増やす
+    ///         通知を受けて新しい処理が始まること（テンプレートの監視から始まる読み込み直しなど）もあるので、
+    ///         順番を譲った後に追跡中の処理が残っていれば、それも終わるまで待ち直す
     public func settle() async {
         await settleTasks()
         guard let waitForBackend else { return }
@@ -94,11 +103,14 @@ public final class AgentSession {
 
 private extension AgentSession {
 
+    /// 追跡中の処理を待ち、Storeに通知が届くまで順番を譲る。その間に始まった処理があれば、無くなるまで繰り返す
     func settleTasks() async {
-        await tasks.waitUntilIdle()
-        for _ in 0 ..< Self.yieldCountForStoreUpdates {
-            await Task.yield()
-        }
+        repeat {
+            await tasks.waitUntilIdle()
+            for _ in 0 ..< Self.yieldCountForStoreUpdates {
+                await Task.yield()
+            }
+        } while tasks.hasPendingWork
     }
 
     /// 書き込みの後、Storeに通知が届くまでにMainActorの順番を譲る回数

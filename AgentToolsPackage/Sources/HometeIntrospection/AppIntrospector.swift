@@ -37,6 +37,12 @@ public final class AppIntrospector {
                 houseworkMemoEdit: host.memoEdit.map(HouseworkMemoEditSnapshot.init)
             )
 
+        case let .houseworkTemplate(template):
+            return houseworkTemplateSnapshot(template, actions: actions)
+
+        case let .houseworkDetail(host):
+            return houseworkDetailSnapshot(host, availableActions: actions)
+
         case let .contribution(summary, calendar):
             return AppSnapshot(
                 currentScreen: currentScreen,
@@ -50,7 +56,7 @@ public final class AppIntrospector {
     /// 操作を実行する。非同期の処理の完了は待たないので、結果を見るときは`settle()`を待つ
     public func perform(_ request: ActionRequest) throws(IntrospectionError) {
         guard let action = availableActions().first(where: { $0.descriptor.name == request.action }) else {
-            if Self.allActionNames.contains(request.action) {
+            if Self.allActionNames.union(Self.houseworkTemplateActionNames).contains(request.action) {
                 throw IntrospectionError(
                     code: .actionNotAvailable,
                     message: "\(request.action) は今の画面（\(currentScreen.rawValue)）では実行できません"
@@ -76,7 +82,8 @@ public final class AppIntrospector {
 
 }
 
-private extension AppIntrospector {
+/// 画面ごとの操作を別のファイル（`AppIntrospector+HouseworkTemplate.swift`など）にも書くため、モジュール内に開く
+extension AppIntrospector {
 
     struct AvailableAction {
 
@@ -95,13 +102,13 @@ private extension AppIntrospector {
 
     }
 
-    static let allActionNames: Set<String> = [
+    static let allActionNames: Set<String> = Set([
         "complete", "selectEffort", "toggleMember", "save", "close", "dismiss", "finishPraise", "dismissError",
         "openMemo", "inputText", "addItem", "editItem", "removeItem", "confirmDiscard", "cancelDiscard",
         "showPremium", "closePaywall",
         "showAnalytics", "selectPeriodType", "showPreviousPeriod", "showNextPeriod", "showLatestAchievedPeriod",
         "removeAds", "back",
-    ]
+    ]).union(houseworkDetailActionNames)
 
     var currentScreen: ScreenName {
         switch session.root {
@@ -110,6 +117,12 @@ private extension AppIntrospector {
 
         case let .memoEdit(host):
             host.memoEdit == nil ? .memoEditHost : .houseworkMemoEdit
+
+        case let .houseworkTemplate(template):
+            houseworkTemplateScreen(template)
+
+        case let .houseworkDetail(host):
+            houseworkDetailScreen(host)
 
         case let .contribution(summary, _):
             summary.analytics == nil ? .contributionSummary : .contributionAnalytics
@@ -122,7 +135,7 @@ private extension AppIntrospector {
             guard let completion = today.completion else {
                 return todayActions(today)
             }
-            return completionActions(completion, today: today)
+            return completionActions(completion) { today.send(.completionDismissed) }
 
         case let .memoEdit(host):
             guard let memoEdit = host.memoEdit else {
@@ -132,7 +145,13 @@ private extension AppIntrospector {
                     },
                 ]
             }
-            return memoEditActions(memoEdit, host: host)
+            return memoEditActions(memoEdit) { host.dismissMemoEdit() }
+
+        case let .houseworkDetail(host):
+            return houseworkDetailActions(host)
+
+        case let .houseworkTemplate(template):
+            return houseworkTemplateActions(template)
 
         case let .contribution(summary, _):
             return contributionActions(summary)
@@ -149,9 +168,10 @@ private extension AppIntrospector {
         ]
     }
 
+    /// - Parameter dismiss: シートを下へスワイプして閉じたことを、シートを出している親へ伝える
     func completionActions(
         _ completion: HouseworkCompleteViewModel,
-        today: TodayHouseworkViewModel
+        dismiss: @escaping @MainActor () -> Void
     ) -> [AvailableAction] {
         let state = completion.state
         var actions: [AvailableAction] = []
@@ -187,7 +207,7 @@ private extension AppIntrospector {
         }
         if state.canDismiss {
             actions.append(AvailableAction("dismiss", summary: "シートを下へスワイプして閉じる") { _ in
-                today.send(.completionDismissed)
+                dismiss()
             })
         }
         if state.isPraising {
@@ -203,7 +223,11 @@ private extension AppIntrospector {
         return actions
     }
 
-    func memoEditActions(_ memoEdit: HouseworkMemoEditViewModel, host: any MemoEditHosting) -> [AvailableAction] {
+    /// - Parameter dismiss: シートを下へスワイプして閉じたことを、シートを出している親へ伝える
+    func memoEditActions(
+        _ memoEdit: HouseworkMemoEditViewModel,
+        dismiss: @escaping @MainActor () -> Void
+    ) -> [AvailableAction] {
         let state = memoEdit.state
         // ペイウォールは全画面で出るので、閉じるまでシートの操作はできない
         if state.isPresentedPaywall {
@@ -223,7 +247,7 @@ private extension AppIntrospector {
                 },
             ]
         }
-        return memoInputActions(memoEdit) + memoClosingActions(memoEdit, host: host)
+        return memoInputActions(memoEdit) + memoClosingActions(memoEdit, dismiss: dismiss)
     }
 
     /// テキスト・チェックリストの入力と、上限の案内
@@ -269,7 +293,10 @@ private extension AppIntrospector {
     }
 
     /// 保存・閉じる
-    func memoClosingActions(_ memoEdit: HouseworkMemoEditViewModel, host: any MemoEditHosting) -> [AvailableAction] {
+    func memoClosingActions(
+        _ memoEdit: HouseworkMemoEditViewModel,
+        dismiss: @escaping @MainActor () -> Void
+    ) -> [AvailableAction] {
         let state = memoEdit.state
         var actions: [AvailableAction] = []
         if state.canSave {
@@ -282,78 +309,9 @@ private extension AppIntrospector {
         })
         if state.canDismiss {
             actions.append(AvailableAction("dismiss", summary: "シートを下へスワイプして閉じる") { _ in
-                host.dismissMemoEdit()
+                dismiss()
             })
         }
-        return actions
-    }
-
-    func contributionActions(_ summary: ContributionSummaryViewModel) -> [AvailableAction] {
-        guard let analytics = summary.analytics else {
-            // 「もっと詳しく見る」は、今月の記録があるときだけ出る
-            guard summary.state.summary.hasData else { return [] }
-            return [
-                AvailableAction("showAnalytics", summary: "「もっと詳しく見る」を押す（分析画面を出す）") { _ in
-                    summary.send(.analyticsTapped)
-                },
-            ]
-        }
-        return contributionAnalyticsActions(analytics, summary: summary)
-    }
-
-    func contributionAnalyticsActions(
-        _ analytics: ContributionAnalyticsViewModel,
-        summary: ContributionSummaryViewModel
-    ) -> [AvailableAction] {
-        // ペイウォールは全画面で出るので、閉じるまで分析画面の操作はできない
-        if analytics.state.isPresentedPaywall {
-            return [
-                AvailableAction("closePaywall", summary: "ペイウォールを閉じる") { _ in
-                    analytics.send(.paywallDismissed)
-                },
-            ]
-        }
-        var actions: [AvailableAction] = [
-            AvailableAction(
-                "selectPeriodType",
-                summary: "表示する期間の種別を選ぶ（week・month・year）",
-                arguments: ["type"]
-            ) { arguments throws(IntrospectionError) in
-                guard let type = SnapshotName.periodType(named: arguments["type", default: ""]) else {
-                    throw IntrospectionError(code: .invalidArguments, message: "type は week・month・year のどれかです")
-                }
-                analytics.send(.periodTypeSelected(type))
-            },
-            AvailableAction("showPreviousPeriod", summary: "前の期間へ戻るボタンを押す") { _ in
-                analytics.send(.previousPeriodTapped)
-            },
-        ]
-        if !analytics.isLatestPeriod {
-            actions.append(AvailableAction("showNextPeriod", summary: "次の期間へ進むボタンを押す") { _ in
-                analytics.send(.nextPeriodTapped)
-            })
-        }
-        if analytics.showsLatestAchievedPeriodButton {
-            actions.append(AvailableAction(
-                "showLatestAchievedPeriod",
-                summary: "「直近のデータがある期間を表示」を押す"
-            ) { _ in
-                analytics.send(.latestAchievedPeriodTapped)
-            })
-        }
-        if analytics.isOverStoragePeriod {
-            actions.append(AvailableAction("showPremium", summary: "保存期間の案内でプレミアムプランへのボタンを押す") { _ in
-                analytics.send(.upgradeTapped)
-            })
-        }
-        if analytics.isShowAd {
-            actions.append(AvailableAction("removeAds", summary: "広告の「広告を非表示にする」を押す") { _ in
-                analytics.send(.removeAdsTapped)
-            })
-        }
-        actions.append(AvailableAction("back", summary: "戻るボタンを押す（サマリーカードへ戻る）") { _ in
-            summary.send(.analyticsDismissed)
-        })
         return actions
     }
 

@@ -35,7 +35,7 @@ public extension Scenario {
                 houseworkCommandClient: firebase.houseworkCommandClient
             ),
             server: EmulatorScenarioServer(firebase: firebase, cohabitantId: Self.cohabitantId),
-            waitForBackend: { await firebase.waitForSync() }
+            makeWaitForBackend: { _ in { await firebase.waitForSync() } }
         )
     }
 

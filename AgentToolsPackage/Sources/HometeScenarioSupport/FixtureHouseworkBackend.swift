@@ -24,6 +24,8 @@ public actor FixtureHouseworkBackend {
 
     /// 保存している家事
     public private(set) var items: [HouseworkItem]
+    /// 書き込んだ回数。CLI・行動テストが、書き込みがあったときだけ一覧を取り直すために使う
+    public private(set) var writeCount = 0
     /// 書き込みを失敗させる残りの回数
     private var remainingWriteFailures: Int
     /// サーバーの時刻として書く日時
@@ -46,6 +48,18 @@ public actor FixtureHouseworkBackend {
             },
             insertOrUpdateItemsHandler: { items, _ in
                 try await self.write(items)
+            },
+            updateMemoHandler: { houseworkId, memo, _ in
+                try await self.updateMemo(houseworkId, memo: memo)
+            },
+            addImagesHandler: { houseworkId, images, _ in
+                try await self.addImages(houseworkId, images: images)
+            },
+            createItemOrAddImagesHandler: { item, images, _ in
+                try await self.createItemOrAddImages(item, images: images)
+            },
+            removeImageHandler: { houseworkId, image, _ in
+                try await self.removeImage(houseworkId, image: image)
             },
             fetchItemsHandler: { _, from, to in
                 await self.items(from: from, to: to)
@@ -154,6 +168,33 @@ private extension FixtureHouseworkBackend {
         return results
     }
 
+    /// メモを書き換える。上限はアプリが確かめるので、ここではプレミアムプランの上限で受け付ける
+    func updateMemo(_ houseworkId: String, memo: HouseworkMemo) throws {
+        guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
+        try write([stored.updateMemo(memo, limitPolicy: .init(isPremium: true))])
+    }
+
+    /// 画像の参照を足す。プラン・枚数はアプリが確かめるので、ここではプレミアムプランの条件で受け付ける
+    func addImages(_ houseworkId: String, images: [HouseworkImage]) throws {
+        guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
+        try write([stored.addingImages(images, policy: .premium)])
+    }
+
+    /// 未登録の家事なら画像を添えた家事を作り、すでにあれば画像の参照を足す
+    func createItemOrAddImages(_ item: HouseworkItem, images: [HouseworkImage]) throws {
+        if items.contains(where: { $0.id == item.id }) {
+            try addImages(item.id, images: images)
+        } else {
+            try write([item])
+        }
+    }
+
+    /// 画像の参照を消す。消せるかはアプリが確かめるので、ここではプレミアムプランの条件で受け付ける
+    func removeImage(_ houseworkId: String, image: HouseworkImage) throws {
+        guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
+        try write([stored.removingImage(image.id, policy: .premium, userId: callerId)])
+    }
+
     func redo(_ houseworkId: String) throws {
         guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
         guard stored.state == .completed else { throw preconditionFailed(.houseworkNotCompleted) }
@@ -186,6 +227,7 @@ private extension FixtureHouseworkBackend {
                 items.append(item)
             }
         }
+        writeCount += 1
     }
 
 }

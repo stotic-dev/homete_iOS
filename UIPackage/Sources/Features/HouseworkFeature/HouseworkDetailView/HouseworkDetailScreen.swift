@@ -17,19 +17,15 @@ import SwiftUI
 /// 家事の詳細画面
 ///
 /// 状態と操作は`HouseworkDetailViewModel`が持ち（doc/adr/0072）、ここではシート・アラートの表示をつなぐ。
-/// 見た目は`HouseworkDetailView`に任せる。画像の欄は`HouseworkDetailImageComponent`が受け持つ。
+/// 見た目は`HouseworkDetailView`に任せる。画像の欄の表示は`HouseworkDetailImageComponent`が受け持つ。
 public struct HouseworkDetailScreen: View {
 
     @Environment(\.houseworkTemplateContext) var templateContext
     @Environment(\.loginContext.account) var account
     @Environment(CohabitantStore.self) var cohabitantStore
     @Environment(SubscriptionStore.self) var subscriptionStore
-    /// 画像の欄の通信中の表示
-    @LoadingState var loadingState
 
     @State var viewModel: HouseworkDetailViewModel
-    /// 画像の欄のエラー
-    @CommonError var imageErrorContent
 
     public static func make(item: HouseworkBoardItem) -> some View {
         HouseworkDetailLoader(item: item)
@@ -47,11 +43,7 @@ public struct HouseworkDetailScreen: View {
             onTapEditMemo: { viewModel.send(.editMemoTapped) },
             onToggleMemoChecklistItem: { viewModel.send(.memoChecklistItemToggled($0)) },
             imageSection: {
-                HouseworkDetailImageComponent(
-                    item: viewModel.state.item,
-                    loadingState: loadingState,
-                    onError: { imageErrorContent = .init(error: $0) }
-                )
+                HouseworkDetailImageComponent(viewModel: viewModel.image)
             }
         )
         // 一覧の変化で家事が変わったときだけアニメーションを付ける
@@ -89,7 +81,7 @@ public struct HouseworkDetailScreen: View {
             onDismiss: { viewModel.send(.postponeConfirmationDismissed) }
         )
         .commonError(content: errorContent)
-        .commonError(content: $imageErrorContent)
+        .commonError(content: imageErrorContent)
         .houseworkMemoEditSheet(viewModel.memoEdit, onDismiss: { viewModel.send(.memoEditDismissed) })
         .alert(.localized("メモを保存できませんでした"), isPresented: isPresentedMemoNotEditableAlert) {
             Button(.localized("閉じる"), role: .cancel) {}
@@ -119,9 +111,9 @@ private extension HouseworkDetailScreen {
         )
     }
 
-    /// 通信中か。画像の欄の処理も含める
+    /// 通信中か。画像の欄で画像を上げている途中も含める
     var isLoading: Bool {
-        viewModel.state.isProcessing || loadingState.isLoading
+        viewModel.state.isProcessing || viewModel.image.state.isUploading
     }
 
     /// 完了にするシートの表示状態。下へのスワイプで閉じたこともViewModelへ伝える
@@ -154,6 +146,18 @@ private extension HouseworkDetailScreen {
             set: { content in
                 if !content.isPresenting {
                     viewModel.send(.errorDismissed)
+                }
+            }
+        )
+    }
+
+    /// 画像の欄で、通信などで失敗したときのエラー
+    var imageErrorContent: Binding<DomainErrorAlertContent> {
+        .init(
+            get: { viewModel.image.state.error.map { .init(isPresenting: true, error: $0) } ?? .initial },
+            set: { content in
+                if !content.isPresenting {
+                    viewModel.image.send(.errorDismissed)
                 }
             }
         )
@@ -195,6 +199,7 @@ private struct HouseworkDetailLoader: View {
             ),
             houseworkListStore: houseworkListStore,
             makeMemoItemId: { UUID().uuidString },
+            makeImageId: { UUID().uuidString },
             // 「やらない」にした・別の日へまわした家事はこの日の一覧から消えるため、詳細を閉じて元の画面へ戻る
             onFinish: { [dismiss] _ in dismiss() }
         ))
