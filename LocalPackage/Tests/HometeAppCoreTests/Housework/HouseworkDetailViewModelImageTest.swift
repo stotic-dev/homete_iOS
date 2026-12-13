@@ -91,6 +91,8 @@ struct HouseworkDetailViewModelImageTest {
         #expect(viewModel.image.state == .init(item: boardItem(laundry())))
     }
 
+    // 画像として読めるかはCoreGraphicsで確かめる。Linuxでは確かめずに渡すので、Appleのプラットフォームだけで流す
+    #if canImport(CoreGraphics)
     @Test("画像として読めないデータを選ぶと、何も添えず、読めなかったことを伝える")
     func imagesPickedUnreadable() async {
         // Arrange
@@ -107,6 +109,7 @@ struct HouseworkDetailViewModelImageTest {
         let expected = HouseworkDetailImageViewModel.State(item: boardItem(laundry()), imageError: .unreadable)
         #expect(viewModel.image.state == expected)
     }
+    #endif
 
     @Test("画像を添える書き込みが通信で失敗すると、エラーを出す")
     func imagesPickedNetworkError() async {
