@@ -21,6 +21,9 @@ public struct Scenario: Sendable {
         ///   - memo: 開く元の画面のメモ。新しく書く場合は`nil`
         ///   - isPremium: プレミアムプランを購読中か
         case memoEdit(memo: HouseworkMemo?, isPremium: Bool)
+        /// 家事テンプレートの画面。画面を開いて、編集を始めた状態から始める
+        case houseworkTemplate(HouseworkTemplateSetup)
+
         /// 家事詳細を開く元の画面。家事の一覧にある`houseworkId`の家事の詳細を開いた状態から始める
         case houseworkDetail(houseworkId: String, isPremium: Bool)
         /// ダッシュボードの貢献度のサマリーカード
@@ -57,9 +60,17 @@ public struct Scenario: Sendable {
         self.serverItems = serverItems
     }
 
-    /// 外部依存の失敗を注入するか。注入できるのはfixtureだけ
+    /// 外部依存の失敗・競合を注入するか。注入できるのはfixtureだけ
+    ///
+    /// 書き込みの失敗のほか、テンプレートを最初に保存しようとしたときに先にパートナーが保存している状態（`partnerSave`）も含む
     var injectsFailures: Bool {
-        writeFailures > 0
+        if writeFailures > 0 {
+            return true
+        }
+        if case let .houseworkTemplate(setup) = root, setup.partnerSave != nil {
+            return true
+        }
+        return false
     }
 
     /// サーバーに保存されている家事。fixtureの初期値とエミュレーターのシードに使う
@@ -228,8 +239,9 @@ public extension Scenario {
 
     static let all: [Scenario] = [
         .empty, .today, .completeFailsOnce, .completedByPartner, .templateRegisteredByPartner, .memoNew, .memoEdit,
-        .memoNewPremium, .houseworkDetail, .houseworkDetailCompleted, .houseworkDetailPostponeSameTitle,
-        .houseworkDetailImages, .contribution, .contributionPremium,
+        .memoNewPremium, .templateNone, .templateWeekly, .templateOtherEditor, .templateConflict, .houseworkDetail,
+        .houseworkDetailCompleted, .houseworkDetailPostponeSameTitle, .houseworkDetailImages, .contribution,
+        .contributionPremium,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -274,6 +286,9 @@ private extension Scenario {
             let host = FixtureMemoEditHost(memo: memo, isPremium: isPremium)
             host.openMemoEdit()
             return .memoEdit(host)
+
+        case let .houseworkTemplate(setup):
+            return makeHouseworkTemplateRoot(setup, tasks: tasks)
 
         case let .houseworkDetail(houseworkId, isPremium):
             return Self.makeHouseworkDetailRoot(
@@ -381,15 +396,5 @@ private extension Scenario {
             createdAt: today.addingTimeInterval(TimeInterval(createdOrder))
         )
     }
-
-}
-
-/// シナリオのfixture・端末内の保存先と、それを使う`AgentSession`
-public struct ScenarioEnvironment {
-
-    public let backend: FixtureHouseworkBackend
-    /// 端末内の保存先。環境を手放すまで中身を残す
-    public let storage: ScenarioStorage
-    public let session: AgentSession
 
 }

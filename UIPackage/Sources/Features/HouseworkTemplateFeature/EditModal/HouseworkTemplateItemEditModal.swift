@@ -105,34 +105,12 @@ private extension HouseworkTemplateItemEditModalScreen {
 
 // MARK: - モーダルの表示
 
-extension HouseworkTemplateItemEditViewModel {
-
-    /// iOSの画面からモーダルを開くときに作る。追加する家事とメモの項目のIDはUUIDにする
-    /// - Parameters:
-    ///   - mode: 新しく追加するか、既にある家事を編集するか
-    ///   - isPremium: プレミアムプランを購読中か
-    ///   - onFinish: 確定・キャンセルの結果。呼び出し側はモーダルを閉じ（`nil`にする）、確定なら下書きへ反映する
-    static func make(
-        mode: HouseworkTemplateEditMode,
-        isPremium: Bool,
-        onFinish: @escaping @MainActor (Outcome) -> Void
-    ) -> HouseworkTemplateItemEditViewModel {
-        HouseworkTemplateItemEditViewModel(
-            mode: mode,
-            newItemId: .init(id: UUID().uuidString),
-            isPremium: isPremium,
-            makeMemoItemId: { UUID().uuidString },
-            onFinish: onFinish
-        )
-    }
-
-}
-
 extension View {
 
     /// テンプレートの家事を追加・編集するモーダルを出す
     ///
-    /// モーダルを出しているかは、呼び出し側が持つViewModelの有無で決める。下へのスワイプで閉じたら、ViewModelを閉じてから`nil`にする。
+    /// モーダルを出しているかは、`HouseworkTemplateViewModel`が持つ子のViewModelの有無で決める。
+    /// 下へのスワイプで閉じたら、ViewModelを閉じてから`nil`にする（`nil`にするBindingで、閉じたことをActionとして送る）。
     /// - Parameter viewModel: 出しているモーダルのViewModel。出していなければ`nil`
     func houseworkTemplateItemEditSheet(_ viewModel: Binding<HouseworkTemplateItemEditViewModel?>) -> some View {
         sheet(item: closingOnDismiss(viewModel)) { presented in

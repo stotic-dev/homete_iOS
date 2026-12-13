@@ -17,6 +17,12 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case memoEditHost
     /// 家事メモの編集シート
     case houseworkMemoEdit
+    /// 家事テンプレートの画面
+    case houseworkTemplate
+    /// テンプレートの家事の詳細（テンプレートからpushで開く）
+    case houseworkTemplateDetail
+    /// テンプレートの家事の追加・編集モーダル
+    case houseworkTemplateItemEdit
     /// 家事詳細を開く元の画面（代役）。詳細を閉じた後に出る
     case houseworkDetailHost
     /// 家事詳細
@@ -61,6 +67,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var contributionAnalytics: ContributionAnalyticsSnapshot?
     /// 今の画面で実行できる操作
     public var availableActions: [ActionDescriptor]
+    /// 一番下が家事テンプレートの画面でなければ`nil`
+    public var houseworkTemplate: HouseworkTemplateSnapshot?
+    /// テンプレートの家事の追加・編集モーダルを出していなければ`nil`
+    public var houseworkTemplateItemEdit: HouseworkTemplateItemEditSnapshot?
 
     public init(
         currentScreen: ScreenName,
@@ -69,6 +79,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         houseworkComplete: HouseworkCompleteSnapshot? = nil,
         memoEditHost: MemoEditHostSnapshot? = nil,
         houseworkMemoEdit: HouseworkMemoEditSnapshot? = nil,
+        houseworkTemplate: HouseworkTemplateSnapshot? = nil,
+        houseworkTemplateItemEdit: HouseworkTemplateItemEditSnapshot? = nil,
         houseworkDetailHost: HouseworkDetailHostSnapshot? = nil,
         houseworkDetail: HouseworkDetailSnapshot? = nil,
         contributionSummary: ContributionSummarySnapshot? = nil,
@@ -84,6 +96,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.contributionSummary = contributionSummary
         self.contributionAnalytics = contributionAnalytics
         self.availableActions = availableActions
+        self.houseworkTemplate = houseworkTemplate
+        self.houseworkTemplateItemEdit = houseworkTemplateItemEdit
     }
 
 }

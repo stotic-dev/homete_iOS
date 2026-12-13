@@ -101,6 +101,21 @@ printf '%s\n' \
 | `houseworkMemoEdit` | `dismiss`（変更が無いときだけ） | 代役がViewModelを閉じてシートを外す（シートを下へスワイプ） |
 | `houseworkMemoEdit` | `confirmDiscard` / `cancelDiscard`（破棄の確認を出している間だけ。ほかの操作は並ばない） | `.discardConfirmed` / `.discardConfirmDismissed` |
 | `houseworkMemoEdit` | `closePaywall`（ペイウォールを出している間だけ。ほかの操作は並ばない） | `.paywallDismissed` |
+| `houseworkTemplate` | `addHousework` / `createTemplate`（テンプレートが無いときは `createTemplate` だけ。テンプレートのIDは `new-1` から順に振る） | `HouseworkTemplateViewModel.Action.addTapped` / `.createTemplateTapped` |
+| `houseworkTemplate` | `openHousework` / `editHousework`（`id`。家事があるときだけ） | `.itemTapped` / `.editTapped` |
+| `houseworkTemplate` | `deleteFromDay` / `moveToDay`（`id`・`day`: `monday`〜`sunday`。曜日の家事があるときだけ） | `.deleteTapped(_, day:)` / `.itemDropped` |
+| `houseworkTemplate` | `deleteMonthly`（`id`。毎月の家事があるときだけ） | `.deleteTapped(_, day: nil)` |
+| `houseworkTemplate` | `reset` / `save`（未保存の変更があるときだけ） | `.resetTapped` / `.saveTapped` |
+| `houseworkTemplate` | `retry`（読み込みに失敗したときだけ） | `.retryTapped` |
+| `houseworkTemplate` | `close`（未保存の変更があれば確認を出す） / `removeAds`（広告を出しているときだけ） | `.closeTapped` / `.removeAdsTapped` |
+| `houseworkTemplate` | `confirmDiscard` / `cancelDiscard`（競合の確認を出している間だけ） | `.conflictDiscardConfirmed` / `.conflictAlertDismissed` |
+| `houseworkTemplate` | `confirmClose` / `cancelClose`、`confirmReset` / `cancelReset`、`dismissError`（確認・エラーを出している間だけ。ほかの操作は並ばない） | `.closeConfirmed` / `.closeConfirmDismissed` など |
+| `houseworkTemplate` | `closePaywall`（ペイウォールを出している間だけ） | `.paywallDismissed` |
+| `houseworkTemplateDetail` | `edit` / `delete` / `back` | `.detailEditTapped` / `.detailDeleteTapped` / `.detailDismissed` |
+| `houseworkTemplateItemEdit` | `inputTitle`（`title`） / `selectPoint`（`point`: 1〜100） | `HouseworkTemplateItemEditViewModel.Action.titleChanged` / `.pointChanged` |
+| `houseworkTemplateItemEdit` | `selectRecurrence`（`kind`: `daily`・`weekly`・`monthly`）、`toggleWeekday`（`day`。毎週のときだけ）、`selectDayOfMonth`（`day`: 1〜31。毎月のときだけ） | `.recurrenceChanged` |
+| `houseworkTemplateItemEdit` | `openMemo`（メモの編集シートを出す。シートの操作は `houseworkMemoEdit` と同じ） / `confirm`（確定できるときだけ。追加する家事のIDは `new-1` から順に振る） / `close` | `.memoTapped` / `.confirmTapped` / `.closeTapped` |
+| `houseworkTemplateItemEdit` | `dismiss` | `HouseworkTemplateViewModel.Action.itemEditDismissed`（モーダルを下へスワイプ） |
 | `houseworkDetailHost` | `openDetail` | 代役が`HouseworkDetailViewModel`を作って詳細を開く |
 | `houseworkDetail` | `complete`・`sendThanks`・`addThanksMessage`・`editThanksMessage`・`addHelper`・`redo`・`returnToIncomplete`・`postpone`・`remove`（家事の状態で出しているものだけ。`houseworkDetail.primaryAction`・`menuActions` と同じ） | `HouseworkDetailViewModel.Action.actionTapped` |
 | `houseworkDetail` | `editMemo`（メモを編集できる未完了の家事だけ） | `.editMemoTapped` |
@@ -147,6 +162,10 @@ printf '%s\n' \
 | `memo-new` | メモの編集シートを出した状態。メモが無い家事に新しく書く（無料プラン。上限200文字） |
 | `memo-edit` | `memo-new` と同じ画面で、書いてあるメモ（テキスト「駅前のスーパーで」と、チェック済みの牛乳 `milk`・未チェックの卵 `egg`）を直す（無料プラン） |
 | `memo-new-premium` | `memo-new` と同じ。プレミアムプランを購読中（上限5,000文字） |
+| `template-none` | 家事テンプレートの画面。テンプレートをまだ作っていない（無料プラン・広告あり） |
+| `template-weekly` | 家事テンプレートの画面。月曜に洗濯 `laundry`・掃除 `cleaning`、木曜に洗濯、毎月1日に排水口の掃除 `drain`（無料プラン・広告あり。バージョン1） |
+| `template-other-editor` | `template-weekly` と同じ。パートナー `partner` も1分前から編集している |
+| `template-conflict` | `template-weekly` と同じ。最初に保存しようとすると、先にパートナーが金曜に料理 `cooking` を足して保存していて、バージョンの競合になる |
 | `detail` | 家事詳細を開いた状態。今日の未完了の洗濯 `laundry`（メモ: チェック済みの洗剤 `detergent`・未チェックの柔軟剤 `softener`）。ほかにパートナーが完了にした料理 `cooking` がある |
 | `detail-completed` | `detail` と同じ家事で、パートナーが完了にした料理 `cooking` の詳細を開く |
 | `detail-postpone-same-title` | `detail` と同じ。明日にも洗濯 `laundry-tomorrow` があり、明日へまわすと確認のアラートを出す |
@@ -216,6 +235,7 @@ CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift
 1. 画面の状態と操作を `HometeAppCore` のViewModel（`State`・`Action`・`Message`・`update`）に足し、`HometeAppCoreTests` でテストする。
    UIPackageの `XxxScreen` は状態を読んで `send(_:)` するだけにする（[multimodules_structure.md](../multimodules_structure.md)）
 2. `HometeIntrospection` の `AppSnapshot` に状態を、`AppIntrospector` の `availableActions()` と `allActionNames` に操作を足す。ここではActionへ渡すだけにし、判断はViewModelに置く
+   操作が多い画面は `AppIntrospector+HouseworkTemplate.swift` のようにファイルを分け、操作の名前は画面ごとの集合（`houseworkTemplateActionNames`）にまとめてよい
 3. 外部依存の振る舞いを変えたいなら、`HometeScenarioSupport` のfixture（`FixtureHouseworkBackend` など）に制御を足し、`Scenario` に名前付きのシナリオを足す（CLIから選べるのは `Scenario.all` に入れたものだけ）。
    `FixtureHouseworkBackend` の家事の状態を変える関数は、サーバー（homete_backend の `docs/api.md`）と同じ規則（`expectedState`・担当者の割合の検査とポイントの計算・テンプレートの家事の重複・ありがとうの判定）で検査する。サーバーの規則を変えたら、fixtureもそろえる
    端末内の保存はfixtureにせず、`ScenarioStorage` から本物のClientを作る（上の「外部依存と保存先」）。
