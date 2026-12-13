@@ -5,6 +5,7 @@
 //  Created by 佐藤汰一 on 2025/08/11.
 //
 
+import HometeAppCore
 import HometeDomain
 import HometeDomainUI
 import HometeUI
@@ -16,6 +17,8 @@ public struct SettingViewScreen: View {
     @Environment(\.routeResolver) var router
     @Environment(\.scenePhase) var scenePhase
     @Environment(PendingRouteStore.self) var pendingRouteStore
+    @Environment(AccountStore.self) var accountStore
+    @Environment(\.appDependencies.profileImageUseCase) var profileImageUseCase
 
     @State var navigationPath = AppNavigationPath<SettingRoute>()
     @State var isShowHouseworkTemplate = false
@@ -37,7 +40,8 @@ public struct SettingViewScreen: View {
         NavigationStack(path: $navigationPath.path) {
             SettingMenuScreen(
                 isShowHouseworkTemplate: $isShowHouseworkTemplate,
-                isShowFrequentHousework: $isShowFrequentHousework
+                isShowFrequentHousework: $isShowFrequentHousework,
+                profileImageViewModel: .init(accountStore: accountStore, useCase: profileImageUseCase)
             )
             .navigationDestination(for: SettingRoute.self) { route in
                 navigationHandler(route)
@@ -143,20 +147,34 @@ struct SettingMenuScreen: View {
     @State var sharingInvitation: CohabitantInvitation?
     @State var isShowPaywall = false
     @State var isShowAccountLink = false
+    @State var isShowProfileImagePicker = false
+    /// プロフィール画像の保存の状態。最初に作ったものを使い続け、画面が作り直されても保存中の状態を失わない
+    @State var profileImageViewModel: ProfileImageViewModel
 
-    init(isShowHouseworkTemplate: Binding<Bool>, isShowFrequentHousework: Binding<Bool>) {
+    init(
+        isShowHouseworkTemplate: Binding<Bool>,
+        isShowFrequentHousework: Binding<Bool>,
+        profileImageViewModel: ProfileImageViewModel
+    ) {
         _isShowHouseworkTemplate = isShowHouseworkTemplate
         _isShowFrequentHousework = isShowFrequentHousework
+        _profileImageViewModel = State(initialValue: profileImageViewModel)
     }
 
     var body: some View {
         SettingView(
             userName: loginContext.account.userName,
+            profileImageStoragePath: loginContext.account.profileImageStoragePath,
+            isSavingProfileImage: profileImageViewModel.state.isSaving,
             plan: subscriptionStore.plan,
             otherMembers: cohabitantMembers.others,
             menuGroups: menuGroups,
             unreadInquiryCount: inquiryListStore.state.unreadCount,
             isAnonymous: loginContext.isAnonymous,
+            profileIcon: { storagePath, diameter in
+                ProfileImageComponent(storagePath: storagePath, diameter: diameter)
+            },
+            onTapChangeProfileImage: { tappedChangeProfileImageButton() },
             onTapMenuItem: tappedSettingMenuItem,
             onTapAccountLink: { tappedAccountLinkButton() },
             onTapLogout: { tappedLogoutRowButton() },
@@ -171,6 +189,10 @@ struct SettingMenuScreen: View {
                 finishedShareSheet(invitation, isCompleted: isCompleted)
             }
         )
+        .profileImagePicker(isPresented: $isShowProfileImagePicker) { picked in
+            profileImageViewModel.send(.imagePicked(picked))
+        }
+        .profileImageErrorAlert(profileImageViewModel)
         .sheet(isPresented: $isShowAccountLink) {
             router.resolve(.accountLink(entry: .setting))
         }
@@ -319,6 +341,11 @@ private extension SettingMenuScreen {
         if loginContext.isAnonymous {
             isShowAccountLink = true
         }
+    }
+
+    func tappedChangeProfileImageButton() {
+        guard profileImageViewModel.state.canPick else { return }
+        isShowProfileImagePicker = true
     }
 
     func tappedAccountLinkButton() {

@@ -332,6 +332,26 @@
         }
       }
     },
+    "プロフィール画像" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile photo"
+          }
+        }
+      }
+    },
+    "プロフィール画像を変更" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Profile Photo"
+          }
+        }
+      }
+    },
     "メッセージは1時間に30件まで送れます。時間をおいて、もう一度お試しください。" : {
       "localizations" : {
         "en" : {
@@ -448,6 +468,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "How to Use"
+          }
+        }
+      }
+    },
+    "保存しています…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving…"
           }
         }
       }
