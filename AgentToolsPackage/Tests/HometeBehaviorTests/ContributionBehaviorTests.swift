@@ -29,7 +29,7 @@ struct ContributionBehaviorTests {
     )
 
     @Test("今月の記録をメンバーごとに集計し、「もっと詳しく見る」を押せる")
-    func summaryShowsThisMonth() async {
+    func summaryShowsThisMonth() async throws {
         // Arrange
 
         let driver = try await BehaviorDriver(.contribution)
