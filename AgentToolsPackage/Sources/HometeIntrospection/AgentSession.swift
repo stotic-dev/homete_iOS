@@ -67,8 +67,10 @@ public final class AgentSession {
 
     /// 条件が満たされるまで、`settle()`をくり返して待つ
     ///
-    /// Functionsが書いたドキュメントが購読に届くなど、アプリの外で起きる変化を確かめるときに使う。
+    /// 操作のあと、非同期に進む変化（Functionsの呼び出しの結果を画面に反映するなど）を確かめるときに使う。
     /// fixtureでは変化が同期的に起きるので、最初の`settle()`で決まる。
+    /// - Note: シナリオの環境はFirestoreを購読しない（`Scenario.makeEnvironment`）。サーバー側だけで起きた変化
+    ///         （パートナーの操作やFunctionsが書いたドキュメント）は画面に届かないので、この関数では待てない
     /// - Parameters:
     ///   - timeout: 待つ上限。過ぎたら、条件が満たされていなくても返る
     ///   - condition: 待つ条件

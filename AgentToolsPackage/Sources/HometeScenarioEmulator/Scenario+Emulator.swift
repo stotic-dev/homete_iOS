@@ -14,6 +14,8 @@ public extension Scenario {
     /// エミュレーターの中身を消してシード（`makeSeed()`）を入れ、本人としてサインインしてから、
     /// `HometeFirebaseClients`の本物のClientで`AgentSession`を作る。`settle()`はエミュレーターへの書き込みと
     /// 購読の反映も待つ（`EmulatorFirebase.waitForSync`）。
+    /// fixtureと同じく、家事の購読（`HouseworkManager.setupObserver`）は始めない。サーバーより古い画面から始めるシナリオ
+    /// （`completedByPartner`など）があり、購読すると開始時点で画面がサーバーに追いついてしまうため。
     /// - Parameters:
     ///   - storage: 端末内の保存先
     ///   - firebase: エミュレーターに向けたFirebase（`EmulatorFirebase.configure`）
