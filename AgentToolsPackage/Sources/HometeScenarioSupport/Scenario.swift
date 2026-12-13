@@ -282,24 +282,14 @@ private extension Scenario {
                 calendar: calendar,
                 tasks: tasks
             )
+
         case let .contribution(isPremium):
-            let summary = ContributionSummaryViewModel(
-                context: .init(
-                    now: Self.now,
-                    members: Self.members,
-                    account: Self.account,
-                    isPremium: isPremium,
-                    isAdsEnabled: true
-                ),
-                contributionStore: ContributionStore(houseworkManager: houseworkManager, calendar: calendar),
-                analyticsClient: .init(),
-                intentDonationClient: .init(),
+            return Self.makeContributionRoot(
+                isPremium: isPremium,
+                houseworkManager: houseworkManager,
                 calendar: calendar,
                 tasks: tasks
             )
-            // iOSでカードが出たときと同じく、集計を始める
-            summary.send(.contributionChanged)
-            return .contribution(summary, calendar: calendar)
         }
     }
 
