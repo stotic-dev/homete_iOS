@@ -102,6 +102,7 @@ Domain Models（Codable構造体）
 - `InfraPackage/Sources/HometeFirebaseClients/` - Firestore・Functionsを使うClientの`liveValue`実装と`FirestoreService`・`FunctionsService`（AppRootを通さず使えるよう、広告・RevenueCat・UIに依存させない。[ADR-0081](doc/adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)）
 - `InfraPackage/Sources/HometeInfrastructure/` - それ以外のService（SignInWithApple、Purchase、Advertisement、Messaging、Storage など）
 - `InfraPackage/Sources/HometePersistence/` - 端末内の保存先（GRDBの`AppDatabase`、UserDefaultsだけを使うClientの`liveValue`）。Firebaseに依存させず、Linuxでもビルドできるようにしている（[ADR-0080](doc/adr/0080-split-persistence-target-and-linux-behavior-ci.md)）
+- `InfraPackage/Sources/HometeEmulatorSupport/` - CLI・行動テストをFirebase Emulator Suiteで動かすためのREST APIの道具（消去・シード・ユーザー作成）。Firebase SDKに依存させず、Linuxでもビルドできるようにしている（[ADR-0081](doc/adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)）
 - `UIPackage/Sources/HometeResources/` - アセットとSwiftGen生成コード
 - `AgentToolsPackage/` - ViewModelをシミュレーターなしで動かすCLI（`homete-cli`）と行動テスト（[doc/tech/agent-cli.md](doc/tech/agent-cli.md)）
 - `InfraPackage/Sources/AppRoot/` - RootView・AppTabView・依存注入レイヤ
@@ -246,7 +247,7 @@ launching → notLoggedIn → 説明画面（「はじめる」で匿名サイ�
    - `InfraPackage/**`とLocalPackage・UIPackageのソース・マニフェストへの変更でトリガー。`AppRoot`が全Featureに依存するため、LocalPackage・UIPackage側の変更でも追従漏れを確かめる。UIPackageはユニットテストを持たないので、GitHub ActionsでUIのビルドを確かめるのはここ
    - PRでは、変更がInfraPackageのターゲットまで届くときだけビルドする（テストやHometeSnapshotTestSupportだけの変更ではビルドしない）
 
-   **`ci_agent_tools.yml`** - AgentToolsPackageの行動テスト（`make test-behavior`）と、InfraPackageの`HometePersistenceTests`。Ubuntu（Dockerの`swift:6.3-noble`）で流す（[ADR-0080](doc/adr/0080-split-persistence-target-and-linux-behavior-ci.md)）。依存は`Package.linux.resolved`の版で解決する。AgentToolsPackage・LocalPackageのソース・`HometePersistence`・InfraPackageのマニフェスト・ProjectTools・Makefileの変更でトリガー
+   **`ci_agent_tools.yml`** - AgentToolsPackageの行動テスト（`make test-behavior`）と、InfraPackageの`HometePersistenceTests`・`HometeEmulatorSupportTests`。Ubuntu（Dockerの`swift:6.3-noble`）で流す（[ADR-0080](doc/adr/0080-split-persistence-target-and-linux-behavior-ci.md)）。依存は`Package.linux.resolved`の版で解決する。AgentToolsPackage・LocalPackageのソース・`HometePersistence`・`HometeEmulatorSupport`・InfraPackageのマニフェスト・ProjectTools・Makefileの変更でトリガー
 
 4. **`create-release-note.yaml`** - リリースノート生成
 

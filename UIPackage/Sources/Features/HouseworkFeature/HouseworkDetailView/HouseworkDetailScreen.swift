@@ -5,6 +5,7 @@
 //  Created by 佐藤汰一 on 2025/11/08.
 //
 
+import Foundation
 import HometeAppCore
 import HometeDomain
 import HometeDomainUI
@@ -13,279 +14,190 @@ import HouseworkFeatureUI
 import HouseworkMemoFeature
 import SwiftUI
 
+/// 家事の詳細画面
+///
+/// 状態と操作は`HouseworkDetailViewModel`が持ち（doc/adr/0072）、ここではシート・アラートの表示をつなぐ。
+/// 見た目は`HouseworkDetailView`に任せる。画像の欄は`HouseworkDetailImageComponent`が受け持つ。
 public struct HouseworkDetailScreen: View {
 
-    @Environment(\.dismiss) var dismiss
-    @Environment(\.now) var now
-    @Environment(\.calendar) var calendar
     @Environment(\.houseworkTemplateContext) var templateContext
     @Environment(\.loginContext.account) var account
-    @Environment(HouseworkListStore.self) var houseworkListStore
     @Environment(CohabitantStore.self) var cohabitantStore
     @Environment(SubscriptionStore.self) var subscriptionStore
+    /// 画像の欄の通信中の表示
     @LoadingState var loadingState
 
-    @State var item: HouseworkBoardItem
-    @State var isPresentedCompleteSheet = false
-    @State var isPresentedThanksView = false
-    @State var isPresentedAddHelperSheet = false
-    @State var memoEdit: HouseworkMemoEditViewModel?
-    @State var isPresentedMemoNotEditableAlert = false
-    @State var isPresentedPostponeDatePicker = false
-    /// カレンダーで選んだ、まわす先の日。カレンダーが閉じきるのを待ってからまわす
-    @State var pendingPostponeDate: Date?
-    /// 別の日へまわす前に、確認のアラートで確かめている内容
-    @State var postponeConfirmation: HouseworkPostponeConfirmation?
-    /// チェックの保存中か
-    /// - Note: 保存がリスナーに反映される前に次のチェックを保存すると、古いメモを元に書いて先のチェックを消すため、1つずつ保存する
-    @State var isSavingMemoCheck = false
-    /// 初めてありがとうを伝えた回数。増えるたびにありがとうの演出を出す
-    @State var thanksFeedbackCount = 0
-    /// ハーフモーダルで初めてありがとうを伝え、モーダルが閉じきるのを待って演出を出す
-    @State var hasPendingThanksFeedback = false
-
-    @CommonError var commonErrorContent
+    @State var viewModel: HouseworkDetailViewModel
+    /// 画像の欄のエラー
+    @CommonError var imageErrorContent
 
     public static func make(item: HouseworkBoardItem) -> some View {
-        HouseworkDetailScreen(item: item)
+        HouseworkDetailLoader(item: item)
     }
 
     public var body: some View {
         HouseworkDetailView(
-            item: item,
-            cohabitantMemberList: cohabitantStore.members,
-            primaryAction: primaryAction,
-            menuActions: menuActions,
-            isSavingMemoCheck: isSavingMemoCheck,
-            isLoading: loadingState.isLoading,
-            onTapAction: tappedAction,
-            onTapEditMemo: { tappedEditMemo() },
-            onToggleMemoChecklistItem: { checklistItemId in tappedMemoChecklistItem(checklistItemId) },
+            item: viewModel.state.item,
+            cohabitantMemberList: viewModel.context.members,
+            primaryAction: viewModel.primaryAction,
+            menuActions: viewModel.menuActions,
+            isSavingMemoCheck: viewModel.state.isSavingMemoCheck,
+            isLoading: isLoading,
+            onTapAction: { viewModel.send(.actionTapped($0)) },
+            onTapEditMemo: { viewModel.send(.editMemoTapped) },
+            onToggleMemoChecklistItem: { viewModel.send(.memoChecklistItemToggled($0)) },
             imageSection: {
                 HouseworkDetailImageComponent(
-                    item: item,
+                    item: viewModel.state.item,
                     loadingState: loadingState,
-                    onError: { commonErrorContent = .init(error: $0) }
+                    onError: { imageErrorContent = .init(error: $0) }
                 )
             }
         )
-        .fullScreenLoadingIndicator(loadingState)
-        .sheet(isPresented: $isPresentedCompleteSheet) {
-            HouseworkCompleteSheet(item: item, step: .detail)
+        // 一覧の変化で家事が変わったときだけアニメーションを付ける
+        .animation(.default, value: viewModel.storeSyncCount)
+        .fullScreenLoadingIndicator(isLoading: isLoading)
+        .sheet(item: completion) { completion in
+            HouseworkCompleteSheet(viewModel: completion)
         }
-        // モーダルの上ではなく、閉じた後の詳細画面に演出を出す。モーダルを閉じるのを演出で待たせないため
-        .sheet(isPresented: $isPresentedThanksView, onDismiss: dismissedThanksView) {
-            HouseworkThanksScreen(item: item, sentThanks: item.sentThanks(ownUserId: account.id)) {
-                hasPendingThanksFeedback = true
+        // シートの上ではなく、閉じきった後の詳細画面に演出を出す
+        .sheet(
+            isPresented: isPresented(.thanks),
+            onDismiss: { viewModel.send(.sheetDisappeared(.thanks)) },
+            content: {
+                HouseworkThanksScreen(
+                    item: viewModel.state.item,
+                    sentThanks: viewModel.state.item.sentThanks(ownUserId: account.id),
+                    onSentFirstThanks: { viewModel.send(.firstThanksSent) }
+                )
             }
-        }
-        .sheet(isPresented: $isPresentedAddHelperSheet) {
-            HouseworkAddHelperSheet(item: item, step: .detail)
-        }
-        // 確認のアラートを出すことがあるため、カレンダーが閉じきってからまわす。閉じている途中に出すと表示されないことがある
-        .sheet(isPresented: $isPresentedPostponeDatePicker, onDismiss: dismissedPostponeDatePicker) {
-            postponeDatePicker()
-        }
-        .houseworkPostponeConfirmation(
-            $postponeConfirmation,
-            step: .detail,
-            // まわした家事はこの日の一覧から消えるため、詳細を閉じて家事ボードへ戻る
-            onPostponed: { dismiss() },
-            onError: { commonErrorContent = .init(error: $0) }
         )
-        .commonError(content: $commonErrorContent)
-        .houseworkMemoEditSheet($memoEdit)
-        .alert(.localized("メモを保存できませんでした"), isPresented: $isPresentedMemoNotEditableAlert) {
+        .sheet(
+            isPresented: isPresented(.addHelper),
+            onDismiss: { viewModel.send(.sheetDisappeared(.addHelper)) },
+            content: { HouseworkAddHelperSheet(item: viewModel.state.item, step: .detail) }
+        )
+        // 確認のアラートを出すことがあるため、カレンダーが閉じきってからまわす
+        .sheet(
+            isPresented: isPresented(.postponeDatePicker),
+            onDismiss: { viewModel.send(.sheetDisappeared(.postponeDatePicker)) },
+            content: { postponeDatePicker() }
+        )
+        .houseworkPostponeConfirmation(
+            viewModel.state.postponeConfirmation,
+            onConfirm: { viewModel.send(.postponeConfirmed($0)) },
+            onDismiss: { viewModel.send(.postponeConfirmationDismissed) }
+        )
+        .commonError(content: errorContent)
+        .commonError(content: $imageErrorContent)
+        .houseworkMemoEditSheet(viewModel.memoEdit, onDismiss: { viewModel.send(.memoEditDismissed) })
+        .alert(.localized("メモを保存できませんでした"), isPresented: isPresentedMemoNotEditableAlert) {
             Button(.localized("閉じる"), role: .cancel) {}
         } message: {
             Text("この家事は完了または「やらない」になったため、メモを編集できません。", bundle: #bundle)
         }
-        .onChange(of: houseworkListStore.items) {
-            didChangeItems()
+        .onChange(of: context) { _, context in
+            viewModel.send(.contextChanged(context))
         }
-        .thanksFeedback(trigger: thanksFeedbackCount)
+        .thanksFeedback(trigger: viewModel.state.thanksFeedbackCount)
         .trackScreenView(.houseworkDetail)
     }
 
 }
 
-// MARK: 表示内容
+// MARK: - 表示内容
 
 private extension HouseworkDetailScreen {
 
-    var memoLimitPolicy: HouseworkMemoLimitPolicy {
-        .init(isPremium: subscriptionStore.isPremium)
+    /// 画面の外から決まる値
+    var context: HouseworkDetailViewModel.Context {
+        .init(
+            account: account,
+            members: cohabitantStore.members,
+            isPremium: subscriptionStore.isPremium,
+            templateContext: templateContext
+        )
+    }
+
+    /// 通信中か。画像の欄の処理も含める
+    var isLoading: Bool {
+        viewModel.state.isProcessing || loadingState.isLoading
+    }
+
+    /// 完了にするシートの表示状態。下へのスワイプで閉じたこともViewModelへ伝える
+    var completion: Binding<HouseworkCompleteViewModel?> {
+        .init(
+            get: { viewModel.completion },
+            set: { newValue in
+                if newValue == nil {
+                    viewModel.send(.completionDismissed)
+                }
+            }
+        )
+    }
+
+    /// ありがとう・手伝った人の追加・カレンダーのシートの表示状態。閉じ始めたことをViewModelへ伝える
+    func isPresented(_ sheet: HouseworkDetailViewModel.Sheet) -> Binding<Bool> {
+        .init(
+            get: { viewModel.state.presentedSheet == sheet },
+            set: { isPresented in
+                if !isPresented, viewModel.state.presentedSheet == sheet {
+                    viewModel.send(.sheetDismissed)
+                }
+            }
+        )
+    }
+
+    var errorContent: Binding<DomainErrorAlertContent> {
+        .init(
+            get: { viewModel.state.error.map { .init(isPresenting: true, error: $0) } ?? .initial },
+            set: { content in
+                if !content.isPresenting {
+                    viewModel.send(.errorDismissed)
+                }
+            }
+        )
+    }
+
+    var isPresentedMemoNotEditableAlert: Binding<Bool> {
+        .init(
+            get: { viewModel.state.isPresentedMemoNotEditableAlert },
+            set: { isPresented in
+                if !isPresented {
+                    viewModel.send(.memoNotEditableAlertDismissed)
+                }
+            }
+        )
     }
 
 }
 
-// MARK: プレゼンテーションロジック
+/// 環境の値から`HouseworkDetailViewModel`を作って、`HouseworkDetailScreen`に渡す
+private struct HouseworkDetailLoader: View {
 
-private extension HouseworkDetailScreen {
+    @Environment(\.dismiss) var dismiss
+    @Environment(\.houseworkTemplateContext) var templateContext
+    @Environment(\.loginContext.account) var account
+    @Environment(HouseworkListStore.self) var houseworkListStore
+    @Environment(CohabitantStore.self) var cohabitantStore
+    @Environment(SubscriptionStore.self) var subscriptionStore
 
-    /// この家事に対して行えるアクション（ナビゲーションバーとメニューに出す順番）
-    var actions: [HouseworkDetailAction] {
-        HouseworkDetailAction.actions(for: item, ownUserId: account.id, canAddHelper: canAddHelper)
-    }
+    let item: HouseworkBoardItem
 
-    /// ナビゲーションバーに単独のボタンとして出すアクション
-    var primaryAction: HouseworkDetailAction? {
-        actions.first(where: \.isPrimary)
-    }
-
-    /// 「その他」のメニューに入れるアクション
-    var menuActions: [HouseworkDetailAction] {
-        actions.filter { !$0.isPrimary }
-    }
-
-    /// 手伝った人を足せるかどうか
-    var canAddHelper: Bool {
-        item.canAddHelper(members: cohabitantStore.members)
-    }
-
-    func tappedAction(_ action: HouseworkDetailAction) {
-        switch action {
-        case .complete:
-            isPresentedCompleteSheet = true
-
-        case .sendThanks, .addThanksMessage, .editThanksMessage:
-            isPresentedThanksView = true
-
-        case .addHelper:
-            isPresentedAddHelperSheet = true
-
-        case .postpone:
-            isPresentedPostponeDatePicker = true
-
-        case .redo, .returnToIncomplete, .remove:
-            loadingState.task {
-                await perform(action)
-            }
-        }
-    }
-
-    /// ハーフモーダルを挟まないアクションを実行する
-    func perform(_ action: HouseworkDetailAction) async {
-        guard let cohabitantId = account.cohabitantId else { return }
-
-        do {
-            switch action {
-            case .redo:
-                try await houseworkListStore.redo(
-                    target: item.originalItem,
-                    cohabitantId: cohabitantId,
-                    step: .detail
-                )
-
-            case .returnToIncomplete:
-                try await houseworkListStore.returnToIncomplete(
-                    target: item.originalItem,
-                    cohabitantId: cohabitantId,
-                    step: .detail
-                )
-
-            case .remove:
-                try await houseworkListStore.remove(
-                    target: item.originalItem,
-                    cohabitantId: cohabitantId,
-                    isRegistered: item.isRegistered,
-                    step: .detail
-                )
-                // 一覧から取り下げた家事の詳細は見られても意味がないため閉じる
-                dismiss()
-
-            case .complete, .sendThanks, .addThanksMessage, .editThanksMessage, .addHelper, .postpone:
-                // ハーフモーダルで入力を受け取ってから実行するアクション
-                break
-            }
-        } catch {
-            commonErrorContent = .init(error: error)
-        }
-    }
-
-    func dismissedThanksView() {
-        guard hasPendingThanksFeedback else { return }
-        hasPendingThanksFeedback = false
-        thanksFeedbackCount += 1
-    }
-
-    func tappedEditMemo() {
-        memoEdit = .make(memo: item.originalItem.memo, isPremium: subscriptionStore.isPremium) { outcome in
-            memoEdit = nil
-            if case let .saved(memo) = outcome {
-                savedMemo(memo)
-            }
-        }
-    }
-
-    func savedMemo(_ memo: HouseworkMemo) {
-        guard let cohabitantId = account.cohabitantId else { return }
-
-        let target = item
-        loadingState.task {
-            do {
-                try await houseworkListStore.updateMemo(
-                    target: target.originalItem,
-                    memo: memo,
-                    cohabitantId: cohabitantId,
-                    isRegistered: target.isRegistered,
-                    step: .detail,
-                    limitPolicy: memoLimitPolicy
-                )
-            } catch {
-                handleMemoError(error)
-            }
-        }
-    }
-
-    func tappedMemoChecklistItem(_ checklistItemId: HouseworkMemoChecklistItem.ID) {
-        let target = item
-        guard let cohabitantId = account.cohabitantId,
-              let memo = target.originalItem.memo,
-              !isSavingMemoCheck,
-              let toggledItem = try? target.originalItem.updateMemo(
-                  memo.toggled(checklistItemId),
-                  limitPolicy: memoLimitPolicy
-              ) else { return }
-
-        // 保存を待たずにチェックを反映し、失敗したら元に戻す
-        item = .init(originalItem: toggledItem, isRegistered: target.isRegistered)
-        isSavingMemoCheck = true
-        Task {
-            defer { isSavingMemoCheck = false }
-            do {
-                try await houseworkListStore.toggleMemoChecklistItem(
-                    target: target.originalItem,
-                    itemId: checklistItemId,
-                    cohabitantId: cohabitantId,
-                    isRegistered: target.isRegistered,
-                    limitPolicy: memoLimitPolicy
-                )
-            } catch {
-                item = houseworkListStore.items.item(target.originalItem)
-                    .map { .init(originalItem: $0, isRegistered: true) } ?? target
-                handleMemoError(error)
-            }
-        }
-    }
-
-    func handleMemoError(_ error: any Error) {
-        if error as? HouseworkMemoError == .notEditable {
-            isPresentedMemoNotEditableAlert = true
-        } else {
-            commonErrorContent = .init(error: error)
-        }
-    }
-
-    func didChangeItems() {
-        // テンプレートの家事を別の日へまわすと、元の日に同じIDの記録が残る。画面を閉じる前にその記録
-        // （「やらない」）へ切り替わって見えないよう、反映しない
-        guard let targetItem = houseworkListStore.items.item(item.originalItem),
-              !targetItem.isPostponedRecord else { return }
-
-        withAnimation {
-            item = .init(originalItem: targetItem, isRegistered: true)
-        }
+    var body: some View {
+        HouseworkDetailScreen(viewModel: .init(
+            item: item,
+            context: .init(
+                account: account,
+                members: cohabitantStore.members,
+                isPremium: subscriptionStore.isPremium,
+                templateContext: templateContext
+            ),
+            houseworkListStore: houseworkListStore,
+            makeMemoItemId: { UUID().uuidString },
+            // 「やらない」にした・別の日へまわした家事はこの日の一覧から消えるため、詳細を閉じて元の画面へ戻る
+            onFinish: { [dismiss] _ in dismiss() }
+        ))
     }
 
 }

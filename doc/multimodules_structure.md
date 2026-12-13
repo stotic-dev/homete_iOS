@@ -15,8 +15,8 @@
 |---|---|---|
 | `LocalPackage/` | SwiftUIに依存しない`HometeModel`・`HometeDomain`・`HometeAppCore`・`HometeLocalNotification`・`HometeLiveActivity`・`HometeAppIntents`。ユニットテストはすべてここ | なし |
 | `UIPackage/` | SwiftUIで描く`HometeDomainUI`・`HometeUI`・`HometeResources`・`XxxFeature`・`XxxFeatureUI`・`HometeAppIntentsUI`・`HometeSnapshotTestSupport`。iOS向けにだけビルドし、ユニットテストは置かない。`../LocalPackage`をパス依存で参照する | SwiftGenPlugin、Prefire、swift-snapshot-testing（軽いものだけ） |
-| `InfraPackage/` | `HometePersistence`・`HometeFirebaseClients`・`HometeInfrastructure`・`AppRoot`。`../LocalPackage`・`../UIPackage`をパス依存で参照する。Linuxでは`HometePersistence`（と`../LocalPackage`・GRDB）だけをマニフェストに書く | Firebase、AdMob、UMP、RevenueCat、GRDB |
-| `AgentToolsPackage/` | `HometeIntrospection`・`HometeScenarioSupport`・`HometeCLI`（`homete-cli`）・行動テスト。ホスト（macOS・Linux）向けにだけビルドし、`../LocalPackage`と、`../InfraPackage`の`HometePersistence`だけを参照する（[doc/tech/agent-cli.md](tech/agent-cli.md)） | GRDB（`HometePersistence`経由） |
+| `InfraPackage/` | `HometePersistence`・`HometeEmulatorSupport`・`HometeFirebaseClients`・`HometeInfrastructure`・`AppRoot`。`../LocalPackage`・`../UIPackage`をパス依存で参照する。Linuxでは`HometePersistence`・`HometeEmulatorSupport`（と`../LocalPackage`・GRDB）だけをマニフェストに書く | Firebase、AdMob、UMP、RevenueCat、GRDB |
+| `AgentToolsPackage/` | `HometeIntrospection`・`HometeScenarioSupport`・`HometeCLI`（`homete-cli`）・行動テスト。ホスト（macOS・Linux）向けにだけビルドし、`../LocalPackage`と、`../InfraPackage`の`HometePersistence`・`HometeEmulatorSupport`だけを参照する（[doc/tech/agent-cli.md](tech/agent-cli.md)） | GRDB（`HometePersistence`経由） |
 
 LocalPackage・UIPackageにFirebaseなどの重い依存を持ち込まない。ユニットテスト（`make test-packages-fast`）やUIのビルドがそれらを解決・ビルドするようになり、切り出した意味がなくなるため。重い外部SDKが必要な実装は`InfraPackage`に置く。
 
@@ -26,7 +26,7 @@ UIPackageにはユニットテストが無い。ローカルでは`make build-af
 
 InfraPackageにもユニットテストが無く、`make test-packages-fast`ではビルドされない。`HometeDomain`のClientプロトコルやFeatureの公開APIを変えたら`make build-infra-package`で追従漏れを確かめる（CIでは`ci_infra_package.yml`が同じことをする）。
 
-AgentToolsPackageの行動テストは`make test-affected`の対象にならない。`HometeAppCore`・`HometeDomain`・`HometeModel`・`HometePersistence`を変えたら`make test-behavior`も流す（`make affected`が要否を出す。CIでは`ci_agent_tools.yml`が流す）。
+AgentToolsPackageの行動テストは`make test-affected`の対象にならない。`HometeAppCore`・`HometeDomain`・`HometeModel`・`HometePersistence`・`HometeEmulatorSupport`を変えたら`make test-behavior`も流す（`make affected`が要否を出す。CIでは`ci_agent_tools.yml`が流す）。
 
 ## モジュール構成
 
@@ -48,11 +48,12 @@ AgentToolsPackageの行動テストは`make test-affected`の対象にならな�
 | `HometeAppIntentsUI`（UIPackage） | Siriの結果をSwiftUIで描くApp Intent（`ShowContributionSummaryIntent`）と、ドネーションの liveValue | `HometeAppIntents`, `HometeDomain`, `ContributionFeatureUI` |
 | `HometeSnapshotTestSupport`（UIPackage） | VRT（`hometeSnapshotTests`）が使う SnapshotTesting・Prefire を提供する。アプリ本体からは依存しない | Prefire, swift-snapshot-testing |
 | `HometePersistence`（InfraPackage） | 端末内の保存先。SQLite（`AppDatabase`・家事の入力履歴、[ADR-0031](adr/0031-housework-entry-history-in-sqlite.md)）と、UserDefaultsだけを使うClientの liveValue 実装。置き場所・使う`UserDefaults`を渡せる（`AppDatabase(location:)`・`live(userDefaults:)`）。Linuxでもビルドできる | `HometeDomain`, GRDB |
+| `HometeEmulatorSupport`（InfraPackage） | Firebase Emulator SuiteのREST APIの道具。向き先（環境変数）、Firestoreの消去・シード、Codable → Firestoreの値の変換、Authのユーザー作成と署名の無いカスタムトークン。Firebase SDKに依存させず、Linuxでもビルドできる（[ADR-0081](adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)） | なし |
 | `HometeFirebaseClients`（InfraPackage） | Firestore・Functions（とAuth）を使うClientの liveValue 実装と、`FirestoreService`・`FunctionsService`。CLI・行動テストからエミュレーターに向けて使えるよう、広告・RevenueCat・UIPackageに依存させない（[ADR-0081](adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)） | `HometeDomain`, FirebaseAuth・FirebaseFirestore・FirebaseFunctions |
 | `HometeInfrastructure`（InfraPackage） | それ以外のFirebase（Messaging・Analytics・Remote Config・App Check・Storage）・広告・RevenueCat・SignInWithAppleのServiceと設定 | `HometeDomain`, Firebase SDK, AdMob, UMP, RevenueCat |
 | `AppRoot`（InfraPackage） | RootView・AppTabView・依存の注入（`HometeDomainUI`の`DependenciesInjectLayer`を使う）・RouteResolverInjection | `HometeDomain`, `HometeAppCore`, `HometeDomainUI`, `HometeUI`, 全 Feature, `HometeFirebaseClients`, `HometeInfrastructure`, `HometePersistence`, `HometeLocalNotification`, `HometeAppIntents`, `HometeAppIntentsUI` |
 | `HometeIntrospection`（AgentToolsPackage） | ViewModelの今の画面・状態・実行できる操作をJSONにし、JSONの操作をViewModelの`send(_:)`へ渡す | `HometeAppCore`, `HometeDomain` |
-| `HometeScenarioSupport`（AgentToolsPackage） | シナリオごとの端末内の保存先（`ScenarioStorage`。本物の`HometePersistence`に渡す）、Firestoreなどのfixture（`FixtureHouseworkBackend`・`FixtureHouseworkTemplateBackend`）、メモの編集シートを開く元の画面の代役（`FixtureMemoEditHost`）と`Scenario` | `HometeIntrospection`, `HometeAppCore`, `HometeDomain`, `HometePersistence` |
+| `HometeScenarioSupport`（AgentToolsPackage） | シナリオごとの端末内の保存先（`ScenarioStorage`。本物の`HometePersistence`に渡す）、Firestoreなどのfixture（`FixtureHouseworkBackend`・`FixtureHouseworkTemplateBackend`）、メモの編集シートを開く元の画面の代役（`FixtureMemoEditHost`）と`Scenario`。シナリオの外部依存の向き先（`ScenarioBackend`）と、エミュレーターに入れるシード（`ScenarioSeed`） | `HometeIntrospection`, `HometeAppCore`, `HometeDomain`, `HometePersistence`, `HometeEmulatorSupport` |
 | `HometeCLI`（AgentToolsPackage） | `homete-cli`。標準入力のコマンドを受け、標準出力へJSONを返す | `HometeIntrospection`, `HometeScenarioSupport` |
 | `homete`（メインターゲット） | アプリエントリーポイント（`HometeApp.swift`）・App Shortcuts（`AppShortcutsProvider`はアプリ本体に置く必要がある） | `AppRoot`, `HometeInfrastructure`, `HometeAppIntents`, `HometeAppIntentsUI` |
 | `hometeNotificationService`（拡張ターゲット） | 古いアプリから届く家事の完了通知を受けて、今日のふりかえり通知を予約する Notification Service Extension（メンテナンス中は予約しない） | `HometeLocalNotification` |
@@ -97,13 +98,14 @@ UIPackage/Sources/
 
 InfraPackage/Sources/
   ├── HometePersistence/    LocalDatabase（AppDatabase・家事の入力履歴）・UserDefaultsを使うClientの liveValue
+  ├── HometeEmulatorSupport/ エミュレーターのREST API（消去・シード・ユーザー作成）・Codable → Firestoreの値
   ├── HometeFirebaseClients/ Firestore・Functionsを使うClientの liveValue・FirestoreService・FunctionsService
   ├── HometeInfrastructure/ Messaging・Remote Config・App Check・Storage・広告・RevenueCatなどのService
   └── AppRoot/              RootView / AppTabView / LaunchScreenView・RouteResolverInjection
 
 AgentToolsPackage/
   ├── Sources/HometeIntrospection/ AppIntrospector・AppSnapshot・AgentSession
-  ├── Sources/HometeScenarioSupport/ Scenario・FixtureHouseworkBackend
+  ├── Sources/HometeScenarioSupport/ Scenario・ScenarioBackend・ScenarioSeed・FixtureHouseworkBackend
   ├── Sources/HometeCLI/    homete-cli
   └── Tests/HometeBehaviorTests/
 
@@ -128,6 +130,7 @@ graph TD
     FirebaseClients["HometeFirebaseClients<br/>Firestore / Functions の Client"]
     Infra["HometeInfrastructure<br/>Messaging / 広告 / RevenueCat など"]
     Persistence["HometePersistence<br/>GRDB / UserDefaults"]
+    EmulatorSupport["HometeEmulatorSupport<br/>エミュレーターのREST API"]
     Feature["XxxFeature<br/>XxxScreen"]
     FeatureUI["XxxFeatureUI<br/>XxxView + #Preview"]
     UI["HometeUI"]
@@ -161,6 +164,7 @@ graph TD
     AppCore --> Domain
     CLI --> AppCore
     CLI --> Persistence
+    CLI --> EmulatorSupport
     Domain --> Model
 ```
 
@@ -169,7 +173,7 @@ graph TD
 > - `HometeFirebaseClients`・`HometeInfrastructure`・`HometePersistence` が Client の `liveValue` を実装し、`AppRoot` の `DependenciesInjectLayer` が Environment 経由で各 Feature に DI する
 > - `HometeUI`・`XxxFeatureUI` は `HometeDomain` に依存させない。Store・Client・`routeResolver`・Analyticsが要るViewは `XxxFeature`（または `AppRoot`）側に置き、UIのみのViewには値とクロージャを渡す
 > - プレビューは `HometeUI` と `XxxFeatureUI` にだけ置く
-> - LocalPackage（`HometeModel`・`HometeDomain`・`HometeAppCore`）は SwiftUI・UIKit・外部SDKに依存させない。CLI（AgentToolsPackage）は UIPackage に依存させず、InfraPackage は `HometePersistence` だけを使う
+> - LocalPackage（`HometeModel`・`HometeDomain`・`HometeAppCore`）は SwiftUI・UIKit・外部SDKに依存させない。CLI（AgentToolsPackage）は UIPackage に依存させず、InfraPackage は `HometePersistence`・`HometeEmulatorSupport` だけを使う
 > - Feature モジュール間の直接依存は原則禁止（`HomeFeature`は今日の家事・がんばりの部品を使うため`HouseworkFeature`・`ContributionFeature`に依存する。`HouseworkMemoFeature`（単独の遷移先を持たず、各画面から使うメモの部品だけを持つFeature）には依存してよい。[ADR-0076](adr/0076-housework-memo-feature-as-shared-parts.md)）。Feature 間の画面遷移は RouteResolver パターンを使用する
 > - Feature 内部の画面遷移は RouteResolver を使用しない。Feature 専用のルート enum を定義して管理する
 
