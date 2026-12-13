@@ -23,6 +23,9 @@ public struct Scenario: Sendable {
         case memoEdit(memo: HouseworkMemo?, isPremium: Bool)
         /// 家事テンプレートの画面。画面を開いて、編集を始めた状態から始める
         case houseworkTemplate(HouseworkTemplateSetup)
+
+        /// 家事詳細を開く元の画面。家事の一覧にある`houseworkId`の家事の詳細を開いた状態から始める
+        case houseworkDetail(houseworkId: String, isPremium: Bool)
         /// ダッシュボードの貢献度のサマリーカード
         /// - Parameter isPremium: プレミアムプランを購読中か。閲覧できる期間と広告の表示が変わる
         case contribution(isPremium: Bool)
@@ -89,9 +92,10 @@ public struct Scenario: Sendable {
             writeFailures: writeFailures
         )
         let client = backend.client
-        // 起動時のフェッチは今日の分までを終えた状態から始める。それより前の家事は、遡ったときに追加でフェッチする
+        // 起動時のフェッチは今日以降の分を終えた状態から始める。それより前の家事は、遡ったときに追加でフェッチする
+        // （明日以降の家事は、家事詳細で別の日へまわす先にあるかを確かめるのに要る）
         let fetchedRange = today ... Self.now
-        let fetchedItems = items.filter { fetchedRange.contains($0.indexedDate.value) }
+        let fetchedItems = items.filter { $0.indexedDate.value >= today }
         let houseworkManager = HouseworkManager(
             houseworkClient: client,
             allItems: fetchedItems,
@@ -117,7 +121,13 @@ public struct Scenario: Sendable {
                     tasks: tasks
                 ),
                 houseworkListStore: houseworkListStore,
-                tasks: tasks
+                tasks: tasks,
+                waitForBackend: FixtureStoreRefresher(
+                    backend: backend,
+                    houseworkManager: houseworkManager,
+                    calendar: calendar,
+                    cohabitantId: Self.account.cohabitantId ?? ""
+                ).refreshIfWritten
             )
         )
     }
@@ -229,7 +239,8 @@ public extension Scenario {
 
     static let all: [Scenario] = [
         .empty, .today, .completeFailsOnce, .completedByPartner, .templateRegisteredByPartner, .memoNew, .memoEdit,
-        .memoNewPremium, .templateNone, .templateWeekly, .templateOtherEditor, .templateConflict, .contribution,
+        .memoNewPremium, .templateNone, .templateWeekly, .templateOtherEditor, .templateConflict, .houseworkDetail,
+        .houseworkDetailCompleted, .houseworkDetailPostponeSameTitle, .houseworkDetailImages, .contribution,
         .contributionPremium,
     ]
 
@@ -278,6 +289,15 @@ private extension Scenario {
 
         case let .houseworkTemplate(setup):
             return makeHouseworkTemplateRoot(setup, tasks: tasks)
+
+        case let .houseworkDetail(houseworkId, isPremium):
+            return Self.makeHouseworkDetailRoot(
+                houseworkId: houseworkId,
+                isPremium: isPremium,
+                houseworkListStore: houseworkListStore,
+                calendar: calendar,
+                tasks: tasks
+            )
 
         case let .contribution(isPremium):
             return Self.makeContributionRoot(

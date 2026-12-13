@@ -18,11 +18,14 @@ struct HouseworkDetailViewModelFixture {
         ownId: "own"
     )
     let tasks = TaskTracker()
+    /// 画像の欄で作った画像IDの数。`image-1`から順に振る
+    private let imageIdCount = TestBox(value: 0)
 
     /// - Parameter storedItems: 家事の一覧に入れておく家事
     func makeViewModel(
         item: HouseworkItem,
         storedItems: [HouseworkItem] = [],
+        isPremium: Bool = false,
         houseworkClient: HouseworkClient = .previewValue,
         commandClient: HouseworkCommandClient = .previewValue,
         onFinish: @escaping @MainActor (HouseworkDetailViewModel.Outcome) -> Void = { _ in }
@@ -36,6 +39,7 @@ struct HouseworkDetailViewModelFixture {
                 now: { [today] in today },
                 items: storedItems.map { DailyHouseworkList(items: [$0], metaData: .init(indexedDate: $0.indexedDate)) }
             ),
+            isPremium: isPremium,
             onFinish: onFinish
         )
     }
@@ -43,6 +47,7 @@ struct HouseworkDetailViewModelFixture {
     func makeViewModel(
         item: HouseworkItem,
         store: HouseworkListStore,
+        isPremium: Bool = false,
         onFinish: @escaping @MainActor (HouseworkDetailViewModel.Outcome) -> Void = { _ in }
     ) -> HouseworkDetailViewModel {
         HouseworkDetailViewModel(
@@ -50,11 +55,15 @@ struct HouseworkDetailViewModelFixture {
             context: .init(
                 account: account,
                 members: members,
-                isPremium: false,
+                isPremium: isPremium,
                 templateContext: .init(metadata: nil, houseworkTemplate: [])
             ),
             houseworkListStore: store,
             makeMemoItemId: { "memo-item" },
+            makeImageId: { [imageIdCount] in
+                imageIdCount.value += 1
+                return "image-\(imageIdCount.value)"
+            },
             tasks: tasks,
             onFinish: onFinish
         )

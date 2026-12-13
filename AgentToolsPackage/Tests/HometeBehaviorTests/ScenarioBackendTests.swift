@@ -30,6 +30,10 @@ struct ScenarioBackendTests {
             "template-weekly": [.fixture, .emulator],
             "template-other-editor": [.fixture, .emulator],
             "template-conflict": [.fixture],
+            "detail": [.fixture, .emulator],
+            "detail-completed": [.fixture, .emulator],
+            "detail-postpone-same-title": [.fixture, .emulator],
+            "detail-images": [.fixture, .emulator],
             "contribution": [.fixture, .emulator],
             "contribution-premium": [.fixture, .emulator],
         ]

@@ -159,6 +159,26 @@ struct HouseworkCompleteBehaviorTests {
         ))
     }
 
+    @Test("CLIが操作を受け付ける前に待っても、何も書いていなければサーバーから取り直さず、パートナーの完了をまだ知らない画面のまま始まる")
+    func completedByPartnerKeepsStaleScreenUntilWrite() async {
+        // Arrange
+
+        let driver = BehaviorDriver(.completedByPartner)
+
+        // Act
+
+        await driver.introspector.settle()
+
+        // Assert
+
+        let expected = AppSnapshot(
+            currentScreen: .todayHousework,
+            availableActions: todayActions(hasIncomplete: true),
+            todayHousework: .init(incomplete: [cleaning, laundry], completedCount: 1, totalCount: 3)
+        )
+        #expect(driver.snapshot == expected)
+    }
+
     @Test("パートナーが同じテンプレートの家事を別のIDで先に登録していたら、作らずに「登録済み」の失敗を出し、一覧を最新の状態に合わせる")
     func templateRegisteredByPartnerFirst() async throws {
         // Arrange
