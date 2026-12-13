@@ -12,8 +12,10 @@ public struct HouseworkCompletionCommand: Equatable, Sendable {
     public let item: HouseworkItem
     /// 登録済みの家事か。`false`なら`item`の内容を`housework`として送る
     public let isRegistered: Bool
-    /// 担当者と、配分した割合・ポイント（`effort`で上乗せした後のポイントを配分したもの）
-    public let executors: [HouseworkExecutor]
+    /// 担当者と、配分する割合。ポイントはサーバーが`effort`で上乗せして配分する
+    ///
+    /// `nil`ならサーバーが、呼び出した人だけを担当者にして満額を配分する（クイックアクション・まとめて完了・Siri）
+    public let executors: [HouseworkExecutorShare]?
     public let effort: HouseworkEffort
     /// 完了通知に添えるコメント。空なら添えない
     /// - Note: 1件だけ完了にするときにしか付けられない（サーバーが`invalid-argument`で弾く）
@@ -22,7 +24,7 @@ public struct HouseworkCompletionCommand: Equatable, Sendable {
     public init(
         item: HouseworkItem,
         isRegistered: Bool,
-        executors: [HouseworkExecutor],
+        executors: [HouseworkExecutorShare]?,
         effort: HouseworkEffort,
         comment: String = ""
     ) {
@@ -31,6 +33,14 @@ public struct HouseworkCompletionCommand: Equatable, Sendable {
         self.executors = executors
         self.effort = effort
         self.comment = comment
+    }
+
+    /// 完了にする前の家事の状態として、呼び出し側が見ているもの（`expectedState`）
+    ///
+    /// サーバーは今の状態と違えば弾く（`DomainError.houseworkChangedByOther`）。古い画面から操作して、
+    /// 同居人の完了（担当者・届いていたありがとう）を上書きしないため。まだ登録されていない家事は未完了として送る
+    public var expectedState: HouseworkState {
+        isRegistered ? item.state : .incomplete
     }
 
 }
@@ -48,6 +58,26 @@ public struct HouseworkSkipCommand: Equatable, Sendable {
         self.isRegistered = isRegistered
     }
 
+    /// 「やらない」にする前の家事の状態として、呼び出し側が見ているもの（`expectedState`）
+    /// - Note: 扱いは`HouseworkCompletionCommand.expectedState`と同じ
+    public var expectedState: HouseworkState {
+        isRegistered ? item.state : .incomplete
+    }
+
+}
+
+/// 家事を完了にした結果（`completehouseworks`のレスポンスの1要素）
+public struct HouseworkCompletionResult: Equatable, Sendable {
+
+    public let houseworkId: String
+    /// サーバーが決めて書いた担当者（ポイントを含む）
+    public let executors: [HouseworkExecutor]
+
+    public init(houseworkId: String, executors: [HouseworkExecutor]) {
+        self.houseworkId = houseworkId
+        self.executors = executors
+    }
+
 }
 
 /// ありがとうを記録した結果（`sendhouseworkthanks`のレスポンスの1要素）
@@ -59,15 +89,5 @@ public enum HouseworkThanksCommandResult: String, Equatable, Sendable {
     case updated
     /// 何もしなかった（完了済みでない・担当者に自分以外がいない・送った家事にコメントなしで送った）
     case skipped
-
-}
-
-/// 家事の状態を変える関数の失敗のうち、呼び出し側で扱いを分けるもの
-public enum HouseworkCommandError: Error, Equatable, Sendable {
-
-    /// 家事の状態が操作の前提と合わない（`failed-precondition`）
-    ///
-    /// 画面を開いている間に同居人が未完了に戻した・完了をやり直して合計ポイントが変わったときなど
-    case stateChanged
 
 }

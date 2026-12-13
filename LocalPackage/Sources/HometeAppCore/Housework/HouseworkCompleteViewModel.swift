@@ -235,18 +235,18 @@ private extension HouseworkCompleteViewModel {
         tasks.run { [item, step, account, houseworkListStore] in
             let result: Result<Int, DomainError>
             do {
-                let executors = try allocation.makeExecutors()
-                try await houseworkListStore.complete(
+                let savedExecutors = try await houseworkListStore.complete(
                     target: item.originalItem,
                     reporter: account,
-                    executors: executors,
+                    executors: allocation.makeShares(),
                     effort: allocation.effort,
                     comment: "",
                     cohabitantId: cohabitantId,
                     isRegistered: item.isRegistered,
                     step: step
                 )
-                result = .success(executors.reduce(0) { $0 + $1.point })
+                // ほめる演出には、サーバーが決めて書いたポイントを出す
+                result = .success(savedExecutors.reduce(0) { $0 + $1.point })
             } catch {
                 result = .failure(DomainError.make(error) ?? .other)
             }

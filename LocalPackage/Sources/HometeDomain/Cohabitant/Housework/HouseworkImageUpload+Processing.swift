@@ -3,6 +3,8 @@
 //  LocalPackage
 //
 
+// CoreGraphics・ImageIOはAppleのプラットフォームにしか無いため、Linux（CLI・行動テスト）ではビルドしない（doc/adr/0080）
+#if canImport(CoreGraphics)
 import Foundation
 
 public extension HouseworkImageUpload {
@@ -31,3 +33,4 @@ public extension HouseworkImageUpload {
     }
 
 }
+#endif

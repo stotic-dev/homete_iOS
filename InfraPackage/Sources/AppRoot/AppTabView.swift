@@ -20,12 +20,14 @@ struct AppTabView: View {
     @Environment(\.loginContext) var loginContext
     @Environment(\.calendar) var calendar
     @Environment(\.now) var now
+    @Environment(\.scenePhase) var scenePhase
     @Environment(SubscriptionStore.self) var subscriptionStore
     @Environment(PendingInvitationStore.self) var pendingInvitationStore
     @Environment(PendingRouteStore.self) var pendingRouteStore
     @Environment(CohabitantStore.self) var cohabitantStore
     @Environment(RegistrationTutorialStore.self) var registrationTutorialStore
     @Environment(\.routeResolver) var router
+    @Environment(\.appDependencies.thanksLiveActivityUseCase) var thanksLiveActivityUseCase
 
     @State var contributionStore: ContributionStore?
     @State var houseworkListStore: HouseworkListStore?
@@ -129,6 +131,31 @@ struct AppTabView: View {
             )
             .environment(frequentHouseworkStore)
             .appReviewRequest(houseworkItems: houseworkListStore?.items)
+            // ありがとうを伝えたときや同居人の操作で件数が変わったら、表示中のLive Activityのリングを合わせる。
+            // バックグラウンドでは同居人の操作が一覧に届かず件数が古いため、前面にいる間に変わったときだけ合わせる
+            .task(id: thanksReminderProgress) {
+                guard let thanksReminderProgress, scenePhase == .active else { return }
+                await thanksLiveActivityUseCase.syncProgress(thanksReminderProgress, now: .now)
+            }
+    }
+
+}
+
+// MARK: プレゼンテーションロジック
+
+private extension AppTabView {
+
+    /// ありがとうを促すLive Activityのリングに出す、今日の進み具合
+    /// - Note: 家事を読み込むまでは数えない。読み込む前の空の一覧で数えると、伝え終えたものとして終了してしまう。
+    ///         Live Activityの日と突き合わせるため、画面の`now`ではなく今の時刻で数える
+    var thanksReminderProgress: ThanksReminderProgress? {
+        guard let houseworkListStore, houseworkListStore.loadState == .loaded else { return nil }
+        return .make(
+            storedAllItems: houseworkListStore.items,
+            ownUserId: loginContext.account.id,
+            now: .now,
+            calendar: calendar
+        )
     }
 
 }

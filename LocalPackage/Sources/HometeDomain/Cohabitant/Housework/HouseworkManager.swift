@@ -193,7 +193,10 @@ public final actor HouseworkManager {
     /// リスナーの期間（±N日）より前の家事は、ホームのやり残している家事などから操作しても、変更がリスナーで届かない。
     /// 家事の状態を変える関数は書いた家事を返さないため、その日の家事を取り直して反映する。
     /// - Note: リスナーで届く日（±N日と、家事ボードで選んでいる日）は取り直さない。読み取りを増やさないため
-    /// - Parameter dates: 状態を変えた家事の日付
+    /// - Note: 日付は保存済みの`indexedDate.value`のまま使い、今のカレンダーの0時に丸めない。
+    ///         登録した後に端末のタイムゾーンが変わると、丸めた日時は保存済みの値とずれて、取り直しの検索に家事がかからないため。
+    ///         リスナーも`indexedDate.value`の一致で購読するので、届くかどうかも丸めずに比べる
+    /// - Parameter dates: 状態を変えた家事の`indexedDate.value`
     public func reloadUnobservedDays(_ dates: [Date], cohabitantId: String, calendar: Calendar) async {
         guard fetchedRange != nil else { return }
         let generation = observeGeneration
@@ -202,14 +205,14 @@ public final actor HouseworkManager {
             offsetDays: Self.listenerOffset,
             calendar: calendar
         ))
-        let unobservedDays = Set(dates.map { calendar.startOfDay(for: $0) })
+        let unobservedDates = Set(dates)
             .filter { !listenerPeriod.contains($0) && $0 != focusedDay }
             .sorted()
 
-        for day in unobservedDays {
+        for indexedDate in unobservedDates {
             let fetchedItems: [HouseworkItem]
             do {
-                fetchedItems = try await houseworkClient.fetchItems(cohabitantId, day, day)
+                fetchedItems = try await houseworkClient.fetchItems(cohabitantId, indexedDate, indexedDate)
             } catch {
                 print("failed to reload housework items of unobserved day: \(error)")
                 continue

@@ -15,12 +15,19 @@ import Foundation
 /// 同居人の端末へのきっかけ（完了通知）は、家事を完了にする関数の中でサーバーが今日の家事で1日1回送る。
 ///
 /// 定期実行のサーバー処理を持たずに済むよう、条件を満たした端末自身がその日の通知を1件だけ予約する。
+///
+/// ありがとうを促すLive Activityを受け取れる端末では、21:00にLive Activityが出るため予約しない（doc/adr/0073）。
 public final class DailyCompletionReminderUseCase: Sendable {
 
     private let client: DailyCompletionReminderClient
+    private let liveActivityPreferenceClient: ThanksLiveActivityPreferenceClient
 
-    public init(client: DailyCompletionReminderClient) {
+    public init(
+        client: DailyCompletionReminderClient,
+        liveActivityPreferenceClient: ThanksLiveActivityPreferenceClient = .previewValue
+    ) {
         self.client = client
+        self.liveActivityPreferenceClient = liveActivityPreferenceClient
     }
 
     /// 現在の通知設定を返す
@@ -66,12 +73,26 @@ public final class DailyCompletionReminderUseCase: Sendable {
         await scheduleToday(now: now, calendar: calendar)
     }
 
+    /// 今日すでに完了した家事があれば、今の設定で予約し直す
+    /// - Note: Live Activityを受け取れるかどうかが変わったときに呼ぶ。受け取れるようになれば取り消し、受け取れなくなれば予約する
+    public func rescheduleToday(now: Date, calendar: Calendar) async {
+        let identifier = DailyCompletionReminderRequest.identifier(for: now, calendar: calendar)
+        guard await client.loadCompletedDayIdentifier() == identifier else { return }
+
+        await scheduleToday(now: now, calendar: calendar)
+    }
+
 }
 
 private extension DailyCompletionReminderUseCase {
 
-    /// 現在の設定で今日の通知を予約する。無効・時刻を過ぎている場合は予約を取り消す
+    /// 現在の設定で今日の通知を予約する。無効・時刻を過ぎている・Live Activityを受け取れる場合は予約を取り消す
     func scheduleToday(now: Date, calendar: Calendar) async {
+        // Live Activityと二重に出さない。受け取れない端末（設定OFF・OSで不許可・トークン未登録など）には従来どおり出す
+        guard await !liveActivityPreferenceClient.loadIsReceivable() else {
+            await client.cancel(DailyCompletionReminderRequest.identifier(for: now, calendar: calendar))
+            return
+        }
         let setting = await client.loadSetting()
         guard let request = DailyCompletionReminderRequest.make(
             day: now,

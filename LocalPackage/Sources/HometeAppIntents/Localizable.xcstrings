@@ -280,6 +280,16 @@
           }
         }
       }
+    },
+    "同居人が先にこの家事を記録していたため、記録できませんでした。アプリで最新の状態をご確認ください" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your housemate recorded this chore first, so it wasn't recorded. Check the latest status in the app."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
