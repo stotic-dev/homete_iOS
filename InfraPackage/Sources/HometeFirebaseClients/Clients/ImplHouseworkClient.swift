@@ -4,12 +4,10 @@
 
 import FirebaseFirestore
 import HometeDomain
-import HometeDomainUI
-import HometeInfrastructure
 
 extension HouseworkClient {
 
-    static let liveValue = HometeDomain.HouseworkClient { item, cohabitantId in
+    public static let liveValue = HometeDomain.HouseworkClient { item, cohabitantId in
         // 保持期限（expiredAt）はCloud Functionsだけが書くため、アプリが書くフィールドだけを上書きする
         try await FirestoreService.shared.insertOrUpdate(data: item, fieldNames: HouseworkItem.writtenFieldNames) {
             $0

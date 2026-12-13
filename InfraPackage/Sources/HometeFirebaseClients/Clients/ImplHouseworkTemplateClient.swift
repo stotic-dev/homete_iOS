@@ -1,11 +1,9 @@
 import FirebaseFirestore
 import HometeDomain
-import HometeDomainUI
-import HometeInfrastructure
 
 extension HouseworkTemplateClient {
 
-    static let liveValue = HouseworkTemplateClient(
+    public static let liveValue = HouseworkTemplateClient(
         fetchTemplates: { cohabitantId in
             let documents: [HouseworkTemplateMetaDocument] = try await FirestoreService.shared
                 .fetch { firestore in

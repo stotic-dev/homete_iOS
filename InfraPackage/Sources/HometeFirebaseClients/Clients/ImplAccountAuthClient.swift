@@ -4,12 +4,10 @@
 
 import FirebaseAuth
 import HometeDomain
-import HometeDomainUI
-import HometeInfrastructure
 
 extension AccountAuthClient {
 
-    static let liveValue: AccountAuthClient = .init(
+    public static let liveValue: AccountAuthClient = .init(
         signIn: { tokenId, nonce in
             try await signInWithApple(tokenId: tokenId, nonce: nonce)
         },

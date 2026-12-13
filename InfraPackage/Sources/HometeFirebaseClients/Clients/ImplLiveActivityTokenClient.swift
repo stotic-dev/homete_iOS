@@ -4,7 +4,6 @@
 
 import FirebaseFirestore
 import HometeDomain
-import HometeInfrastructure
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -15,7 +14,7 @@ extension LiveActivityTokenClient {
     /// - Note: フィールド名・型はhomete_backendのルールと`docs/api.md`に合わせる。
     ///         ルールで本人にも読み取りを開いていないため、読み返さずに`merge`で書く。
     ///         保存できたかで「受け取れる端末」かを決めるため、どれもサーバーに届くまで待つ（上限の時間はUseCaseが決める）
-    static let liveValue = LiveActivityTokenClient { accountId, token in
+    public static let liveValue = LiveActivityTokenClient { accountId, token in
         try await FirestoreService.shared.commitBatch { firestore, batch in
             batch.setData(
                 [Field.pushToStartToken: token, Field.updatedAt: FieldValue.serverTimestamp()],

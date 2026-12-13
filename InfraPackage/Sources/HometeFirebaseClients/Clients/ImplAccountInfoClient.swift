@@ -4,12 +4,10 @@
 
 import FirebaseFirestore
 import HometeDomain
-import HometeDomainUI
-import HometeInfrastructure
 
 extension AccountInfoClient {
 
-    static let liveValue: AccountInfoClient = .init { account in
+    public static let liveValue: AccountInfoClient = .init { account in
         try await FirestoreService.shared.insertOrUpdate(data: account) {
             $0.accountRef(id: account.id)
         }
