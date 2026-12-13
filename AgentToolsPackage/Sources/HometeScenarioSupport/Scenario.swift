@@ -48,6 +48,11 @@ public struct Scenario: Sendable {
         self.serverItems = serverItems
     }
 
+    /// 外部依存の失敗を注入するか。注入できるのはfixtureだけ
+    var injectsFailures: Bool {
+        writeFailures > 0
+    }
+
     /// このシナリオのfixtureと、それを使う`AgentSession`を作る
     /// - Parameter storage: 端末内の保存先。行動テストはテストごとのメモリ上のDB、CLIは一時ファイルのDBを渡す
     @MainActor
