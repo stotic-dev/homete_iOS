@@ -14,7 +14,7 @@ struct HouseworkDetailImageBehaviorTests {
     func pickImages() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.houseworkDetailImages)
+        let driver = try await BehaviorDriver(.houseworkDetailImages)
         try driver.perform("addImage", ["source": "library"])
 
         // Act
@@ -38,10 +38,10 @@ struct HouseworkDetailImageBehaviorTests {
     }
 
     @Test("画像を選ぶ画面を選ばずに閉じると、何も添えずに詳細に戻る")
-    func cancelPick() throws {
+    func cancelPick() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.houseworkDetailImages)
+        let driver = try await BehaviorDriver(.houseworkDetailImages)
         try driver.perform("addImage", ["source": "camera"])
 
         // Act
@@ -54,10 +54,10 @@ struct HouseworkDetailImageBehaviorTests {
     }
 
     @Test("サムネイルを押すと拡大表示を出し、閉じる操作だけが並ぶ")
-    func openImage() throws {
+    func openImage() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.houseworkDetailImages)
+        let driver = try await BehaviorDriver(.houseworkDetailImages)
 
         // Act
 
@@ -76,10 +76,10 @@ struct HouseworkDetailImageBehaviorTests {
     }
 
     @Test("無料プランで画像の欄の追加ボタンを押すと、ペイウォールを出し、閉じる操作だけが並ぶ")
-    func showPremium() throws {
+    func showPremium() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.houseworkDetail)
+        let driver = try await BehaviorDriver(.houseworkDetail)
 
         // Act
 

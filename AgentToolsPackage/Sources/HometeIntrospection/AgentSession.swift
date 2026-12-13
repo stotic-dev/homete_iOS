@@ -39,10 +39,11 @@ public final class AgentSession {
     public let houseworkListStore: HouseworkListStore
     /// ViewModelが始めた非同期の処理
     public let tasks: TaskTracker
-    /// 外部依存の向き先ごとの、書き込みや購読の反映を待つ処理
+    /// 外部依存の向き先ごとの、書き込みの反映を待つ処理
     ///
-    /// iOSでは家事のリスナーが書き込んだ家事を届けるが、fixtureにはリスナーが無い。fixtureでは、書き込んだ後に一覧を取り直さない操作
-    /// （メモの保存・別の日へまわす）も反映されるよう、保存先から家事を取り直してStoreへ届ける処理を渡す
+    /// iOSでは家事のリスナーが書き込んだ家事を届けるが、シナリオの環境は購読しない。書き込んだ後に一覧を取り直さない操作
+    /// （メモの保存・別の日へまわす）も反映されるよう、書き込みがサーバーに届くのを待ち、サーバーから家事を取り直して
+    /// Storeへ届ける処理を渡す（fixtureもエミュレーターも`ScenarioStoreRefresher`）
     private let waitForBackend: (@MainActor () async -> Void)?
 
     /// - Parameter waitForBackend: 外部依存の書き込みや購読の反映を待つ処理
@@ -74,6 +75,31 @@ public final class AgentSession {
         await settleTasks()
     }
 
+    /// 条件が満たされるまで、`settle()`をくり返して待つ
+    ///
+    /// 操作のあと、非同期に進む変化（Functionsの呼び出しの結果を画面に反映するなど）を確かめるときに使う。
+    /// fixtureでは変化が同期的に起きるので、最初の`settle()`で決まる。
+    /// - Note: シナリオの環境はFirestoreを購読しない（`Scenario.makeEnvironment`）。サーバー側だけで起きた変化
+    ///         （パートナーの操作やFunctionsが書いたドキュメント）は画面に届かないので、この関数では待てない
+    /// - Parameters:
+    ///   - timeout: 待つ上限。過ぎたら、条件が満たされていなくても返る
+    ///   - condition: 待つ条件
+    /// - Returns: 条件が満たされたか
+    public func waitUntil(timeout: Duration = .seconds(5), _ condition: () -> Bool) async -> Bool {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: timeout)
+        while true {
+            await settle()
+            if condition() {
+                return true
+            }
+            guard clock.now < deadline else {
+                return false
+            }
+            try? await Task.sleep(for: Self.waitUntilInterval)
+        }
+    }
+
 }
 
 private extension AgentSession {
@@ -90,5 +116,8 @@ private extension AgentSession {
 
     /// 書き込みの後、Storeに通知が届くまでにMainActorの順番を譲る回数
     static let yieldCountForStoreUpdates = 20
+
+    /// `waitUntil`が条件を確かめ直す間隔
+    static let waitUntilInterval = Duration.milliseconds(50)
 
 }

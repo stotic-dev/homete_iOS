@@ -98,10 +98,6 @@ extension Scenario {
 
 private extension Scenario {
 
-    static var cohabitantId: String {
-        account.cohabitantId ?? ""
-    }
-
     static func houseworkDetailItems(today: Date) -> [HouseworkItem] {
         [
             houseworkDetailItem(

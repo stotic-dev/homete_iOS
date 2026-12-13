@@ -29,10 +29,10 @@ struct ContributionBehaviorTests {
     )
 
     @Test("今月の記録をメンバーごとに集計し、「もっと詳しく見る」を押せる")
-    func summaryShowsThisMonth() async {
+    func summaryShowsThisMonth() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.contribution)
+        let driver = try await BehaviorDriver(.contribution)
 
         // Act
 
@@ -52,7 +52,7 @@ struct ContributionBehaviorTests {
     func showAnalyticsPresentsLatestMonth() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.contribution)
+        let driver = try await BehaviorDriver(.contribution)
         await driver.introspector.settle()
 
         // Act
@@ -82,7 +82,7 @@ struct ContributionBehaviorTests {
     func showPreviousPeriodFetchesOlderItems() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.contribution)
+        let driver = try await BehaviorDriver(.contribution)
         await driver.introspector.settle()
         try await driver.performAndSettle("showAnalytics")
 
@@ -123,7 +123,7 @@ struct ContributionBehaviorTests {
     func showLatestAchievedPeriodReturnsToLatest() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.contribution)
+        let driver = try await BehaviorDriver(.contribution)
         await driver.introspector.settle()
         try await driver.performAndSettle("showAnalytics")
         try await driver.performAndSettle("showPreviousPeriod")
@@ -174,7 +174,7 @@ struct ContributionBehaviorTests {
     func overStoragePeriodShowsPaywall() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.contribution)
+        let driver = try await BehaviorDriver(.contribution)
         await driver.introspector.settle()
         try await driver.performAndSettle("showAnalytics")
         for _ in 0 ..< 3 {
@@ -210,7 +210,7 @@ struct ContributionBehaviorTests {
     func premiumYearIncludesHalfYearAgo() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.contributionPremium)
+        let driver = try await BehaviorDriver(.contributionPremium)
         await driver.introspector.settle()
         try await driver.performAndSettle("showAnalytics")
 
@@ -251,7 +251,7 @@ struct ContributionBehaviorTests {
     func backReturnsToSummary() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.contribution)
+        let driver = try await BehaviorDriver(.contribution)
         await driver.introspector.settle()
         try await driver.performAndSettle("showAnalytics")
 
@@ -273,7 +273,7 @@ struct ContributionBehaviorTests {
     func showNextPeriodIsNotAvailableAtLatest() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.contribution)
+        let driver = try await BehaviorDriver(.contribution)
         await driver.introspector.settle()
         try await driver.performAndSettle("showAnalytics")
 

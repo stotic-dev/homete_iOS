@@ -7,14 +7,16 @@ import HometeIntrospection
 import HometeScenarioSupport
 import Testing
 
+/// 家事テンプレートの画面のシナリオは、どれもfixtureでしか動かせない（`Scenario.requiresFixture`）
 @MainActor
+@Suite(.supported(by: .templateWeekly))
 struct HouseworkTemplateBehaviorTests {
 
     @Test("テンプレートを開くと、曜日ごとの家事と毎月の家事を出し、変更が無いので元に戻す・保存はできない")
-    func openTemplate() async {
+    func openTemplate() async throws {
         // Act
 
-        let driver = await BehaviorDriver.settled(.templateWeekly)
+        let driver = try await BehaviorDriver.settled(.templateWeekly)
 
         // Assert
 
@@ -27,10 +29,10 @@ struct HouseworkTemplateBehaviorTests {
     }
 
     @Test("パートナーも編集していると、編集しているメンバーに出す")
-    func otherEditor() async {
+    func otherEditor() async throws {
         // Act
 
-        let driver = await BehaviorDriver.settled(.templateOtherEditor)
+        let driver = try await BehaviorDriver.settled(.templateOtherEditor)
 
         // Assert
 
@@ -46,7 +48,7 @@ struct HouseworkTemplateBehaviorTests {
     func addHouseworkWithMemoAndSave() async throws {
         // Arrange
 
-        let driver = await BehaviorDriver.settled(.templateWeekly)
+        let driver = try await BehaviorDriver.settled(.templateWeekly)
         try driver.perform("addHousework")
         try driver.perform("inputTitle", ["title": "料理"])
         try driver.perform("selectPoint", ["point": "30"])
@@ -75,7 +77,7 @@ struct HouseworkTemplateBehaviorTests {
     func memoInItemEdit() async throws {
         // Arrange
 
-        let driver = await BehaviorDriver.settled(.templateWeekly)
+        let driver = try await BehaviorDriver.settled(.templateWeekly)
         try driver.perform("addHousework")
         try driver.perform("openMemo")
         try driver.perform("inputText", ["text": "薄味で"])
@@ -107,7 +109,7 @@ struct HouseworkTemplateBehaviorTests {
     func editFromDetail() async throws {
         // Arrange
 
-        let driver = await BehaviorDriver.settled(.templateWeekly)
+        let driver = try await BehaviorDriver.settled(.templateWeekly)
         try driver.perform("openHousework", ["id": "laundry"])
         try driver.perform("edit")
         try driver.perform("toggleWeekday", ["day": "thursday"])
@@ -139,7 +141,7 @@ struct HouseworkTemplateBehaviorTests {
     func conflictWithPartner() async throws {
         // Arrange
 
-        let driver = await BehaviorDriver.settled(.templateConflict)
+        let driver = try await BehaviorDriver.settled(.templateConflict)
         try driver.perform("deleteFromDay", ["id": "laundry", "day": "thursday"])
         try await driver.performAndSettle("save")
         #expect(driver.snapshot.availableActions == conflictActions)
@@ -163,7 +165,7 @@ struct HouseworkTemplateBehaviorTests {
     func createTemplate() async throws {
         // Arrange
 
-        let driver = await BehaviorDriver.settled(.templateNone)
+        let driver = try await BehaviorDriver.settled(.templateNone)
 
         // Act
 
@@ -183,7 +185,7 @@ struct HouseworkTemplateBehaviorTests {
     func closeWithUnsavedChanges() async throws {
         // Arrange
 
-        let driver = await BehaviorDriver.settled(.templateWeekly)
+        let driver = try await BehaviorDriver.settled(.templateWeekly)
         try driver.perform("deleteMonthly", ["id": "drain"])
         try driver.perform("close")
 
@@ -326,8 +328,8 @@ private extension HouseworkTemplateBehaviorTests {
 private extension BehaviorDriver {
 
     /// シナリオを組み立て、CLIと同じく、画面を開いたときの処理（Storeの初期設定と編集の開始）が終わるまで待つ
-    static func settled(_ scenario: Scenario) async -> BehaviorDriver {
-        let driver = BehaviorDriver(scenario)
+    static func settled(_ scenario: Scenario) async throws -> BehaviorDriver {
+        let driver = try await BehaviorDriver(scenario)
         await driver.introspector.settle()
         return driver
     }

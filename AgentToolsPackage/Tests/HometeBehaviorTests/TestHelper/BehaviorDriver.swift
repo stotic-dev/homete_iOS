@@ -3,25 +3,67 @@
 //  AgentToolsPackage
 //
 
+import Foundation
+import HometeDomain
 import HometeIntrospection
 import HometeScenarioSupport
 import Testing
+#if HOMETE_EMULATOR_TESTS
+import HometeEmulatorClients
+import HometeScenarioEmulator
+#endif
 
 /// CLIと同じ`AppIntrospector`を通して、シナリオのアプリを操作する
+///
+/// 外部依存の向き先は環境変数`HOMETE_BACKEND`で選ぶ（ADR-0081）。既定はfixture。
+/// `emulator`は、iOSシミュレーターのホストアプリ（hometeEmulator.xcodeproj。`HOMETE_EMULATOR_TESTS`を定義している）でだけ動かせる。
 @MainActor
 struct BehaviorDriver {
 
     let introspector: AppIntrospector
     /// テストが終わるまで、端末内の保存先を残す
     private let environment: ScenarioEnvironment
+    private let backend = ScenarioBackend.current
+    /// シナリオを始めた実際の時刻。エミュレーターのFunctionsが書く時刻の範囲を確かめるのに使う
+    private let startedAt = Date.now
 
-    var backend: FixtureHouseworkBackend {
-        environment.backend
+    init(_ scenario: Scenario) async throws {
+        switch backend {
+        case .fixture:
+            environment = scenario.makeEnvironment(storage: .inMemory())
+
+        case .emulator:
+            #if HOMETE_EMULATOR_TESTS
+            environment = try await scenario.makeEmulatorEnvironment(
+                storage: .inMemory(),
+                firebase: EmulatorFirebase.configure()
+            )
+            #else
+            throw BehaviorBackendError.emulatorUnavailable
+            #endif
+        }
+        introspector = AppIntrospector(session: environment.session)
     }
 
-    init(_ scenario: Scenario) {
-        environment = scenario.makeEnvironment(storage: .inMemory())
-        introspector = AppIntrospector(session: environment.session)
+    /// サーバーに保存されている家事（fixtureなら手元の家事、エミュレーターならFirestoreから読んだ家事）
+    func serverItems() async throws -> [HouseworkItem] {
+        try await environment.server.houseworkItems()
+    }
+
+    /// サーバーが自分の時計で決める日時（完了日時など）の期待値
+    ///
+    /// fixtureはシナリオの現在日時で書くので`fixture`を返す。エミュレーターのFunctionsは実際の時刻で書くので、
+    /// サーバーの値（`actual`）がシナリオを始めてから今までの間にあれば、その値を返す。範囲の外なら、
+    /// 期待値を範囲の始まりにして比較を失敗させる
+    func expectedServerTime(_ actual: Date?, fixture: Date) -> Date {
+        switch backend {
+        case .fixture:
+            return fixture
+
+        case .emulator:
+            guard let actual, (startedAt ... Date.now).contains(actual) else { return startedAt }
+            return actual
+        }
     }
 
     var snapshot: AppSnapshot {
@@ -37,6 +79,33 @@ struct BehaviorDriver {
     func performAndSettle(_ action: String, _ arguments: [String: String] = [:]) async throws {
         try perform(action, arguments)
         await introspector.settle()
+    }
+
+}
+
+extension ScenarioBackend {
+
+    /// 行動テストを動かす向き先。環境変数`HOMETE_BACKEND`（`fixture`・`emulator`）で選び、既定はfixture
+    static var current: ScenarioBackend {
+        ProcessInfo.processInfo.environment["HOMETE_BACKEND"].flatMap(ScenarioBackend.init(rawValue:)) ?? .fixture
+    }
+
+}
+
+enum BehaviorBackendError: Error {
+
+    /// エミュレーター版は、iOSシミュレーターのホストアプリでしか動かせない（`make test-behavior-simulator`）
+    case emulatorUnavailable
+
+}
+
+extension Trait where Self == ConditionTrait {
+
+    /// いまの向き先（`HOMETE_BACKEND`）で、シナリオを動かせるときだけ流す
+    ///
+    /// 失敗を注入するシナリオはfixtureでしか動かせないので、エミュレーターに向けたときは飛ばす
+    static func supported(by scenario: Scenario) -> Self {
+        .enabled(if: scenario.supports(.current), "シナリオ\(scenario.name)は\(ScenarioBackend.current.rawValue)では動かせない")
     }
 
 }

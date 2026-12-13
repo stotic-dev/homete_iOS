@@ -49,7 +49,8 @@ LOCAL_PATTERNS = [r"LocalPackage/Package\.(swift|resolved)$"]
 UI_PATTERNS = [r"UIPackage/Package\.(swift|resolved)$"]
 INFRA_PATTERNS = [r"InfraPackage/Package\.(swift|resolved)$"]
 # AgentToolsPackage（CLI・行動テスト）が動かすモジュール。変わったら行動テストを流す
-BEHAVIOR_TARGETS = {"HometeModel", "HometeDomain", "HometeAppCore", "HometePersistence", "HometeEmulatorSupport"}
+BEHAVIOR_TARGETS = {"HometeModel", "HometeDomain", "HometeAppCore", "HometePersistence", "HometeEmulatorSupport",
+                    "HometeFirebaseClients", "HometeEmulatorClients"}
 BEHAVIOR_PATTERNS = [r"AgentToolsPackage/"]
 APP_PATTERNS = [r"homete/", r"hometeNotificationService/", r"hometeWidgetExtension/", r"homete\.xcodeproj/"]
 # VRTの設定・テンプレート。変わったら全プレビューが対象になる
@@ -61,7 +62,8 @@ VRT_ALL_PATTERNS = [
     r"snapshotTesting\.xctestplan$",
     r"hometeSnapshotTestsForCI\.xctestplan$",
     # swift-snapshot-testing・Prefireの更新で描画が変わる（#451で約30枚変わった）
-    r"(^|/)Package\.resolved$",
+    # エミュレーター版の行動テストのxcodeproj（ADR-0081）はVRTに関わらないので除く
+    r"^(?!hometeEmulator\.xcodeproj/)(.*/)?Package\.resolved$",
 ]
 # 変わったら全プレビューが対象になるターゲット。テストの実行とスナップショットの撮り方を持つ
 VRT_ALL_TARGETS = {"HometeSnapshotTestSupport"}

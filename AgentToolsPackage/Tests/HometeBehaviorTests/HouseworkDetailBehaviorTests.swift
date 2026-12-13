@@ -14,7 +14,7 @@ struct HouseworkDetailBehaviorTests {
     func toggleMemoItem() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.houseworkDetail)
+        let driver = try await BehaviorDriver(.houseworkDetail)
 
         // Act
 
@@ -41,7 +41,7 @@ struct HouseworkDetailBehaviorTests {
     func saveMemo() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.houseworkDetail)
+        let driver = try await BehaviorDriver(.houseworkDetail)
         try driver.perform("editMemo")
         try driver.perform("inputText", ["text": "ネットに入れる"])
 
@@ -70,7 +70,7 @@ struct HouseworkDetailBehaviorTests {
     func completeFromDetail() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.houseworkDetail)
+        let driver = try await BehaviorDriver(.houseworkDetail)
         try driver.perform("complete")
         try await driver.performAndSettle("save")
 
@@ -99,7 +99,7 @@ struct HouseworkDetailBehaviorTests {
     func remove() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.houseworkDetail)
+        let driver = try await BehaviorDriver(.houseworkDetail)
 
         // Act
 
@@ -119,7 +119,7 @@ struct HouseworkDetailBehaviorTests {
     func postponeNeedsConfirmation() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.houseworkDetailPostponeSameTitle)
+        let driver = try await BehaviorDriver(.houseworkDetailPostponeSameTitle)
         try driver.perform("postpone")
 
         // Act
@@ -150,7 +150,7 @@ struct HouseworkDetailBehaviorTests {
     func postponeConfirmed() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.houseworkDetailPostponeSameTitle)
+        let driver = try await BehaviorDriver(.houseworkDetailPostponeSameTitle)
         try driver.perform("postpone")
         try await driver.performAndSettle("selectPostponeDate", ["date": "2026-01-02"])
 
@@ -169,10 +169,10 @@ struct HouseworkDetailBehaviorTests {
     }
 
     @Test("今の日はカレンダーで選べないので、まわす日として受け付けない")
-    func selectCurrentDayRejected() throws {
+    func selectCurrentDayRejected() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.houseworkDetail)
+        let driver = try await BehaviorDriver(.houseworkDetail)
         try driver.perform("postpone")
 
         // Act
@@ -194,10 +194,10 @@ struct HouseworkDetailBehaviorTests {
         "まわす日は、yyyy-MM-ddの形でない日・実在しない日を別の日に読み替えずに受け付けない",
         arguments: ["2025-13-02", "2026-01-garbage-02", "2026-02-30", "2026-1-02"]
     )
-    func selectMalformedDateRejected(date: String) throws {
+    func selectMalformedDateRejected(date: String) async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.houseworkDetail)
+        let driver = try await BehaviorDriver(.houseworkDetail)
         try driver.perform("postpone")
 
         // Act
@@ -216,10 +216,10 @@ struct HouseworkDetailBehaviorTests {
     }
 
     @Test("ありがとうのシートは中身を動かせないので、下へスワイプして閉じることだけができる")
-    func thanksSheetCanOnlyBeDismissed() throws {
+    func thanksSheetCanOnlyBeDismissed() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.houseworkDetailCompleted)
+        let driver = try await BehaviorDriver(.houseworkDetailCompleted)
 
         // Act
 
