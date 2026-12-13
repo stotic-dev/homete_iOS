@@ -140,28 +140,6 @@ public struct Scenario: Sendable {
 
 public extension Scenario {
 
-    /// 操作している本人
-    static let account = Account(id: "own", userName: "たいち", cohabitantId: "fixture-cohabitant")
-    /// グループのメンバー（自分とパートナー）
-    static let members = CohabitantMemberList(
-        value: [.init(id: "own", userName: "たいち"), .init(id: "partner", userName: "はなこ")],
-        ownId: "own"
-    )
-    /// シナリオの現在日時（2026/1/1 12:00 JST）
-    static let now = Date(timeIntervalSince1970: 1_767_236_400)
-
-    /// シナリオの今日（`now`の日の0時）
-    static var startOfToday: Date {
-        calendar.startOfDay(for: now)
-    }
-
-    static var calendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Asia/Tokyo") ?? .current
-        calendar.locale = Locale(identifier: "ja_JP")
-        return calendar
-    }
-
     static let empty = Scenario(name: "empty", summary: "今日の家事が無い")
 
     static let today = Scenario(
@@ -401,49 +379,6 @@ private extension Scenario {
             // 登録した順に並ぶよう、作った日時をずらす
             createdAt: today.addingTimeInterval(TimeInterval(createdOrder))
         )
-    }
-
-}
-
-/// シナリオの外部依存・端末内の保存先と、それを使う`AgentSession`
-public struct ScenarioEnvironment {
-
-    /// サーバーに保存されている家事を読む先（fixtureか、エミュレーター）
-    public let server: any ScenarioServer
-    /// 端末内の保存先。環境を手放すまで中身を残す
-    public let storage: ScenarioStorage
-    public let session: AgentSession
-
-}
-
-/// シナリオの`AgentSession`が使う外部依存のClient
-public struct ScenarioClients: Sendable {
-
-    public let houseworkClient: HouseworkClient
-    public let houseworkCommandClient: HouseworkCommandClient
-
-    public init(houseworkClient: HouseworkClient, houseworkCommandClient: HouseworkCommandClient) {
-        self.houseworkClient = houseworkClient
-        self.houseworkCommandClient = houseworkCommandClient
-    }
-
-}
-
-/// サーバーに保存されている家事を読む先
-///
-/// 行動テストが、操作の結果としてサーバーに書かれた家事を確かめるのに使う。
-/// fixtureは手元に持っている家事を、エミュレーターはサーバーから読んだ家事を返す。
-public protocol ScenarioServer: Sendable {
-
-    /// サーバーに保存されている、グループの家事
-    func houseworkItems() async throws -> [HouseworkItem]
-
-}
-
-extension FixtureHouseworkBackend: ScenarioServer {
-
-    public func houseworkItems() async throws -> [HouseworkItem] {
-        items
     }
 
 }
