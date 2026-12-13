@@ -44,11 +44,15 @@ public final class AgentSession {
     /// - Note: `HouseworkListStore`は書き込んだ家事を`HouseworkManager`（actor）の通知から受け取るので、
     ///         処理が終わった後にMainActorの順番を譲って、通知を受け取る処理を先に進める。
     ///         通知の経路にactorの移り先が増えて行動テストが不安定になったら、`yieldCountForStoreUpdates`を増やす
+    ///         通知を受けて新しい処理が始まること（テンプレートの監視から始まる読み込み直しなど）もあるので、
+    ///         順番を譲った後に追跡中の処理が残っていれば、それも終わるまで待ち直す
     public func settle() async {
-        await tasks.waitUntilIdle()
-        for _ in 0 ..< Self.yieldCountForStoreUpdates {
-            await Task.yield()
-        }
+        repeat {
+            await tasks.waitUntilIdle()
+            for _ in 0 ..< Self.yieldCountForStoreUpdates {
+                await Task.yield()
+            }
+        } while tasks.hasPendingWork
     }
 
 }
