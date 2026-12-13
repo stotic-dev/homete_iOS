@@ -15,9 +15,12 @@
 
 見た目（レイアウト・文言）は確かめられない。それはVRTとシミュレーターで確かめる（`swift-code-verification`・`simulator-e2e-check` スキル）。
 
-いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
+いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、貢献度のサマリーカードと分析画面。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
 
 一番下の画面はシナリオで決まる。メモの編集シートは家事・テンプレート・いつもの家事のどこからでも開く共通のシートなので、開く元の画面は代役（`FixtureMemoEditHost`。画面名 `memoEditHost`）にしている。代役は、保存されたメモを自分のメモにして `memoEditHost.memo` に出すことと、シートを開き直すことだけをする。
+
+貢献度のサマリーカードは、ダッシュボードの一部だがダッシュボード全体はまだViewModelになっていないため、カード（`ContributionSummaryViewModel`。画面名 `contributionSummary`）を一番下の画面にする。
+メモの編集シートと違って開く元の代役は置かない。分析画面へ進むかはカード自身のViewModelが持っていて、代わりに受け持つ役目が無いため。ダッシュボードをViewModelにしたら、カードをその子にする。
 
 ## CLIを動かす
 
@@ -110,6 +113,15 @@ printf '%s\n' \
 | `houseworkTemplateItemEdit` | `selectRecurrence`（`kind`: `daily`・`weekly`・`monthly`）、`toggleWeekday`（`day`。毎週のときだけ）、`selectDayOfMonth`（`day`: 1〜31。毎月のときだけ） | `.recurrenceChanged` |
 | `houseworkTemplateItemEdit` | `openMemo`（メモの編集シートを出す。シートの操作は `houseworkMemoEdit` と同じ） / `confirm`（確定できるときだけ。追加する家事のIDは `new-1` から順に振る） / `close` | `.memoTapped` / `.confirmTapped` / `.closeTapped` |
 | `houseworkTemplateItemEdit` | `dismiss` | `HouseworkTemplateViewModel.Action.itemEditDismissed`（モーダルを下へスワイプ） |
+| `contributionSummary` | `showAnalytics`（今月の記録があるときだけ） | `ContributionSummaryViewModel.Action.analyticsTapped` |
+| `contributionAnalytics` | `selectPeriodType`（`type`: `week`・`month`・`year`） | `ContributionAnalyticsViewModel.Action.periodTypeSelected` |
+| `contributionAnalytics` | `showPreviousPeriod` | `.previousPeriodTapped` |
+| `contributionAnalytics` | `showNextPeriod`（直近の期間でないときだけ） | `.nextPeriodTapped` |
+| `contributionAnalytics` | `showLatestAchievedPeriod`（期間中に記録が無いときだけ） | `.latestAchievedPeriodTapped` |
+| `contributionAnalytics` | `showPremium`（無料プランで保存期間を超えたときだけ） | `.upgradeTapped` |
+| `contributionAnalytics` | `removeAds`（広告を出しているときだけ） | `.removeAdsTapped` |
+| `contributionAnalytics` | `back` | `ContributionSummaryViewModel.Action.analyticsDismissed`（戻る） |
+| `contributionAnalytics` | `closePaywall`（ペイウォールを出している間だけ。ほかの操作は並ばない） | `.paywallDismissed` |
 
 シートの上でプレミアムプランを購読して戻る操作は、CLIには無い（購読はペイウォールの中で行われ、ViewModelは`.planChanged`を受け取るだけのため）。上限がその場で変わることは`HometeAppCoreTests`の`HouseworkMemoEditViewModelTest`で確かめている。
 
@@ -129,6 +141,8 @@ printf '%s\n' \
 | `template-weekly` | 家事テンプレートの画面。月曜に洗濯 `laundry`・掃除 `cleaning`、木曜に洗濯、毎月1日に排水口の掃除 `drain`（無料プラン・広告あり。バージョン1） |
 | `template-other-editor` | `template-weekly` と同じ。パートナー `partner` も1分前から編集している |
 | `template-conflict` | `template-weekly` と同じ。最初に保存しようとすると、先にパートナーが金曜に料理 `cooking` を足して保存していて、バージョンの競合になる |
+| `contribution` | 貢献度のサマリーカード。今日に自分の洗濯 `laundry`（10pt）とパートナーの料理 `cooking`（30pt）、40日前に自分の掃除 `cleaning`（20pt）、半年前にパートナーの買い物 `shopping`（15pt）を終えている。起動時に取得済みなのは今日の分だけで、前の期間へ戻ると追加でフェッチする（無料プラン。3ヶ月より前は保存期間の案内を出す） |
+| `contribution-premium` | `contribution` と同じ。プレミアムプランを購読中（保存期間の制限と広告が無い） |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 

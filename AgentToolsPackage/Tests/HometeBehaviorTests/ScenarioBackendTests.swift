@@ -30,6 +30,8 @@ struct ScenarioBackendTests {
             "template-weekly": [.fixture, .emulator],
             "template-other-editor": [.fixture, .emulator],
             "template-conflict": [.fixture],
+            "contribution": [.fixture, .emulator],
+            "contribution-premium": [.fixture, .emulator],
         ]
         #expect(actual == expected)
     }

@@ -3,6 +3,7 @@
 //  AgentToolsPackage
 //
 
+import Foundation
 import HometeAppCore
 import HometeDomain
 
@@ -25,6 +26,10 @@ public final class AgentSession {
         case memoEdit(any MemoEditHosting)
         /// 家事テンプレートの画面
         case houseworkTemplate(HouseworkTemplateViewModel)
+        /// ダッシュボードの貢献度のサマリーカード。分析画面はここから出す。
+        /// ダッシュボード全体はまだViewModelになっていないため、カードを一番下の画面にする（開く元の代役は置かない）
+        /// - Parameter calendar: 分析画面の期間を日付で出すのに使う
+        case contribution(ContributionSummaryViewModel, calendar: Calendar)
 
     }
 
