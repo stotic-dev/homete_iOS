@@ -163,6 +163,28 @@ public struct Scenario: Sendable {
 
 public extension Scenario {
 
+    /// 操作している本人
+    static let account = Account(id: "own", userName: "たいち", cohabitantId: "fixture-cohabitant")
+    /// グループのメンバー（自分とパートナー）
+    static let members = CohabitantMemberList(
+        value: [.init(id: "own", userName: "たいち"), .init(id: "partner", userName: "はなこ")],
+        ownId: "own"
+    )
+    /// シナリオの現在日時（2026/1/1 12:00 JST）
+    static let now = Date(timeIntervalSince1970: 1_767_236_400)
+
+    /// シナリオの今日（`now`の日の0時）
+    static var startOfToday: Date {
+        calendar.startOfDay(for: now)
+    }
+
+    static var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Tokyo") ?? .current
+        calendar.locale = Locale(identifier: "ja_JP")
+        return calendar
+    }
+
     static let empty = Scenario(name: "empty", summary: "今日の家事が無い")
 
     static let today = Scenario(
@@ -231,20 +253,6 @@ public extension Scenario {
         name: "memo-new-premium",
         summary: "memo-newと同じ。プレミアムプランを購読中",
         root: .memoEdit(memo: nil, isPremium: true)
-    )
-
-    static let contribution = Scenario(
-        name: "contribution",
-        summary: "貢献度のサマリーカード。今日・40日前・半年前に記録がある（無料プラン）",
-        root: .contribution(isPremium: false),
-        items: contributionItems
-    )
-
-    static let contributionPremium = Scenario(
-        name: "contribution-premium",
-        summary: "contributionと同じ。プレミアムプランを購読中",
-        root: .contribution(isPremium: true),
-        items: contributionItems
     )
 
     static let all: [Scenario] = [
@@ -319,53 +327,6 @@ private extension Scenario {
         }
     }
 
-    /// 今日に自分とパートナーが1件ずつ、40日前に自分が1件、半年前にパートナーが1件終えた家事
-    ///
-    /// 40日前の家事は、最初に表示する直近1ヶ月の外で、1つ前の月に入る。起動時のフェッチの外なので、前の月へ戻ると追加でフェッチする
-    static func contributionItems(today: Date) -> [HouseworkItem] {
-        let calendar = calendar
-        let fortyDaysAgo = calendar.date(byAdding: .day, value: -40, to: today) ?? today
-        let halfYearAgo = calendar.date(byAdding: .month, value: -6, to: today) ?? today
-        return [
-            item(
-                id: "laundry",
-                title: "洗濯",
-                point: 10,
-                today: today,
-                createdOrder: 0,
-                state: .completed,
-                executors: [.init(userId: "own", percentage: 100, point: 10)]
-            ),
-            item(
-                id: "cooking",
-                title: "料理",
-                point: 30,
-                today: today,
-                createdOrder: 1,
-                state: .completed,
-                executors: [.init(userId: "partner", percentage: 100, point: 30)]
-            ),
-            item(
-                id: "cleaning",
-                title: "掃除",
-                point: 20,
-                today: fortyDaysAgo,
-                createdOrder: 2,
-                state: .completed,
-                executors: [.init(userId: "own", percentage: 100, point: 20)]
-            ),
-            item(
-                id: "shopping",
-                title: "買い物",
-                point: 15,
-                today: halfYearAgo,
-                createdOrder: 3,
-                state: .completed,
-                executors: [.init(userId: "partner", percentage: 100, point: 15)]
-            ),
-        ]
-    }
-
     static func todayItems(today: Date) -> [HouseworkItem] {
         [
             item(id: "laundry", title: "洗濯", point: 10, today: today, createdOrder: 0),
@@ -382,6 +343,11 @@ private extension Scenario {
         ]
     }
 
+}
+
+extension Scenario {
+
+    /// シナリオの家事。`today`の日の家事として、登録した順（`createdOrder`）に並べる
     static func item(
         id: String,
         title: String,
