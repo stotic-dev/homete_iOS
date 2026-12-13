@@ -277,7 +277,7 @@ private extension HouseworkDetailImageViewModel {
         tasks.run { [weak self, houseworkListStore] in
             let result: Result<Void, any Error>
             do {
-                let uploads = try await HouseworkImageUpload.make(loading: originals)
+                let uploads = try await Self.makeUploads(loading: originals)
                 if !uploads.isEmpty {
                     try await houseworkListStore.addImages(
                         zip(imageIds, uploads).map { HouseworkImageUpload(id: $0, data: $1.data) },
@@ -295,6 +295,23 @@ private extension HouseworkDetailImageViewModel {
             }
             self?.update(.uploadFinished(result))
         }
+    }
+
+    /// 選んだ画像を読み込み、上げられる大きさに縮小・圧縮する
+    nonisolated static func makeUploads(
+        loading originals: [@Sendable () async -> Data?]
+    ) async throws -> [HouseworkImageUpload] {
+        #if canImport(CoreGraphics)
+        try await HouseworkImageUpload.make(loading: originals)
+        #else
+        // LinuxにはCoreGraphics・ImageIOが無く縮小できないので、CLI・行動テストでは読み込んだデータをそのまま上げる（doc/adr/0080）
+        var uploads: [HouseworkImageUpload] = []
+        for load in originals {
+            guard let original = await load() else { continue }
+            uploads.append(.init(id: "", data: original))
+        }
+        return uploads
+        #endif
     }
 
     func handleError(_ error: any Error) {
