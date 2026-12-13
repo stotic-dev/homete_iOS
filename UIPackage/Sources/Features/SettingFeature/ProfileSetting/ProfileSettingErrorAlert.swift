@@ -1,5 +1,5 @@
 //
-//  ProfileImageErrorAlert.swift
+//  ProfileSettingErrorAlert.swift
 //  LocalPackage
 //
 
@@ -9,8 +9,8 @@ import SwiftUI
 
 extension View {
 
-    /// プロフィール画像を保存できなかったことを伝えるアラートを出す。閉じたらエラーを消す
-    func profileImageErrorAlert(_ viewModel: ProfileImageViewModel) -> some View {
+    /// プロフィールを保存できなかったことを伝えるアラートを出す。閉じたらエラーを消す
+    func profileSettingErrorAlert(_ viewModel: ProfileSettingViewModel) -> some View {
         alert(
             title(of: viewModel.state.error),
             isPresented: .init {
@@ -29,23 +29,29 @@ extension View {
 
 private extension View {
 
-    func title(of error: ProfileImageError?) -> LocalizedStringResource {
+    func title(of error: ProfileSettingError?) -> LocalizedStringResource {
         switch error {
-        case .unreadable:
+        case .imageUnreadable:
             .localized("写真を読み込めませんでした")
 
-        case .saveFailed, nil:
+        case .imageSaveFailed, nil:
             .localized("プロフィール画像を保存できませんでした")
+
+        case .userNameSaveFailed:
+            .localized("ユーザー名を保存できませんでした")
         }
     }
 
-    func message(of error: ProfileImageError?) -> LocalizedStringResource {
+    func message(of error: ProfileSettingError?) -> LocalizedStringResource {
         switch error {
-        case .unreadable:
+        case .imageUnreadable:
             .localized("別の写真を選んでください。")
 
-        case .saveFailed, nil:
+        case .imageSaveFailed, nil:
             .localized("通信環境の良いところで、もう一度お試しください。前の画像はそのまま残っています。")
+
+        case .userNameSaveFailed:
+            .localized("通信環境の良いところで、もう一度お試しください。")
         }
     }
 

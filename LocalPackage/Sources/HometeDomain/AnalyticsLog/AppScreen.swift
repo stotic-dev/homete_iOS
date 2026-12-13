@@ -90,6 +90,8 @@ public enum AppScreen: String, Equatable, Sendable, CaseIterable {
     case announcementModal = "announcement_modal"
     /// 設定画面
     case setting
+    /// プロフィール設定（設定画面のプロフィールの行から開く。ユーザー名とプロフィール画像を変える）
+    case profileSetting = "profile_setting"
     /// 問い合わせの一覧（設定画面から開く）
     case inquiryList = "inquiry_list"
     /// 問い合わせの詳細（メッセージ履歴と追加の送信）

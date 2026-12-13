@@ -54,7 +54,7 @@ private extension ProfileImagePickerModifier {
             guard let original = try await item.loadTransferable(type: Data.self),
                   // 縮小・圧縮・メタデータの除去は家事の画像と同じ（doc/adr/0067）
                   let upload = try await HouseworkImageUpload.make(loading: [{ original }]).first else {
-                throw ProfileImageError.unreadable
+                throw ProfileSettingError.imageUnreadable
             }
             return upload.data
         })

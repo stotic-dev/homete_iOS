@@ -13,6 +13,8 @@ enum SettingRoute: Hashable {
     case licenseList
     /// ライセンス詳細画面
     case licenseDetail(OSSLicense)
+    /// プロフィール設定画面（ユーザー名とプロフィール画像）
+    case profileSetting
     /// サブスクリプション管理画面
     case subscriptionManagement
     /// 通知設定画面（権限が無い場合は権限の案内、ある場合はふりかえり通知の設定）
