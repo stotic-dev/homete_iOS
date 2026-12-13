@@ -53,6 +53,11 @@ public struct Scenario: Sendable {
         writeFailures > 0
     }
 
+    /// サーバーに保存されている家事。fixtureの初期値とエミュレーターのシードに使う
+    func storedItems(today: Date) -> [HouseworkItem] {
+        serverItems?(today) ?? items(today)
+    }
+
     /// このシナリオのfixtureと、それを使う`AgentSession`を作る
     /// - Parameter storage: 端末内の保存先。行動テストはテストごとのメモリ上のDB、CLIは一時ファイルのDBを渡す
     @MainActor
@@ -61,7 +66,7 @@ public struct Scenario: Sendable {
         let today = calendar.startOfDay(for: Self.now)
         let items = items(today)
         let backend = FixtureHouseworkBackend(
-            items: serverItems?(today) ?? items,
+            items: storedItems(today: today),
             now: Self.now,
             callerId: Self.account.id,
             writeFailures: writeFailures
