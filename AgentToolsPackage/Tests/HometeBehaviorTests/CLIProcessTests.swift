@@ -80,8 +80,14 @@ struct CLIProcessTests {
     ///
     /// テストバンドル（`.xctest`）と`homete-cli`は同じディレクトリに置かれるので、そこから辿る。
     /// `--scratch-path`を付けて流したときも同じ場所になる
+    /// - Note: Linuxではテストのランナーが実行ファイルで、`Bundle(for:)`はそのディレクトリの1つ上を指す。
+    ///         `Bundle.main`がランナーの置かれたディレクトリ（`homete-cli`と同じ場所）を指すので、そちらを使う
     private static var productsDirectory: URL {
+        #if os(Linux)
+        Bundle.main.bundleURL
+        #else
         Bundle(for: TestBundleMarker.self).bundleURL.deletingLastPathComponent()
+        #endif
     }
 
 }

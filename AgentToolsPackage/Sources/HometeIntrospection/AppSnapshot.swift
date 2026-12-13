@@ -230,6 +230,12 @@ enum SnapshotName {
         case .accountNotFound:
             "accountNotFound"
 
+        case .houseworkChangedByOther:
+            "houseworkChangedByOther"
+
+        case .houseworkAlreadyRegistered:
+            "houseworkAlreadyRegistered"
+
         case .other:
             "other"
         }

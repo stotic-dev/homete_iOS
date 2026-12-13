@@ -937,6 +937,26 @@
           }
         }
       }
+    },
+    "同居人が先にこの家事を変更しました。最新の状態を確認して、もう一度お試しください。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your housemate changed this chore first. Check the latest status and try again."
+          }
+        }
+      }
+    },
+    "同居人が先にこの家事を登録しました。最新の状態を確認して、もう一度お試しください。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your housemate added this chore first. Check the latest status and try again."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

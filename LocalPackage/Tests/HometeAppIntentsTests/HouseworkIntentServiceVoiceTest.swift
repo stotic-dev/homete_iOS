@@ -666,15 +666,19 @@ private extension HouseworkIntentServiceVoiceTest {
         )
         let now = now
         // 完了の関数がサーバーで書く家事（`HouseworkItem`の規則で作る）を、`completedItem`に渡す
-        let commandClient = HouseworkCommandClient(complete: { commands, _ in
+        // Siriは担当者を送らないので、サーバーと同じく自分だけを担当者にして満額を配る
+        let commandClient = HouseworkCommandClient(complete: { [own] commands, _ in
+            var results: [HouseworkCompletionResult] = []
             for command in commands {
-                let written = command.item.updateCompleted(
-                    at: now,
-                    executors: command.executors,
-                    effort: command.effort
-                )
+                let executors = [HouseworkExecutor.solo(
+                    userId: own.id,
+                    point: command.effort.boostedPoint(command.item.point)
+                )]
+                let written = command.item.updateCompleted(at: now, executors: executors, effort: command.effort)
                 try await completedItem(command.isRegistered ? written : written.updateCreatedAt(now))
+                results.append(.init(houseworkId: command.item.id, executors: executors))
             }
+            return results
         })
         let reminderUseCase = DailyCompletionReminderUseCase(client: .previewValue)
         var sut = HouseworkIntentService(

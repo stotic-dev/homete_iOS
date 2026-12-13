@@ -36,6 +36,21 @@ private struct BulkResult<Call: Equatable>: Equatable {
 
 }
 
+private struct ThanksCall: Equatable {
+
+    let houseworkIds: [String]
+    let comment: String?
+
+}
+
+private struct BulkThanksResult: Equatable {
+
+    let calls: [ThanksCall]
+    let events: [AnalyticsEvent]
+    let isRecorded: Bool
+
+}
+
 private extension HouseworkItem {
 
     static func makeForBulkTest(
@@ -70,6 +85,7 @@ extension HouseworkListStoreBulkTest.CompleteBulkCase {
             houseworkCommandClient: .init(complete: { commands, cohabitantId in
                 #expect(cohabitantId == inputCohabitantId)
                 calls.value.append(commands)
+                return []
             }),
             analyticsClient: .init(log: { events.value.append($0) }),
             items: [.makeForTest(items: [registeredItem])]
@@ -79,13 +95,13 @@ extension HouseworkListStoreBulkTest.CompleteBulkCase {
                 HouseworkCompletionCommand(
                     item: registeredItem,
                     isRegistered: true,
-                    executors: [.solo(userId: inputAccount.id, point: registeredItem.point)],
+                    executors: nil,
                     effort: .normal
                 ),
                 HouseworkCompletionCommand(
                     item: unregisteredItem,
                     isRegistered: false,
-                    executors: [.solo(userId: inputAccount.id, point: unregisteredItem.point)],
+                    executors: nil,
                     effort: .normal
                 ),
             ]],
@@ -164,7 +180,7 @@ extension HouseworkListStoreBulkTest.CompleteBulkCase {
         // Arrange
 
         let store = HouseworkListStore(
-            houseworkCommandClient: .init(complete: { _, _ in Issue.record("呼ばない") }),
+            houseworkCommandClient: .init(complete: { _, _ in Issue.record("呼ばない"); return [] }),
             analyticsClient: .init(log: { _ in Issue.record("送らない") })
         )
 
@@ -277,7 +293,7 @@ extension HouseworkListStoreBulkTest.ReturnToIncompleteBulkCase {
 
 extension HouseworkListStoreBulkTest.SendThanksBulkCase {
 
-    @Test("まだ伝えていない完了済みの家事だけを1回の関数の呼び出しでコメントなしで送り、記録した件数を付けてAnalyticsを送る")
+    @Test("選んだ家事を全件、1回の関数の呼び出しでコメントなしで送り、サーバーが記録した件数を付けてAnalyticsを送る")
     func sendThanksBulk_callsOnceWithThankableItems() async throws {
         // Arrange
 
@@ -291,19 +307,22 @@ extension HouseworkListStoreBulkTest.SendThanksBulkCase {
             thanks: [inputAccount.id: .init(comment: "ありがとう", sentAt: inputIndexedDate)]
         )
         let incompleteItem = HouseworkItem.makeForBulkTest(id: 4, state: .incomplete)
-        let calls = TestBox<[[String]]>(value: [])
+        let calls = TestBox<[ThanksCall]>(value: [])
         let events = TestBox<[AnalyticsEvent]>(value: [])
         let store = HouseworkListStore(
             houseworkCommandClient: .init(sendThanks: { houseworkIds, comment, _ in
-                #expect(comment == nil)
-                calls.value.append(houseworkIds)
-                return [.recorded, .skipped]
+                calls.value.append(.init(houseworkIds: houseworkIds, comment: comment))
+                // 記録できるか（未完了に戻された・送信済み）はサーバーが判断する
+                return [.recorded, .skipped, .skipped, .skipped]
             }),
             analyticsClient: .init(log: { events.value.append($0) }),
             items: [.makeForTest(items: [thankableItem, returnedItem, sentItem, incompleteItem])]
         )
-        let expected = BulkResult(
-            calls: [[thankableItem.id, returnedItem.id]],
+        let expected = BulkThanksResult(
+            calls: [.init(
+                houseworkIds: [thankableItem.id, returnedItem.id, sentItem.id, incompleteItem.id],
+                comment: nil
+            )],
             events: [AnalyticsEvent(
                 name: "housework",
                 parameters: [
@@ -312,7 +331,8 @@ extension HouseworkListStoreBulkTest.SendThanksBulkCase {
                     "result": "success",
                 ],
                 numericParameters: ["item_count": 1]
-            )]
+            )],
+            isRecorded: true
         )
 
         // Act
@@ -326,9 +346,8 @@ extension HouseworkListStoreBulkTest.SendThanksBulkCase {
 
         // Assert
 
-        let actual = BulkResult(calls: calls.value, events: events.value)
+        let actual = BulkThanksResult(calls: calls.value, events: events.value, isRecorded: isRecorded)
         #expect(actual == expected)
-        #expect(isRecorded)
     }
 
     @Test("サーバーが1件も記録しなかったら、Analyticsを送らず、記録していないとして返す")
@@ -356,24 +375,22 @@ extension HouseworkListStoreBulkTest.SendThanksBulkCase {
         #expect(actual == false)
     }
 
-    @Test("伝えられる家事が1件も残らなければ、関数を呼ばずAnalyticsも送らず、記録していないとして返す")
-    func sendThanksBulk_noThankableItems_doesNothing() async throws {
+    @Test("選んだ家事が無ければ、関数を呼ばずAnalyticsも送らず、記録していないとして返す")
+    func sendThanksBulk_emptyTargets_doesNothing() async throws {
         // Arrange
 
-        let inputItem = HouseworkItem.makeForBulkTest(id: 1, state: .incomplete)
         let store = HouseworkListStore(
             houseworkCommandClient: .init(sendThanks: { _, _, _ in
                 Issue.record("呼ばない")
                 return []
             }),
-            analyticsClient: .init(log: { _ in Issue.record("送らない") }),
-            items: [.makeForTest(items: [inputItem])]
+            analyticsClient: .init(log: { _ in Issue.record("送らない") })
         )
 
         // Act
 
         let actual = try await store.sendThanksBulk(
-            targets: [inputItem],
+            targets: [],
             sender: inputAccount,
             cohabitantId: inputCohabitantId,
             step: .thanks
