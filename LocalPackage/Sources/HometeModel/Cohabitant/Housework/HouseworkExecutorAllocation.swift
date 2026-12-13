@@ -221,8 +221,10 @@ public enum HouseworkExecutorAllocationError: Error, Equatable, Sendable {
 
 public extension HouseworkExecutorAllocation {
 
-    /// 担当者ごとのポイント（`entries`と同じ順）。割合の合計が100%でなければ空
+    /// 担当者ごとのポイントの見込み（`entries`と同じ順）。割合の合計が100%でなければ空
     ///
+    /// 画面に出す見込みと、入力欄ですぐ知らせる確認（0ptの担当者がいないか）にだけ使う。
+    /// 保存するポイントはサーバーが同じ規則で計算する（homete_backendの`docs/api.md`の`HouseworkExecutor`）。
     /// 最大剰余方式で換算する。全員分を切り捨ててから、余ったポイントを小数部分が大きい人から順に
     /// 1ptずつ配る。小数部分が同じなら、メンバー一覧の並び順が早い人を優先する。
     var points: [Int] {
@@ -250,16 +252,14 @@ public extension HouseworkExecutorAllocation {
         return nil
     }
 
-    /// 保存する担当者を作る
+    /// 関数へ送る担当者と割合を作る（並びは`entries`のまま。サーバーは端数の行き先をこの順で決める）
     /// - Throws: 確定できない配分のときは、その理由
-    func makeExecutors() throws(HouseworkExecutorAllocationError) -> [HouseworkExecutor] {
+    func makeShares() throws(HouseworkExecutorAllocationError) -> [HouseworkExecutorShare] {
         if let validationError {
             throw validationError
         }
 
-        return zip(entries, points).map { entry, point in
-            .init(userId: entry.userId, percentage: entry.percentage, point: point)
-        }
+        return entries.map { .init(userId: $0.userId, percentage: $0.percentage) }
     }
 
 }

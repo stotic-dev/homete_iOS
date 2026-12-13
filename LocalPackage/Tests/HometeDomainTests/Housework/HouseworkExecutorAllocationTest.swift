@@ -392,8 +392,8 @@ extension HouseworkExecutorAllocationTest.ValidationCase {
 
 extension HouseworkExecutorAllocationTest.MakeExecutorsCase {
 
-    @Test("確定できる配分なら、割合と換算したポイントを持つ担当者を作る")
-    func makeExecutors_valid_returnsExecutors() throws {
+    @Test("確定できる配分なら、送る担当者と割合を並び順のまま作る（ポイントはサーバーが計算する）")
+    func makeShares_valid_returnsShares() throws {
         // Arrange
         let sut = HouseworkExecutorAllocation(
             memberIds: ["own", "userB", "userC"],
@@ -402,19 +402,19 @@ extension HouseworkExecutorAllocationTest.MakeExecutorsCase {
         )
 
         // Act
-        let actual = try sut.makeExecutors()
+        let actual = try sut.makeShares()
 
         // Assert
         let expected = [
-            HouseworkExecutor(userId: "own", percentage: 34, point: 4),
-            HouseworkExecutor(userId: "userB", percentage: 33, point: 3),
-            HouseworkExecutor(userId: "userC", percentage: 33, point: 3),
+            HouseworkExecutorShare(userId: "own", percentage: 34),
+            HouseworkExecutorShare(userId: "userB", percentage: 33),
+            HouseworkExecutorShare(userId: "userC", percentage: 33),
         ]
         #expect(actual == expected)
     }
 
     @Test("確定できない配分なら、その理由をエラーとして投げる")
-    func makeExecutors_invalid_throws() {
+    func makeShares_invalid_throws() {
         // Arrange
         var sut = HouseworkExecutorAllocation(
             memberIds: ["own", "userB"],
@@ -425,7 +425,7 @@ extension HouseworkExecutorAllocationTest.MakeExecutorsCase {
 
         // Act & Assert
         #expect(throws: HouseworkExecutorAllocationError.zeroPoint) {
-            try sut.makeExecutors()
+            try sut.makeShares()
         }
     }
 
@@ -436,7 +436,7 @@ extension HouseworkExecutorAllocationTest.MakeExecutorsCase {
 extension HouseworkExecutorAllocationTest.EffortCase {
 
     @Test("頑張り度を変えると、担当者と割合はそのままで、上乗せ後のポイントを配分する")
-    func updateEffort_keepsEntriesAndAllocatesBoostedPoint() throws {
+    func updateEffort_keepsEntriesAndAllocatesBoostedPoint() {
         // Arrange
         var sut = HouseworkExecutorAllocation(
             memberIds: ["own", "userB"],
@@ -450,7 +450,7 @@ extension HouseworkExecutorAllocationTest.EffortCase {
 
         // Assert
         // 12pt × 70% = 8.4、12pt × 30% = 3.6 → 8・4
-        let actual = try sut.makeExecutors()
+        let actual = sut.previewExecutors
         let expected = [
             HouseworkExecutor(userId: "own", percentage: 70, point: 8),
             HouseworkExecutor(userId: "userB", percentage: 30, point: 4),
@@ -477,7 +477,7 @@ extension HouseworkExecutorAllocationTest.EffortCase {
     }
 
     @Test("上乗せ後のポイントを、最大剰余方式で担当者に配分する")
-    func makeExecutors_withEffort_allocatesBoostedPoint() throws {
+    func points_withEffort_allocatesBoostedPoint() {
         // Arrange
         // 10pt × 1.5 = 15pt を 34・33・33% で分ける → 5.1・4.95・4.95 → 5・5・5
         let sut = HouseworkExecutorAllocation(
@@ -488,7 +488,7 @@ extension HouseworkExecutorAllocationTest.EffortCase {
         )
 
         // Act
-        let actual = try sut.makeExecutors()
+        let actual = sut.previewExecutors
 
         // Assert
         let expected = [
@@ -530,7 +530,7 @@ extension HouseworkExecutorAllocationTest.ForAddingExecutorsCase {
     }
 
     @Test("見ている人によらず、保存済みのポイントをそのまま再現する")
-    func forAddingExecutors_reproducesSavedPoints() throws {
+    func forAddingExecutors_reproducesSavedPoints() {
         // Arrange
         // 15ptを50%ずつで分けると端数が1pt出るため、並び順が変わるとポイントが入れ替わる
         let executors = [
@@ -544,7 +544,7 @@ extension HouseworkExecutorAllocationTest.ForAddingExecutorsCase {
         )
 
         // Act
-        let actual = try sut.makeExecutors()
+        let actual = sut.previewExecutors
 
         // Assert
         #expect(actual == executors)
@@ -655,7 +655,7 @@ extension HouseworkExecutorAllocationTest.ForAddingExecutorsCase {
     }
 
     @Test("配分し直しても、担当者のポイントの合計は上乗せ後のポイントのまま変わらない")
-    func makeExecutors_afterAddingHelper_keepsEarnedPoint() throws {
+    func points_afterAddingHelper_keepsEarnedPoint() {
         // Arrange
         // 頑張り度で15ptに上乗せされた家事に、3人目を足して均等割りにする → 5・5・5
         var sut = HouseworkExecutorAllocation.forAddingExecutors(
@@ -669,7 +669,7 @@ extension HouseworkExecutorAllocationTest.ForAddingExecutorsCase {
         sut.toggle("userB")
 
         // Act
-        let actual = try sut.makeExecutors()
+        let actual = sut.previewExecutors
 
         // Assert
         let expected = [
@@ -749,6 +749,15 @@ extension HouseworkExecutorAllocationTest.CanAddExecutorCase {
 
         // Assert
         #expect(actual == false)
+    }
+
+}
+
+private extension HouseworkExecutorAllocation {
+
+    /// 画面に出すポイントの見込みを、担当者ごとにまとめたもの
+    var previewExecutors: [HouseworkExecutor] {
+        zip(entries, points).map { .init(userId: $0.userId, percentage: $0.percentage, point: $1) }
     }
 
 }

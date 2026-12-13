@@ -5,8 +5,8 @@
 //  Created by 佐藤汰一 on 2025/11/23.
 //
 
-import HometeDomainUI
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import HouseworkFeatureUI
 import SwiftUI
@@ -17,7 +17,6 @@ public struct HouseworkThanksScreen: View {
     @Environment(HouseworkListStore.self) var houseworkListStore
     @Environment(\.loginContext.account) var account
     @Environment(\.dismiss) var dismiss
-    @Environment(\.now) var now
     @CommonError var commonError
     @LoadingState var loadingState
 
@@ -77,7 +76,6 @@ private extension HouseworkThanksScreen {
                 target: item.originalItem,
                 sender: account,
                 comment: message,
-                now: now,
                 cohabitantId: cohabitantId,
                 step: step
             )

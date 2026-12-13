@@ -35,7 +35,6 @@ struct HouseworkListStoreMemoTest {
                         confirmation()
                     }
                 ),
-                cohabitantPushNotificationClient: .init { _, _ in Issue.record() },
                 items: [.makeForTest(items: [inputHouseworkItem])]
             )
 
