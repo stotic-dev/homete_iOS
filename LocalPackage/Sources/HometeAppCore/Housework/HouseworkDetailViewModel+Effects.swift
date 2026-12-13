@@ -124,11 +124,13 @@ extension HouseworkDetailViewModel {
         withObservationTracking {
             _ = houseworkListStore.items
         } onChange: { [weak self] in
+            // 見ている間このViewModelを持ち続けないよう、ここだけは弱参照にする
+            guard let self else { return }
             // 変わる直前に呼ばれるので、変わった後の一覧を読めるよう次の順番で合わせる
-            Task { @MainActor [weak self] in
-                guard let self, !isClosed else { return }
-                update(.storedItemsChanged)
-                observeStoredItems()
+            Task { @MainActor in
+                guard !self.isClosed else { return }
+                self.update(.storedItemsChanged)
+                self.observeStoredItems()
             }
         }
     }
@@ -142,14 +144,14 @@ private extension HouseworkDetailViewModel {
         _ operation: @escaping @MainActor () async throws -> Value,
         finished: @escaping @MainActor (Result<Value, any Error>) -> Message
     ) {
-        tasks.run { [weak self] in
+        tasks.run {
             let result: Result<Value, any Error>
             do {
                 result = try await .success(operation())
             } catch {
                 result = .failure(error)
             }
-            self?.update(finished(result))
+            self.update(finished(result))
         }
     }
 
