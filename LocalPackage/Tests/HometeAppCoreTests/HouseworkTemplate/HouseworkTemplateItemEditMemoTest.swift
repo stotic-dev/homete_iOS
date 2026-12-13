@@ -28,7 +28,7 @@ extension HouseworkTemplateItemEditMemoTest {
         // Assert
 
         let expected = HouseworkMemoEditViewModel.State(
-            draft: HouseworkMemoDraft(original: itemEditTestLaundryMemo),
+            draft: HouseworkMemoDraft(original: itemEditTestLaundryMemo, text: "柔軟剤は少なめ", checklist: []),
             isPremium: true
         )
         #expect(viewModel.memoEdit?.state == expected)
