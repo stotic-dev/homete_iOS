@@ -119,7 +119,7 @@ struct AccountStoreTest {
         #expect(store.account == expectedAccount)
     }
 
-    @Test("ユーザー名を変えると、ほかの項目はそのままのアカウントを書き込み、オンメモリの状態も更新する")
+    @Test("ユーザー名を変えると、ユーザー名のフィールドだけを書き、オンメモリのアカウントの名前も変える")
     func updateUserName() async throws {
         // Arrange
         let initialAccount = Account(
@@ -138,10 +138,15 @@ struct AccountStoreTest {
         )
 
         try await confirmation(expectedCount: 1) { confirmation in
-            let accountInfoClient = AccountInfoClient(insertOrUpdate: { account in
-                confirmation()
-                #expect(account == expectedAccount)
-            })
+            let accountInfoClient = AccountInfoClient(
+                insertOrUpdate: { _ in
+                    Issue.record("ドキュメント全体は書かない")
+                },
+                updateUserName: { accountId, userName in
+                    confirmation()
+                    #expect([accountId, userName] == ["testId", "newName"])
+                }
+            )
             let store = AccountStore(accountInfoClient: accountInfoClient, account: initialAccount)
 
             // Act
@@ -152,11 +157,29 @@ struct AccountStoreTest {
         }
     }
 
+    @Test("ユーザー名を書いている間に購読でグループが変わっても、オンメモリのアカウントはそのグループのまま名前だけ変える")
+    func updateUserName_accountChangedWhileWriting() async throws {
+        // Arrange
+        let initialAccount = Account(id: "testId", userName: "testUser", cohabitantId: nil)
+        let storeHolder = AccountStoreHolder()
+        let accountInfoClient = AccountInfoClient(updateUserName: { _, _ in
+            await storeHolder.store?.applyCohabitantId("joinedCohabitantId")
+        })
+        let store = AccountStore(accountInfoClient: accountInfoClient, account: initialAccount)
+        storeHolder.store = store
+
+        // Act
+        try await store.updateUserName(.init(value: "newName"))
+
+        // Assert
+        #expect(store.account == Account(id: "testId", userName: "newName", cohabitantId: "joinedCohabitantId"))
+    }
+
     @Test("ユーザー名の書き込みに失敗した場合は、エラーを投げ、オンメモリの状態は変えない")
     func updateUserName_writeFailed() async {
         // Arrange
         let initialAccount = Account(id: "testId", userName: "testUser", cohabitantId: nil)
-        let accountInfoClient = AccountInfoClient(insertOrUpdate: { _ in
+        let accountInfoClient = AccountInfoClient(updateUserName: { _, _ in
             throw DomainError.noNetwork
         })
         let store = AccountStore(accountInfoClient: accountInfoClient, account: initialAccount)
@@ -327,5 +350,13 @@ struct AccountStoreTest {
             // Assert: removeSnapshotListenerが呼ばれる（confirmationで検証）
         }
     }
+
+}
+
+/// 書き込みの途中で、テスト対象のStoreを操作するために持つ
+@MainActor
+private final class AccountStoreHolder {
+
+    var store: AccountStore?
 
 }

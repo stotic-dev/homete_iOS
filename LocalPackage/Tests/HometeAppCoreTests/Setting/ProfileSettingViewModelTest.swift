@@ -98,7 +98,7 @@ struct ProfileSettingViewModelTest {
         // Arrange
 
         let accountStore = makeAccountStore(
-            accountInfoClient: .init(insertOrUpdate: { _ in throw DomainError.noNetwork })
+            accountInfoClient: .init(updateUserName: { _, _ in throw DomainError.noNetwork })
         )
         let viewModel = makeViewModel(accountStore: accountStore)
         viewModel.send(.userNameChanged("はなこ"))
@@ -125,7 +125,7 @@ struct ProfileSettingViewModelTest {
 
         let writeCount = TestBox(value: 0)
         let viewModel = makeViewModel(accountStore: makeAccountStore(
-            accountInfoClient: .init(insertOrUpdate: { _ in writeCount.value += 1 })
+            accountInfoClient: .init(updateUserName: { _, _ in writeCount.value += 1 })
         ))
         viewModel.send(.userNameChanged(""))
 
@@ -228,7 +228,7 @@ struct ProfileSettingViewModelTest {
         let writeCount = TestBox(value: 0)
         let viewModel = makeViewModel(
             accountStore: makeAccountStore(
-                accountInfoClient: .init(insertOrUpdate: { _ in writeCount.value += 1 })
+                accountInfoClient: .init(updateUserName: { _, _ in writeCount.value += 1 })
             ),
             imageClient: .init(upload: { _, _ in uploadCount.value += 1 })
         )

@@ -19,6 +19,9 @@ public struct AccountInfoClient: Sendable {
         _ accountId: String,
         _ storagePath: String
     ) async throws -> Void
+    /// ユーザー名（`Account.userName`）だけを書き換える
+    /// - Note: ほかのフィールド（Cloud Functionsだけが書く`isPremium`・`cohabitantId`など）には触れない
+    public let updateUserName: @Sendable (_ accountId: String, _ userName: String) async throws -> Void
     /// 自分のアカウントを購読する
     /// - Note: 招待リンク経由の参加ではサーバー側（Cloud Functions）が発行者の`cohabitantId`を更新するため、
     ///         クライアント起点の書き込みだけでは自分のアカウントの変化を検知できない
@@ -34,6 +37,7 @@ public struct AccountInfoClient: Sendable {
         updateFcmToken: (@Sendable (_ accountId: String, _ fcmToken: String) async throws -> Void)? = nil,
         updateProfileImageStoragePath: (@Sendable (_ accountId: String, _ storagePath: String) async throws -> Void)? =
             nil,
+        updateUserName: (@Sendable (_ accountId: String, _ userName: String) async throws -> Void)? = nil,
         addSnapshotListener: (@Sendable (
             _: String,
             _: String
@@ -46,6 +50,7 @@ public struct AccountInfoClient: Sendable {
         self.fetch = fetch ?? { _ in nil }
         self.updateFcmToken = updateFcmToken ?? { _, _ in }
         self.updateProfileImageStoragePath = updateProfileImageStoragePath ?? { _, _ in }
+        self.updateUserName = updateUserName ?? { _, _ in }
         self.addSnapshotListener = addSnapshotListener ?? { _, _ in .init { $0.finish() } }
         self.removeSnapshotListener = removeSnapshotListener ?? { _ in }
     }

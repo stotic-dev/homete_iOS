@@ -95,8 +95,7 @@ public final class ProfileSettingViewModel {
 
 /// 保存している途中のもの
 ///
-/// ユーザー名と画像は同時に保存しない。ユーザー名はアカウント全体を書くため、
-/// 画像の保存と重なると、後から書いた方が先に書いた変更を消してしまう
+/// ユーザー名と画像は同時に保存しない。保存中の表示と失敗のアラートを1つずつに保つため
 public enum ProfileSettingSaving: Equatable, Sendable {
 
     case userName

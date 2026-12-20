@@ -31,6 +31,10 @@ public extension AccountInfoClient {
         try await FirestoreService.shared.update(fieldPath: "profileImageStoragePath", value: storagePath) {
             $0.accountRef(id: accountId)
         }
+    } updateUserName: { accountId, userName in
+        try await FirestoreService.shared.update(fieldPath: "userName", value: userName) {
+            $0.accountRef(id: accountId)
+        }
     } addSnapshotListener: { listenerId, accountId in
         await FirestoreService.shared.addSnapshotListener(id: listenerId) {
             $0.accountRef(id: accountId)

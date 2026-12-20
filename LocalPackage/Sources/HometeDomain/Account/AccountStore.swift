@@ -55,15 +55,15 @@ public final class AccountStore {
     }
 
     /// 自分のユーザー名を変える
-    /// - Note: アカウント登録と同じく、保持しているアカウントのユーザー名を差し替えてドキュメント全体を書く。
-    ///         保持しているアカウントは購読でサーバーの内容に追従しているので、ほかのフィールドは今の値のまま書かれる
+    /// - Note: ユーザー名のフィールドだけを書く。保持しているアカウントが購読の反映前で古くても、
+    ///         サーバー側で変わった`cohabitantId`・`isPremium`などを古い値で書き戻さない
     /// - Throws: 書き込みに失敗した場合。保持しているアカウントは変えない。
     ///           アカウントを保持していない場合は`DomainError.accountNotFound`
     public func updateUserName(_ userName: UserName) async throws {
-        guard let account else { throw DomainError.accountNotFound }
-        let updatedAccount = account.replacingUserName(userName.value)
-        try await accountInfoClient.insertOrUpdate(updatedAccount)
-        self.account = updatedAccount
+        guard let accountId = account?.id else { throw DomainError.accountNotFound }
+        try await accountInfoClient.updateUserName(accountId, userName.value)
+        // 書いている間に購読で変わったほかのフィールドを残すため、書き終えた時点のアカウントの名前だけを差し替える
+        account = account?.replacingUserName(userName.value)
     }
 
     /// FCMトークンをログイン中のアカウントに紐づけて保存する

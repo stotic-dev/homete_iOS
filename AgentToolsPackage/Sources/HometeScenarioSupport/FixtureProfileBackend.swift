@@ -48,11 +48,11 @@ public actor FixtureProfileBackend {
     /// この保存先を使う`AccountInfoClient`
     public nonisolated var accountInfoClient: AccountInfoClient {
         AccountInfoClient(
-            insertOrUpdate: { account in
-                try await self.write(account)
-            },
             updateProfileImageStoragePath: { _, storagePath in
                 try await self.writeProfileImageStoragePath(storagePath)
+            },
+            updateUserName: { _, userName in
+                try await self.writeUserName(userName)
             }
         )
     }
@@ -61,9 +61,9 @@ public actor FixtureProfileBackend {
 
 private extension FixtureProfileBackend {
 
-    func write(_ account: Account) throws {
+    func writeUserName(_ userName: String) throws {
         guard !failsWrites else { throw DomainError.noNetwork }
-        self.account = account
+        account = account.replacingUserName(userName)
     }
 
     func writeProfileImageStoragePath(_ storagePath: String) throws {
