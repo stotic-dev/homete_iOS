@@ -23,6 +23,8 @@ public struct ProfileSettingSnapshot: Codable, Equatable, Sendable {
     public var saving: String?
     /// `ProfileSettingError`の名前
     public var error: String?
+    /// 変更を破棄して閉じるかの確認を出しているか
+    public var isPresentedDiscardConfirm: Bool
     /// シートを閉じたか
     public var finished: Bool
 
@@ -34,6 +36,7 @@ public struct ProfileSettingSnapshot: Codable, Equatable, Sendable {
         profileImageStoragePath: String? = nil,
         saving: String? = nil,
         error: String? = nil,
+        isPresentedDiscardConfirm: Bool = false,
         finished: Bool = false
     ) {
         self.userName = userName
@@ -43,6 +46,7 @@ public struct ProfileSettingSnapshot: Codable, Equatable, Sendable {
         self.profileImageStoragePath = profileImageStoragePath
         self.saving = saving
         self.error = error
+        self.isPresentedDiscardConfirm = isPresentedDiscardConfirm
         self.finished = finished
     }
 
@@ -57,6 +61,7 @@ public struct ProfileSettingSnapshot: Codable, Equatable, Sendable {
             profileImageStoragePath: accountStore.account?.profileImageStoragePath,
             saving: state.saving.map(Self.name),
             error: state.error.map(Self.name),
+            isPresentedDiscardConfirm: state.isPresentedDiscardConfirm,
             finished: state.isFinished
         )
     }

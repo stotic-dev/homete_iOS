@@ -135,6 +135,92 @@ struct ProfileSettingBehaviorTests {
         ))
     }
 
+    @Test(
+        "ユーザー名を変えたまま閉じようとすると、閉じずに破棄の確認を出す",
+        arguments: ["close", "dismiss"]
+    )
+    func closeWithChanges(action: String) async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver(.profile)
+        try driver.perform("inputUserName", ["name": "はなこ"])
+
+        // Act
+
+        try driver.perform(action)
+
+        // Assert
+
+        #expect(driver.snapshot == AppSnapshot(
+            currentScreen: .profileSetting,
+            availableActions: discardConfirmProfileActions,
+            profileSetting: .init(
+                userName: "はなこ",
+                remainingCharacters: 7,
+                savedUserName: "たいち",
+                accountUserName: "たいち",
+                isPresentedDiscardConfirm: true
+            )
+        ))
+    }
+
+    @Test("破棄の確認で「破棄して閉じる」を押すと、何も保存せずにシートを閉じる")
+    func confirmDiscard() async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver(.profile)
+        try driver.perform("inputUserName", ["name": "はなこ"])
+        try driver.perform("close")
+
+        // Act
+
+        try driver.perform("confirmDiscard")
+
+        // Assert
+
+        let actual = await Outcome(snapshot: driver.snapshot, serverAccount: driver.profileBackend.account)
+        #expect(actual == Outcome(
+            snapshot: AppSnapshot(
+                currentScreen: .profileSetting,
+                availableActions: [],
+                profileSetting: .init(
+                    userName: "はなこ",
+                    remainingCharacters: 7,
+                    savedUserName: "たいち",
+                    accountUserName: "たいち",
+                    finished: true
+                )
+            ),
+            serverAccount: account
+        ))
+    }
+
+    @Test("破棄の確認で「編集を続ける」を押すと、入力を残したまま編集を続けられる")
+    func cancelDiscard() async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver(.profile)
+        try driver.perform("inputUserName", ["name": "はなこ"])
+        try driver.perform("close")
+
+        // Act
+
+        try driver.perform("cancelDiscard")
+
+        // Assert
+
+        #expect(driver.snapshot == AppSnapshot(
+            currentScreen: .profileSetting,
+            availableActions: profileSettingActions(canSaveUserName: true),
+            profileSetting: .init(
+                userName: "はなこ",
+                remainingCharacters: 7,
+                savedUserName: "たいち",
+                accountUserName: "たいち"
+            )
+        ))
+    }
+
     // MARK: - プロフィール画像
 
     @Test("写真を選ぶと、新しい画像に差し替え、前の画像はStorageから消す")
@@ -260,9 +346,18 @@ func profileSettingActions(canSaveUserName: Bool = false, hasError: Bool = false
             summary: "「プロフィール画像を変更」から、読み込めない写真（iCloudから取り寄せられないなど）を選ぶ"
         ),
     ]
-    actions.append(ActionDescriptor(name: "close", summary: "左上の閉じるボタンを押す"))
+    actions += [
+        ActionDescriptor(name: "close", summary: "左上の閉じるボタンを押す（変更があれば破棄の確認を出す）"),
+        ActionDescriptor(name: "dismiss", summary: "シートを下へスワイプする（変更があれば閉じずに破棄の確認を出す）"),
+    ]
     if hasError {
         actions.append(ActionDescriptor(name: "dismissError", summary: "エラーのアラートを閉じる"))
     }
     return actions
 }
+
+/// プロフィール設定で、破棄の確認を出しているときに実行できる操作
+let discardConfirmProfileActions = [
+    ActionDescriptor(name: "confirmDiscard", summary: "破棄の確認で「破棄して閉じる」を押す"),
+    ActionDescriptor(name: "cancelDiscard", summary: "破棄の確認で「編集を続ける」を押す"),
+]

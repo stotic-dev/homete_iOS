@@ -333,6 +333,17 @@ extension AppIntrospector {
         let state = profileSetting.state
         // シートを閉じた後は何もできない
         guard !state.isFinished else { return [] }
+        // 破棄の確認はアラートなので、ほかの操作はできない
+        if state.isPresentedDiscardConfirm {
+            return [
+                AvailableAction("confirmDiscard", summary: "破棄の確認で「破棄して閉じる」を押す") { _ in
+                    profileSetting.send(.discardConfirmed)
+                },
+                AvailableAction("cancelDiscard", summary: "破棄の確認で「編集を続ける」を押す") { _ in
+                    profileSetting.send(.discardConfirmDismissed)
+                },
+            ]
+        }
         // ユーザー名の入力欄は、保存している途中も入力できる
         var actions = [
             AvailableAction(
@@ -362,9 +373,15 @@ extension AppIntrospector {
             ]
         }
         if state.canClose {
-            actions.append(AvailableAction("close", summary: "左上の閉じるボタンを押す") { _ in
-                profileSetting.send(.closeTapped)
-            })
+            actions += [
+                AvailableAction("close", summary: "左上の閉じるボタンを押す（変更があれば破棄の確認を出す）") { _ in
+                    profileSetting.send(.closeTapped)
+                },
+                AvailableAction("dismiss", summary: "シートを下へスワイプする（変更があれば閉じずに破棄の確認を出す）") { _ in
+                    // 変更が無ければ、スワイプでそのまま閉じる。閉じるボタンと同じ結果になる
+                    profileSetting.send(state.canDismissInteractively ? .closeTapped : .dismissAttempted)
+                },
+            ]
         }
         if state.error != nil {
             actions.append(AvailableAction("dismissError", summary: "エラーのアラートを閉じる") { _ in

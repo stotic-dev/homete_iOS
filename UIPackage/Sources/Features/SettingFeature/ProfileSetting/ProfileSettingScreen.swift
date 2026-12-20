@@ -26,8 +26,21 @@ struct ProfileSettingScreen: View {
         NavigationStack {
             content
         }
-        // 保存している途中は、結果を伝えられるよう閉じさせない
-        .interactiveDismissDisabled(!viewModel.state.canClose)
+        // 保存している途中は、結果を伝えられるよう閉じさせない。変更があれば、閉じずに破棄の確認を出す
+        .interactiveDismissDisabled(!viewModel.state.canDismissInteractively) {
+            viewModel.send(.dismissAttempted)
+        }
+        .alert(
+            .localized("変更を保存せずに閉じますか？"),
+            isPresented: isPresentedDiscardConfirm
+        ) {
+            Button(.localized("破棄して閉じる"), role: .destructive) {
+                viewModel.send(.discardConfirmed)
+            }
+            Button(.localized("編集を続ける"), role: .cancel) {}
+        } message: {
+            Text("保存していない変更は失われます。", bundle: #bundle)
+        }
         .onChange(of: viewModel.state.isFinished) { _, isFinished in
             if isFinished {
                 dismiss()
@@ -71,6 +84,16 @@ private extension ProfileSettingScreen {
 // MARK: - プレゼンテーションロジック
 
 private extension ProfileSettingScreen {
+
+    var isPresentedDiscardConfirm: Binding<Bool> {
+        .init {
+            viewModel.state.isPresentedDiscardConfirm
+        } set: { isPresented in
+            if !isPresented {
+                viewModel.send(.discardConfirmDismissed)
+            }
+        }
+    }
 
     var userNameBinding: Binding<UserName> {
         .init {

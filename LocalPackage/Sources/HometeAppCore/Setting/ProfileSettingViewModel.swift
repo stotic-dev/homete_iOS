@@ -12,6 +12,7 @@ import Observation
 /// UIからは`state`を読み、操作は`send(_:)`で送る。状態の変更は`update(_:)`に集め、非同期の結果も`Message`で戻す（doc/adr/0072）。
 /// 設定画面からシートで開く。ユーザー名は保存ボタンで保存し、保存できたらシートを閉じる。
 /// 画像は写真を選んだその場で保存する。写真の選択をキャンセルしたときは何も送られない。
+/// 変更があるまま閉じようとしたら（閉じるボタン・下へのスワイプ）、変更を破棄して閉じるかを確かめる。
 /// 保存に失敗したときは、前のユーザー名・画像が残る。
 @MainActor
 @Observable
@@ -27,7 +28,9 @@ public final class ProfileSettingViewModel: Identifiable {
         public var saving: ProfileSettingSaving?
         /// 直前の保存が失敗した理由。閉じる操作（`.errorDismissed`）か次の保存で消える
         public var error: ProfileSettingError?
-        /// シートを閉じるか。保存できたとき・閉じるボタンを押したときに`true`になる
+        /// 変更を破棄して閉じるかの確認を出しているか
+        public var isPresentedDiscardConfirm: Bool
+        /// シートを閉じるか。保存できたとき・閉じる操作で閉じたときに`true`になる
         public var isFinished: Bool
 
         public init(
@@ -35,12 +38,14 @@ public final class ProfileSettingViewModel: Identifiable {
             savedUserName: String,
             saving: ProfileSettingSaving? = nil,
             error: ProfileSettingError? = nil,
+            isPresentedDiscardConfirm: Bool = false,
             isFinished: Bool = false
         ) {
             self.userName = userName
             self.savedUserName = savedUserName
             self.saving = saving
             self.error = error
+            self.isPresentedDiscardConfirm = isPresentedDiscardConfirm
             self.isFinished = isFinished
         }
 
@@ -60,6 +65,16 @@ public final class ProfileSettingViewModel: Identifiable {
             saving == nil
         }
 
+        /// 保存していない変更があるか
+        public var hasChanges: Bool {
+            userName.value != savedUserName
+        }
+
+        /// 下へのスワイプで、確かめずにそのまま閉じられるか。変更があるときは、スワイプで閉じずに破棄の確認を出す
+        public var canDismissInteractively: Bool {
+            canClose && !hasChanges
+        }
+
     }
 
     public enum Action: Equatable, Sendable {
@@ -70,6 +85,12 @@ public final class ProfileSettingViewModel: Identifiable {
         case saveTapped
         /// 閉じるボタンを押した
         case closeTapped
+        /// シートを下へスワイプして閉じようとした（変更があり、閉じずに止めたとき）
+        case dismissAttempted
+        /// 破棄の確認で「破棄して閉じる」を押した
+        case discardConfirmed
+        /// 破棄の確認で「編集を続ける」を押した
+        case discardConfirmDismissed
         /// 写真を選んだ
         case imagePicked(PickedProfileImage)
         /// エラーの表示を閉じた
@@ -167,9 +188,20 @@ private extension ProfileSettingViewModel {
             state.error = nil
             saveImage(picked, for: account)
 
-        case .action(.closeTapped):
+        case .action(.closeTapped), .action(.dismissAttempted):
             guard state.canClose else { return }
+            if state.hasChanges {
+                state.isPresentedDiscardConfirm = true
+            } else {
+                state.isFinished = true
+            }
+
+        case .action(.discardConfirmed):
+            state.isPresentedDiscardConfirm = false
             state.isFinished = true
+
+        case .action(.discardConfirmDismissed):
+            state.isPresentedDiscardConfirm = false
 
         case .action(.errorDismissed):
             state.error = nil

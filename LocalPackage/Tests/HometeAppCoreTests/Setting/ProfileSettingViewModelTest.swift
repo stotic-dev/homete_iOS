@@ -272,6 +272,84 @@ struct ProfileSettingViewModelTest {
         ))
     }
 
+    @Test(
+        "ユーザー名を変えたまま閉じようとすると、閉じずに破棄の確認を出す",
+        arguments: [ProfileSettingViewModel.Action.closeTapped, .dismissAttempted]
+    )
+    func closeWithChanges(action: ProfileSettingViewModel.Action) {
+        // Arrange
+
+        let viewModel = makeViewModel(accountStore: makeAccountStore())
+        viewModel.send(.userNameChanged("はなこ"))
+
+        // Act
+
+        viewModel.send(action)
+
+        // Assert
+
+        #expect(viewModel.state == .init(
+            userName: .init(value: "はなこ"),
+            savedUserName: "たいち",
+            isPresentedDiscardConfirm: true
+        ))
+    }
+
+    @Test("ユーザー名を変えているときだけ、下へのスワイプでそのまま閉じられない", arguments: [("たいち", true), ("はなこ", false)])
+    func canDismissInteractively(input: String, expected: Bool) {
+        // Arrange
+
+        let viewModel = makeViewModel(accountStore: makeAccountStore())
+
+        // Act
+
+        viewModel.send(.userNameChanged(input))
+
+        // Assert
+
+        #expect(viewModel.state.canDismissInteractively == expected)
+    }
+
+    @Test("破棄の確認で「破棄して閉じる」を押すと、何も保存せずにシートを閉じる")
+    func confirmDiscard() {
+        // Arrange
+
+        let accountStore = makeAccountStore()
+        let viewModel = makeViewModel(accountStore: accountStore)
+        viewModel.send(.userNameChanged("はなこ"))
+        viewModel.send(.closeTapped)
+
+        // Act
+
+        viewModel.send(.discardConfirmed)
+
+        // Assert
+
+        let actual = Outcome(savingAvailability: nil, state: viewModel.state, account: accountStore.account)
+        #expect(actual == Outcome(
+            savingAvailability: nil,
+            state: .init(userName: .init(value: "はなこ"), savedUserName: "たいち", isFinished: true),
+            account: makeAccount()
+        ))
+    }
+
+    @Test("破棄の確認で「編集を続ける」を押すと、確認を閉じて入力を残す")
+    func cancelDiscard() {
+        // Arrange
+
+        let viewModel = makeViewModel(accountStore: makeAccountStore())
+        viewModel.send(.userNameChanged("はなこ"))
+        viewModel.send(.closeTapped)
+
+        // Act
+
+        viewModel.send(.discardConfirmDismissed)
+
+        // Assert
+
+        #expect(viewModel.state == .init(userName: .init(value: "はなこ"), savedUserName: "たいち"))
+    }
+
     @Test("保存している途中に閉じるボタンを押しても、閉じない")
     func ignoreCloseWhileSaving() {
         // Arrange
