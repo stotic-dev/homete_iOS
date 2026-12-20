@@ -18,6 +18,11 @@ extension FirebaseClientsEmulatorTests {
 
         private let client = DebugAuthClient.liveValue
 
+        /// サインイン中のユーザーはプロセスで1つなので、前のテストのユーザーを引き継がずに始める
+        init() {
+            startSignedOut()
+        }
+
         @Test("リフレッシュトークンの取り消しは、stgのプロジェクトでなければ関数に拒否される")
         func revokeOwnRefreshTokensIsRejectedOutsideStg() async throws {
             // Arrange
@@ -55,8 +60,7 @@ extension FirebaseClientsEmulatorTests {
         func refreshIdTokenWithoutSignInFails() async throws {
             // Arrange
 
-            _ = EmulatorFirebase.configure()
-            try? AccountAuthClient.liveValue.signOut()
+            // サインインしていない状態は、initで作ってある
 
             // Act & Assert
 

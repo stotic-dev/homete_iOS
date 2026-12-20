@@ -19,12 +19,16 @@ extension FirebaseClientsEmulatorTests {
         private let client = AccountAuthClient.liveValue
         private let authEmulator = AuthEmulator(environment: .current)
 
+        /// サインイン中のユーザーはプロセスで1つなので、前のテストのユーザーを引き継がずに始める
+        init() {
+            startSignedOut()
+        }
+
         @Test("匿名でサインインすると、匿名のユーザーがサーバーに作られ、そのユーザーとして入る")
         func signInAnonymouslyCreatesUser() async throws {
             // Arrange
 
-            _ = EmulatorFirebase.configure()
-            try? client.signOut()
+            // サインインしていない状態は、initで作ってある
 
             // Act
 
@@ -58,7 +62,6 @@ extension FirebaseClientsEmulatorTests {
             // Arrange
 
             let group = try await EmulatorTestGroup.seed(namespace: UUID().uuidString)
-            try? client.signOut()
             // AccountListenerStreamはSendableでないが、購読を止めるのはこのテストのMainActorの上だけ
             nonisolated(unsafe) let listener = client.makeListener()
             let recorder = StreamRecorder(listener.values) { listener.stopListening() }
@@ -96,8 +99,7 @@ extension FirebaseClientsEmulatorTests {
         func deleteAccountWithoutSignInFails() async throws {
             // Arrange
 
-            _ = EmulatorFirebase.configure()
-            try? client.signOut()
+            // サインインしていない状態は、initで作ってある
 
             // Act & Assert
 
@@ -110,8 +112,9 @@ extension FirebaseClientsEmulatorTests {
         func deleteAnonymousAccountRemovesUser() async throws {
             // Arrange
 
-            _ = EmulatorFirebase.configure()
             let user = try await client.signInAnonymously()
+            // 関数はサーバーのユーザーを消すだけで、SDKには消したユーザーがサインイン中のまま残る。ほかのSuiteに残さない
+            defer { try? client.signOut() }
 
             // Act
 

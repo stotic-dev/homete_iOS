@@ -21,14 +21,17 @@ extension FirebaseClientsEmulatorTests {
     struct AccountAuthClientAppleTests {
 
         private let client = AccountAuthClient.liveValue
-        private let firebase = EmulatorFirebase.configure()
         private let authEmulator = AuthEmulator(environment: .current)
+
+        /// サインイン中のユーザーはプロセスで1つなので、前のテストのユーザーを引き継がずに始める
+        init() {
+            startSignedOut()
+        }
 
         @Test("Appleの認証情報でサインインすると、そのAppleアカウントのユーザーとして入る")
         func signInWithApple() async throws {
             // Arrange
 
-            try? client.signOut()
             let apple = AppleCredentialFixture(subject: "\(UUID().uuidString)-apple")
 
             // Act

@@ -7,6 +7,7 @@ import CryptoKit
 import FirebaseAuth
 import FirebaseFunctions
 import Foundation
+import HometeEmulatorClients
 import HometeEmulatorSupport
 import Testing
 
@@ -64,4 +65,19 @@ func requireServerTime(
     let window = calledAt.addingTimeInterval(-1) ... Date.now.addingTimeInterval(1)
     #expect(window.contains(date), "サーバーの時刻が呼び出しの前後に無い: \(date)", sourceLocation: sourceLocation)
     return date
+}
+
+/// サインインしていない状態からテストを始める
+///
+/// FirebaseAuthのサインイン中のユーザーはプロセスで1つで、前のテストのユーザーが残る。匿名でサインインすると、
+/// 残っている匿名のユーザー（関数でサーバーから消したものを含む）をそのまま使うので、前のテストに結果が左右される。
+/// Suiteの`init`で呼び、どのテストも同じ状態から始める
+@MainActor
+func startSignedOut(sourceLocation: SourceLocation = #_sourceLocation) {
+    _ = EmulatorFirebase.configure()
+    do {
+        try Auth.auth().signOut()
+    } catch {
+        Issue.record(error, "サインアウトできなかった", sourceLocation: sourceLocation)
+    }
 }
