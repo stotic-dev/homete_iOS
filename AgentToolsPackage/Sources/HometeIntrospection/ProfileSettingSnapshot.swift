@@ -19,8 +19,14 @@ public struct ProfileSettingSnapshot: Codable, Equatable, Sendable {
     public var accountUserName: String?
     /// 自分のアカウントのプロフィール画像の保存先。未登録なら`nil`
     public var profileImageStoragePath: String?
-    /// 保存している途中のもの（`userName`・`image`）。保存していなければ`nil`
-    public var saving: String?
+    /// 範囲を決める画面の範囲。画面を出していなければ`nil`
+    public var crop: ProfileImageCropSnapshot?
+    /// 切り抜いた、まだ保存していない画像をプレビューに出しているか
+    public var hasPendingImage: Bool
+    /// 選んだ写真の読み込み・切り抜きをしている途中か
+    public var isPreparingImage: Bool
+    /// 保存している途中か
+    public var isSaving: Bool
     /// `ProfileSettingError`の名前
     public var error: String?
     /// 変更を破棄して閉じるかの確認を出しているか
@@ -34,7 +40,10 @@ public struct ProfileSettingSnapshot: Codable, Equatable, Sendable {
         savedUserName: String,
         accountUserName: String?,
         profileImageStoragePath: String? = nil,
-        saving: String? = nil,
+        crop: ProfileImageCropSnapshot? = nil,
+        hasPendingImage: Bool = false,
+        isPreparingImage: Bool = false,
+        isSaving: Bool = false,
         error: String? = nil,
         isPresentedDiscardConfirm: Bool = false,
         finished: Bool = false
@@ -44,7 +53,10 @@ public struct ProfileSettingSnapshot: Codable, Equatable, Sendable {
         self.savedUserName = savedUserName
         self.accountUserName = accountUserName
         self.profileImageStoragePath = profileImageStoragePath
-        self.saving = saving
+        self.crop = crop
+        self.hasPendingImage = hasPendingImage
+        self.isPreparingImage = isPreparingImage
+        self.isSaving = isSaving
         self.error = error
         self.isPresentedDiscardConfirm = isPresentedDiscardConfirm
         self.finished = finished
@@ -59,7 +71,10 @@ public struct ProfileSettingSnapshot: Codable, Equatable, Sendable {
             savedUserName: state.savedUserName,
             accountUserName: accountStore.account?.userName,
             profileImageStoragePath: accountStore.account?.profileImageStoragePath,
-            saving: state.saving.map(Self.name),
+            crop: state.cropping.map { ProfileImageCropSnapshot($0.crop) },
+            hasPendingImage: state.pendingImage != nil,
+            isPreparingImage: state.isPreparingImage,
+            isSaving: state.isSaving,
             error: state.error.map(Self.name),
             isPresentedDiscardConfirm: state.isPresentedDiscardConfirm,
             finished: state.isFinished
@@ -68,17 +83,32 @@ public struct ProfileSettingSnapshot: Codable, Equatable, Sendable {
 
 }
 
-private extension ProfileSettingSnapshot {
+/// プロフィール画像にする範囲。座標は範囲を決める画像のピクセルで、左上が原点
+public struct ProfileImageCropSnapshot: Codable, Equatable, Sendable {
 
-    static func name(_ saving: ProfileSettingSaving) -> String {
-        switch saving {
-        case .userName:
-            "userName"
+    public var imageWidth: Double
+    public var imageHeight: Double
+    /// 拡大率。1は枠が画像の短辺いっぱい
+    public var zoom: Double
+    /// 枠の左上のx座標
+    public var originX: Double
+    /// 枠の左上のy座標
+    public var originY: Double
+    /// 枠の一辺
+    public var side: Double
 
-        case .image:
-            "image"
-        }
+    public init(_ crop: ProfileImageCrop) {
+        imageWidth = crop.imageWidth
+        imageHeight = crop.imageHeight
+        zoom = crop.zoom
+        originX = crop.originX
+        originY = crop.originY
+        side = crop.side
     }
+
+}
+
+private extension ProfileSettingSnapshot {
 
     static func name(_ error: ProfileSettingError) -> String {
         switch error {

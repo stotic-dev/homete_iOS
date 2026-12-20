@@ -8,18 +8,19 @@ import HometeUI
 import SwiftUI
 
 /// プロフィール設定の画面。自分のプロフィール画像とユーザー名を変える
-/// - Note: 設定画面からシートで開く。画像は写真を選んだその場で、ユーザー名は右上の✓で保存する。保存の処理は`ProfileSettingScreen`が受け持つ
+/// - Note: 設定画面からシートで開く。選んで切り抜いた画像と変えたユーザー名は、右上の✓でまとめて保存する。
+///         保存の処理は`ProfileSettingScreen`が受け持つ
 public struct ProfileSettingView<ProfileIconContent: View>: View {
 
     @Binding var userName: UserName
-    /// プロフィール画像を保存している途中か
-    let isSavingImage: Bool
-    /// ユーザー名を保存している途中か
-    let isSavingUserName: Bool
+    /// 選んだ写真の読み込み・切り抜きをしている途中か
+    let isPreparingImage: Bool
+    /// 保存している途中か
+    let isSaving: Bool
     let canPickImage: Bool
-    let canSaveUserName: Bool
+    let canSave: Bool
     let canClose: Bool
-    /// 自分のプロフィール画像。保存先からの読み込みはロジックを持つ側（`SettingFeature`）が行う
+    /// 自分のプロフィール画像（切り抜いた、まだ保存していない画像があればそれ）。読み込みはロジックを持つ側（`SettingFeature`）が行う
     let profileIcon: (_ diameter: CGFloat) -> ProfileIconContent
     let onTapChangeImage: () -> Void
     let onTapClose: () -> Void
@@ -27,10 +28,10 @@ public struct ProfileSettingView<ProfileIconContent: View>: View {
 
     public init(
         userName: Binding<UserName>,
-        isSavingImage: Bool,
-        isSavingUserName: Bool,
+        isPreparingImage: Bool,
+        isSaving: Bool,
         canPickImage: Bool,
-        canSaveUserName: Bool,
+        canSave: Bool,
         canClose: Bool,
         @ViewBuilder profileIcon: @escaping (_ diameter: CGFloat) -> ProfileIconContent,
         onTapChangeImage: @escaping () -> Void,
@@ -38,10 +39,10 @@ public struct ProfileSettingView<ProfileIconContent: View>: View {
         onTapSave: @escaping () -> Void
     ) {
         _userName = userName
-        self.isSavingImage = isSavingImage
-        self.isSavingUserName = isSavingUserName
+        self.isPreparingImage = isPreparingImage
+        self.isSaving = isSaving
         self.canPickImage = canPickImage
-        self.canSaveUserName = canSaveUserName
+        self.canSave = canSave
         self.canClose = canClose
         self.profileIcon = profileIcon
         self.onTapChangeImage = onTapChangeImage
@@ -91,8 +92,8 @@ private extension ProfileSettingView {
         VStack(spacing: .space8) {
             profileIcon(Self.iconDiameter)
                 .overlay {
-                    // 読み込み中の回転はVRTが撮るたびに変わるため、保存中のPreviewは置いていない
-                    if isSavingImage {
+                    // 読み込み中の回転はVRTが撮るたびに変わるため、読み込み中のPreviewは置いていない
+                    if isPreparingImage {
                         ProgressView()
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .background(.black.opacity(0.3), in: Circle())
@@ -102,14 +103,10 @@ private extension ProfileSettingView {
             Button {
                 onTapChangeImage()
             } label: {
-                if isSavingImage {
-                    Text("保存しています…", bundle: #bundle)
-                } else {
-                    Text("プロフィール画像を変更", bundle: #bundle)
-                }
+                Text("プロフィール画像を変更", bundle: #bundle)
             }
             .font(with: .body)
-            // 保存している途中に別の写真を選ぶと、どちらが残るか分からなくなるので選ばせない
+            // 読み込み・保存している途中に別の写真を選ぶと、どちらが残るか分からなくなるので選ばせない
             .disabled(!canPickImage)
         }
     }
@@ -127,14 +124,14 @@ private extension ProfileSettingView {
 
     @ViewBuilder
     var saveButton: some View {
-        if isSavingUserName {
+        if isSaving {
             ProgressView()
         } else {
             NavigationBarPrimaryActionButton(systemImage: "checkmark") {
                 onTapSave()
             }
             .foregroundStyle(.textOnAccent)
-            .disabled(!canSaveUserName)
+            .disabled(!canSave)
             .accessibilityLabel(.localized("保存"))
         }
     }
@@ -146,10 +143,10 @@ private extension ProfileSettingView {
     NavigationStack {
         ProfileSettingView(
             userName: .constant(.init(value: "たいち")),
-            isSavingImage: false,
-            isSavingUserName: false,
+            isPreparingImage: false,
+            isSaving: false,
             canPickImage: true,
-            canSaveUserName: false,
+            canSave: false,
             canClose: true,
             profileIcon: { diameter in ProfileIcon(image: nil, diameter: diameter) },
             onTapChangeImage: {},
@@ -163,10 +160,10 @@ private extension ProfileSettingView {
     NavigationStack {
         ProfileSettingView(
             userName: .constant(.init(value: "はなこ")),
-            isSavingImage: false,
-            isSavingUserName: false,
+            isPreparingImage: false,
+            isSaving: false,
             canPickImage: true,
-            canSaveUserName: true,
+            canSave: true,
             canClose: true,
             profileIcon: { diameter in
                 ProfileIcon(image: .makeForPreview(width: 200, height: 200), diameter: diameter)
@@ -182,10 +179,10 @@ private extension ProfileSettingView {
     NavigationStack {
         ProfileSettingView(
             userName: .constant(.init(value: "あいうえおかきくけこさ")),
-            isSavingImage: false,
-            isSavingUserName: false,
+            isPreparingImage: false,
+            isSaving: false,
             canPickImage: true,
-            canSaveUserName: false,
+            canSave: false,
             canClose: true,
             profileIcon: { diameter in ProfileIcon(image: nil, diameter: diameter) },
             onTapChangeImage: {},

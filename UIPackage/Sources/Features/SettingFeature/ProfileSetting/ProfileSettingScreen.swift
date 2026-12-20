@@ -58,16 +58,20 @@ private extension ProfileSettingScreen {
     var content: some View {
         ProfileSettingView(
             userName: userNameBinding,
-            isSavingImage: viewModel.state.saving == .image,
-            isSavingUserName: viewModel.state.saving == .userName,
+            isPreparingImage: viewModel.state.isPreparingImage,
+            isSaving: viewModel.state.isSaving,
             canPickImage: viewModel.state.canPickImage,
-            canSaveUserName: viewModel.state.canSaveUserName,
+            canSave: viewModel.state.canSave,
             canClose: viewModel.state.canClose,
             profileIcon: { diameter in
-                ProfileImageComponent(
-                    storagePath: accountStore.account?.profileImageStoragePath,
-                    diameter: diameter
-                )
+                if let pendingImage = viewModel.state.pendingImage {
+                    PendingProfileImageComponent(image: pendingImage, diameter: diameter)
+                } else {
+                    ProfileImageComponent(
+                        storagePath: accountStore.account?.profileImageStoragePath,
+                        diameter: diameter
+                    )
+                }
             },
             onTapChangeImage: { tappedChangeImageButton() },
             onTapClose: { viewModel.send(.closeTapped) },
@@ -76,6 +80,7 @@ private extension ProfileSettingScreen {
         .profileImagePicker(isPresented: $isShowImagePicker) { picked in
             viewModel.send(.imagePicked(picked))
         }
+        .profileImageCropCover(viewModel)
         .profileSettingErrorAlert(viewModel)
     }
 

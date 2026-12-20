@@ -51,12 +51,11 @@ private extension ProfileImagePickerModifier {
         selectedItem = nil
         onPick(.init {
             // iCloudから取り寄せられないなど、読み込めなかった写真は読めない失敗にする
-            guard let original = try await item.loadTransferable(type: Data.self),
-                  // 縮小・圧縮・メタデータの除去は家事の画像と同じ（doc/adr/0067）
-                  let upload = try await HouseworkImageUpload.make(loading: [{ original }]).first else {
+            guard let original = try await item.loadTransferable(type: Data.self) else {
                 throw ProfileSettingError.imageUnreadable
             }
-            return upload.data
+            // 縮小・圧縮・メタデータの除去は、範囲を決めて切り抜くとき（ProfileImageProcessor）に行う
+            return try await ProfileImageProcessor.makeSource(from: original)
         })
     }
 

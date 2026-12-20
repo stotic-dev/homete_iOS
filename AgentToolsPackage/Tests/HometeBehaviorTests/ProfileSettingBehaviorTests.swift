@@ -20,7 +20,7 @@ struct ProfileSettingBehaviorTests {
 
     // MARK: - ユーザー名
 
-    @Test("ユーザー名を変えて保存すると、自分のアカウントの名前が変わり、ほかの項目はそのままサーバーに書かれ、シートを閉じる")
+    @Test("ユーザー名を変えて保存すると、自分のアカウントの名前だけが変わってサーバーに書かれ、シートを閉じる")
     func saveUserName() async throws {
         // Arrange
 
@@ -33,7 +33,7 @@ struct ProfileSettingBehaviorTests {
 
         // Assert
 
-        let actual = await Outcome(snapshot: driver.snapshot, serverAccount: driver.profileBackend.account)
+        let actual = await outcome(driver)
         #expect(actual == Outcome(
             snapshot: AppSnapshot(
                 currentScreen: .profileSetting,
@@ -47,7 +47,8 @@ struct ProfileSettingBehaviorTests {
                     finished: true
                 )
             ),
-            serverAccount: account.replacingUserName("はなこ").replacingProfileImageStoragePath(registeredPath)
+            serverAccount: account.replacingUserName("はなこ").replacingProfileImageStoragePath(registeredPath),
+            imagePaths: [registeredPath]
         ))
     }
 
@@ -75,12 +76,138 @@ struct ProfileSettingBehaviorTests {
         ))
     }
 
-    @Test("ユーザー名を保存できなかったら、失敗を出して前の名前を残し、入力はそのまま残して保存し直せる")
-    func saveUserNameFailed() async throws {
+    // MARK: - 写真を選んで切り抜く
+
+    @Test("写真を選ぶと、画像の短辺いっぱいの範囲で、範囲を決める画面を出す")
+    func pickImage() async throws {
         // Arrange
 
-        let driver = try await BehaviorDriver(.profileSaveFails)
+        let driver = try await BehaviorDriver(.profile)
+
+        // Act
+
+        try await driver.performAndSettle("pickImage")
+
+        // Assert
+
+        #expect(driver.snapshot == AppSnapshot(
+            currentScreen: .profileImageCrop,
+            availableActions: profileImageCropActions,
+            profileSetting: .init(
+                userName: "たいち",
+                remainingCharacters: 7,
+                savedUserName: "たいち",
+                accountUserName: "たいち",
+                crop: .init(.init(imageWidth: 400, imageHeight: 300))
+            )
+        ))
+    }
+
+    @Test("範囲を決める画面でピンチ・ドラッグすると、画像からはみ出さない範囲で枠を拡大・移動する")
+    func zoomAndMoveCrop() async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver(.profile)
+        try await driver.performAndSettle("pickImage")
+
+        // Act
+
+        try driver.perform("zoomCrop", ["scale": "2"])
+        try driver.perform("moveCrop", ["x": "1000", "y": "-20"])
+
+        // Assert
+
+        // 拡大率2で一辺150。右へは画像の端（x=250から400）で止まり、上へは20動く
+        #expect(driver.snapshot.profileSetting?.crop == .init(
+            .init(imageWidth: 400, imageHeight: 300, zoom: 2, centerX: 325, centerY: 130)
+        ))
+    }
+
+    @Test("範囲を決める画面で「完了」を押すと、切り抜いた画像をプレビューに出し、まだ何も保存しない")
+    func confirmCrop() async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver(.profileWithImage)
+        try await driver.performAndSettle("pickImage")
+
+        // Act
+
+        try await driver.performAndSettle("confirmCrop")
+
+        // Assert
+
+        let actual = await outcome(driver)
+        #expect(actual == Outcome(
+            snapshot: AppSnapshot(
+                currentScreen: .profileSetting,
+                availableActions: profileSettingActions(canSave: true),
+                profileSetting: .init(
+                    userName: "たいち",
+                    remainingCharacters: 7,
+                    savedUserName: "たいち",
+                    accountUserName: "たいち",
+                    profileImageStoragePath: registeredPath,
+                    hasPendingImage: true
+                )
+            ),
+            serverAccount: account.replacingProfileImageStoragePath(registeredPath),
+            imagePaths: [registeredPath]
+        ))
+    }
+
+    @Test("範囲を決める画面で「キャンセル」を押すと、プレビューを変えずに閉じる")
+    func cancelCrop() async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver(.profile)
+        try await driver.performAndSettle("pickImage")
+
+        // Act
+
+        try driver.perform("cancelCrop")
+
+        // Assert
+
+        #expect(driver.snapshot == AppSnapshot(
+            currentScreen: .profileSetting,
+            availableActions: profileSettingActions(),
+            profileSetting: .init(
+                userName: "たいち",
+                remainingCharacters: 7,
+                savedUserName: "たいち",
+                accountUserName: "たいち"
+            )
+        ))
+    }
+
+    @Test("読み込めない写真を選ぶと、読めない失敗を出し、閉じると消える")
+    func pickUnreadableImage() async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver(.profile)
+        try await driver.performAndSettle("pickUnreadableImage")
+        let errorSnapshot = driver.snapshot.profileSetting
+
+        // Act
+
+        try driver.perform("dismissError")
+
+        // Assert
+
+        let actual = [errorSnapshot?.error, driver.snapshot.profileSetting?.error]
+        #expect(actual == ["imageUnreadable", nil])
+    }
+
+    // MARK: - 保存
+
+    @Test("名前と画像を変えて保存すると、まとめて保存して前の画像をStorageから消し、シートを閉じる")
+    func saveUserNameAndImage() async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver(.profileWithImage)
         try driver.perform("inputUserName", ["name": "はなこ"])
+        try await driver.performAndSettle("pickImage")
+        try await driver.performAndSettle("confirmCrop")
 
         // Act
 
@@ -88,25 +215,63 @@ struct ProfileSettingBehaviorTests {
 
         // Assert
 
-        let actual = await Outcome(snapshot: driver.snapshot, serverAccount: driver.profileBackend.account)
+        let actual = await outcome(driver)
         #expect(actual == Outcome(
             snapshot: AppSnapshot(
                 currentScreen: .profileSetting,
-                availableActions: profileSettingActions(canSaveUserName: true, hasError: true),
+                availableActions: [],
+                profileSetting: .init(
+                    userName: "はなこ",
+                    remainingCharacters: 7,
+                    savedUserName: "はなこ",
+                    accountUserName: "はなこ",
+                    profileImageStoragePath: firstUploadedPath,
+                    finished: true
+                )
+            ),
+            serverAccount: account.replacingUserName("はなこ").replacingProfileImageStoragePath(firstUploadedPath),
+            imagePaths: [firstUploadedPath]
+        ))
+    }
+
+    @Test("保存できなかったら、失敗を出して前の名前と画像を残し、入力とプレビューは残して保存し直せる")
+    func saveFailed() async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver(.profileSaveFails)
+        try driver.perform("inputUserName", ["name": "はなこ"])
+        try await driver.performAndSettle("pickImage")
+        try await driver.performAndSettle("confirmCrop")
+
+        // Act
+
+        try await driver.performAndSettle("save")
+
+        // Assert
+
+        let actual = await outcome(driver)
+        #expect(actual == Outcome(
+            snapshot: AppSnapshot(
+                currentScreen: .profileSetting,
+                availableActions: profileSettingActions(canSave: true, hasError: true),
                 profileSetting: .init(
                     userName: "はなこ",
                     remainingCharacters: 7,
                     savedUserName: "たいち",
                     accountUserName: "たいち",
                     profileImageStoragePath: registeredPath,
+                    hasPendingImage: true,
                     error: "userNameSaveFailed"
                 )
             ),
-            serverAccount: account.replacingProfileImageStoragePath(registeredPath)
+            serverAccount: account.replacingProfileImageStoragePath(registeredPath),
+            imagePaths: [registeredPath]
         ))
     }
 
-    @Test("閉じるボタンを押すと、何も保存せずにシートを閉じる")
+    // MARK: - 閉じる
+
+    @Test("変更が無ければ、閉じるボタンで何も保存せずにシートを閉じる")
     func close() async throws {
         // Arrange
 
@@ -118,7 +283,7 @@ struct ProfileSettingBehaviorTests {
 
         // Assert
 
-        let actual = await Outcome(snapshot: driver.snapshot, serverAccount: driver.profileBackend.account)
+        let actual = await outcome(driver)
         #expect(actual == Outcome(
             snapshot: AppSnapshot(
                 currentScreen: .profileSetting,
@@ -131,7 +296,8 @@ struct ProfileSettingBehaviorTests {
                     finished: true
                 )
             ),
-            serverAccount: account
+            serverAccount: account,
+            imagePaths: []
         ))
     }
 
@@ -139,7 +305,7 @@ struct ProfileSettingBehaviorTests {
         "ユーザー名を変えたまま閉じようとすると、閉じずに破棄の確認を出す",
         arguments: ["close", "dismiss"]
     )
-    func closeWithChanges(action: String) async throws {
+    func closeWithUserNameChanges(action: String) async throws {
         // Arrange
 
         let driver = try await BehaviorDriver(.profile)
@@ -164,21 +330,40 @@ struct ProfileSettingBehaviorTests {
         ))
     }
 
+    @Test("切り抜いた画像を保存しないまま閉じようとすると、閉じずに破棄の確認を出す")
+    func closeWithImageChanges() async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver(.profile)
+        try await driver.performAndSettle("pickImage")
+        try await driver.performAndSettle("confirmCrop")
+
+        // Act
+
+        try driver.perform("dismiss")
+
+        // Assert
+
+        #expect(driver.snapshot.profileSetting?.isPresentedDiscardConfirm == true)
+    }
+
     @Test("破棄の確認で「破棄して閉じる」を押すと、何も保存せずにシートを閉じる")
     func confirmDiscard() async throws {
         // Arrange
 
         let driver = try await BehaviorDriver(.profile)
         try driver.perform("inputUserName", ["name": "はなこ"])
+        try await driver.performAndSettle("pickImage")
+        try await driver.performAndSettle("confirmCrop")
         try driver.perform("close")
 
         // Act
 
-        try driver.perform("confirmDiscard")
+        try await driver.performAndSettle("confirmDiscard")
 
         // Assert
 
-        let actual = await Outcome(snapshot: driver.snapshot, serverAccount: driver.profileBackend.account)
+        let actual = await outcome(driver)
         #expect(actual == Outcome(
             snapshot: AppSnapshot(
                 currentScreen: .profileSetting,
@@ -188,10 +373,12 @@ struct ProfileSettingBehaviorTests {
                     remainingCharacters: 7,
                     savedUserName: "たいち",
                     accountUserName: "たいち",
+                    hasPendingImage: true,
                     finished: true
                 )
             ),
-            serverAccount: account
+            serverAccount: account,
+            imagePaths: []
         ))
     }
 
@@ -211,7 +398,7 @@ struct ProfileSettingBehaviorTests {
 
         #expect(driver.snapshot == AppSnapshot(
             currentScreen: .profileSetting,
-            availableActions: profileSettingActions(canSaveUserName: true),
+            availableActions: profileSettingActions(canSave: true),
             profileSetting: .init(
                 userName: "はなこ",
                 remainingCharacters: 7,
@@ -219,95 +406,6 @@ struct ProfileSettingBehaviorTests {
                 accountUserName: "たいち"
             )
         ))
-    }
-
-    // MARK: - プロフィール画像
-
-    @Test("写真を選ぶと、新しい画像に差し替え、前の画像はStorageから消す")
-    func pickImage() async throws {
-        // Arrange
-
-        let driver = try await BehaviorDriver(.profileWithImage)
-
-        // Act
-
-        try await driver.performAndSettle("pickImage")
-
-        // Assert
-
-        let actual = await ImageOutcome(
-            snapshot: driver.snapshot,
-            serverAccount: driver.profileBackend.account,
-            imagePaths: driver.profileBackend.imagePaths
-        )
-        #expect(actual == ImageOutcome(
-            snapshot: AppSnapshot(
-                currentScreen: .profileSetting,
-                availableActions: profileSettingActions(),
-                profileSetting: .init(
-                    userName: "たいち",
-                    remainingCharacters: 7,
-                    savedUserName: "たいち",
-                    accountUserName: "たいち",
-                    profileImageStoragePath: firstUploadedPath
-                )
-            ),
-            serverAccount: account.replacingProfileImageStoragePath(firstUploadedPath),
-            imagePaths: [firstUploadedPath]
-        ))
-    }
-
-    @Test("画像を保存できなかったら、失敗を出し、前の画像を残す")
-    func pickImageFailed() async throws {
-        // Arrange
-
-        let driver = try await BehaviorDriver(.profileSaveFails)
-
-        // Act
-
-        try await driver.performAndSettle("pickImage")
-
-        // Assert
-
-        let actual = await ImageOutcome(
-            snapshot: driver.snapshot,
-            serverAccount: driver.profileBackend.account,
-            imagePaths: driver.profileBackend.imagePaths
-        )
-        #expect(actual == ImageOutcome(
-            snapshot: AppSnapshot(
-                currentScreen: .profileSetting,
-                availableActions: profileSettingActions(hasError: true),
-                profileSetting: .init(
-                    userName: "たいち",
-                    remainingCharacters: 7,
-                    savedUserName: "たいち",
-                    accountUserName: "たいち",
-                    profileImageStoragePath: registeredPath,
-                    error: "imageSaveFailed"
-                )
-            ),
-            serverAccount: account.replacingProfileImageStoragePath(registeredPath),
-            imagePaths: [registeredPath]
-        ))
-    }
-
-    @Test("読み込めない写真を選ぶと、読めない失敗を出し、閉じると消える")
-    func pickUnreadableImage() async throws {
-        // Arrange
-
-        let driver = try await BehaviorDriver(.profile)
-        try await driver.performAndSettle("pickUnreadableImage")
-        let errorSnapshot = driver.snapshot.profileSetting
-
-        // Act
-
-        try driver.perform("dismissError")
-
-        // Assert
-
-        let actual = [errorSnapshot?.error, driver.snapshot.profileSetting?.error]
-        #expect(actual == ["imageUnreadable", nil])
     }
 
 }
@@ -318,34 +416,39 @@ private extension ProfileSettingBehaviorTests {
 
         let snapshot: AppSnapshot
         let serverAccount: Account
+        let imagePaths: Set<String>
 
     }
 
-    struct ImageOutcome: Equatable {
-
-        let snapshot: AppSnapshot
-        let serverAccount: Account
-        let imagePaths: Set<String>
-
+    func outcome(_ driver: BehaviorDriver) async -> Outcome {
+        await Outcome(
+            snapshot: driver.snapshot,
+            serverAccount: driver.profileBackend.account,
+            imagePaths: driver.profileBackend.imagePaths
+        )
     }
 
 }
 
 /// プロフィール設定で実行できる操作
-func profileSettingActions(canSaveUserName: Bool = false, hasError: Bool = false) -> [ActionDescriptor] {
+func profileSettingActions(canSave: Bool = false, hasError: Bool = false) -> [ActionDescriptor] {
     var actions = [
         ActionDescriptor(name: "inputUserName", summary: "ユーザー名を入力する（入力欄の内容を置き換える）", arguments: ["name"]),
-    ]
-    if canSaveUserName {
-        actions.append(ActionDescriptor(name: "save", summary: "右上の✓を押してユーザー名を保存する（保存できたらシートを閉じる）"))
-    }
-    actions += [
-        ActionDescriptor(name: "pickImage", summary: "「プロフィール画像を変更」から写真を選ぶ"),
+        ActionDescriptor(
+            name: "pickImage",
+            summary: "「プロフィール画像を変更」から写真（横400×縦300ピクセル）を選ぶ（範囲を決める画面を出す）"
+        ),
         ActionDescriptor(
             name: "pickUnreadableImage",
             summary: "「プロフィール画像を変更」から、読み込めない写真（iCloudから取り寄せられないなど）を選ぶ"
         ),
     ]
+    if canSave {
+        actions.append(ActionDescriptor(
+            name: "save",
+            summary: "右上の✓を押して、変えたユーザー名と画像をまとめて保存する（保存できたらシートを閉じる）"
+        ))
+    }
     actions += [
         ActionDescriptor(name: "close", summary: "左上の閉じるボタンを押す（変更があれば破棄の確認を出す）"),
         ActionDescriptor(name: "dismiss", summary: "シートを下へスワイプする（変更があれば閉じずに破棄の確認を出す）"),
@@ -355,6 +458,22 @@ func profileSettingActions(canSaveUserName: Bool = false, hasError: Bool = false
     }
     return actions
 }
+
+/// プロフィール画像にする範囲を決める画面で実行できる操作
+let profileImageCropActions = [
+    ActionDescriptor(
+        name: "zoomCrop",
+        summary: "ピンチして、枠の中心を保ったまま拡大・縮小する（scale: 倍率。1より大きいと拡大）",
+        arguments: ["scale"]
+    ),
+    ActionDescriptor(
+        name: "moveCrop",
+        summary: "ドラッグして、枠を画像の上で動かす（x・y: 動かす量。画像のピクセル）",
+        arguments: ["x", "y"]
+    ),
+    ActionDescriptor(name: "confirmCrop", summary: "「完了」を押す（切り抜いた画像をプレビューに出す。まだ保存しない）"),
+    ActionDescriptor(name: "cancelCrop", summary: "「キャンセル」を押す（前のプレビューのまま閉じる）"),
+]
 
 /// プロフィール設定で、破棄の確認を出しているときに実行できる操作
 let discardConfirmProfileActions = [

@@ -482,6 +482,16 @@
         }
       }
     },
+    "位置と大きさを調整" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move and Scale"
+          }
+        }
+      }
+    },
     "使い方" : {
       "localizations" : {
         "en" : {
@@ -498,16 +508,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Save"
-          }
-        }
-      }
-    },
-    "保存しています…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saving…"
           }
         }
       }
@@ -568,6 +568,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tell us what’s wrong and what you were doing at the time, in as much detail as you can"
+          }
+        }
+      }
+    },
+    "完了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
           }
         }
       }

@@ -43,6 +43,8 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case contributionAnalytics
     /// プロフィール設定
     case profileSetting
+    /// プロフィール画像にする範囲を決める画面（プロフィール設定で写真を選ぶと出る）
+    case profileImageCrop
 
 }
 

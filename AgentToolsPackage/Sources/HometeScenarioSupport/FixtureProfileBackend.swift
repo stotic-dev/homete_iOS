@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import HometeAppCore
 import HometeDomain
 
 /// シナリオごとに独立した、自分のアカウントとプロフィール画像の保存先
@@ -43,6 +44,11 @@ public actor FixtureProfileBackend {
                 imageIds.next()
             }
         )
+    }
+
+    /// 写真を切り抜く。切り抜いた画像の中身は確かめないので、JPEGの先頭の印だけを返す
+    public nonisolated var cropImage: ProfileImageCropper {
+        { _, _ in Data([0xFF, 0xD8, 0xFF, 0xD9]) }
     }
 
     /// この保存先を使う`AccountInfoClient`

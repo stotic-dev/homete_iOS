@@ -381,6 +381,7 @@ private extension Scenario {
                 ProfileSettingViewModel(
                     accountStore: accountStore,
                     useCase: profileBackend.profileImageUseCase,
+                    cropImage: profileBackend.cropImage,
                     tasks: tasks
                 ),
                 accountStore

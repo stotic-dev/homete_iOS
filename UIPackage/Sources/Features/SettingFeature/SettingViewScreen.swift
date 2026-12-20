@@ -116,7 +116,13 @@ private extension SettingViewScreen {
     }
 
     func showProfileSetting() {
-        profileSetting = ProfileSettingViewModel(accountStore: accountStore, useCase: profileImageUseCase)
+        profileSetting = ProfileSettingViewModel(
+            accountStore: accountStore,
+            useCase: profileImageUseCase,
+            cropImage: { source, crop in
+                try await ProfileImageProcessor.makeUploadData(from: source, crop: crop)
+            }
+        )
     }
 
     /// 通知から開く問い合わせがあれば、その詳細画面を開く

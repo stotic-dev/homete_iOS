@@ -10,10 +10,10 @@ import Observation
 /// プロフィール設定の画面で、自分のユーザー名とプロフィール画像を変える操作の状態
 ///
 /// UIからは`state`を読み、操作は`send(_:)`で送る。状態の変更は`update(_:)`に集め、非同期の結果も`Message`で戻す（doc/adr/0072）。
-/// 設定画面からシートで開く。ユーザー名は保存ボタンで保存し、保存できたらシートを閉じる。
-/// 画像は写真を選んだその場で保存する。写真の選択をキャンセルしたときは何も送られない。
-/// 変更があるまま閉じようとしたら（閉じるボタン・下へのスワイプ）、変更を破棄して閉じるかを確かめる。
+/// 設定画面からシートで開く。写真を選ぶと、丸く切り抜く範囲を決める画面を出し、「完了」で切り抜いた画像をプレビューに出す。
+/// 保存ボタンで、変えたユーザー名と画像をまとめて保存し、保存できたらシートを閉じる。写真の選択をキャンセルしたときは何も送られない。
 /// 保存に失敗したときは、前のユーザー名・画像が残る。
+/// 変更があるまま閉じようとしたら（閉じるボタン・下へのスワイプ）、変更を破棄して閉じるかを確かめる。
 @MainActor
 @Observable
 public final class ProfileSettingViewModel: Identifiable {
@@ -24,9 +24,15 @@ public final class ProfileSettingViewModel: Identifiable {
         public var userName: UserName
         /// 保存済みのユーザー名。入力が変わったかを決めるのに使う
         public var savedUserName: String
-        /// 保存している途中のもの。保存していなければ`nil`
-        public var saving: ProfileSettingSaving?
-        /// 直前の保存が失敗した理由。閉じる操作（`.errorDismissed`）か次の保存で消える
+        /// 切り抜く範囲を決めている写真。範囲を決める画面を出していなければ`nil`
+        public var cropping: ProfileImageCropping?
+        /// 切り抜いた、まだ保存していない画像。プレビューに出す。新しい画像を選んでいなければ`nil`
+        public var pendingImage: PendingProfileImage?
+        /// 選んだ写真の読み込み・切り抜きをしている途中か
+        public var isPreparingImage: Bool
+        /// 保存している途中か
+        public var isSaving: Bool
+        /// 直前の操作が失敗した理由。閉じる操作（`.errorDismissed`）か次の保存で消える
         public var error: ProfileSettingError?
         /// 変更を破棄して閉じるかの確認を出しているか
         public var isPresentedDiscardConfirm: Bool
@@ -36,38 +42,49 @@ public final class ProfileSettingViewModel: Identifiable {
         public init(
             userName: UserName,
             savedUserName: String,
-            saving: ProfileSettingSaving? = nil,
+            cropping: ProfileImageCropping? = nil,
+            pendingImage: PendingProfileImage? = nil,
+            isPreparingImage: Bool = false,
+            isSaving: Bool = false,
             error: ProfileSettingError? = nil,
             isPresentedDiscardConfirm: Bool = false,
             isFinished: Bool = false
         ) {
             self.userName = userName
             self.savedUserName = savedUserName
-            self.saving = saving
+            self.cropping = cropping
+            self.pendingImage = pendingImage
+            self.isPreparingImage = isPreparingImage
+            self.isSaving = isSaving
             self.error = error
             self.isPresentedDiscardConfirm = isPresentedDiscardConfirm
             self.isFinished = isFinished
         }
 
-        /// ユーザー名を保存できるか。アカウント登録と同じ規則（`UserName`）を満たし、
-        /// 保存済みの名前から変わっていて、何も保存していないときだけ
-        public var canSaveUserName: Bool {
-            saving == nil && userName.canRegistration && userName.value != savedUserName
+        /// ユーザー名を変えたか
+        public var hasUserNameChanges: Bool {
+            userName.value != savedUserName
         }
 
-        /// 写真を選べるか。何かを保存している途中は選ばせない
+        /// 保存していない変更（ユーザー名・画像）があるか
+        public var hasChanges: Bool {
+            hasUserNameChanges || pendingImage != nil
+        }
+
+        /// 保存できるか。変更があり、ユーザー名がアカウント登録と同じ規則（`UserName`）を満たし、
+        /// 写真の準備・保存をしていないときだけ
+        public var canSave: Bool {
+            !isSaving && !isPreparingImage && hasChanges && userName.canRegistration
+        }
+
+        /// 写真を選べるか。写真の準備・保存をしている途中は選ばせない
         public var canPickImage: Bool {
-            saving == nil
+            !isSaving && !isPreparingImage
         }
 
         /// シートを閉じられるか。保存している途中に閉じると結果を伝えられないので、閉じさせない
         public var canClose: Bool {
-            saving == nil
-        }
-
-        /// 保存していない変更があるか
-        public var hasChanges: Bool {
-            userName.value != savedUserName
+            !isSaving
         }
 
         /// 下へのスワイプで、確かめずにそのまま閉じられるか。変更があるときは、スワイプで閉じずに破棄の確認を出す
@@ -81,6 +98,14 @@ public final class ProfileSettingViewModel: Identifiable {
 
         /// ユーザー名の入力欄の内容が変わった
         case userNameChanged(String)
+        /// 写真を選んだ
+        case imagePicked(PickedProfileImage)
+        /// 切り抜く範囲を変えた（ピンチ・ドラッグを終えた）
+        case cropChanged(ProfileImageCrop)
+        /// 範囲を決める画面で「完了」を押した
+        case cropConfirmed
+        /// 範囲を決める画面で「キャンセル」を押した
+        case cropCancelled
         /// ナビゲーションバーの保存ボタンを押した
         case saveTapped
         /// 閉じるボタンを押した
@@ -91,8 +116,6 @@ public final class ProfileSettingViewModel: Identifiable {
         case discardConfirmed
         /// 破棄の確認で「編集を続ける」を押した
         case discardConfirmDismissed
-        /// 写真を選んだ
-        case imagePicked(PickedProfileImage)
         /// エラーの表示を閉じた
         case errorDismissed
 
@@ -101,8 +124,9 @@ public final class ProfileSettingViewModel: Identifiable {
     enum Message {
 
         case action(Action)
-        case userNameSaveFinished(Result<String, ProfileSettingError>)
-        case imageSaveFinished(Result<String, ProfileSettingError>)
+        case imageLoaded(Result<ProfileImageSource, ProfileSettingError>)
+        case imageCropped(Result<Data, ProfileSettingError>)
+        case saveFinished(ProfileSaveResult)
 
     }
 
@@ -111,11 +135,20 @@ public final class ProfileSettingViewModel: Identifiable {
 
     @ObservationIgnored private let accountStore: AccountStore
     @ObservationIgnored private let useCase: ProfileImageUseCase
+    @ObservationIgnored private let cropImage: ProfileImageCropper
     @ObservationIgnored private let tasks: TaskTracker
 
-    public init(accountStore: AccountStore, useCase: ProfileImageUseCase, tasks: TaskTracker = TaskTracker()) {
+    /// - Parameters:
+    ///   - cropImage: 決めた範囲で写真を切り抜き、上げる画像（JPEG）にする。iOSでは`ProfileImageProcessor`、CLI・テストでは決まったデータを返す
+    public init(
+        accountStore: AccountStore,
+        useCase: ProfileImageUseCase,
+        cropImage: @escaping ProfileImageCropper,
+        tasks: TaskTracker = TaskTracker()
+    ) {
         self.accountStore = accountStore
         self.useCase = useCase
+        self.cropImage = cropImage
         self.tasks = tasks
         let userName = accountStore.account?.userName ?? ""
         state = State(userName: .init(value: userName), savedUserName: userName)
@@ -127,25 +160,48 @@ public final class ProfileSettingViewModel: Identifiable {
 
 }
 
-/// 保存している途中のもの
-///
-/// ユーザー名と画像は同時に保存しない。保存中の表示と失敗のアラートを1つずつに保つため
-public enum ProfileSettingSaving: Equatable, Sendable {
+/// 決めた範囲で写真を切り抜き、上げる画像（JPEG）にする
+public typealias ProfileImageCropper = @Sendable (ProfileImageSource, ProfileImageCrop) async throws -> Data
 
-    case userName
-    case image
+/// 切り抜く範囲を決めている写真
+public struct ProfileImageCropping: Identifiable, Equatable, Sendable {
+
+    public let source: ProfileImageSource
+    public var crop: ProfileImageCrop
+
+    /// 範囲を変えても、同じ写真なら同じ画面として扱う
+    public var id: UUID {
+        source.id
+    }
+
+    public init(source: ProfileImageSource, crop: ProfileImageCrop) {
+        self.source = source
+        self.crop = crop
+    }
 
 }
 
-/// 選んだ写真。読み込むと、上げられる大きさに縮小・圧縮したJPEGになる
+/// 切り抜いた、まだ保存していないプロフィール画像
+public struct PendingProfileImage: Equatable, Sendable {
+
+    /// 上げるJPEG
+    public let data: Data
+
+    public init(data: Data) {
+        self.data = data
+    }
+
+}
+
+/// 選んだ写真。読み込むと、範囲を決められる画像になる
 public struct PickedProfileImage: Equatable, Sendable {
 
     /// 同じ写真を続けて選んでも、別の操作として扱うためのID
     public let id: UUID
-    /// 写真を読み込み、縮小・圧縮したJPEGを返す。読めなければ`ProfileSettingError.imageUnreadable`を投げる
-    public let load: @Sendable () async throws -> Data
+    /// 写真を読み込む。読めなければ投げる（`ProfileSettingError.imageUnreadable`になる）
+    public let load: @Sendable () async throws -> ProfileImageSource
 
-    public init(id: UUID = UUID(), load: @escaping @Sendable () async throws -> Data) {
+    public init(id: UUID = UUID(), load: @escaping @Sendable () async throws -> ProfileImageSource) {
         self.id = id
         self.load = load
     }
@@ -159,7 +215,7 @@ public struct PickedProfileImage: Equatable, Sendable {
 /// プロフィールを保存できなかった理由
 public enum ProfileSettingError: Error, Equatable, Sendable {
 
-    /// 選んだ写真を読み込めない・画像として読めない
+    /// 選んだ写真を読み込めない・画像として読めない・切り抜けない
     case imageUnreadable
     /// 画像の保存か、アカウントへの紐づけに失敗した
     case imageSaveFailed
@@ -168,27 +224,102 @@ public enum ProfileSettingError: Error, Equatable, Sendable {
 
 }
 
+/// 保存ボタンで保存した結果。ユーザー名を書いてから画像を上げ、失敗したらそこで止める
+struct ProfileSaveResult {
+
+    /// 保存できたユーザー名。変えていない・保存できなかったら`nil`
+    var savedUserName: String?
+    /// 保存できた画像の保存先。選んでいない・保存できなかったら`nil`
+    var savedImageStoragePath: String?
+    /// 失敗した理由。すべて保存できたら`nil`
+    var error: ProfileSettingError?
+
+}
+
 private extension ProfileSettingViewModel {
 
     func update(_ message: Message) {
         switch message {
-        case let .action(.userNameChanged(value)):
+        case let .action(action):
+            handle(action)
+
+        case let .imageLoaded(.success(source)):
+            state.isPreparingImage = false
+            state.cropping = .init(
+                source: source,
+                crop: .init(imageWidth: source.width, imageHeight: source.height)
+            )
+
+        case let .imageCropped(.success(data)):
+            state.isPreparingImage = false
+            state.pendingImage = .init(data: data)
+
+        case let .imageLoaded(.failure(error)),
+             let .imageCropped(.failure(error)):
+            state.isPreparingImage = false
+            state.error = error
+
+        case let .saveFinished(result):
+            applySaveResult(result)
+        }
+    }
+
+    func handle(_ action: Action) {
+        switch action {
+        case let .userNameChanged(value):
             state.userName.value = value
 
-        case .action(.saveTapped):
+        case .imagePicked, .cropChanged, .cropConfirmed, .cropCancelled:
+            handleImage(action)
+
+        case .saveTapped:
             // ボタンの非活性だけに頼らず、保存できない状態の要求はここで捨てる
-            guard state.canSaveUserName else { return }
-            state.saving = .userName
+            guard state.canSave else { return }
+            state.isSaving = true
             state.error = nil
-            saveUserName(state.userName)
+            save(
+                userName: state.hasUserNameChanges ? state.userName : nil,
+                image: state.pendingImage
+            )
 
-        case let .action(.imagePicked(picked)):
-            guard state.canPickImage, let account = accountStore.account else { return }
-            state.saving = .image
+        case .closeTapped, .dismissAttempted, .discardConfirmed, .discardConfirmDismissed:
+            handleClose(action)
+
+        case .errorDismissed:
             state.error = nil
-            saveImage(picked, for: account)
+        }
+    }
 
-        case .action(.closeTapped), .action(.dismissAttempted):
+    /// 写真を選んで、範囲を決めて切り抜く操作
+    func handleImage(_ action: Action) {
+        switch action {
+        case let .imagePicked(picked):
+            guard state.canPickImage else { return }
+            state.isPreparingImage = true
+            state.error = nil
+            loadImage(picked)
+
+        case let .cropChanged(crop):
+            state.cropping?.crop = crop
+
+        case .cropConfirmed:
+            guard let cropping = state.cropping else { return }
+            state.cropping = nil
+            state.isPreparingImage = true
+            crop(cropping)
+
+        case .cropCancelled:
+            state.cropping = nil
+
+        default:
+            assertionFailure("写真の操作ではない: \(action)")
+        }
+    }
+
+    /// シートを閉じる操作と、破棄の確認
+    func handleClose(_ action: Action) {
+        switch action {
+        case .closeTapped, .dismissAttempted:
             guard state.canClose else { return }
             if state.hasChanges {
                 state.isPresentedDiscardConfirm = true
@@ -196,64 +327,85 @@ private extension ProfileSettingViewModel {
                 state.isFinished = true
             }
 
-        case .action(.discardConfirmed):
+        case .discardConfirmed:
             state.isPresentedDiscardConfirm = false
             state.isFinished = true
 
-        case .action(.discardConfirmDismissed):
+        case .discardConfirmDismissed:
             state.isPresentedDiscardConfirm = false
 
-        case .action(.errorDismissed):
-            state.error = nil
+        default:
+            assertionFailure("閉じる操作ではない: \(action)")
+        }
+    }
 
-        case let .userNameSaveFinished(.success(userName)):
-            state.saving = nil
+    /// 保存できた分を反映し、すべて保存できたらシートを閉じる
+    func applySaveResult(_ result: ProfileSaveResult) {
+        state.isSaving = false
+        if let userName = result.savedUserName {
             state.savedUserName = userName
-            state.isFinished = true
-
-        case let .imageSaveFinished(.success(storagePath)):
-            state.saving = nil
+        }
+        if let storagePath = result.savedImageStoragePath {
+            state.pendingImage = nil
             accountStore.applyProfileImageStoragePath(storagePath)
-
-        case let .userNameSaveFinished(.failure(error)),
-             let .imageSaveFinished(.failure(error)):
-            state.saving = nil
+        }
+        if let error = result.error {
             state.error = error
+        } else {
+            state.isFinished = true
         }
     }
 
-    func saveUserName(_ userName: UserName) {
-        tasks.run { [accountStore] in
-            let result: Result<String, ProfileSettingError>
+    func loadImage(_ picked: PickedProfileImage) {
+        tasks.run {
+            let result: Result<ProfileImageSource, ProfileSettingError>
             do {
-                try await accountStore.updateUserName(userName)
-                result = .success(userName.value)
+                result = try await .success(picked.load())
             } catch {
-                print("Failed saving user name: \(error)")
-                result = .failure(.userNameSaveFailed)
+                print("Failed loading picked image: \(error)")
+                result = .failure(.imageUnreadable)
             }
-            self.update(.userNameSaveFinished(result))
+            self.update(.imageLoaded(result))
         }
     }
 
-    func saveImage(_ picked: PickedProfileImage, for account: Account) {
-        tasks.run { [useCase] in
-            let result: Result<String, ProfileSettingError>
+    func crop(_ cropping: ProfileImageCropping) {
+        tasks.run { [cropImage] in
+            let result: Result<Data, ProfileSettingError>
             do {
-                let jpeg: Data
+                result = try await .success(cropImage(cropping.source, cropping.crop))
+            } catch {
+                print("Failed cropping profile image: \(error)")
+                result = .failure(.imageUnreadable)
+            }
+            self.update(.imageCropped(result))
+        }
+    }
+
+    func save(userName: UserName?, image: PendingProfileImage?) {
+        tasks.run { [accountStore, useCase] in
+            var result = ProfileSaveResult()
+            if let userName {
                 do {
-                    jpeg = try await picked.load()
+                    try await accountStore.updateUserName(userName)
+                    result.savedUserName = userName.value
                 } catch {
-                    throw ProfileSettingError.imageUnreadable
+                    print("Failed saving user name: \(error)")
+                    result.error = .userNameSaveFailed
+                    self.update(.saveFinished(result))
+                    return
                 }
-                result = try await .success(useCase.register(jpeg, for: account))
-            } catch let error as ProfileSettingError {
-                result = .failure(error)
-            } catch {
-                print("Failed saving profile image: \(error)")
-                result = .failure(.imageSaveFailed)
             }
-            self.update(.imageSaveFinished(result))
+            // ユーザー名を書いた後のアカウント（前の画像の保存先を含む）で上げる
+            if let image, let account = accountStore.account {
+                do {
+                    result.savedImageStoragePath = try await useCase.register(image.data, for: account)
+                } catch {
+                    print("Failed saving profile image: \(error)")
+                    result.error = .imageSaveFailed
+                }
+            }
+            self.update(.saveFinished(result))
         }
     }
 
