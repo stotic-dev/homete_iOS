@@ -52,7 +52,8 @@ extension FirebaseClientsEmulatorTests {
             let path = group.houseworkPath(item.id)
             // 作成のトリガー（sethouseworkexpiredat）が付けるまで待つ
             try await waitUntil { try await group.firestoreEmulator.document(at: path)?.fields["expiredAt"] != nil }
-            let expiredAt = try await group.firestoreEmulator.document(at: path)?.fields["expiredAt"]
+            let created = try await group.firestoreEmulator.document(at: path)
+            let expiredAt = try #require(created?.fields["expiredAt"])
 
             // Act
 

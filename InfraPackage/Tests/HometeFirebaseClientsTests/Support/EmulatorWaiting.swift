@@ -67,9 +67,15 @@ final class StreamRecorder<Element: Sendable> {
 
 /// 条件が満たされるまで、上限つきで待つ（ADR-0081）
 ///
-/// 上限を過ぎても満たされなければ、そのまま返る。その後の`#expect`が失敗して、何が違ったかを出す。
+/// 上限を過ぎても満たされなければ、呼び出した場所でテストの失敗を記録して返る。
+/// 前提を待つだけの呼び出し（購読の最初の値・Functionsが付けるフィールドなど）でも、満たされないまま先へ進んで通ってしまわないため。
+/// 比べる値を待つときは、続けて`#expect`で比べると、何が違ったかも出る。
 @MainActor
-func waitUntil(timeout: Duration = .seconds(10), _ condition: () async throws -> Bool) async rethrows {
+func waitUntil(
+    timeout: Duration = .seconds(10),
+    sourceLocation: SourceLocation = #_sourceLocation,
+    _ condition: () async throws -> Bool
+) async rethrows {
     let clock = ContinuousClock()
     let deadline = clock.now.advanced(by: timeout)
     while clock.now < deadline {
@@ -78,6 +84,7 @@ func waitUntil(timeout: Duration = .seconds(10), _ condition: () async throws ->
         }
         try? await Task.sleep(for: .milliseconds(50))
     }
+    Issue.record("\(timeout)待っても条件が満たされなかった", sourceLocation: sourceLocation)
 }
 
 /// Firestoreのエラーの種類。Firestoreのエラーでなければ`nil`
