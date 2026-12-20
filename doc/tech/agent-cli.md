@@ -248,6 +248,7 @@ make emulator-stop                                               # startで起�
 - ポート（Auth 9099・Firestore 8080・Functions 5001）をほかのエミュレーターが使っていれば、起動せずに止まる。ほかの人が起動したエミュレーターは止めない
 - シミュレーターはxqで借りたもの（`XQ_SIM_UDID`）を使う。xqを通さないときは `SIMULATOR=<名前>`（既定は `iPhone 17`）
 - テストは並べずに1件ずつ流す（テストプランで並列を切っている）。シナリオを始めるたびにエミュレーターの中身を消してシードを入れ直す
+- エミュレーターに向けるテスト（`make test-behavior-simulator`・`make test-behavior BACKEND=emulator`・`make test-emulator-clients`）は、Mac全体で1本ずつ流れる（`scripts/with-emulator-lock.sh`）。ほかのworktreeなどで流れていれば、終わるまで待つ
 
 ### macOSのCLI・行動テストをエミュレーターに向ける
 
@@ -269,6 +270,24 @@ make emulator-stop
 - 行動テストは並べずに1件ずつ流す（`--no-parallel`）。`FIRESTORE_EMULATOR_HOST` などを既定のホストで渡すので、`ScenarioSeedEmulatorTests` も流れる
 - fixtureでしか動かないシナリオ（失敗を注入する `complete-fails-once`・家事テンプレートの画面の `template-*`）は、CLIでは起動できず、行動テストでは飛ばされる
 - 差し替えの単体テストは `swift test --package-path AgentToolsPackage/KeychainShim` で流す（macOSだけ。CIでは流れない）
+
+### HometeFirebaseClientsのClientをエミュレーターで確かめる
+
+`InfraPackage/Tests/HometeFirebaseClientsTests` は、`HometeFirebaseClients` のClient（`liveValue`）を、エミュレーターに向けて本物のSDK・homete_backendのセキュリティルール・Functionsで確かめる。読み書き・購読・ルールで拒否されるケースを、Clientごとに置く。CIでは流さない。前提とエミュレーターの起動・停止は、上の「エミュレーターに向けて行動テストを流す」と同じ。
+
+```bash
+make emulator-start HOMETE_BACKEND_DIR=~/work/homete_backend
+xq run --label "homete Clientのエミュレーターのテスト" -- make test-emulator-clients
+xq run --label "homete Clientのエミュレーターのテスト" -- make test-emulator-clients FILTER=HouseworkClient
+make emulator-stop
+```
+
+- macOSだけで流す。Keychainの差し替えは、KeychainShimのパッケージだけでビルドした `libHometeKeychainShim.dylib` を `DYLD_INSERT_LIBRARIES` で読み込ませる（行動テストと同じ理由）
+- InfraPackageはmacOSで `AppRoot` をビルドできないので、テストバンドル（`InfraPackagePackageTests`）だけをビルドし、`HometeFirebaseClientsTests` だけを流す（`HometeEmulatorSupportTests` はエミュレーターの中身を消すので混ぜない）。`FILTER` はSuite名などの正規表現で、`HometeFirebaseClientsTests.` の後ろに付く
+- テストは `FirebaseClientsEmulatorTests` の中にSuiteとして置き、1件ずつ流れる（サインイン中のユーザーがプロセスに1つのため）
+- テストごとに `EmulatorTestGroup.seed(namespace: UUID().uuidString)` で、名前空間を付けたグループと3人のユーザー（`own`・`partner`・グループ外の `outsider`）を入れる。エミュレーターの中身は消さないので、起動し直さずに何度でも流せる
+- ルールで本人にも読めないドキュメントや、ルールを通さずに確かめたい結果は、エミュレーターのREST API（`FirestoreEmulator.document(at:)`）で読む。同居人の端末やFunctionsが書いたことに見立てる書き込みも、REST APIで直接書く
+- 購読は `StreamRecorder` で届いた値をため、`waitUntil` で期待どおりになるまで上限つきで待ってから比べる。終わったら購読を解除する
 
 CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift:6.3-noble` を使って流す。端末内の保存先とエミュレーターのREST APIの道具のテスト（InfraPackageの `HometePersistenceTests`・`HometeEmulatorSupportTests`）も同じジョブで流す。
 
