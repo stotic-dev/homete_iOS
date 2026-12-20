@@ -68,10 +68,12 @@ test-behavior: ## HometeAppCoreのViewModelをCLIと同じ入口で動かす行�
 ifeq ($(BACKEND),emulator)
 	@# /usr/bin/swift はSIPで守られていて、子プロセスにDYLD_*を渡さない。ツールチェーンのswift-testを直接呼んで、
 	@# テストのプロセスにKeychainの差し替えを読み込ませる。テストバンドルにリンクしただけでは差し替わらない。
-	@# エミュレーターは1つなので、シナリオごとに中身を入れ直すテストを並べずに1件ずつ流す
+	@# エミュレーターは1つなので、シナリオごとに中身を入れ直すテストを並べずに1件ずつ流す。
+	@# ほかのエミュレーターのテストとも同時に流さない（with-emulator-lock.sh）。ロックを取る/usr/bin/perlもSIPで守られていて
+	@# DYLD_*を落とすので、環境変数はenvの引数で渡す
 	scripts/with-local-package-lock.sh $(CURDIR)/AgentToolsPackage -- \
 		swift build --package-path $(CURDIR)/AgentToolsPackage --disable-sandbox --build-tests
-	HOMETE_BACKEND=emulator DYLD_INSERT_LIBRARIES=$(KEYCHAIN_SHIM_DYLIB) \
+	scripts/with-emulator-lock.sh env HOMETE_BACKEND=emulator DYLD_INSERT_LIBRARIES=$(KEYCHAIN_SHIM_DYLIB) \
 		FIRESTORE_EMULATOR_HOST=$(or $(FIRESTORE_EMULATOR_HOST),127.0.0.1:8080) \
 		FIREBASE_AUTH_EMULATOR_HOST=$(or $(FIREBASE_AUTH_EMULATOR_HOST),127.0.0.1:9099) \
 		"$$(dirname "$$(xcrun --find swift)")/swift-test" --package-path $(CURDIR)/AgentToolsPackage --disable-sandbox \
@@ -82,7 +84,7 @@ else
 endif
 
 test-behavior-simulator: ## 行動テストを、iOSシミュレーターでFirebase Emulator Suiteに向けて流す。先に make emulator-start。FILTER=<Suite名>で絞り込める。xq run --sim で流す（doc/tech/agent-cli.md）
-	scripts/test-behavior-simulator.sh $(FILTER)
+	scripts/with-emulator-lock.sh scripts/test-behavior-simulator.sh $(FILTER)
 
 emulator-start: ## エミュレーター版の行動テスト・CLIのためにFirebase Emulator Suiteをバックグラウンドで起動する（HOMETE_BACKEND_DIR=<homete_backend>、既定は../homete_backend）
 	scripts/firebase-emulator.sh start
