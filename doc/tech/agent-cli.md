@@ -16,7 +16,7 @@
 
 見た目（レイアウト・文言）は確かめられない。それはVRTとシミュレーターで確かめる（`swift-code-verification`・`simulator-e2e-check` スキル）。
 
-いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、貢献度のサマリーカードと分析画面、設定画面から開くプロフィール設定。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
+いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、貢献度のサマリーカードと分析画面、設定画面から開くプロフィール設定のシート（と、写真を選ぶと出る範囲を決める画面）。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
 
 一番下の画面はシナリオで決まる。メモの編集シートは家事・テンプレート・いつもの家事のどこからでも開く共通のシートなので、開く元の画面は代役（`FixtureMemoEditHost`。画面名 `memoEditHost`）にしている。代役は、保存されたメモを自分のメモにして `memoEditHost.memo` に出すことと、シートを開き直すことだけをする。
 
@@ -147,9 +147,13 @@ printf '%s\n' \
 | `contributionAnalytics` | `back` | `ContributionSummaryViewModel.Action.analyticsDismissed`（戻る） |
 | `contributionAnalytics` | `closePaywall`（ペイウォールを出している間だけ。ほかの操作は並ばない） | `.paywallDismissed` |
 | `profileSetting` | `inputUserName`（`name`。入力欄の内容を置き換える。保存している途中も並ぶ） | `ProfileSettingViewModel.Action.userNameChanged` |
-| `profileSetting` | `saveUserName`（アカウント登録と同じ規則を満たし、保存済みの名前から変わっていて、何も保存していないときだけ） | `.saveUserNameTapped` |
-| `profileSetting` | `pickImage` / `pickUnreadableImage`（何も保存していないときだけ。後者は読み込めない写真を選ぶ） | `.imagePicked` |
+| `profileSetting` | `pickImage` / `pickUnreadableImage`（写真の読み込み・切り抜き・保存をしていないときだけ。前者は横400×縦300の写真を選んで範囲を決める画面を出し、後者は読み込めない写真を選ぶ） | `.imagePicked` |
+| `profileSetting` | `save`（変更があり、ユーザー名がアカウント登録と同じ規則を満たし、写真の準備・保存をしていないときだけ。変えたユーザー名と切り抜いた画像をまとめて保存し、保存できたらシートを閉じる） | `.saveTapped` |
+| `profileSetting` | `close` / `dismiss`（保存している途中は並ばない。変更があれば閉じずに破棄の確認を出す） | `.closeTapped` / `.dismissAttempted`（変更が無いときの `dismiss` は `.closeTapped`） |
+| `profileSetting` | `confirmDiscard` / `cancelDiscard`（破棄の確認を出している間だけ。ほかの操作は並ばない） | `.discardConfirmed` / `.discardConfirmDismissed` |
 | `profileSetting` | `dismissError`（エラーが出ているときだけ） | `.errorDismissed` |
+| `profileImageCrop` | `zoomCrop`（`scale`: 倍率） / `moveCrop`（`x`・`y`: 画像のピクセル）。範囲は画像からはみ出さないよう丸める | `.cropChanged` |
+| `profileImageCrop` | `confirmCrop` / `cancelCrop` | `.cropConfirmed`（切り抜いた画像をプレビューに出す。まだ保存しない） / `.cropCancelled` |
 
 シートの上でプレミアムプランを購読して戻る操作は、CLIには無い（購読はペイウォールの中で行われ、ViewModelは`.planChanged`を受け取るだけのため）。上限がその場で変わることは`HometeAppCoreTests`の`HouseworkMemoEditViewModelTest`で確かめている。
 
@@ -188,7 +192,7 @@ printf '%s\n' \
 | 外部依存 | CLI・行動テストでの扱い |
 |---|---|
 | 端末内の保存（GRDBのDB・UserDefaults） | 本物（InfraPackageの `HometePersistence`）。シナリオの環境ごとに分けた保存先（`ScenarioStorage`）を使う |
-| Firestore・Cloud Functions・Storageなど | fixture（`FixtureHouseworkBackend`・`FixtureProfileBackend` など）。成功・失敗はシナリオで決める。`FixtureProfileBackend` は上げた画像の保存先だけを持ち、画像のIDを `image-1` から順に振る |
+| Firestore・Cloud Functions・Storageなど | fixture（`FixtureHouseworkBackend`・`FixtureProfileBackend` など）。成功・失敗はシナリオで決める。`FixtureProfileBackend` は上げた画像の保存先だけを持ち、画像のIDを `image-1` から順に振る。写真の切り抜きは、範囲によらず決まったJPEGを返す |
 
 外部依存の向き先（`ScenarioBackend`）には、fixtureのほかにFirebase Emulator Suite（`emulator`）がある（[ADR-0081](../adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)）。
 エミュレーターでは、`HometeFirebaseClients` の本物のClientを通して、クエリ・データの変換・セキュリティルール・Callableまで確かめられる。

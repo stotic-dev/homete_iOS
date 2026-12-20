@@ -141,7 +141,8 @@ Firebase Analyticsの自動収集`screen_view`は`UIViewController`単位で動�
 | `announcement_detail` | `AnnouncementDetailScreen` |
 | `announcement_modal` | `AnnouncementModalScreen`（起動時に出すお知らせのシート） |
 | `setting` | `SettingView` |
-| `profile_setting` | `ProfileSettingScreen`（設定画面のプロフィールの行から開く。ユーザー名とプロフィール画像を変える） |
+| `profile_setting` | `ProfileSettingScreen`（設定画面のプロフィールの行からシートで開く。ユーザー名とプロフィール画像を変える） |
+| `profile_image_crop` | `ProfileImageCropScreen`（プロフィール設定で写真を選ぶと全画面で開く。プロフィール画像にする範囲を決める） |
 | `inquiry_list` | `InquiryListScreen` |
 | `inquiry_detail` | `InquiryDetailScreen` |
 | `inquiry_creation` | `InquiryCreationScreen` |
