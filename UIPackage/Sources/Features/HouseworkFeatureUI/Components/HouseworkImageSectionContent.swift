@@ -7,20 +7,6 @@ import HometeModel
 import HometeUI
 import SwiftUI
 
-/// 画像をどこから選ぶか
-public enum HouseworkImagePickSource: Identifiable, Sendable {
-
-    /// フォトライブラリから選ぶ
-    case library
-    /// カメラで撮る
-    case camera
-
-    public var id: Self {
-        self
-    }
-
-}
-
 /// 画像の欄で、サムネイルをどう並べるか
 public enum HouseworkImageLayout: Sendable {
 

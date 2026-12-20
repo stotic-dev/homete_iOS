@@ -3,6 +3,7 @@
 //  AgentToolsPackage
 //
 
+import Foundation
 import HometeAppCore
 import HometeDomain
 
@@ -16,6 +17,30 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case memoEditHost
     /// 家事メモの編集シート
     case houseworkMemoEdit
+    /// 家事テンプレートの画面
+    case houseworkTemplate
+    /// テンプレートの家事の詳細（テンプレートからpushで開く）
+    case houseworkTemplateDetail
+    /// テンプレートの家事の追加・編集モーダル
+    case houseworkTemplateItemEdit
+    /// 家事詳細を開く元の画面（代役）。詳細を閉じた後に出る
+    case houseworkDetailHost
+    /// 家事詳細
+    case houseworkDetail
+    /// 家事詳細から開く、ありがとうを伝えるシート（中身はCLIでは動かせない）
+    case houseworkThanks
+    /// 家事詳細から開く、手伝った人を足すシート（中身はCLIでは動かせない）
+    case houseworkAddHelper
+    /// 家事詳細から開く、まわす日を選ぶカレンダー
+    case houseworkPostponeDatePicker
+    /// 家事詳細の画像の欄から開く、画像を選ぶ画面（フォトライブラリ・カメラ）
+    case houseworkImagePicker
+    /// 家事詳細の画像の欄から開く、画像の拡大表示（消す操作はCLIでは動かせない）
+    case houseworkImageViewer
+    /// ダッシュボードの貢献度のサマリーカード
+    case contributionSummary
+    /// 貢献度の分析画面（家事の記録）
+    case contributionAnalytics
     /// プロフィール設定
     case profileSetting
 
@@ -34,10 +59,22 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var memoEditHost: MemoEditHostSnapshot?
     /// メモの編集シートを出していなければ`nil`
     public var houseworkMemoEdit: HouseworkMemoEditSnapshot?
+    /// 一番下が家事詳細を開く元の画面でなければ`nil`
+    public var houseworkDetailHost: HouseworkDetailHostSnapshot?
+    /// 家事詳細を開いていなければ`nil`
+    public var houseworkDetail: HouseworkDetailSnapshot?
+    /// 一番下が貢献度のサマリーカードでなければ`nil`
+    public var contributionSummary: ContributionSummarySnapshot?
+    /// 貢献度の分析画面を出していなければ`nil`
+    public var contributionAnalytics: ContributionAnalyticsSnapshot?
     /// 一番下がプロフィール設定でなければ`nil`
     public var profileSetting: ProfileSettingSnapshot?
     /// 今の画面で実行できる操作
     public var availableActions: [ActionDescriptor]
+    /// 一番下が家事テンプレートの画面でなければ`nil`
+    public var houseworkTemplate: HouseworkTemplateSnapshot?
+    /// テンプレートの家事の追加・編集モーダルを出していなければ`nil`
+    public var houseworkTemplateItemEdit: HouseworkTemplateItemEditSnapshot?
 
     public init(
         currentScreen: ScreenName,
@@ -46,6 +83,12 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         houseworkComplete: HouseworkCompleteSnapshot? = nil,
         memoEditHost: MemoEditHostSnapshot? = nil,
         houseworkMemoEdit: HouseworkMemoEditSnapshot? = nil,
+        houseworkTemplate: HouseworkTemplateSnapshot? = nil,
+        houseworkTemplateItemEdit: HouseworkTemplateItemEditSnapshot? = nil,
+        houseworkDetailHost: HouseworkDetailHostSnapshot? = nil,
+        houseworkDetail: HouseworkDetailSnapshot? = nil,
+        contributionSummary: ContributionSummarySnapshot? = nil,
+        contributionAnalytics: ContributionAnalyticsSnapshot? = nil,
         profileSetting: ProfileSettingSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
@@ -53,8 +96,14 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.houseworkComplete = houseworkComplete
         self.memoEditHost = memoEditHost
         self.houseworkMemoEdit = houseworkMemoEdit
+        self.houseworkDetailHost = houseworkDetailHost
+        self.houseworkDetail = houseworkDetail
+        self.contributionSummary = contributionSummary
+        self.contributionAnalytics = contributionAnalytics
         self.profileSetting = profileSetting
         self.availableActions = availableActions
+        self.houseworkTemplate = houseworkTemplate
+        self.houseworkTemplateItemEdit = houseworkTemplateItemEdit
     }
 
 }
@@ -227,6 +276,26 @@ enum SnapshotName {
         case .other:
             "other"
         }
+    }
+
+}
+
+// MARK: 貢献度
+
+extension SnapshotName {
+
+    static let periodTypes: [(name: String, type: DisplayPointPeriod.PeriodType)] = [
+        ("week", .week),
+        ("month", .month),
+        ("year", .year),
+    ]
+
+    static func periodType(_ type: DisplayPointPeriod.PeriodType) -> String {
+        periodTypes.first { $0.type == type }?.name ?? "unknown"
+    }
+
+    static func periodType(named name: String) -> DisplayPointPeriod.PeriodType? {
+        periodTypes.first { $0.name == name }?.type
     }
 
 }

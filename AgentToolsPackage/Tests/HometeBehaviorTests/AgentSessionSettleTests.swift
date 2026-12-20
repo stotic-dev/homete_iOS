@@ -59,6 +59,62 @@ struct AgentSessionSettleTests {
         #expect(backendWait.count == 1)
     }
 
+    @Test("条件が満たされるまでsettle()をくり返し、満たされた時点でtrueを返す")
+    func waitUntilReturnsWhenConditionIsSatisfied() async {
+        // Arrange
+
+        let backendWait = BackendWaitRecorder()
+        let session = makeSession(waitForBackend: { backendWait.wait() })
+
+        // Act
+
+        // 外部依存の反映を3回待ったところで、条件が満たされる（非同期に進む変化が反映された、にあたる）
+        let satisfied = await session.waitUntil { backendWait.count >= 3 }
+
+        // Assert
+
+        #expect(WaitUntilResult(satisfied: satisfied, backendWaitCount: backendWait.count) == .init(
+            satisfied: true,
+            backendWaitCount: 3
+        ))
+    }
+
+    @Test("上限の時間を過ぎても条件が満たされなければ、falseを返す")
+    func waitUntilGivesUpAfterTimeout() async {
+        // Arrange
+
+        let session = makeSession(waitForBackend: nil)
+
+        // Act
+
+        let satisfied = await session.waitUntil(timeout: .milliseconds(100)) { false }
+
+        // Assert
+
+        #expect(satisfied == false)
+    }
+
+}
+
+private extension AgentSessionSettleTests {
+
+    func makeSession(waitForBackend: (@MainActor () async -> Void)?) -> AgentSession {
+        let environment = Scenario.today.makeEnvironment(storage: .inMemory())
+        return AgentSession(
+            root: environment.session.root,
+            houseworkListStore: environment.session.houseworkListStore,
+            tasks: environment.session.tasks,
+            waitForBackend: waitForBackend
+        )
+    }
+
+}
+
+private struct WaitUntilResult: Equatable {
+
+    let satisfied: Bool
+    let backendWaitCount: Int
+
 }
 
 @MainActor

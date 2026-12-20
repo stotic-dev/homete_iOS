@@ -1,0 +1,476 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+/* Begin PBXBuildFile section */
+		0E4D000000000000000000C8 /* HometeEmulatorClients in Frameworks */ = {isa = PBXBuildFile; productRef = 0E4D00000000000000000064 /* HometeEmulatorClients */; };
+		0E4D000000000000000000C9 /* HometeEmulatorSupport in Frameworks */ = {isa = PBXBuildFile; productRef = 0E4D00000000000000000065 /* HometeEmulatorSupport */; };
+		0E4D000000000000000000CA /* HometeIntrospection in Frameworks */ = {isa = PBXBuildFile; productRef = 0E4D00000000000000000066 /* HometeIntrospection */; };
+		0E4D000000000000000000CB /* HometeScenarioSupport in Frameworks */ = {isa = PBXBuildFile; productRef = 0E4D00000000000000000067 /* HometeScenarioSupport */; };
+		0E4D000000000000000000CC /* HometeScenarioEmulator in Frameworks */ = {isa = PBXBuildFile; productRef = 0E4D00000000000000000068 /* HometeScenarioEmulator */; };
+		0E4D000000000000000000CD /* HometeAppCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0E4D00000000000000000069 /* HometeAppCore */; };
+		0E4D000000000000000000CE /* HometeDomain in Frameworks */ = {isa = PBXBuildFile; productRef = 0E4D0000000000000000006A /* HometeDomain */; };
+		0E4D000000000000000000CF /* HometePersistence in Frameworks */ = {isa = PBXBuildFile; productRef = 0E4D0000000000000000006B /* HometePersistence */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		0E4D0000000000000000001D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0E4D00000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0E4D0000000000000000000A;
+			remoteInfo = hometeEmulatorHost;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		0E4D0000000000000000000F /* hometeEmulatorHost.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = hometeEmulatorHost.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		0E4D00000000000000000019 /* hometeEmulatorTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = hometeEmulatorTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		0E4D00000000000000000035 /* hometeEmulatorTests.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = hometeEmulatorTests.xctestplan; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		0E4D00000000000000000020 /* Exceptions for "HometeBehaviorTests" folder in "hometeEmulatorTests" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				CLIProcessTests.swift,
+			);
+			target = 0E4D00000000000000000014 /* hometeEmulatorTests */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		0E4D0000000000000000000E /* hometeEmulatorHost */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = hometeEmulatorHost;
+			sourceTree = "<group>";
+		};
+		0E4D00000000000000000018 /* hometeEmulatorTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = hometeEmulatorTests;
+			sourceTree = "<group>";
+		};
+		0E4D0000000000000000001F /* HometeBehaviorTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				0E4D00000000000000000020 /* Exceptions for "HometeBehaviorTests" folder in "hometeEmulatorTests" target */,
+			);
+			path = AgentToolsPackage/Tests/HometeBehaviorTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		0E4D0000000000000000000C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0E4D00000000000000000016 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0E4D000000000000000000C8 /* HometeEmulatorClients in Frameworks */,
+				0E4D000000000000000000C9 /* HometeEmulatorSupport in Frameworks */,
+				0E4D000000000000000000CA /* HometeIntrospection in Frameworks */,
+				0E4D000000000000000000CB /* HometeScenarioSupport in Frameworks */,
+				0E4D000000000000000000CC /* HometeScenarioEmulator in Frameworks */,
+				0E4D000000000000000000CD /* HometeAppCore in Frameworks */,
+				0E4D000000000000000000CE /* HometeDomain in Frameworks */,
+				0E4D000000000000000000CF /* HometePersistence in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0E4D00000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				0E4D00000000000000000035 /* hometeEmulatorTests.xctestplan */,
+				0E4D0000000000000000000E /* hometeEmulatorHost */,
+				0E4D00000000000000000018 /* hometeEmulatorTests */,
+				0E4D0000000000000000001F /* HometeBehaviorTests */,
+				0E4D00000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		0E4D00000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				0E4D0000000000000000000F /* hometeEmulatorHost.app */,
+				0E4D00000000000000000019 /* hometeEmulatorTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0E4D0000000000000000000A /* hometeEmulatorHost */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0E4D00000000000000000010 /* Build configuration list for PBXNativeTarget "hometeEmulatorHost" */;
+			buildPhases = (
+				0E4D0000000000000000000B /* Sources */,
+				0E4D0000000000000000000C /* Frameworks */,
+				0E4D0000000000000000000D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				0E4D0000000000000000000E /* hometeEmulatorHost */,
+			);
+			name = hometeEmulatorHost;
+			packageProductDependencies = (
+			);
+			productName = hometeEmulatorHost;
+			productReference = 0E4D0000000000000000000F /* hometeEmulatorHost.app */;
+			productType = "com.apple.product-type.application";
+		};
+		0E4D00000000000000000014 /* hometeEmulatorTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0E4D0000000000000000001A /* Build configuration list for PBXNativeTarget "hometeEmulatorTests" */;
+			buildPhases = (
+				0E4D00000000000000000015 /* Sources */,
+				0E4D00000000000000000016 /* Frameworks */,
+				0E4D00000000000000000017 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0E4D0000000000000000001E /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				0E4D00000000000000000018 /* hometeEmulatorTests */,
+				0E4D0000000000000000001F /* HometeBehaviorTests */,
+			);
+			name = hometeEmulatorTests;
+			packageProductDependencies = (
+				0E4D00000000000000000064 /* HometeEmulatorClients */,
+				0E4D00000000000000000065 /* HometeEmulatorSupport */,
+				0E4D00000000000000000066 /* HometeIntrospection */,
+				0E4D00000000000000000067 /* HometeScenarioSupport */,
+				0E4D00000000000000000068 /* HometeScenarioEmulator */,
+				0E4D00000000000000000069 /* HometeAppCore */,
+				0E4D0000000000000000006A /* HometeDomain */,
+				0E4D0000000000000000006B /* HometePersistence */,
+			);
+			productName = hometeEmulatorTests;
+			productReference = 0E4D00000000000000000019 /* hometeEmulatorTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		0E4D00000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					0E4D0000000000000000000A = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					0E4D00000000000000000014 = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = 0E4D0000000000000000000A;
+					};
+				};
+			};
+			buildConfigurationList = 0E4D00000000000000000028 /* Build configuration list for PBXProject "hometeEmulator" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+				ja,
+			);
+			mainGroup = 0E4D00000000000000000002;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				0E4D00000000000000000032 /* XCLocalSwiftPackageReference "InfraPackage" */,
+				0E4D00000000000000000033 /* XCLocalSwiftPackageReference "AgentToolsPackage" */,
+				0E4D00000000000000000034 /* XCLocalSwiftPackageReference "LocalPackage" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 0E4D00000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0E4D0000000000000000000A /* hometeEmulatorHost */,
+				0E4D00000000000000000014 /* hometeEmulatorTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0E4D0000000000000000000D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0E4D00000000000000000017 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0E4D0000000000000000000B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0E4D00000000000000000015 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		0E4D0000000000000000001E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0E4D0000000000000000000A /* hometeEmulatorHost */;
+			targetProxy = 0E4D0000000000000000001D /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0E4D00000000000000000011 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = taichi.satou.hometekure.emulatorhost;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		0E4D00000000000000000012 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = taichi.satou.hometekure.emulatorhost;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		0E4D0000000000000000001B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = taichi.satou.hometekure.emulatortests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "HOMETE_EMULATOR_TESTS $(inherited)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/hometeEmulatorHost.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/hometeEmulatorHost";
+			};
+			name = Debug;
+		};
+		0E4D0000000000000000001C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = taichi.satou.hometekure.emulatortests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "HOMETE_EMULATOR_TESTS $(inherited)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/hometeEmulatorHost.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/hometeEmulatorHost";
+			};
+			name = Release;
+		};
+		0E4D00000000000000000029 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		0E4D0000000000000000002A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0E4D00000000000000000010 /* Build configuration list for PBXNativeTarget "hometeEmulatorHost" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0E4D00000000000000000011 /* Debug */,
+				0E4D00000000000000000012 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		0E4D0000000000000000001A /* Build configuration list for PBXNativeTarget "hometeEmulatorTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0E4D0000000000000000001B /* Debug */,
+				0E4D0000000000000000001C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		0E4D00000000000000000028 /* Build configuration list for PBXProject "hometeEmulator" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0E4D00000000000000000029 /* Debug */,
+				0E4D0000000000000000002A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		0E4D00000000000000000032 /* XCLocalSwiftPackageReference "InfraPackage" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = InfraPackage;
+		};
+		0E4D00000000000000000033 /* XCLocalSwiftPackageReference "AgentToolsPackage" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = AgentToolsPackage;
+		};
+		0E4D00000000000000000034 /* XCLocalSwiftPackageReference "LocalPackage" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = LocalPackage;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		0E4D00000000000000000064 /* HometeEmulatorClients */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HometeEmulatorClients;
+		};
+		0E4D00000000000000000065 /* HometeEmulatorSupport */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HometeEmulatorSupport;
+		};
+		0E4D00000000000000000066 /* HometeIntrospection */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HometeIntrospection;
+		};
+		0E4D00000000000000000067 /* HometeScenarioSupport */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HometeScenarioSupport;
+		};
+		0E4D00000000000000000068 /* HometeScenarioEmulator */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HometeScenarioEmulator;
+		};
+		0E4D00000000000000000069 /* HometeAppCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HometeAppCore;
+		};
+		0E4D0000000000000000006A /* HometeDomain */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HometeDomain;
+		};
+		0E4D0000000000000000006B /* HometePersistence */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HometePersistence;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 0E4D00000000000000000001 /* Project object */;
+}

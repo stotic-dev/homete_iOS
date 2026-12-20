@@ -25,7 +25,7 @@ struct HouseworkMemoEditBehaviorTests {
     func saveNewMemo() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.memoNew)
+        let driver = try await BehaviorDriver(.memoNew)
         try driver.perform("inputText", ["text": " 駅前のスーパーで\n"])
         try driver.perform("addItem")
         try driver.perform("editItem", ["id": "item-1", "title": "牛乳 "])
@@ -49,7 +49,7 @@ struct HouseworkMemoEditBehaviorTests {
     func reopenSavedMemo() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.memoNew)
+        let driver = try await BehaviorDriver(.memoNew)
         try driver.perform("inputText", ["text": "洗剤"])
         try await driver.performAndSettle("save")
 
@@ -70,10 +70,10 @@ struct HouseworkMemoEditBehaviorTests {
     }
 
     @Test("書いてあるメモを開くと、テキストとチェックリストをチェックの状態ごと出し、変更が無いので保存できない")
-    func openExistingMemo() {
+    func openExistingMemo() async throws {
         // Act
 
-        let driver = BehaviorDriver(.memoEdit)
+        let driver = try await BehaviorDriver(.memoEdit)
 
         // Assert
 
@@ -90,7 +90,7 @@ struct HouseworkMemoEditBehaviorTests {
     func saveRemovedItem() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.memoEdit)
+        let driver = try await BehaviorDriver(.memoEdit)
         try driver.perform("removeItem", ["id": "egg"])
 
         // Act
@@ -111,10 +111,10 @@ struct HouseworkMemoEditBehaviorTests {
     }
 
     @Test("変更してから閉じるボタンを押すと、破棄の確認を出し、確認の操作だけを受け付ける")
-    func closeWithChangesShowsConfirm() throws {
+    func closeWithChangesShowsConfirm() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.memoNew)
+        let driver = try await BehaviorDriver(.memoNew)
         try driver.perform("inputText", ["text": "洗剤"])
 
         // Act
@@ -142,7 +142,7 @@ struct HouseworkMemoEditBehaviorTests {
     func discardKeepsOriginalMemo() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.memoEdit)
+        let driver = try await BehaviorDriver(.memoEdit)
         try driver.perform("inputText", ["text": "コンビニで"])
         try driver.perform("close")
 
@@ -161,10 +161,10 @@ struct HouseworkMemoEditBehaviorTests {
     }
 
     @Test("変更があるときは、シートを下へスワイプして閉じられない")
-    func dismissNotAvailableWithChanges() throws {
+    func dismissNotAvailableWithChanges() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.memoNew)
+        let driver = try await BehaviorDriver(.memoNew)
         try driver.perform("inputText", ["text": "洗剤"])
 
         // Act
@@ -186,7 +186,7 @@ struct HouseworkMemoEditBehaviorTests {
     func dismissWithoutChanges() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.memoEdit)
+        let driver = try await BehaviorDriver(.memoEdit)
 
         // Act
 
@@ -203,10 +203,10 @@ struct HouseworkMemoEditBehaviorTests {
     }
 
     @Test("無料プランで上限を超えると、保存できず、プレミアムプランの案内を出す")
-    func overLimitOnFreePlan() throws {
+    func overLimitOnFreePlan() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.memoNew)
+        let driver = try await BehaviorDriver(.memoNew)
 
         // Act
 
@@ -230,10 +230,10 @@ struct HouseworkMemoEditBehaviorTests {
     }
 
     @Test("上限の案内からペイウォールを開くと、閉じるまでシートの操作を受け付けない")
-    func paywallBlocksSheet() throws {
+    func paywallBlocksSheet() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.memoNew)
+        let driver = try await BehaviorDriver(.memoNew)
         try driver.perform("inputText", ["text": overFreeLimitText])
 
         // Act
@@ -259,10 +259,10 @@ struct HouseworkMemoEditBehaviorTests {
     }
 
     @Test("プレミアムプランなら、無料プランの上限を超えても保存できる")
-    func overFreeLimitOnPremiumPlan() throws {
+    func overFreeLimitOnPremiumPlan() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.memoNewPremium)
+        let driver = try await BehaviorDriver(.memoNewPremium)
 
         // Act
 
@@ -286,10 +286,10 @@ struct HouseworkMemoEditBehaviorTests {
     }
 
     @Test("無い項目のIDを指定すると、引数の誤りとして受け付けない")
-    func editUnknownItem() throws {
+    func editUnknownItem() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.memoEdit)
+        let driver = try await BehaviorDriver(.memoEdit)
 
         // Act
 

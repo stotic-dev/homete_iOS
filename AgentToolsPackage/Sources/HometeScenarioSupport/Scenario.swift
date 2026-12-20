@@ -21,6 +21,14 @@ public struct Scenario: Sendable {
         ///   - memo: 開く元の画面のメモ。新しく書く場合は`nil`
         ///   - isPremium: プレミアムプランを購読中か
         case memoEdit(memo: HouseworkMemo?, isPremium: Bool)
+        /// 家事テンプレートの画面。画面を開いて、編集を始めた状態から始める
+        case houseworkTemplate(HouseworkTemplateSetup)
+
+        /// 家事詳細を開く元の画面。家事の一覧にある`houseworkId`の家事の詳細を開いた状態から始める
+        case houseworkDetail(houseworkId: String, isPremium: Bool)
+        /// ダッシュボードの貢献度のサマリーカード
+        /// - Parameter isPremium: プレミアムプランを購読中か。閲覧できる期間と広告の表示が変わる
+        case contribution(isPremium: Bool)
         /// 設定画面から開くプロフィール設定
         /// - Parameters:
         ///   - profileImageStoragePath: 登録してあるプロフィール画像の保存先。未登録なら`nil`
@@ -57,14 +65,22 @@ public struct Scenario: Sendable {
         self.serverItems = serverItems
     }
 
-    /// 外部依存の失敗を注入するか。注入できるのはfixtureだけ
-    var injectsFailures: Bool {
-        writeFailures > 0
-    }
-
-    /// Firebase Storageを使うか。エミュレーターの向き先（`HometeEmulatorSupport`）はStorageを持たないので、fixtureだけで動かす
-    var usesStorage: Bool {
-        if case .profileSetting = root { true } else { false }
+    /// fixtureでしか動かせないか
+    ///
+    /// 書き込みの失敗の注入はfixtureでしか作れない。家事テンプレートの画面は、テンプレートのClientを
+    /// fixture（`FixtureHouseworkTemplateBackend`）にしか向けていないので、エミュレーターに向けても確かめられない
+    /// （テンプレートを最初に保存しようとしたときの競合`partnerSave`の注入も、fixtureでしか作れない）。
+    /// プロフィール設定の画面はStorageを使うが、エミュレーターの向き先（`HometeEmulatorSupport`）はStorageを持たない
+    var requiresFixture: Bool {
+        if writeFailures > 0 {
+            return true
+        }
+        switch root {
+        case .houseworkTemplate, .profileSetting:
+            return true
+        default:
+            return false
+        }
     }
 
     /// サーバーに保存されている家事。fixtureの初期値とエミュレーターのシードに使う
@@ -76,44 +92,82 @@ public struct Scenario: Sendable {
     /// - Parameter storage: 端末内の保存先。行動テストはテストごとのメモリ上のDB、CLIは一時ファイルのDBを渡す
     @MainActor
     public func makeEnvironment(storage: ScenarioStorage) -> ScenarioEnvironment {
-        let calendar = Self.calendar
-        let today = calendar.startOfDay(for: Self.now)
-        let items = items(today)
+        let serverItems = storedItems(today: Self.startOfToday)
         let backend = FixtureHouseworkBackend(
-            items: storedItems(today: today),
+            items: serverItems,
             now: Self.now,
             callerId: Self.account.id,
             writeFailures: writeFailures
         )
-        let client = backend.client
+        return makeEnvironment(
+            storage: storage,
+            clients: .init(houseworkClient: backend.client, houseworkCommandClient: backend.commandClient),
+            server: backend,
+            serverItemsAtStart: serverItems
+        )
+    }
+
+    /// 渡した外部依存（Client）で、このシナリオの`AgentSession`を作る
+    ///
+    /// エミュレーターに向けるときは、本物のClientと、サーバーに保存された家事の読み方・書き込みの待ち方を渡す（ADR-0081）。
+    /// 画面の初期状態（`items`）はどの向き先でも同じにする。Firestoreの購読（`HouseworkManager.setupObserver`）は
+    /// どの向き先でも始めない。サーバーより古い画面から始めるシナリオがあり、購読すると開始時点で画面が変わってしまうため。
+    /// サーバー側だけで起きた変化を画面で確かめるシナリオを足すときに、購読と、環境を手放すときの解除を足す。
+    /// 購読の代わりに、`AgentSession.settle()`は書き込みでサーバーの家事が変わったときだけ一覧を取り直す（`ScenarioStoreRefresher`）。
+    /// - Parameters:
+    ///   - storage: 端末内の保存先
+    ///   - clients: 外部依存のClient
+    ///   - server: サーバーに保存されている家事を読む先
+    ///   - serverItemsAtStart: シナリオを始めた時点のサーバーの家事。ここから変わったら一覧を取り直す
+    @MainActor
+    public func makeEnvironment(
+        storage: ScenarioStorage,
+        clients: ScenarioClients,
+        server: any ScenarioServer,
+        serverItemsAtStart: [HouseworkItem]
+    ) -> ScenarioEnvironment {
+        let calendar = Self.calendar
+        let today = Self.startOfToday
+        // 起動時のフェッチは今日以降の分を終えた状態から始める。それより前の家事は、遡ったときに追加でフェッチする
+        // （明日以降の家事は、家事詳細で別の日へまわす先にあるかを確かめるのに要る）
+        let fetchedRange = today ... Self.now
+        let fetchedItems = items(today).filter { $0.indexedDate.value >= today }
         let houseworkManager = HouseworkManager(
-            houseworkClient: client,
-            allItems: items,
-            fetchedRange: today ... Self.now
+            houseworkClient: clients.houseworkClient,
+            allItems: fetchedItems,
+            fetchedRange: fetchedRange
         )
         let houseworkListStore = HouseworkListStore(
-            houseworkClient: client,
-            houseworkCommandClient: backend.commandClient,
+            houseworkClient: clients.houseworkClient,
+            houseworkCommandClient: clients.houseworkCommandClient,
             houseworkManager: houseworkManager,
             calendar: calendar,
             now: { Self.now },
-            items: StoredAllHouseworkList.makeMultiDateList(items: items).value
+            items: StoredAllHouseworkList.makeMultiDateList(items: fetchedItems).value
         )
         let tasks = TaskTracker()
         let profileBackend = makeProfileBackend()
         return ScenarioEnvironment(
-            backend: backend,
+            server: server,
             profileBackend: profileBackend,
             storage: storage,
             session: AgentSession(
                 root: makeRoot(
                     houseworkListStore: houseworkListStore,
+                    houseworkManager: houseworkManager,
                     profileBackend: profileBackend,
                     calendar: calendar,
                     tasks: tasks
                 ),
                 houseworkListStore: houseworkListStore,
-                tasks: tasks
+                tasks: tasks,
+                waitForBackend: ScenarioStoreRefresher(
+                    server: server,
+                    itemsAtStart: serverItemsAtStart,
+                    houseworkManager: houseworkManager,
+                    calendar: calendar,
+                    cohabitantId: Self.cohabitantId
+                ).refreshIfChanged
             )
         )
     }
@@ -131,6 +185,11 @@ public extension Scenario {
     )
     /// シナリオの現在日時（2026/1/1 12:00 JST）
     static let now = Date(timeIntervalSince1970: 1_767_236_400)
+
+    /// シナリオの今日（`now`の日の0時）
+    static var startOfToday: Date {
+        calendar.startOfDay(for: now)
+    }
 
     static var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -232,7 +291,10 @@ public extension Scenario {
 
     static let all: [Scenario] = [
         .empty, .today, .completeFailsOnce, .completedByPartner, .templateRegisteredByPartner, .memoNew, .memoEdit,
-        .memoNewPremium, .profile, .profileWithImage, .profileSaveFails,
+        .memoNewPremium, .templateNone, .templateWeekly, .templateOtherEditor, .templateConflict, .houseworkDetail,
+        .houseworkDetailCompleted, .houseworkDetailPostponeSameTitle, .houseworkDetailImages, .contribution,
+        .contributionPremium,
+        .profile, .profileWithImage, .profileSaveFails,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -271,6 +333,7 @@ private extension Scenario {
     @MainActor
     func makeRoot(
         houseworkListStore: HouseworkListStore,
+        houseworkManager: HouseworkManager,
         profileBackend: FixtureProfileBackend,
         calendar: Calendar,
         tasks: TaskTracker
@@ -288,6 +351,26 @@ private extension Scenario {
             let host = FixtureMemoEditHost(memo: memo, isPremium: isPremium)
             host.openMemoEdit()
             return .memoEdit(host)
+
+        case let .houseworkTemplate(setup):
+            return makeHouseworkTemplateRoot(setup, tasks: tasks)
+
+        case let .houseworkDetail(houseworkId, isPremium):
+            return Self.makeHouseworkDetailRoot(
+                houseworkId: houseworkId,
+                isPremium: isPremium,
+                houseworkListStore: houseworkListStore,
+                calendar: calendar,
+                tasks: tasks
+            )
+
+        case let .contribution(isPremium):
+            return Self.makeContributionRoot(
+                isPremium: isPremium,
+                houseworkManager: houseworkManager,
+                calendar: calendar,
+                tasks: tasks
+            )
 
         case let .profileSetting(profileImageStoragePath, _):
             let accountStore = AccountStore(
@@ -321,6 +404,11 @@ private extension Scenario {
         ]
     }
 
+}
+
+extension Scenario {
+
+    /// シナリオの家事。`today`の日の家事として、登録した順（`createdOrder`）に並べる
     static func item(
         id: String,
         title: String,
@@ -345,17 +433,5 @@ private extension Scenario {
             createdAt: today.addingTimeInterval(TimeInterval(createdOrder))
         )
     }
-
-}
-
-/// シナリオのfixture・端末内の保存先と、それを使う`AgentSession`
-public struct ScenarioEnvironment {
-
-    public let backend: FixtureHouseworkBackend
-    /// 自分のアカウントとプロフィール画像の保存先
-    public let profileBackend: FixtureProfileBackend
-    /// 端末内の保存先。環境を手放すまで中身を残す
-    public let storage: ScenarioStorage
-    public let session: AgentSession
 
 }

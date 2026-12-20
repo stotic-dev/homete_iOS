@@ -2,6 +2,7 @@
 
 > この仕組みを入れた背景は [ADR-0072](../adr/0072-app-core-view-models-and-behavior-cli.md) を参照。
 > いくつもの画面から開くシートを、開く元の画面の代役から動かしている経緯は [ADR-0077](../adr/0077-housework-memo-edit-view-model-and-host-fixture.md) を参照。
+> 家事詳細を、開く元の画面の代役から動かしている経緯は [ADR-0078](../adr/0078-housework-detail-view-model-and-host-fixture.md) を参照。
 > 端末内の保存を本物で通し、行動テストをLinux（Ubuntu）のCIで流している経緯は [ADR-0080](../adr/0080-split-persistence-target-and-linux-behavior-ci.md) を参照。
 
 `AgentToolsPackage` の `homete-cli` と行動テストは、`HometeAppCore` のViewModel（iOSのアプリが使うものと同じ）を、
@@ -15,9 +16,14 @@
 
 見た目（レイアウト・文言）は確かめられない。それはVRTとシミュレーターで確かめる（`swift-code-verification`・`simulator-e2e-check` スキル）。
 
-いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、設定画面から開くプロフィール設定。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
+いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、貢献度のサマリーカードと分析画面、設定画面から開くプロフィール設定。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
 
 一番下の画面はシナリオで決まる。メモの編集シートは家事・テンプレート・いつもの家事のどこからでも開く共通のシートなので、開く元の画面は代役（`FixtureMemoEditHost`。画面名 `memoEditHost`）にしている。代役は、保存されたメモを自分のメモにして `memoEditHost.memo` に出すことと、シートを開き直すことだけをする。
+
+家事詳細も、今日の家事・家事ボードなどいくつもの画面から開くので、開く元の画面は代役（`FixtureHouseworkDetailHost`。画面名 `houseworkDetailHost`）にしている。代役は、家事の一覧にある最新の記録で詳細を開くことと、「やらない」にした・別の日へまわして詳細が閉じた結果を `houseworkDetailHost.outcome` に出すことだけをする。`houseworkDetailHost.housework` には、家事の一覧にあるその家事の最新の記録が入る。
+
+貢献度のサマリーカードは、ダッシュボードの一部だがダッシュボード全体はまだViewModelになっていないため、カード（`ContributionSummaryViewModel`。画面名 `contributionSummary`）を一番下の画面にする。
+メモの編集シートと違って開く元の代役は置かない。分析画面へ進むかはカード自身のViewModelが持っていて、代わりに受け持つ役目が無いため。ダッシュボードをViewModelにしたら、カードをその子にする。
 
 ## CLIを動かす
 
@@ -96,12 +102,58 @@ printf '%s\n' \
 | `houseworkMemoEdit` | `dismiss`（変更が無いときだけ） | 代役がViewModelを閉じてシートを外す（シートを下へスワイプ） |
 | `houseworkMemoEdit` | `confirmDiscard` / `cancelDiscard`（破棄の確認を出している間だけ。ほかの操作は並ばない） | `.discardConfirmed` / `.discardConfirmDismissed` |
 | `houseworkMemoEdit` | `closePaywall`（ペイウォールを出している間だけ。ほかの操作は並ばない） | `.paywallDismissed` |
+| `houseworkTemplate` | `addHousework` / `createTemplate`（テンプレートが無いときは `createTemplate` だけ。テンプレートのIDは `new-1` から順に振る） | `HouseworkTemplateViewModel.Action.addTapped` / `.createTemplateTapped` |
+| `houseworkTemplate` | `openHousework` / `editHousework`（`id`。家事があるときだけ） | `.itemTapped` / `.editTapped` |
+| `houseworkTemplate` | `deleteFromDay` / `moveToDay`（`id`・`day`: `monday`〜`sunday`。曜日の家事があるときだけ） | `.deleteTapped(_, day:)` / `.itemDropped` |
+| `houseworkTemplate` | `deleteMonthly`（`id`。毎月の家事があるときだけ） | `.deleteTapped(_, day: nil)` |
+| `houseworkTemplate` | `reset` / `save`（未保存の変更があるときだけ） | `.resetTapped` / `.saveTapped` |
+| `houseworkTemplate` | `retry`（読み込みに失敗したときだけ） | `.retryTapped` |
+| `houseworkTemplate` | `close`（未保存の変更があれば確認を出す） / `removeAds`（広告を出しているときだけ） | `.closeTapped` / `.removeAdsTapped` |
+| `houseworkTemplate` | `confirmDiscard` / `cancelDiscard`（競合の確認を出している間だけ） | `.conflictDiscardConfirmed` / `.conflictAlertDismissed` |
+| `houseworkTemplate` | `confirmClose` / `cancelClose`、`confirmReset` / `cancelReset`、`dismissError`（確認・エラーを出している間だけ。ほかの操作は並ばない） | `.closeConfirmed` / `.closeConfirmDismissed` など |
+| `houseworkTemplate` | `closePaywall`（ペイウォールを出している間だけ） | `.paywallDismissed` |
+| `houseworkTemplateDetail` | `edit` / `delete` / `back` | `.detailEditTapped` / `.detailDeleteTapped` / `.detailDismissed` |
+| `houseworkTemplateItemEdit` | `inputTitle`（`title`） / `selectPoint`（`point`: 1〜100） | `HouseworkTemplateItemEditViewModel.Action.titleChanged` / `.pointChanged` |
+| `houseworkTemplateItemEdit` | `selectRecurrence`（`kind`: `daily`・`weekly`・`monthly`）、`toggleWeekday`（`day`。毎週のときだけ）、`selectDayOfMonth`（`day`: 1〜31。毎月のときだけ） | `.recurrenceChanged` |
+| `houseworkTemplateItemEdit` | `openMemo`（メモの編集シートを出す。シートの操作は `houseworkMemoEdit` と同じ） / `confirm`（確定できるときだけ。追加する家事のIDは `new-1` から順に振る） / `close` | `.memoTapped` / `.confirmTapped` / `.closeTapped` |
+| `houseworkTemplateItemEdit` | `dismiss` | `HouseworkTemplateViewModel.Action.itemEditDismissed`（モーダルを下へスワイプ） |
+| `houseworkDetailHost` | `openDetail` | 代役が`HouseworkDetailViewModel`を作って詳細を開く |
+| `houseworkDetail` | `complete`・`sendThanks`・`addThanksMessage`・`editThanksMessage`・`addHelper`・`redo`・`returnToIncomplete`・`postpone`・`remove`（家事の状態で出しているものだけ。`houseworkDetail.primaryAction`・`menuActions` と同じ） | `HouseworkDetailViewModel.Action.actionTapped` |
+| `houseworkDetail` | `editMemo`（メモを編集できる未完了の家事だけ） | `.editMemoTapped` |
+| `houseworkDetail` | `toggleMemoItem`（`id`。チェックリストがあり、チェックの保存中でないときだけ） | `.memoChecklistItemToggled` |
+| `houseworkDetail` | `back` | 代役がViewModelを閉じて詳細を外す（戻るボタン） |
+| `houseworkDetail` | `confirmPostpone` / `cancelPostpone`（確認のアラートを出している間だけ。ほかの操作は並ばない） | `.postponeConfirmed` / `.postponeConfirmationDismissed` |
+| `houseworkDetail` | `closeMemoAlert`（メモを保存できなかったことを伝えるアラートを出している間だけ） | `.memoNotEditableAlertDismissed` |
+| `houseworkDetail` | `dismissError`（エラーが出ているときだけ） | `.errorDismissed` |
+| `houseworkPostponeDatePicker` | `selectPostponeDate`（`date`: `yyyy-MM-dd`。`houseworkDetail.postponeDateRange` の範囲で、今の日以外） | `.postponeDateSelected` と、カレンダーが閉じきった `.sheetDisappeared` |
+| `houseworkPostponeDatePicker` | `close` / `dismiss` | `.sheetDismissed` と `.sheetDisappeared` |
+| `houseworkThanks`・`houseworkAddHelper` | `dismiss` | `.sheetDismissed` と `.sheetDisappeared` |
+| `houseworkComplete`・`houseworkMemoEdit`（家事詳細から開いたとき） | 上と同じ。`dismiss` だけ送り先が変わる | `HouseworkDetailViewModel.Action.completionDismissed` / `.memoEditDismissed` |
+| `houseworkDetail` | `addImage`（`source`: `library`・`camera`。プレミアムプランで画像を足せる未完了の家事だけ） | `HouseworkDetailImageViewModel.Action.addTapped` |
+| `houseworkDetail` | `showPremium`（無料プランの未完了の家事だけ） | `.premiumTapped` |
+| `houseworkDetail` | `openImage`（`id`。画像があるときだけ） | `.imageTapped` |
+| `houseworkDetail` | `closePaywall`（ペイウォールを出している間だけ。ほかの操作は並ばない） | `.paywallDismissed` |
+| `houseworkDetail` | `closeImageAlert` / `dismissImageError`（画像を添えられなかったアラート・エラーを出している間だけ） | `.imageErrorDismissed` / `.errorDismissed` |
+| `houseworkImagePicker` | `pickImages`（`count`: 1〜あと選べる枚数。フォトライブラリのとき） / `takePhoto`（カメラのとき） | `.imagesPicked`（画像として読める決まったデータを、選んだ枚数だけ渡す） |
+| `houseworkImagePicker` | `cancel` | `.pickerDismissed` |
+| `houseworkImageViewer` | `close` | `.viewerDismissed` |
+| `contributionSummary` | `showAnalytics`（今月の記録があるときだけ） | `ContributionSummaryViewModel.Action.analyticsTapped` |
+| `contributionAnalytics` | `selectPeriodType`（`type`: `week`・`month`・`year`） | `ContributionAnalyticsViewModel.Action.periodTypeSelected` |
+| `contributionAnalytics` | `showPreviousPeriod` | `.previousPeriodTapped` |
+| `contributionAnalytics` | `showNextPeriod`（直近の期間でないときだけ） | `.nextPeriodTapped` |
+| `contributionAnalytics` | `showLatestAchievedPeriod`（期間中に記録が無いときだけ） | `.latestAchievedPeriodTapped` |
+| `contributionAnalytics` | `showPremium`（無料プランで保存期間を超えたときだけ） | `.upgradeTapped` |
+| `contributionAnalytics` | `removeAds`（広告を出しているときだけ） | `.removeAdsTapped` |
+| `contributionAnalytics` | `back` | `ContributionSummaryViewModel.Action.analyticsDismissed`（戻る） |
+| `contributionAnalytics` | `closePaywall`（ペイウォールを出している間だけ。ほかの操作は並ばない） | `.paywallDismissed` |
 | `profileSetting` | `inputUserName`（`name`。入力欄の内容を置き換える。保存している途中も並ぶ） | `ProfileSettingViewModel.Action.userNameChanged` |
 | `profileSetting` | `saveUserName`（アカウント登録と同じ規則を満たし、保存済みの名前から変わっていて、何も保存していないときだけ） | `.saveUserNameTapped` |
 | `profileSetting` | `pickImage` / `pickUnreadableImage`（何も保存していないときだけ。後者は読み込めない写真を選ぶ） | `.imagePicked` |
 | `profileSetting` | `dismissError`（エラーが出ているときだけ） | `.errorDismissed` |
 
 シートの上でプレミアムプランを購読して戻る操作は、CLIには無い（購読はペイウォールの中で行われ、ViewModelは`.planChanged`を受け取るだけのため）。上限がその場で変わることは`HometeAppCoreTests`の`HouseworkMemoEditViewModelTest`で確かめている。
+
+家事詳細から開く、ありがとうを伝えるシート・手伝った人を足すシートの中身は、まだViewModelになっていないのでCLIでは動かせない（閉じる操作だけが並ぶ）。初めてありがとうを伝えた後の演出（`thanksFeedbackCount`）は`HouseworkDetailViewModelTest`で確かめている。画像の拡大表示で画像を消す操作は、消す前の確認と失敗の表示を拡大表示の画面がまだ自分で持つため、CLIには無い（`HouseworkDetailViewModelImageTest`で確かめている）。カメラが使えない端末ではiOSに「カメラ」が出ないが、CLIでは `addImage` の `source` に `camera` を選べる。画像を上げている途中は、iOSの全画面の通信中の表示と同じく操作が並ばない。
 
 ### シナリオ
 
@@ -115,6 +167,16 @@ printf '%s\n' \
 | `memo-new` | メモの編集シートを出した状態。メモが無い家事に新しく書く（無料プラン。上限200文字） |
 | `memo-edit` | `memo-new` と同じ画面で、書いてあるメモ（テキスト「駅前のスーパーで」と、チェック済みの牛乳 `milk`・未チェックの卵 `egg`）を直す（無料プラン） |
 | `memo-new-premium` | `memo-new` と同じ。プレミアムプランを購読中（上限5,000文字） |
+| `template-none` | 家事テンプレートの画面。テンプレートをまだ作っていない（無料プラン・広告あり） |
+| `template-weekly` | 家事テンプレートの画面。月曜に洗濯 `laundry`・掃除 `cleaning`、木曜に洗濯、毎月1日に排水口の掃除 `drain`（無料プラン・広告あり。バージョン1） |
+| `template-other-editor` | `template-weekly` と同じ。パートナー `partner` も1分前から編集している |
+| `template-conflict` | `template-weekly` と同じ。最初に保存しようとすると、先にパートナーが金曜に料理 `cooking` を足して保存していて、バージョンの競合になる |
+| `detail` | 家事詳細を開いた状態。今日の未完了の洗濯 `laundry`（メモ: チェック済みの洗剤 `detergent`・未チェックの柔軟剤 `softener`）。ほかにパートナーが完了にした料理 `cooking` がある |
+| `detail-completed` | `detail` と同じ家事で、パートナーが完了にした料理 `cooking` の詳細を開く |
+| `detail-postpone-same-title` | `detail` と同じ。明日にも洗濯 `laundry-tomorrow` があり、明日へまわすと確認のアラートを出す |
+| `detail-images` | 家事詳細を開いた状態。プレミアムプランで、自分の画像 `own-image` と同居人の画像 `partner-image` を添えた今日の未完了の洗濯 `laundry`。足した画像のIDは `image-1` から順に振る |
+| `contribution` | 貢献度のサマリーカード。今日に自分の洗濯 `laundry`（10pt）とパートナーの料理 `cooking`（30pt）、40日前に自分の掃除 `cleaning`（20pt）、半年前にパートナーの買い物 `shopping`（15pt）を終えている。起動時に取得済みなのは今日の分だけで、前の期間へ戻ると追加でフェッチする（無料プラン。3ヶ月より前は保存期間の案内を出す） |
+| `contribution-premium` | `contribution` と同じ。プレミアムプランを購読中（保存期間の制限と広告が無い） |
 | `profile` | プロフィール設定。ユーザー名は「たいち」、プロフィール画像は未登録 |
 | `profile-with-image` | `profile` と同じ。プロフィール画像を登録してある（`Account/own/ProfileImages/registered.jpg`） |
 | `profile-save-fails` | `profile-with-image` と同じ。アカウント・画像の書き込みがすべて失敗する |
@@ -129,20 +191,18 @@ printf '%s\n' \
 | Firestore・Cloud Functions・Storageなど | fixture（`FixtureHouseworkBackend`・`FixtureProfileBackend` など）。成功・失敗はシナリオで決める。`FixtureProfileBackend` は上げた画像の保存先だけを持ち、画像のIDを `image-1` から順に振る |
 
 外部依存の向き先（`ScenarioBackend`）には、fixtureのほかにFirebase Emulator Suite（`emulator`）がある（[ADR-0081](../adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)）。
-エミュレーターで動かす入口（CLI・iOSシミュレーター）はまだ無く、いまあるのは次の土台だけ。
+エミュレーターでは、`HometeFirebaseClients` の本物のClientを通して、クエリ・データの変換・セキュリティルール・Callableまで確かめられる。
+エミュレーターに向けて動かせる入口は、iOSシミュレーターの行動テストと、macOSのCLI・行動テスト（下の「エミュレーターに向けて行動テストを流す」「macOSのCLI・行動テストをエミュレーターに向ける」）。Linuxでは動かせない。
 
-- シナリオごとに、どの向き先で動くか（`Scenario.supportedBackends`）。書き込みの失敗を注入するシナリオ（`writeFailures`）と、Storageを使うプロフィール設定のシナリオ（エミュレーターの向き先にStorageが無い）はfixtureだけで動く
+- シナリオごとに、どの向き先で動くか（`Scenario.supportedBackends`）。書き込みの失敗を注入するシナリオ（`writeFailures`）と、家事テンプレートの画面のシナリオ（`template-*`。テンプレートのClientを`FixtureHouseworkTemplateBackend`にしか向けていない）と、Storageを使うプロフィール設定のシナリオ（`profile*`。エミュレーターの向き先にStorageが無い）はfixtureだけで動く
 - エミュレーターに入れるユーザーとドキュメント（`Scenario.makeSeed()`）。fixtureと同じメンバー・サーバーに保存されている家事から作り、`ScenarioSeed.apply(to:)` でエミュレーターの中身を消してから入れる
-- エミュレーターのREST API（InfraPackageの `HometeEmulatorSupport`）。ホストはFirebaseの標準の環境変数（`FIRESTORE_EMULATOR_HOST`・`FIREBASE_AUTH_EMULATOR_HOST`）から読む
-- `AgentSession.settle()` に、書き込み・購読の反映を待つ処理を差し込む口（fixtureでは何もしない）
+- エミュレーターのREST API（InfraPackageの `HometeEmulatorSupport`）。ホストはFirebaseの標準の環境変数（`FIRESTORE_EMULATOR_HOST`・`FIREBASE_AUTH_EMULATOR_HOST`）と `FIREBASE_FUNCTIONS_EMULATOR_HOST` から読む
+- エミュレーターに向けたFirebaseの構成（InfraPackageの `HometeEmulatorClients`）。`EmulatorFirebase.configure()` が `demo-homete` の `FirebaseApp` を作ってAuth・Firestore・Functionsを向け、ダミーのApp Checkのトークンを付ける。`signIn(uid:)` は署名の無いカスタムトークンでサインインする
+- エミュレーターに向けたシナリオの環境（AgentToolsPackageの `HometeScenarioEmulator`）。`Scenario.makeEmulatorEnvironment(storage:firebase:)` がシードを入れて本人（`own`）でサインインし、本物のClientで `AgentSession` を作る
+- `AgentSession.settle()` は、エミュレーターでは書き込みがサーバーに届くまで（`EmulatorFirebase.waitForSync`）も待つ。操作のあと非同期に進む変化は `AgentSession.waitUntil(timeout:_:)` で条件が満たされるまで待つ
+- シナリオの環境は、fixtureでもエミュレーターでもFirestoreを購読しない。`completed-by-partner` のように、サーバーより古い画面から始めるシナリオがあるため。サーバー側だけで起きた変化（パートナーの操作・Functionsが書いたドキュメント）は画面に届かないので、確かめるときは `driver.serverItems()` でサーバーを読む。画面で確かめたいシナリオを足すときは、購読と、環境を手放すときの解除を足す
 
-起動したエミュレーターに向けるテスト（`ScenarioSeedEmulatorTests`・InfraPackageの `EmulatorRoundTripTest`）は、`FIRESTORE_EMULATOR_HOST` があるときだけ流れる。CIでは飛ばされる。手元では、homete_backendの `firebase/` の設定をworktreeの `Build/` などへコピーして流す。
-
-```bash
-cd Build/emulator   # homete_backend の firebase/ から firebase.json・*.rules・firestore.indexes.json をコピーしたディレクトリ
-firebase emulators:exec --only auth,firestore --project demo-homete --config firebase.json \
-  "make -C ../.. test-behavior FILTER=ScenarioSeed"
-```
+起動したエミュレーターに向けるテスト（`ScenarioSeedEmulatorTests`・InfraPackageの `EmulatorRoundTripTest`）は、`FIRESTORE_EMULATOR_HOST` があるときだけ流れる。CIでは飛ばされる。
 
 - CLIは、起動ごとに一時ディレクトリへDBのファイルを作り、そのパスを標準エラー出力に出す。動かしている間は `sqlite3 <パス>` で中身を見られる。終了すると、DBのファイルとUserDefaultsのsuiteを消す
 - 行動テストは、テストごとにメモリ上のDBと使い捨てのsuiteを使う（`BehaviorDriver` が作る）
@@ -158,7 +218,7 @@ make test-behavior FILTER=HouseworkCompleteBehaviorTests
 テストは `AgentToolsPackage/Tests/HometeBehaviorTests/` に置き、`BehaviorDriver` でCLIと同じ `AppIntrospector` を通して操作する。
 
 ```swift
-let driver = BehaviorDriver(.today)
+let driver = try await BehaviorDriver(.today)
 try driver.perform("complete", ["id": "laundry"])
 try await driver.performAndSettle("save")
 
@@ -166,8 +226,57 @@ try await driver.performAndSettle("save")
 ```
 
 - 非同期の処理の完了は `performAndSettle` / `introspector.settle()` で待つ。固定時間のsleepは使わない
-- 書き込んだ家事は `driver.backend.items` で確かめる
+- サーバーに書かれた家事は `driver.serverItems()` で確かめる（fixtureなら手元の家事、エミュレーターならFirestoreから読んだ家事）
+- `BehaviorDriver` は `try await BehaviorDriver(.today)` で作る。向き先は環境変数 `HOMETE_BACKEND`（`fixture`・`emulator`）で決まり、既定はfixture
+- fixtureでしか動かないシナリオ（失敗を注入するもの・家事テンプレートの画面）のテストには、`@Test(…, .supported(by: .completeFailsOnce))` を付ける（Suiteの全部が当てはまるなら`@Suite`に付ける）。エミュレーターに向けたときは飛ばされる
+- iOSでは家事のリスナーが書き込んだ家事を届けるが、CLI・行動テストにはリスナーが無い。`settle()` は処理が終わった後、書き込みがサーバーに届くのを待ち、サーバーの家事が前に見たときから変わっていれば家事の一覧を取り直してStoreへ届ける（`ScenarioStoreRefresher`。fixtureでもエミュレーターでも同じ。メモの保存・別の日へまわす・画像を添えるのように、書いた後に一覧を取り直さない操作も反映するため）。変わっていなければ取り直さないので、競合のシナリオは操作する前の古い画面のまま始まる
 - CLIのプロセスそのもの（JSONの入出力）は `CLIProcessTests` で確かめている。操作を足しただけなら、行動テストはIntrospection経由で書けばよい
+
+### エミュレーターに向けて行動テストを流す
+
+同じ行動テストを、iOSシミュレーターでFirebase Emulator Suiteに向けて流せる。CIでは流さないので、Clientの実装・シナリオのシード・セキュリティルール・Callableに関わる変更をしたら手元で流す。
+
+FirebaseAuthはサインインをKeychainに保存するので、ホストアプリのないシミュレーターのテストでは `-34018` で失敗する。
+そのため専用のxcodeproj（`hometeEmulator.xcodeproj`）のホストアプリ `hometeEmulatorHost` の中で、`AgentToolsPackage/Tests/HometeBehaviorTests` と同じソースを動かす（`CLIProcessTests` だけは外している）。
+向き先（`HOMETE_BACKEND=emulator` とエミュレーターのホスト）はテストプラン `hometeEmulatorTests.xctestplan` で渡す。
+
+前提:
+
+- homete_backendのチェックアウト。場所は `HOMETE_BACKEND_DIR`（既定はこのリポジトリの隣の `../homete_backend`）。**homete_backendの最新のmainで `npm run build` 済みのもの**を指すこと（`firebase/functions` で `npm ci && npm run build`）。エミュレーターはビルドしたJSを読むので、既定の `../homete_backend` が古いブランチのままだと、家事の完了のCallableなどが無くて行動テストが失敗する（ソースのほうが新しいと警告は出すが、ブランチが古いことは検知できない）
+- Node・Java・Firebase CLI
+
+```bash
+make emulator-start HOMETE_BACKEND_DIR=~/work/homete_backend   # バックグラウンドで起動し、使えるようになるまで待つ
+xq run --label "homete エミュレーターの行動テスト" --sim "iPhone 17" -- make test-behavior-simulator
+xq run --label "homete エミュレーターの行動テスト" --sim "iPhone 17" -- make test-behavior-simulator FILTER=HouseworkCompleteBehaviorTests
+make emulator-stop                                               # startで起動したものだけを止める
+```
+
+- エミュレーターのプロジェクトIDは `demo-homete`。ログ・PIDはworktreeの `Build/firebase-emulator/`、DerivedDataは `Build/EmulatorDerivedData` に置く。homete_backendのファイルは書き換えない
+- ポート（Auth 9099・Firestore 8080・Functions 5001）をほかのエミュレーターが使っていれば、起動せずに止まる。ほかの人が起動したエミュレーターは止めない
+- シミュレーターはxqで借りたもの（`XQ_SIM_UDID`）を使う。xqを通さないときは `SIMULATOR=<名前>`（既定は `iPhone 17`）
+- テストは並べずに1件ずつ流す（テストプランで並列を切っている）。シナリオを始めるたびにエミュレーターの中身を消してシードを入れ直す
+
+### macOSのCLI・行動テストをエミュレーターに向ける
+
+CLIと行動テストは、macOSでもシミュレーターを使わずにエミュレーターに向けられる。前提とエミュレーターの起動・停止は、上の「エミュレーターに向けて行動テストを流す」と同じ。
+
+```bash
+make emulator-start HOMETE_BACKEND_DIR=~/work/homete_backend
+make run-cli SCENARIO=today BACKEND=emulator
+xq run --label "homete エミュレーターの行動テスト（macOS）" -- make test-behavior BACKEND=emulator
+xq run --label "homete エミュレーターの行動テスト（macOS）" -- make test-behavior BACKEND=emulator FILTER=HouseworkCompleteBehaviorTests
+make emulator-stop
+```
+
+署名していないmacOSのプロセスでは、FirebaseAuthのKeychainへの保存が `-34018` で失敗する。そのため `AgentToolsPackage/KeychainShim` のCのライブラリ（`libHometeKeychainShim.dylib`）が、`SecItemAdd`・`SecItemCopyMatching`・`SecItemUpdate`・`SecItemDelete` を、汎用パスワードの項目だけプロセスの中のメモリ上の保存に差し替える（dyldのinterpose。[ADR-0081](../adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)）。ログインキーチェーンには何も書かず、許可のダイアログも出ない。
+
+- CLIは、実行ファイルにこのライブラリをリンクしているので、そのままで差し替わる。`--backend emulator` を直接渡してもよい（`homete-cli --scenario today --backend emulator`）
+- 行動テストのテストバンドルは起動の後に読み込まれるので、リンクしても差し替わらない。`make test-behavior BACKEND=emulator` は、ツールチェーンの `swift-test` を直接呼んで `DYLD_INSERT_LIBRARIES` で読み込ませる。`/usr/bin/swift` はSIPで守られていて、子プロセスに `DYLD_*` を渡さないので、`swift test` に環境変数を付けるだけでは効かない
+- 差し替わっていないままエミュレーターに向けると、CLIは起動を止め、行動テストは `keychainShimNotLoaded` で失敗する
+- 行動テストは並べずに1件ずつ流す（`--no-parallel`）。`FIRESTORE_EMULATOR_HOST` などを既定のホストで渡すので、`ScenarioSeedEmulatorTests` も流れる
+- fixtureでしか動かないシナリオ（失敗を注入する `complete-fails-once`・家事テンプレートの画面の `template-*`）は、CLIでは起動できず、行動テストでは飛ばされる
+- 差し替えの単体テストは `swift test --package-path AgentToolsPackage/KeychainShim` で流す（macOSだけ。CIでは流れない）
 
 CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift:6.3-noble` を使って流す。端末内の保存先とエミュレーターのREST APIの道具のテスト（InfraPackageの `HometePersistenceTests`・`HometeEmulatorSupportTests`）も同じジョブで流す。
 
@@ -180,6 +289,7 @@ CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift
 1. 画面の状態と操作を `HometeAppCore` のViewModel（`State`・`Action`・`Message`・`update`）に足し、`HometeAppCoreTests` でテストする。
    UIPackageの `XxxScreen` は状態を読んで `send(_:)` するだけにする（[multimodules_structure.md](../multimodules_structure.md)）
 2. `HometeIntrospection` の `AppSnapshot` に状態を、`AppIntrospector` の `availableActions()` と `allActionNames` に操作を足す。ここではActionへ渡すだけにし、判断はViewModelに置く
+   操作が多い画面は `AppIntrospector+HouseworkTemplate.swift` のようにファイルを分け、操作の名前は画面ごとの集合（`houseworkTemplateActionNames`）にまとめてよい
 3. 外部依存の振る舞いを変えたいなら、`HometeScenarioSupport` のfixture（`FixtureHouseworkBackend` など）に制御を足し、`Scenario` に名前付きのシナリオを足す（CLIから選べるのは `Scenario.all` に入れたものだけ）。
    `FixtureHouseworkBackend` の家事の状態を変える関数は、サーバー（homete_backend の `docs/api.md`）と同じ規則（`expectedState`・担当者の割合の検査とポイントの計算・テンプレートの家事の重複・ありがとうの判定）で検査する。サーバーの規則を変えたら、fixtureもそろえる
    端末内の保存はfixtureにせず、`ScenarioStorage` から本物のClientを作る（上の「外部依存と保存先」）。

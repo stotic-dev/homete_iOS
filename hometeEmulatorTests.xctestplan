@@ -1,0 +1,53 @@
+{
+  "configurations" : [
+    {
+      "id" : "6B0D3F4E-2C1A-4E7B-9A55-0E4D00000001",
+      "name" : "Emulator",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "commandLineArgumentEntries" : [
+      {
+        "argument" : "-AppleLanguages (ja)"
+      }
+    ],
+    "environmentVariableEntries" : [
+      {
+        "key" : "HOMETE_BACKEND",
+        "value" : "emulator"
+      },
+      {
+        "key" : "FIRESTORE_EMULATOR_HOST",
+        "value" : "127.0.0.1:8080"
+      },
+      {
+        "key" : "FIREBASE_AUTH_EMULATOR_HOST",
+        "value" : "127.0.0.1:9099"
+      },
+      {
+        "key" : "FIREBASE_FUNCTIONS_EMULATOR_HOST",
+        "value" : "127.0.0.1:5001"
+      }
+    ],
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:hometeEmulator.xcodeproj",
+      "identifier" : "0E4D0000000000000000000A",
+      "name" : "hometeEmulatorHost"
+    },
+    "testTimeoutsEnabled" : true
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : false,
+      "target" : {
+        "containerPath" : "container:hometeEmulator.xcodeproj",
+        "identifier" : "0E4D00000000000000000014",
+        "name" : "hometeEmulatorTests"
+      }
+    }
+  ],
+  "version" : 1
+}

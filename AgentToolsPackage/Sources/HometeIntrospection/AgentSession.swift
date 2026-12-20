@@ -3,6 +3,7 @@
 //  AgentToolsPackage
 //
 
+import Foundation
 import HometeAppCore
 import HometeDomain
 
@@ -23,6 +24,14 @@ public final class AgentSession {
         case today(TodayHouseworkViewModel)
         /// 家事メモの編集シートを開く元の画面
         case memoEdit(any MemoEditHosting)
+        /// 家事テンプレートの画面
+        case houseworkTemplate(HouseworkTemplateViewModel)
+        /// 家事詳細を開く元の画面
+        case houseworkDetail(any HouseworkDetailHosting)
+        /// ダッシュボードの貢献度のサマリーカード。分析画面はここから出す。
+        /// ダッシュボード全体はまだViewModelになっていないため、カードを一番下の画面にする（開く元の代役は置かない）
+        /// - Parameter calendar: 分析画面の期間を日付で出すのに使う
+        case contribution(ContributionSummaryViewModel, calendar: Calendar)
         /// 設定画面から開くプロフィール設定。`AccountStore`はほかの画面が読む自分のアカウント
         case profileSetting(ProfileSettingViewModel, AccountStore)
 
@@ -32,10 +41,14 @@ public final class AgentSession {
     public let houseworkListStore: HouseworkListStore
     /// ViewModelが始めた非同期の処理
     public let tasks: TaskTracker
-    /// 外部依存の向き先ごとの、書き込みや購読の反映を待つ処理。fixtureは同期的に反映するので`nil`
+    /// 外部依存の向き先ごとの、書き込みの反映を待つ処理
+    ///
+    /// iOSでは家事のリスナーが書き込んだ家事を届けるが、シナリオの環境は購読しない。書き込んだ後に一覧を取り直さない操作
+    /// （メモの保存・別の日へまわす）も反映されるよう、書き込みがサーバーに届くのを待ち、サーバーから家事を取り直して
+    /// Storeへ届ける処理を渡す（fixtureもエミュレーターも`ScenarioStoreRefresher`）
     private let waitForBackend: (@MainActor () async -> Void)?
 
-    /// - Parameter waitForBackend: 外部依存の書き込みや購読の反映を待つ処理（エミュレーターに向けるときに渡す）
+    /// - Parameter waitForBackend: 外部依存の書き込みや購読の反映を待つ処理
     public init(
         root: Root,
         houseworkListStore: HouseworkListStore,
@@ -55,6 +68,8 @@ public final class AgentSession {
     /// - Note: `HouseworkListStore`は書き込んだ家事を`HouseworkManager`（actor）の通知から受け取るので、
     ///         処理が終わった後にMainActorの順番を譲って、通知を受け取る処理を先に進める。
     ///         通知の経路にactorの移り先が増えて行動テストが不安定になったら、`yieldCountForStoreUpdates`を増やす
+    ///         通知を受けて新しい処理が始まること（テンプレートの監視から始まる読み込み直しなど）もあるので、
+    ///         順番を譲った後に追跡中の処理が残っていれば、それも終わるまで待ち直す
     public func settle() async {
         await settleTasks()
         guard let waitForBackend else { return }
@@ -62,18 +77,49 @@ public final class AgentSession {
         await settleTasks()
     }
 
+    /// 条件が満たされるまで、`settle()`をくり返して待つ
+    ///
+    /// 操作のあと、非同期に進む変化（Functionsの呼び出しの結果を画面に反映するなど）を確かめるときに使う。
+    /// fixtureでは変化が同期的に起きるので、最初の`settle()`で決まる。
+    /// - Note: シナリオの環境はFirestoreを購読しない（`Scenario.makeEnvironment`）。サーバー側だけで起きた変化
+    ///         （パートナーの操作やFunctionsが書いたドキュメント）は画面に届かないので、この関数では待てない
+    /// - Parameters:
+    ///   - timeout: 待つ上限。過ぎたら、条件が満たされていなくても返る
+    ///   - condition: 待つ条件
+    /// - Returns: 条件が満たされたか
+    public func waitUntil(timeout: Duration = .seconds(5), _ condition: () -> Bool) async -> Bool {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: timeout)
+        while true {
+            await settle()
+            if condition() {
+                return true
+            }
+            guard clock.now < deadline else {
+                return false
+            }
+            try? await Task.sleep(for: Self.waitUntilInterval)
+        }
+    }
+
 }
 
 private extension AgentSession {
 
+    /// 追跡中の処理を待ち、Storeに通知が届くまで順番を譲る。その間に始まった処理があれば、無くなるまで繰り返す
     func settleTasks() async {
-        await tasks.waitUntilIdle()
-        for _ in 0 ..< Self.yieldCountForStoreUpdates {
-            await Task.yield()
-        }
+        repeat {
+            await tasks.waitUntilIdle()
+            for _ in 0 ..< Self.yieldCountForStoreUpdates {
+                await Task.yield()
+            }
+        } while tasks.hasPendingWork
     }
 
     /// 書き込みの後、Storeに通知が届くまでにMainActorの順番を譲る回数
     static let yieldCountForStoreUpdates = 20
+
+    /// `waitUntil`が条件を確かめ直す間隔
+    static let waitUntilInterval = Duration.milliseconds(50)
 
 }

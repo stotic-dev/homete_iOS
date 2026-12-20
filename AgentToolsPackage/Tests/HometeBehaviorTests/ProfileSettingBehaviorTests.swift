@@ -8,7 +8,9 @@ import HometeIntrospection
 import HometeScenarioSupport
 import Testing
 
+/// プロフィール設定のシナリオは、Storageを使うのでfixtureだけで動く
 @MainActor
+@Suite(.supported(by: .profile))
 struct ProfileSettingBehaviorTests {
 
     private let account = Scenario.account
@@ -22,7 +24,7 @@ struct ProfileSettingBehaviorTests {
     func saveUserName() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.profileWithImage)
+        let driver = try await BehaviorDriver(.profileWithImage)
         try driver.perform("inputUserName", ["name": "はなこ"])
 
         // Act
@@ -49,10 +51,10 @@ struct ProfileSettingBehaviorTests {
     }
 
     @Test("アカウント登録と同じく、10文字を超えたユーザー名は保存できない")
-    func cannotSaveTooLongUserName() throws {
+    func cannotSaveTooLongUserName() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.profile)
+        let driver = try await BehaviorDriver(.profile)
 
         // Act
 
@@ -76,7 +78,7 @@ struct ProfileSettingBehaviorTests {
     func saveUserNameFailed() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.profileSaveFails)
+        let driver = try await BehaviorDriver(.profileSaveFails)
         try driver.perform("inputUserName", ["name": "はなこ"])
 
         // Act
@@ -109,7 +111,7 @@ struct ProfileSettingBehaviorTests {
     func pickImage() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.profileWithImage)
+        let driver = try await BehaviorDriver(.profileWithImage)
 
         // Act
 
@@ -143,7 +145,7 @@ struct ProfileSettingBehaviorTests {
     func pickImageFailed() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.profileSaveFails)
+        let driver = try await BehaviorDriver(.profileSaveFails)
 
         // Act
 
@@ -178,7 +180,7 @@ struct ProfileSettingBehaviorTests {
     func pickUnreadableImage() async throws {
         // Arrange
 
-        let driver = BehaviorDriver(.profile)
+        let driver = try await BehaviorDriver(.profile)
         try await driver.performAndSettle("pickUnreadableImage")
         let errorSnapshot = driver.snapshot.profileSetting
 

@@ -24,7 +24,7 @@ fixtureでは、クエリ・データの変換・セキュリティルール・C
   * CLIは`--backend emulator`（makeでは`BACKEND=emulator`）、行動テストは環境変数`HOMETE_BACKEND=emulator`で選ぶ。既定は`fixture`
   * 端末内の保存先は、どちらの`backend`でも本物を使う（ADR-0080）
   * エミュレーターのホスト・ポートは、Firebaseの標準の環境変数（`FIRESTORE_EMULATOR_HOST`など）から読む
-  * 失敗を注入するシナリオ（`writeFailures`など）はfixtureでしか作れないので、fixtureだけで動かす（シナリオにどの`backend`で動くかを持たせる）
+  * 失敗を注入するシナリオ（`writeFailures`など）はfixtureでしか作れないので、fixtureだけで動かす（シナリオにどの`backend`で動くかを持たせる）。家事テンプレートの画面も、テンプレートのClientをエミュレーターに向けるまではfixtureだけで動かす
 * CIは`fixture`のまま。エミュレーター版は手元だけで流し、CIには載せない
 
 ### 入口: iOSシミュレーターとmacOSのCLIの両方

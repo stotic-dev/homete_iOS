@@ -13,13 +13,27 @@ import Observation
 /// UIからは`state`を読み、操作は`send(_:)`で送る。状態の変更は`update(_:)`に集め、非同期の結果も`Message`で戻す。
 /// 完了にするシートとメモの編集シートは、子のViewModel（`completion`・`memoEdit`）として持つ。
 /// ありがとう・手伝った人の追加・まわす日のカレンダーは、まだ中身のViewModelが無いため、出すかどうか（`State.presentedSheet`）だけを持つ。
-/// 画像の欄は`HouseworkDetailImageComponent`が受け持つ。
+/// 画像の欄は、子のViewModel（`image`）として持つ。表示している家事とプランは、変わるたびに子へ渡す。
 @MainActor
 @Observable
 public final class HouseworkDetailViewModel {
 
-    public private(set) var state: State
-    public private(set) var context: Context
+    public private(set) var state: State {
+        didSet {
+            guard state.item != oldValue.item else { return }
+            image.update(.itemChanged(state.item))
+        }
+    }
+
+    public private(set) var context: Context {
+        didSet {
+            guard context != oldValue else { return }
+            image.update(.contextChanged(.init(context)))
+        }
+    }
+
+    /// 画像の欄
+    public let image: HouseworkDetailImageViewModel
     /// 出している、完了にするシート
     public private(set) var completion: HouseworkCompleteViewModel?
     /// 出している、メモの編集シート
@@ -41,41 +55,31 @@ public final class HouseworkDetailViewModel {
     /// - Parameters:
     ///   - item: 開いた家事
     ///   - makeMemoItemId: メモの編集シートで追加するチェックリストの項目のID。iOSではUUID、CLI・テストでは決まった値にする
+    ///   - makeImageId: 画像の欄で上げる画像のID。iOSではUUID、CLI・テストでは決まった値にする
     ///   - onFinish: 「やらない」にした・別の日へまわしたときに呼ぶ。呼び出し側は詳細を閉じる。呼んだ後は手放す
     public init(
         item: HouseworkBoardItem,
         context: Context,
         houseworkListStore: HouseworkListStore,
         makeMemoItemId: @escaping @MainActor () -> String,
+        makeImageId: @escaping @MainActor () -> String,
         tasks: TaskTracker = TaskTracker(),
         onFinish: @escaping @MainActor (Outcome) -> Void
     ) {
         state = State(item: item)
         self.context = context
+        image = HouseworkDetailImageViewModel(
+            item: item,
+            context: .init(context),
+            houseworkListStore: houseworkListStore,
+            makeImageId: makeImageId,
+            tasks: tasks
+        )
         self.houseworkListStore = houseworkListStore
         self.makeMemoItemId = makeMemoItemId
         self.tasks = tasks
         self.onFinish = onFinish
         observeStoredItems()
-    }
-
-    /// この家事に対して行えるアクション（ナビゲーションバーとメニューに出す順番）
-    public var actions: [HouseworkDetailAction] {
-        HouseworkDetailAction.actions(
-            for: state.item,
-            ownUserId: context.account.id,
-            canAddHelper: state.item.canAddHelper(members: context.members)
-        )
-    }
-
-    /// ナビゲーションバーに単独のボタンとして出すアクション
-    public var primaryAction: HouseworkDetailAction? {
-        actions.first(where: \.isPrimary)
-    }
-
-    /// 「その他」のメニューに入れるアクション
-    public var menuActions: [HouseworkDetailAction] {
-        actions.filter { !$0.isPrimary }
     }
 
     public func send(_ action: Action) {
@@ -90,6 +94,7 @@ public final class HouseworkDetailViewModel {
         completion = nil
         memoEdit?.close()
         memoEdit = nil
+        image.close()
     }
 
 }
@@ -257,10 +262,6 @@ private extension HouseworkDetailViewModel {
         default:
             break
         }
-    }
-
-    var memoLimitPolicy: HouseworkMemoLimitPolicy {
-        .init(isPremium: context.isPremium)
     }
 
     func toggleMemoCheck(_ checklistItemId: HouseworkMemoChecklistItem.ID) {
