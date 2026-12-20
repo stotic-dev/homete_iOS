@@ -20,7 +20,7 @@ struct ProfileSettingBehaviorTests {
 
     // MARK: - ユーザー名
 
-    @Test("ユーザー名を変えて保存すると、自分のアカウントの名前が変わり、ほかの項目はそのままサーバーに書かれる")
+    @Test("ユーザー名を変えて保存すると、自分のアカウントの名前が変わり、ほかの項目はそのままサーバーに書かれ、シートを閉じる")
     func saveUserName() async throws {
         // Arrange
 
@@ -29,7 +29,7 @@ struct ProfileSettingBehaviorTests {
 
         // Act
 
-        try await driver.performAndSettle("saveUserName")
+        try await driver.performAndSettle("save")
 
         // Assert
 
@@ -37,13 +37,14 @@ struct ProfileSettingBehaviorTests {
         #expect(actual == Outcome(
             snapshot: AppSnapshot(
                 currentScreen: .profileSetting,
-                availableActions: profileSettingActions(),
+                availableActions: [],
                 profileSetting: .init(
                     userName: "はなこ",
                     remainingCharacters: 7,
                     savedUserName: "はなこ",
                     accountUserName: "はなこ",
-                    profileImageStoragePath: registeredPath
+                    profileImageStoragePath: registeredPath,
+                    finished: true
                 )
             ),
             serverAccount: account.replacingUserName("はなこ").replacingProfileImageStoragePath(registeredPath)
@@ -83,7 +84,7 @@ struct ProfileSettingBehaviorTests {
 
         // Act
 
-        try await driver.performAndSettle("saveUserName")
+        try await driver.performAndSettle("save")
 
         // Assert
 
@@ -102,6 +103,35 @@ struct ProfileSettingBehaviorTests {
                 )
             ),
             serverAccount: account.replacingProfileImageStoragePath(registeredPath)
+        ))
+    }
+
+    @Test("閉じるボタンを押すと、何も保存せずにシートを閉じる")
+    func close() async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver(.profile)
+
+        // Act
+
+        try driver.perform("close")
+
+        // Assert
+
+        let actual = await Outcome(snapshot: driver.snapshot, serverAccount: driver.profileBackend.account)
+        #expect(actual == Outcome(
+            snapshot: AppSnapshot(
+                currentScreen: .profileSetting,
+                availableActions: [],
+                profileSetting: .init(
+                    userName: "たいち",
+                    remainingCharacters: 7,
+                    savedUserName: "たいち",
+                    accountUserName: "たいち",
+                    finished: true
+                )
+            ),
+            serverAccount: account
         ))
     }
 
@@ -221,7 +251,7 @@ func profileSettingActions(canSaveUserName: Bool = false, hasError: Bool = false
         ActionDescriptor(name: "inputUserName", summary: "ユーザー名を入力する（入力欄の内容を置き換える）", arguments: ["name"]),
     ]
     if canSaveUserName {
-        actions.append(ActionDescriptor(name: "saveUserName", summary: "右上の✓を押してユーザー名を保存する"))
+        actions.append(ActionDescriptor(name: "save", summary: "右上の✓を押してユーザー名を保存する（保存できたらシートを閉じる）"))
     }
     actions += [
         ActionDescriptor(name: "pickImage", summary: "「プロフィール画像を変更」から写真を選ぶ"),
@@ -230,6 +260,7 @@ func profileSettingActions(canSaveUserName: Bool = false, hasError: Bool = false
             summary: "「プロフィール画像を変更」から、読み込めない写真（iCloudから取り寄せられないなど）を選ぶ"
         ),
     ]
+    actions.append(ActionDescriptor(name: "close", summary: "左上の閉じるボタンを押す"))
     if hasError {
         actions.append(ActionDescriptor(name: "dismissError", summary: "エラーのアラートを閉じる"))
     }

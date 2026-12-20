@@ -10,26 +10,46 @@ import HometeUI
 import SettingFeatureUI
 import SwiftUI
 
-/// プロフィール設定の画面。設定画面のプロフィールの行から開く
+/// プロフィール設定のシート。設定画面のプロフィールの行から開く
+///
+/// 状態と判断は`ProfileSettingViewModel`にあり、ここでは状態を読んで`send(_:)`するだけにする
 struct ProfileSettingScreen: View {
 
     @Environment(AccountStore.self) var accountStore
+    @Environment(\.dismiss) var dismiss
 
-    /// 最初に作ったものを使い続け、画面が作り直されても入力中の名前・保存中の状態を失わない
-    @State var viewModel: ProfileSettingViewModel
+    /// 呼び出し側がシートを出している間持っておくViewModel
+    let viewModel: ProfileSettingViewModel
     @State var isShowImagePicker = false
 
-    init(viewModel: ProfileSettingViewModel) {
-        _viewModel = State(initialValue: viewModel)
+    var body: some View {
+        NavigationStack {
+            content
+        }
+        // 保存している途中は、結果を伝えられるよう閉じさせない
+        .interactiveDismissDisabled(!viewModel.state.canClose)
+        .onChange(of: viewModel.state.isFinished) { _, isFinished in
+            if isFinished {
+                dismiss()
+            }
+        }
+        .trackScreenView(.profileSetting)
     }
 
-    var body: some View {
+}
+
+// MARK: - UI定義
+
+private extension ProfileSettingScreen {
+
+    var content: some View {
         ProfileSettingView(
             userName: userNameBinding,
             isSavingImage: viewModel.state.saving == .image,
             isSavingUserName: viewModel.state.saving == .userName,
             canPickImage: viewModel.state.canPickImage,
             canSaveUserName: viewModel.state.canSaveUserName,
+            canClose: viewModel.state.canClose,
             profileIcon: { diameter in
                 ProfileImageComponent(
                     storagePath: accountStore.account?.profileImageStoragePath,
@@ -37,13 +57,13 @@ struct ProfileSettingScreen: View {
                 )
             },
             onTapChangeImage: { tappedChangeImageButton() },
-            onTapSave: { viewModel.send(.saveUserNameTapped) }
+            onTapClose: { viewModel.send(.closeTapped) },
+            onTapSave: { viewModel.send(.saveTapped) }
         )
         .profileImagePicker(isPresented: $isShowImagePicker) { picked in
             viewModel.send(.imagePicked(picked))
         }
         .profileSettingErrorAlert(viewModel)
-        .trackScreenView(.profileSetting)
     }
 
 }

@@ -23,6 +23,8 @@ public struct SettingViewScreen: View {
     @State var navigationPath = AppNavigationPath<SettingRoute>()
     @State var isShowHouseworkTemplate = false
     @State var isShowFrequentHousework = false
+    /// プロフィール設定のシートに出しているViewModel。出していなければ`nil`
+    @State var profileSetting: ProfileSettingViewModel?
     /// 導線のバッジと問い合わせの一覧で同じ状態を使う
     @State var inquiryListStore: InquiryListStore
 
@@ -40,7 +42,8 @@ public struct SettingViewScreen: View {
         NavigationStack(path: $navigationPath.path) {
             SettingMenuScreen(
                 isShowHouseworkTemplate: $isShowHouseworkTemplate,
-                isShowFrequentHousework: $isShowFrequentHousework
+                isShowFrequentHousework: $isShowFrequentHousework,
+                onTapProfile: { showProfileSetting() }
             )
             .navigationDestination(for: SettingRoute.self) { route in
                 navigationHandler(route)
@@ -71,6 +74,9 @@ public struct SettingViewScreen: View {
         .fullScreenCoverOnIOS(isPresented: $isShowFrequentHousework) {
             router.resolve(.frequentHouseworkManagement)
         }
+        .sheet(item: $profileSetting) { viewModel in
+            ProfileSettingScreen(viewModel: viewModel)
+        }
     }
 
 }
@@ -90,9 +96,6 @@ private extension SettingViewScreen {
             LicenseDetailView(license: license)
                 .trackScreenView(.licenseDetail)
 
-        case .profileSetting:
-            ProfileSettingScreen(viewModel: .init(accountStore: accountStore, useCase: profileImageUseCase))
-
         case .subscriptionManagement:
             SubscriptionManagementScreen()
 
@@ -110,6 +113,10 @@ private extension SettingViewScreen {
             DebugMenuView()
         #endif
         }
+    }
+
+    func showProfileSetting() {
+        profileSetting = ProfileSettingViewModel(accountStore: accountStore, useCase: profileImageUseCase)
     }
 
     /// 通知から開く問い合わせがあれば、その詳細画面を開く
@@ -146,6 +153,8 @@ struct SettingMenuScreen: View {
     @State var isPresentedAccountDeletionConfirmAlert = false
     @Binding var isShowHouseworkTemplate: Bool
     @Binding var isShowFrequentHousework: Bool
+    /// プロフィールの行を押したとき。シートはNavigationStackの外（`SettingViewScreen`）から出す
+    let onTapProfile: () -> Void
     @State var sharingInvitation: CohabitantInvitation?
     @State var isShowPaywall = false
     @State var isShowAccountLink = false
@@ -162,7 +171,7 @@ struct SettingMenuScreen: View {
             profileIcon: { storagePath, diameter in
                 ProfileImageComponent(storagePath: storagePath, diameter: diameter)
             },
-            onTapProfile: { navigationPath.push(.profileSetting) },
+            onTapProfile: { onTapProfile() },
             onTapMenuItem: tappedSettingMenuItem,
             onTapAccountLink: { tappedAccountLinkButton() },
             onTapLogout: { tappedLogoutRowButton() },

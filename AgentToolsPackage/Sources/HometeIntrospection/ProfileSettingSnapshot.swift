@@ -23,6 +23,8 @@ public struct ProfileSettingSnapshot: Codable, Equatable, Sendable {
     public var saving: String?
     /// `ProfileSettingError`の名前
     public var error: String?
+    /// シートを閉じたか
+    public var finished: Bool
 
     public init(
         userName: String,
@@ -31,7 +33,8 @@ public struct ProfileSettingSnapshot: Codable, Equatable, Sendable {
         accountUserName: String?,
         profileImageStoragePath: String? = nil,
         saving: String? = nil,
-        error: String? = nil
+        error: String? = nil,
+        finished: Bool = false
     ) {
         self.userName = userName
         self.remainingCharacters = remainingCharacters
@@ -40,6 +43,7 @@ public struct ProfileSettingSnapshot: Codable, Equatable, Sendable {
         self.profileImageStoragePath = profileImageStoragePath
         self.saving = saving
         self.error = error
+        self.finished = finished
     }
 
     @MainActor
@@ -52,7 +56,8 @@ public struct ProfileSettingSnapshot: Codable, Equatable, Sendable {
             accountUserName: accountStore.account?.userName,
             profileImageStoragePath: accountStore.account?.profileImageStoragePath,
             saving: state.saving.map(Self.name),
-            error: state.error.map(Self.name)
+            error: state.error.map(Self.name),
+            finished: state.isFinished
         )
     }
 

@@ -8,7 +8,7 @@ import HometeUI
 import SwiftUI
 
 /// プロフィール設定の画面。自分のプロフィール画像とユーザー名を変える
-/// - Note: 画像は写真を選んだその場で、ユーザー名は右上の✓で保存する。保存の処理は`ProfileSettingScreen`が受け持つ
+/// - Note: 設定画面からシートで開く。画像は写真を選んだその場で、ユーザー名は右上の✓で保存する。保存の処理は`ProfileSettingScreen`が受け持つ
 public struct ProfileSettingView<ProfileIconContent: View>: View {
 
     @Binding var userName: UserName
@@ -18,9 +18,11 @@ public struct ProfileSettingView<ProfileIconContent: View>: View {
     let isSavingUserName: Bool
     let canPickImage: Bool
     let canSaveUserName: Bool
+    let canClose: Bool
     /// 自分のプロフィール画像。保存先からの読み込みはロジックを持つ側（`SettingFeature`）が行う
     let profileIcon: (_ diameter: CGFloat) -> ProfileIconContent
     let onTapChangeImage: () -> Void
+    let onTapClose: () -> Void
     let onTapSave: () -> Void
 
     public init(
@@ -29,8 +31,10 @@ public struct ProfileSettingView<ProfileIconContent: View>: View {
         isSavingUserName: Bool,
         canPickImage: Bool,
         canSaveUserName: Bool,
+        canClose: Bool,
         @ViewBuilder profileIcon: @escaping (_ diameter: CGFloat) -> ProfileIconContent,
         onTapChangeImage: @escaping () -> Void,
+        onTapClose: @escaping () -> Void,
         onTapSave: @escaping () -> Void
     ) {
         _userName = userName
@@ -38,8 +42,10 @@ public struct ProfileSettingView<ProfileIconContent: View>: View {
         self.isSavingUserName = isSavingUserName
         self.canPickImage = canPickImage
         self.canSaveUserName = canSaveUserName
+        self.canClose = canClose
         self.profileIcon = profileIcon
         self.onTapChangeImage = onTapChangeImage
+        self.onTapClose = onTapClose
         self.onTapSave = onTapSave
     }
 
@@ -58,6 +64,12 @@ public struct ProfileSettingView<ProfileIconContent: View>: View {
         .background(.backgroundScreen)
         .inlineNavigationBarTitleDisplayMode()
         .softTopScrollEdgeEffect()
+        .leadingToolbarItem {
+            NavigationBarButton(label: .close) {
+                onTapClose()
+            }
+            .disabled(!canClose)
+        }
         .trailingToolbarItem {
             saveButton
         }
@@ -138,8 +150,10 @@ private extension ProfileSettingView {
             isSavingUserName: false,
             canPickImage: true,
             canSaveUserName: false,
+            canClose: true,
             profileIcon: { diameter in ProfileIcon(image: nil, diameter: diameter) },
             onTapChangeImage: {},
+            onTapClose: {},
             onTapSave: {}
         )
     }
@@ -153,10 +167,12 @@ private extension ProfileSettingView {
             isSavingUserName: false,
             canPickImage: true,
             canSaveUserName: true,
+            canClose: true,
             profileIcon: { diameter in
                 ProfileIcon(image: .makeForPreview(width: 200, height: 200), diameter: diameter)
             },
             onTapChangeImage: {},
+            onTapClose: {},
             onTapSave: {}
         )
     }
@@ -170,8 +186,10 @@ private extension ProfileSettingView {
             isSavingUserName: false,
             canPickImage: true,
             canSaveUserName: false,
+            canClose: true,
             profileIcon: { diameter in ProfileIcon(image: nil, diameter: diameter) },
             onTapChangeImage: {},
+            onTapClose: {},
             onTapSave: {}
         )
     }

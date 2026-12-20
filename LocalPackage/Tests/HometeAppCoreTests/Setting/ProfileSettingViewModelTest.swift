@@ -32,7 +32,8 @@ struct ProfileSettingViewModelTest {
         #expect(actual == Availability(
             state: .init(userName: .init(value: "たいち"), savedUserName: "たいち"),
             canSaveUserName: false,
-            canPickImage: true
+            canPickImage: true,
+            canClose: true
         ))
     }
 
@@ -61,7 +62,7 @@ struct ProfileSettingViewModelTest {
         #expect(viewModel.state.canSaveUserName == expected)
     }
 
-    @Test("ユーザー名を保存すると、保存している間は何も保存させず、保存できたら自分のアカウントの名前を変える")
+    @Test("ユーザー名を保存すると、保存している間は何も保存させず閉じさせない。保存できたら自分のアカウントの名前を変え、シートを閉じる")
     func saveUserNameSucceeded() async {
         // Arrange
 
@@ -71,7 +72,7 @@ struct ProfileSettingViewModelTest {
 
         // Act
 
-        viewModel.send(.saveUserNameTapped)
+        viewModel.send(.saveTapped)
         let savingAvailability = Availability(viewModel.state)
         await tasks.waitUntilIdle()
 
@@ -86,9 +87,10 @@ struct ProfileSettingViewModelTest {
             savingAvailability: .init(
                 state: .init(userName: .init(value: "はなこ"), savedUserName: "たいち", saving: .userName),
                 canSaveUserName: false,
-                canPickImage: false
+                canPickImage: false,
+                canClose: false
             ),
-            state: .init(userName: .init(value: "はなこ"), savedUserName: "はなこ"),
+            state: .init(userName: .init(value: "はなこ"), savedUserName: "はなこ", isFinished: true),
             account: makeAccount(userName: "はなこ")
         ))
     }
@@ -105,7 +107,7 @@ struct ProfileSettingViewModelTest {
 
         // Act
 
-        viewModel.send(.saveUserNameTapped)
+        viewModel.send(.saveTapped)
         await tasks.waitUntilIdle()
 
         // Assert
@@ -131,7 +133,7 @@ struct ProfileSettingViewModelTest {
 
         // Act
 
-        viewModel.send(.saveUserNameTapped)
+        viewModel.send(.saveTapped)
         await tasks.waitUntilIdle()
 
         // Assert
@@ -166,7 +168,8 @@ struct ProfileSettingViewModelTest {
             savingAvailability: .init(
                 state: .init(userName: .init(value: "はなこ"), savedUserName: "たいち", saving: .image),
                 canSaveUserName: false,
-                canPickImage: false
+                canPickImage: false,
+                canClose: false
             ),
             state: .init(userName: .init(value: "はなこ"), savedUserName: "たいち"),
             account: makeAccount(profileImageStoragePath: newPath)
@@ -238,12 +241,52 @@ struct ProfileSettingViewModelTest {
         // Act
 
         viewModel.send(.imagePicked(.init { Data([0xFF]) }))
-        viewModel.send(.saveUserNameTapped)
+        viewModel.send(.saveTapped)
         await tasks.waitUntilIdle()
 
         // Assert
 
         #expect((uploadCount.value, writeCount.value) == (1, 0))
+    }
+
+    // MARK: - 閉じる
+
+    @Test("閉じるボタンを押すと、何も保存せずにシートを閉じる")
+    func close() {
+        // Arrange
+
+        let accountStore = makeAccountStore()
+        let viewModel = makeViewModel(accountStore: accountStore)
+
+        // Act
+
+        viewModel.send(.closeTapped)
+
+        // Assert
+
+        let actual = Outcome(savingAvailability: nil, state: viewModel.state, account: accountStore.account)
+        #expect(actual == Outcome(
+            savingAvailability: nil,
+            state: .init(userName: .init(value: "たいち"), savedUserName: "たいち", isFinished: true),
+            account: makeAccount()
+        ))
+    }
+
+    @Test("保存している途中に閉じるボタンを押しても、閉じない")
+    func ignoreCloseWhileSaving() {
+        // Arrange
+
+        let viewModel = makeViewModel(accountStore: makeAccountStore())
+        viewModel.send(.userNameChanged("はなこ"))
+        viewModel.send(.saveTapped)
+
+        // Act
+
+        viewModel.send(.closeTapped)
+
+        // Assert
+
+        #expect(!viewModel.state.isFinished)
     }
 
     @Test("エラーの表示を閉じると、エラーを消す")
@@ -273,15 +316,22 @@ private extension ProfileSettingViewModelTest {
         let state: ProfileSettingViewModel.State
         let canSaveUserName: Bool
         let canPickImage: Bool
+        let canClose: Bool
 
-        init(state: ProfileSettingViewModel.State, canSaveUserName: Bool, canPickImage: Bool) {
+        init(state: ProfileSettingViewModel.State, canSaveUserName: Bool, canPickImage: Bool, canClose: Bool) {
             self.state = state
             self.canSaveUserName = canSaveUserName
             self.canPickImage = canPickImage
+            self.canClose = canClose
         }
 
         init(_ state: ProfileSettingViewModel.State) {
-            self.init(state: state, canSaveUserName: state.canSaveUserName, canPickImage: state.canPickImage)
+            self.init(
+                state: state,
+                canSaveUserName: state.canSaveUserName,
+                canPickImage: state.canPickImage,
+                canClose: state.canClose
+            )
         }
 
     }

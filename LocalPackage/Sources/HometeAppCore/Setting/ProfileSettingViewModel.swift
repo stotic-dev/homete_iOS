@@ -10,11 +10,12 @@ import Observation
 /// プロフィール設定の画面で、自分のユーザー名とプロフィール画像を変える操作の状態
 ///
 /// UIからは`state`を読み、操作は`send(_:)`で送る。状態の変更は`update(_:)`に集め、非同期の結果も`Message`で戻す（doc/adr/0072）。
-/// ユーザー名は保存ボタンで、画像は写真を選んだその場で保存する。写真の選択をキャンセルしたときは何も送られない。
+/// 設定画面からシートで開く。ユーザー名は保存ボタンで保存し、保存できたらシートを閉じる。
+/// 画像は写真を選んだその場で保存する。写真の選択をキャンセルしたときは何も送られない。
 /// 保存に失敗したときは、前のユーザー名・画像が残る。
 @MainActor
 @Observable
-public final class ProfileSettingViewModel {
+public final class ProfileSettingViewModel: Identifiable {
 
     public struct State: Equatable, Sendable {
 
@@ -26,17 +27,21 @@ public final class ProfileSettingViewModel {
         public var saving: ProfileSettingSaving?
         /// 直前の保存が失敗した理由。閉じる操作（`.errorDismissed`）か次の保存で消える
         public var error: ProfileSettingError?
+        /// シートを閉じるか。保存できたとき・閉じるボタンを押したときに`true`になる
+        public var isFinished: Bool
 
         public init(
             userName: UserName,
             savedUserName: String,
             saving: ProfileSettingSaving? = nil,
-            error: ProfileSettingError? = nil
+            error: ProfileSettingError? = nil,
+            isFinished: Bool = false
         ) {
             self.userName = userName
             self.savedUserName = savedUserName
             self.saving = saving
             self.error = error
+            self.isFinished = isFinished
         }
 
         /// ユーザー名を保存できるか。アカウント登録と同じ規則（`UserName`）を満たし、
@@ -50,14 +55,21 @@ public final class ProfileSettingViewModel {
             saving == nil
         }
 
+        /// シートを閉じられるか。保存している途中に閉じると結果を伝えられないので、閉じさせない
+        public var canClose: Bool {
+            saving == nil
+        }
+
     }
 
     public enum Action: Equatable, Sendable {
 
         /// ユーザー名の入力欄の内容が変わった
         case userNameChanged(String)
-        /// 保存ボタンを押した
-        case saveUserNameTapped
+        /// ナビゲーションバーの保存ボタンを押した
+        case saveTapped
+        /// 閉じるボタンを押した
+        case closeTapped
         /// 写真を選んだ
         case imagePicked(PickedProfileImage)
         /// エラーの表示を閉じた
@@ -73,6 +85,7 @@ public final class ProfileSettingViewModel {
 
     }
 
+    public nonisolated let id = UUID()
     public private(set) var state: State
 
     @ObservationIgnored private let accountStore: AccountStore
@@ -141,7 +154,7 @@ private extension ProfileSettingViewModel {
         case let .action(.userNameChanged(value)):
             state.userName.value = value
 
-        case .action(.saveUserNameTapped):
+        case .action(.saveTapped):
             // ボタンの非活性だけに頼らず、保存できない状態の要求はここで捨てる
             guard state.canSaveUserName else { return }
             state.saving = .userName
@@ -154,12 +167,17 @@ private extension ProfileSettingViewModel {
             state.error = nil
             saveImage(picked, for: account)
 
+        case .action(.closeTapped):
+            guard state.canClose else { return }
+            state.isFinished = true
+
         case .action(.errorDismissed):
             state.error = nil
 
         case let .userNameSaveFinished(.success(userName)):
             state.saving = nil
             state.savedUserName = userName
+            state.isFinished = true
 
         case let .imageSaveFinished(.success(storagePath)):
             state.saving = nil

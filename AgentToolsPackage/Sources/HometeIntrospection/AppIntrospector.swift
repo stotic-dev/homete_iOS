@@ -113,7 +113,7 @@ extension AppIntrospector {
     static let allActionNames: Set<String> = Set([
         "complete", "selectEffort", "toggleMember", "save", "close", "dismiss", "finishPraise", "dismissError",
         "openMemo", "inputText", "addItem", "editItem", "removeItem", "confirmDiscard", "cancelDiscard",
-        "showPremium", "closePaywall", "inputUserName", "saveUserName", "pickImage", "pickUnreadableImage",
+        "showPremium", "closePaywall", "inputUserName", "pickImage", "pickUnreadableImage",
         "showAnalytics", "selectPeriodType", "showPreviousPeriod", "showNextPeriod", "showLatestAchievedPeriod",
         "removeAds", "back",
     ]).union(houseworkDetailActionNames)
@@ -331,6 +331,8 @@ extension AppIntrospector {
 
     func profileSettingActions(_ profileSetting: ProfileSettingViewModel) -> [AvailableAction] {
         let state = profileSetting.state
+        // シートを閉じた後は何もできない
+        guard !state.isFinished else { return [] }
         // ユーザー名の入力欄は、保存している途中も入力できる
         var actions = [
             AvailableAction(
@@ -342,8 +344,8 @@ extension AppIntrospector {
             },
         ]
         if state.canSaveUserName {
-            actions.append(AvailableAction("saveUserName", summary: "右上の✓を押してユーザー名を保存する") { _ in
-                profileSetting.send(.saveUserNameTapped)
+            actions.append(AvailableAction("save", summary: "右上の✓を押してユーザー名を保存する（保存できたらシートを閉じる）") { _ in
+                profileSetting.send(.saveTapped)
             })
         }
         if state.canPickImage {
@@ -358,6 +360,11 @@ extension AppIntrospector {
                     profileSetting.send(.imagePicked(.init { throw ProfileSettingError.imageUnreadable }))
                 },
             ]
+        }
+        if state.canClose {
+            actions.append(AvailableAction("close", summary: "左上の閉じるボタンを押す") { _ in
+                profileSetting.send(.closeTapped)
+            })
         }
         if state.error != nil {
             actions.append(AvailableAction("dismissError", summary: "エラーのアラートを閉じる") { _ in
