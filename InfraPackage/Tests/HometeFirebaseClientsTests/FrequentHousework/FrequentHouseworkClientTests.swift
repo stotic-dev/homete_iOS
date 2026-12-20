@@ -25,7 +25,10 @@ extension FirebaseClientsEmulatorTests {
             let group = try await EmulatorTestGroup.seed(namespace: UUID().uuidString)
             let listenerId = UUID().uuidString
             try await group.signIn(as: group.own)
-            let recorder = await StreamRecorder(client.addItemsSnapshotListener(listenerId, group.cohabitantId))
+            let recorder = await StreamRecorder(client.addItemsSnapshotListener(listenerId, group.cohabitantId)) {
+                await client.removeListener(listenerId)
+            }
+            defer { recorder.cancel() }
             await waitUntil { recorder.last != nil }
             let items = [
                 Self.item("dishes", sortOrder: 0, categoryId: "kitchen"),
@@ -39,8 +42,6 @@ extension FirebaseClientsEmulatorTests {
             // Assert
 
             await waitUntil { recorder.last == items }
-            await client.removeListener(listenerId)
-            recorder.cancel()
             #expect(recorder.last == items)
         }
 
@@ -102,7 +103,10 @@ extension FirebaseClientsEmulatorTests {
             let bath = Self.category("bath", name: "お風呂", sortOrder: 1)
             try await group.signIn(as: group.own)
             try await client.upsertCategories([kitchen, bath], group.cohabitantId)
-            let recorder = await StreamRecorder(client.addCategoriesSnapshotListener(listenerId, group.cohabitantId))
+            let recorder = await StreamRecorder(client.addCategoriesSnapshotListener(listenerId, group.cohabitantId)) {
+                await client.removeListener(listenerId)
+            }
+            defer { recorder.cancel() }
             await waitUntil { recorder.last?.count == 2 }
 
             // Act
@@ -112,8 +116,6 @@ extension FirebaseClientsEmulatorTests {
             // Assert
 
             await waitUntil { recorder.last == [bath] }
-            await client.removeListener(listenerId)
-            recorder.cancel()
             #expect(recorder.last == [bath])
         }
 

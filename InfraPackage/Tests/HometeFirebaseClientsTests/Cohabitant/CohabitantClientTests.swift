@@ -25,7 +25,10 @@ extension FirebaseClientsEmulatorTests {
             let group = try await EmulatorTestGroup.seed(namespace: UUID().uuidString)
             let listenerId = UUID().uuidString
             try await group.signIn(as: group.own)
-            let recorder = await StreamRecorder(client.addSnapshotListener(listenerId, group.cohabitantId))
+            let recorder = await StreamRecorder(client.addSnapshotListener(listenerId, group.cohabitantId)) {
+                await client.removeSnapshotListener(listenerId)
+            }
+            defer { recorder.cancel() }
             await waitUntil { recorder.last != nil }
             let expected = CohabitantData(
                 id: group.cohabitantId,
@@ -41,8 +44,6 @@ extension FirebaseClientsEmulatorTests {
             // Assert
 
             await waitUntil { recorder.last == expected }
-            await client.removeSnapshotListener(listenerId)
-            recorder.cancel()
             #expect(recorder.last == expected)
         }
 
@@ -56,13 +57,14 @@ extension FirebaseClientsEmulatorTests {
 
             // Act
 
-            let recorder = await StreamRecorder(client.addSnapshotListener(listenerId, group.cohabitantId))
+            let recorder = await StreamRecorder(client.addSnapshotListener(listenerId, group.cohabitantId)) {
+                await client.removeSnapshotListener(listenerId)
+            }
+            defer { recorder.cancel() }
 
             // Assert
 
             await waitUntil { recorder.failure != nil }
-            await client.removeSnapshotListener(listenerId)
-            recorder.cancel()
             #expect(firestoreErrorCode(of: recorder.failure) == .permissionDenied)
         }
 

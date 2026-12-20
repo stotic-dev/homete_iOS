@@ -53,9 +53,11 @@ extension FirebaseClientsEmulatorTests {
             let group = try await EmulatorTestGroup.seed(namespace: UUID().uuidString)
             let listenerId = UUID().uuidString
             try await group.signIn(as: group.own)
-            let recorder = await StreamRecorder(
-                client.snapshotListener(listenerId, group.cohabitantId, EmulatorFixture.now, 1)
-            )
+            let stream = await client.snapshotListener(listenerId, group.cohabitantId, EmulatorFixture.now, 1)
+            let recorder = StreamRecorder(stream) {
+                await client.removeListener(listenerId)
+            }
+            defer { recorder.cancel() }
             await waitUntil { recorder.last != nil }
 
             // Act
@@ -74,8 +76,6 @@ extension FirebaseClientsEmulatorTests {
                 .makeForTest(id: "yesterday", indexedDate: EmulatorFixture.day(-1)),
             ]
             await waitUntil { recorder.last?.sorted { $0.id < $1.id } == expected }
-            await client.removeListener(listenerId)
-            recorder.cancel()
             #expect(recorder.last?.sorted { $0.id < $1.id } == expected)
         }
 

@@ -105,7 +105,10 @@ extension FirebaseClientsEmulatorTests {
             let group = try await EmulatorTestGroup.seed(namespace: UUID().uuidString)
             let listenerId = UUID().uuidString
             try await group.signIn(as: group.outsider)
-            let recorder = await StreamRecorder(client.addSnapshotListener(listenerId, group.outsider.id))
+            let recorder = await StreamRecorder(client.addSnapshotListener(listenerId, group.outsider.id)) {
+                await client.removeSnapshotListener(listenerId)
+            }
+            defer { recorder.cancel() }
             await waitUntil { recorder.last != nil }
             let joined = Account(id: group.outsider.id, userName: "よその人", cohabitantId: group.cohabitantId)
 
@@ -119,8 +122,6 @@ extension FirebaseClientsEmulatorTests {
             // Assert
 
             await waitUntil { recorder.last == joined }
-            await client.removeSnapshotListener(listenerId)
-            recorder.cancel()
             #expect(recorder.last == joined)
         }
 
