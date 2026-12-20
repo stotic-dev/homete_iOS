@@ -34,6 +34,7 @@ make emulator-start            # HOMETE_BACKEND_DIR=<homete_backend>（既定は
 xq run --sim "iPhone 17" -- make test-behavior-simulator   # iOSシミュレーター
 make test-behavior BACKEND=emulator                         # macOS（Keychainをメモリ上の保存に差し替える）
 make run-cli SCENARIO=<名前> BACKEND=emulator
+make test-emulator-clients                                  # HometeFirebaseClientsのClientを本物のSDK・ルール・Functionsで確かめる（macOS）
 make emulator-stop
 
 # 直接変えたHometeUI・FeatureUIのプレビューだけ、iOS 27.0のiPhone 16でVRTを流す（参照スナップショットは更新しない）

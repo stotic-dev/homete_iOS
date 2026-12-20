@@ -26,7 +26,7 @@ UIPackageにはユニットテストが無い。ローカルでは`make build-af
 
 InfraPackageにもユニットテストが無く、`make test-packages-fast`ではビルドされない。`HometeDomain`のClientプロトコルやFeatureの公開APIを変えたら`make build-infra-package`で追従漏れを確かめる（CIでは`ci_infra_package.yml`が同じことをする）。
 
-AgentToolsPackageの行動テストは`make test-affected`の対象にならない。`HometeAppCore`・`HometeDomain`・`HometeModel`・`HometePersistence`・`HometeEmulatorSupport`を変えたら`make test-behavior`も流す。`HometeFirebaseClients`・`HometeEmulatorClients`を変えたら、エミュレーターに向けた行動テスト（`make test-behavior-simulator`）も手元で流す（`make affected`が要否を出す。CIでは`ci_agent_tools.yml`が流す）。
+AgentToolsPackageの行動テストは`make test-affected`の対象にならない。`HometeAppCore`・`HometeDomain`・`HometeModel`・`HometePersistence`・`HometeEmulatorSupport`を変えたら`make test-behavior`も流す。`HometeFirebaseClients`・`HometeEmulatorClients`を変えたら、Clientのエミュレーターのテスト（`make test-emulator-clients`）と、エミュレーターに向けた行動テスト（`make test-behavior-simulator`）も手元で流す（`make affected`が要否を出す。CIでは`ci_agent_tools.yml`が流す）。
 
 ## モジュール構成
 

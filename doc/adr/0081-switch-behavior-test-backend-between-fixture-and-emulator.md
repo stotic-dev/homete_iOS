@@ -87,6 +87,25 @@ fixtureでは、クエリ・データの変換・セキュリティルール・C
   * macOSでは、CLIと同じくKeychainをメモリに置き換えて、ツールチェーンの`swift-test`で流す
   * シミュレーターで流す場合は、ホストアプリが要る（ホストアプリのないテストでは-34018で失敗する）
 
+#### Clientのテストの分け方と流し方（2026-12-20 追記）
+
+`HometeFirebaseClients`のClientのテスト（`InfraPackage/Tests/HometeFirebaseClientsTests`、`make test-emulator-clients`）を足すときに、次のように決めた。
+
+* **入口はmacOSの`swift-test`とKeychainの差し替えだけにする。シミュレーターの入口は作らない**
+  * Clientの振る舞いはOSによらず同じで、シミュレーターを借りる手間に見合わない。iOSだけの分岐は`LiveActivityTokenClient`のバックグラウンドタスク（`#if canImport(UIKit)`）くらい
+  * InfraPackageはmacOSで`AppRoot`をビルドできない（UIPackageはiOSだけ）。`--build-tests`は全部のターゲットをビルドするので、テストバンドルのプロダクト（`InfraPackagePackageTests`）だけをビルドする
+  * 流すのは`HometeFirebaseClientsTests`だけにする。`HometeEmulatorSupportTests`はエミュレーターの中身を全部消すので、同じ実行に混ぜない
+* **データはテストごとの名前空間で分け、エミュレーターの中身は消さない**
+  * uid・グループのIDに、テストごとの値（`UUID().uuidString`）を付ける（`EmulatorTestGroup`）。前に流した分が残っていてもぶつからないので、エミュレーターを起動し直さずに何度でも流せる
+  * 固定のuidを並べて作ると、Authのエミュレーターが`DUPLICATE_LOCAL_ID`で拒否する（行動テストを並列で流したときに起きた）
+  * 残ったデータは`make emulator-stop`で消える（エミュレーターはメモリにだけ持つ）。テストごとの後片付けはしない
+  * 1つのプロセスの中では、FirebaseAuthのサインイン中のユーザーと`FirestoreService.shared`が1つなので、テストは1件ずつ流す（親のSuiteに`.serialized`）
+* **エミュレーターに向けるテストは、Mac全体で1本ずつ流す（`scripts/with-emulator-lock.sh`）**
+  * エミュレーターはポートが決まっていて、Macに1つしか起動できない。行動テストのエミュレーター版はシナリオのたびに中身を全部消すので、Clientのテストと同時に流すと、相手のデータを途中で消してしまう
+  * `make test-emulator-clients`・`make test-behavior BACKEND=emulator`・`make test-behavior-simulator`は、どれも`/tmp`の同じロックを取ってから流す。ビルドはロックの外で済ませる（シミュレーターの入口はxcodebuildがビルドも行うので、全体をロックの中で流す）
+  * ロックはflock（`/usr/bin/perl`）で取る。持っているプロセスが異常終了してもカーネルが外すので、古いロックは残らない。PIDで生死を確かめる方法は、サンドボックスの中から他人のプロセスが見えず、生きているロックを古いと取り違えるので使わない
+  * `/usr/bin/perl`はSIPで守られていて`DYLD_*`を落とすので、Keychainの差し替えを読み込ませる環境変数は`env`の引数で渡す
+
 ### 未確定のこと
 
 * **Cのライブラリの組み込み方**: スパイクでは、ビルドした`.dylib`を`-Xlinker`でリンクして確かめた。SwiftPMのCのターゲット（`type: .dynamic`のプロダクト）にしたときに、CLIで同じく効くかはCLIの入口の実装で確かめる

@@ -76,6 +76,19 @@ let package = Package(
             ],
             plugins: lintPlugins()
         ),
+        // HometeFirebaseClientsのClientを、Firebase Emulator Suiteに向けて本物のSDK・ルール・Functionsで確かめる。
+        // macOSの`make test-emulator-clients`だけで流し、CIには載せない（ADR-0081）
+        .testTarget(
+            name: "HometeFirebaseClientsTests",
+            dependencies: [
+                "HometeEmulatorClients",
+                "HometeEmulatorSupport",
+                "HometeFirebaseClients",
+                localPackage("HometeDomain"),
+                .product(name: "FirebaseFirestore", package: "firebase-ios-sdk")
+            ],
+            plugins: lintPlugins()
+        ),
         .target(
             name: "HometeInfrastructure",
             dependencies: [
