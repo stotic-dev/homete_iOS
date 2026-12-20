@@ -66,7 +66,8 @@ public enum HouseworkImageProcessor {
 
 }
 
-private extension HouseworkImageProcessor {
+/// プロフィール画像（`ProfileImageProcessor`）でも同じ書き出し方を使う
+extension HouseworkImageProcessor {
 
     /// 白い背景に描いた、透過を持たない画像にする
     static func flattenedOnWhite(_ image: CGImage) -> CGImage? {
