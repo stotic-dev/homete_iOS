@@ -40,6 +40,8 @@ public struct Scenario: Sendable {
         case registerHousework(RegisterHouseworkSetup)
         /// ありがとうを伝えられる家事の一覧。`isPast`なら過去のありがとう漏れの一覧
         case thanksTargetList(isPast: Bool)
+        /// お知らせの一覧を開く元の画面（ベル）。起動時の取得を終えた状態から始める
+        case announcementList(AnnouncementSetup)
 
     }
 
@@ -87,6 +89,11 @@ public struct Scenario: Sendable {
         switch root {
         case .houseworkTemplate, .profileSetting, .frequentHousework, .registerHousework:
             return true
+
+        case .announcementList:
+            // お知らせのClientはfixture（`FixtureAnnouncementBackend`）にしか向けていない
+            return true
+
         default:
             return false
         }
@@ -218,6 +225,7 @@ public extension Scenario {
         .frequentLoadFails, .register, .registerFrequentLimit, .registerFailsOnce, .registerFrequentSaveFails,
         .profile, .profileWithImage, .profileSaveFails,
         .thanksToday, .thanksPast, .thanksFailsOnce,
+        .announcements, .announcementsEmpty, .announcementsLoadFails,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -293,6 +301,9 @@ private extension Scenario {
 
         case let .thanksTargetList(isPast):
             return makeThanksTargetListRoot(isPast, store: houseworkListStore, manager: houseworkManager, tasks: tasks)
+
+        case let .announcementList(setup):
+            return makeAnnouncementRoot(setup, tasks: tasks)
         }
     }
 

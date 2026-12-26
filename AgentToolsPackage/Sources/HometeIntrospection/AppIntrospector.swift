@@ -67,6 +67,9 @@ public final class AppIntrospector {
 
         case let .thanksTargetList(list, calendar):
             return thanksTargetListSnapshot(list, calendar: calendar)
+
+        case let .announcementList(host):
+            return announcementSnapshot(host, actions: actions)
         }
     }
 
@@ -78,6 +81,7 @@ public final class AppIntrospector {
                 .union(Self.frequentHouseworkActionNames)
                 .union(Self.registerHouseworkActionNames)
                 .union(Self.thanksTargetListActionNames)
+                .union(Self.announcementActionNames)
             if knownNames.contains(request.action) {
                 throw IntrospectionError(
                     code: .actionNotAvailable,
@@ -170,6 +174,9 @@ extension AppIntrospector {
 
         case let .thanksTargetList(list, _):
             thanksTargetListScreen(list)
+
+        case let .announcementList(host):
+            announcementScreen(host)
         }
     }
 
@@ -204,6 +211,9 @@ extension AppIntrospector {
 
         case let .thanksTargetList(list, _):
             return thanksTargetListActions(list)
+
+        case let .announcementList(host):
+            return announcementActions(host)
         }
     }
 

@@ -51,6 +51,9 @@ struct ScenarioBackendTests {
             "thanks-today": [.fixture, .emulator],
             "thanks-past": [.fixture, .emulator],
             "thanks-fails-once": [.fixture],
+            "announcements": [.fixture],
+            "announcements-empty": [.fixture],
+            "announcements-load-fails": [.fixture],
         ]
         #expect(actual == expected)
     }

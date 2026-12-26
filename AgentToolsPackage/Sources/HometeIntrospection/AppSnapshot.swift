@@ -61,6 +61,12 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case thanksTargetList
     /// 過去のありがとう漏れの一覧
     case pastThanksTargetList
+    /// お知らせの一覧を開く元の画面（ベル）の代役
+    case announcementListHost
+    /// お知らせの一覧
+    case announcementList
+    /// お知らせの詳細
+    case announcementDetail
 
 }
 
@@ -105,6 +111,12 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var thanksTargetList: ThanksTargetListSnapshot?
     /// ありがとうの一覧からメッセージを添えるシートを出していなければ`nil`
     public var houseworkThanks: HouseworkThanksSnapshot?
+    /// 一番下がお知らせの一覧を開く元の画面でなければ`nil`
+    public var announcementListHost: AnnouncementListHostSnapshot?
+    /// お知らせの一覧を出していなければ`nil`
+    public var announcementList: AnnouncementListSnapshot?
+    /// お知らせの詳細を開いていなければ`nil`
+    public var announcementDetail: AnnouncementDetailSnapshot?
 
     public init(
         currentScreen: ScreenName,
@@ -125,7 +137,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         registerHouseworkHost: RegisterHouseworkHostSnapshot? = nil,
         registerHousework: RegisterHouseworkSnapshot? = nil,
         thanksTargetList: ThanksTargetListSnapshot? = nil,
-        houseworkThanks: HouseworkThanksSnapshot? = nil
+        houseworkThanks: HouseworkThanksSnapshot? = nil,
+        announcementListHost: AnnouncementListHostSnapshot? = nil,
+        announcementList: AnnouncementListSnapshot? = nil,
+        announcementDetail: AnnouncementDetailSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -146,6 +161,9 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.registerHousework = registerHousework
         self.thanksTargetList = thanksTargetList
         self.houseworkThanks = houseworkThanks
+        self.announcementListHost = announcementListHost
+        self.announcementList = announcementList
+        self.announcementDetail = announcementDetail
     }
 
 }
