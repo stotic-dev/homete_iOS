@@ -193,6 +193,7 @@ public extension RootView {
             }
             .routeResolverInjection()
             .adComponentResolverInjection()
+            .profileIconResolverInjection()
         }
         .environment(\.appDependencies, dependencies)
     }

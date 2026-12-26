@@ -179,9 +179,6 @@ struct SettingMenuScreen: View {
             menuGroups: menuGroups,
             unreadInquiryCount: inquiryListStore.state.unreadCount,
             isAnonymous: loginContext.isAnonymous,
-            profileIcon: { storagePath, diameter in
-                ProfileImageComponent(storagePath: storagePath, diameter: diameter)
-            },
             onTapProfile: { onTapProfile() },
             onTapMenuItem: tappedSettingMenuItem,
             onTapAccountLink: { tappedAccountLinkButton() },

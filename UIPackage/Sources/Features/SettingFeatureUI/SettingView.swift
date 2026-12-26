@@ -11,7 +11,7 @@ import SwiftUI
 
 /// 設定画面
 /// - Note: メニューの操作・ログアウト・退会などの処理は`SettingMenuScreen`が受け持つ
-public struct SettingView<ProfileIconContent: View>: View {
+public struct SettingView: View {
 
     let userName: String
     /// 自分のプロフィール画像の保存先。未登録なら`nil`
@@ -23,8 +23,6 @@ public struct SettingView<ProfileIconContent: View>: View {
     /// 運営からの未読の返信がある問い合わせの数
     let unreadInquiryCount: Int
     let isAnonymous: Bool
-    /// プロフィール画像の保存先から表示する画像。読み込みはロジックを持つ側（`SettingFeature`）が行う
-    let profileIcon: (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
     let onTapProfile: () -> Void
     let onTapMenuItem: (SettingMenuItem) -> Void
     let onTapAccountLink: () -> Void
@@ -40,7 +38,6 @@ public struct SettingView<ProfileIconContent: View>: View {
         menuGroups: [SettingMenuGroup],
         unreadInquiryCount: Int,
         isAnonymous: Bool,
-        @ViewBuilder profileIcon: @escaping (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent,
         onTapProfile: @escaping () -> Void,
         onTapMenuItem: @escaping (SettingMenuItem) -> Void,
         onTapAccountLink: @escaping () -> Void,
@@ -55,7 +52,6 @@ public struct SettingView<ProfileIconContent: View>: View {
         self.menuGroups = menuGroups
         self.unreadInquiryCount = unreadInquiryCount
         self.isAnonymous = isAnonymous
-        self.profileIcon = profileIcon
         self.onTapProfile = onTapProfile
         self.onTapMenuItem = onTapMenuItem
         self.onTapAccountLink = onTapAccountLink
@@ -72,7 +68,10 @@ public struct SettingView<ProfileIconContent: View>: View {
                     profileRow
                     planSection(plan: plan)
                     GroupMemberListView(members: otherMembers) { member in
-                        profileIcon(member.profileImageStoragePath, Self.memberIconDiameter)
+                        StoredProfileIcon(
+                            storagePath: member.profileImageStoragePath,
+                            diameter: Self.memberIconDiameter
+                        )
                     }
                     Spacer()
                         .frame(height: .space16)
@@ -169,7 +168,7 @@ private extension SettingView {
             onTapProfile()
         } label: {
             HStack(spacing: .space16) {
-                profileIcon(profileImageStoragePath, Self.ownIconDiameter)
+                StoredProfileIcon(storagePath: profileImageStoragePath, diameter: Self.ownIconDiameter)
                 VStack(alignment: .leading, spacing: .space4) {
                     Text(userName)
                         .font(with: .headLineS)
@@ -242,7 +241,6 @@ private extension SettingView {
         )),
         unreadInquiryCount: 0,
         isAnonymous: false,
-        profileIcon: { _, diameter in ProfileIcon(image: nil, diameter: diameter) },
         onTapProfile: {},
         onTapMenuItem: { _ in },
         onTapAccountLink: {},
@@ -264,7 +262,6 @@ private extension SettingView {
         )),
         unreadInquiryCount: 0,
         isAnonymous: true,
-        profileIcon: { _, diameter in ProfileIcon(image: nil, diameter: diameter) },
         onTapProfile: {},
         onTapMenuItem: { _ in },
         onTapAccountLink: {},
@@ -289,7 +286,6 @@ private extension SettingView {
         )),
         unreadInquiryCount: 0,
         isAnonymous: false,
-        profileIcon: { _, diameter in ProfileIcon(image: nil, diameter: diameter) },
         onTapProfile: {},
         onTapMenuItem: { _ in },
         onTapAccountLink: {},
@@ -319,7 +315,6 @@ private extension SettingView {
         )),
         unreadInquiryCount: 0,
         isAnonymous: false,
-        profileIcon: { _, diameter in ProfileIcon(image: nil, diameter: diameter) },
         onTapProfile: {},
         onTapMenuItem: { _ in },
         onTapAccountLink: {},
@@ -349,7 +344,6 @@ private extension SettingView {
         )),
         unreadInquiryCount: 0,
         isAnonymous: false,
-        profileIcon: { _, diameter in ProfileIcon(image: nil, diameter: diameter) },
         onTapProfile: {},
         onTapMenuItem: { _ in },
         onTapAccountLink: {},
@@ -374,9 +368,6 @@ private extension SettingView {
         )),
         unreadInquiryCount: 0,
         isAnonymous: false,
-        profileIcon: { storagePath, diameter in
-            ProfileIcon(image: storagePath.map { _ in .makeForPreview(width: 160, height: 160) }, diameter: diameter)
-        },
         onTapProfile: {},
         onTapMenuItem: { _ in },
         onTapAccountLink: {},

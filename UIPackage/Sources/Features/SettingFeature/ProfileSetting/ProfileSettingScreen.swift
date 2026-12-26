@@ -67,7 +67,7 @@ private extension ProfileSettingScreen {
                 if let pendingImage = viewModel.state.pendingImage {
                     PendingProfileImageComponent(image: pendingImage, diameter: diameter)
                 } else {
-                    ProfileImageComponent(
+                    StoredProfileIcon(
                         storagePath: accountStore.account?.profileImageStoragePath,
                         diameter: diameter
                     )
