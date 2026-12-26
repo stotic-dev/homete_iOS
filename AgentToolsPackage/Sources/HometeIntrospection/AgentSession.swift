@@ -52,6 +52,8 @@ public final class AgentSession {
         case announcementList(any AnnouncementListHosting)
         /// ログイン前の説明画面と、アカウント連携の画面
         case auth(AuthRoot)
+        /// 招待リンクからグループに参加する画面を開く元の画面
+        case cohabitantJoin(any CohabitantJoinHosting)
 
     }
 

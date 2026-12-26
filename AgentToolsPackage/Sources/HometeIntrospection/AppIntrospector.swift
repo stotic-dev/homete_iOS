@@ -80,6 +80,9 @@ public final class AppIntrospector {
 
         case let .auth(root):
             return authSnapshot(root, actions: actions)
+
+        case let .cohabitantJoin(host):
+            return cohabitantJoinSnapshot(host, actions: actions)
         }
     }
 
@@ -96,6 +99,7 @@ public final class AppIntrospector {
                 .union(Self.dashboardActionNames)
                 .union(Self.settingActionNames)
                 .union(Self.announcementActionNames)
+                .union(Self.cohabitantJoinActionNames)
             if knownNames.contains(request.action) {
                 throw IntrospectionError(
                     code: .actionNotAvailable,
@@ -206,6 +210,9 @@ extension AppIntrospector {
 
         case let .auth(root):
             authScreen(root)
+
+        case let .cohabitantJoin(host):
+            cohabitantJoinScreen(host)
         }
     }
 
@@ -255,6 +262,9 @@ extension AppIntrospector {
 
         case let .auth(root):
             authActions(root)
+
+        case let .cohabitantJoin(host):
+            cohabitantJoinActions(host)
         }
     }
 

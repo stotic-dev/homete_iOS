@@ -90,6 +90,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var premiumIntroduction: PremiumIntroductionSnapshot?
     /// オンボーディングのプッシュ通知の案内でなければ`nil`
     public var onboardingNotification: OnboardingNotificationSnapshot?
+    /// 一番下が参加の画面を開く元の画面でなければ`nil`
+    public var cohabitantJoinHost: CohabitantJoinHostSnapshot?
+    /// 参加の画面を出していなければ`nil`
+    public var cohabitantJoin: CohabitantJoinSnapshot?
 
     public init(
         currentScreen: ScreenName,
@@ -131,7 +135,9 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         onboardingRegistration: OnboardingRegistrationSnapshot? = nil,
         partnerRegistration: PartnerRegistrationSnapshot? = nil,
         premiumIntroduction: PremiumIntroductionSnapshot? = nil,
-        onboardingNotification: OnboardingNotificationSnapshot? = nil
+        onboardingNotification: OnboardingNotificationSnapshot? = nil,
+        cohabitantJoinHost: CohabitantJoinHostSnapshot? = nil,
+        cohabitantJoin: CohabitantJoinSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -173,6 +179,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.partnerRegistration = partnerRegistration
         self.premiumIntroduction = premiumIntroduction
         self.onboardingNotification = onboardingNotification
+        self.cohabitantJoinHost = cohabitantJoinHost
+        self.cohabitantJoin = cohabitantJoin
     }
 
 }

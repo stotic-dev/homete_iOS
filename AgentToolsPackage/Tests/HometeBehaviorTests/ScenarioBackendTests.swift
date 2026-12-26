@@ -92,6 +92,10 @@ struct ScenarioBackendTests {
         "onboarding": [.fixture],
         "onboarding-apple": [.fixture],
         "onboarding-fails": [.fixture],
+        "join": [.fixture],
+        "join-already-member": [.fixture],
+        "join-expired": [.fixture],
+        "join-fails": [.fixture],
     ]
 
 }
