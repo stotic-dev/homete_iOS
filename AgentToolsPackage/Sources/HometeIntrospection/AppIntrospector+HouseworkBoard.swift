@@ -319,3 +319,18 @@ private extension AppIntrospector {
     }
 
 }
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// 家事ボード
+    /// - Parameter calendar: 日付を`yyyy-MM-dd`で読み書きするのに使う
+    static func houseworkBoard(_ board: HouseworkBoardViewModel, calendar: Calendar) -> Self {
+        Self(
+            screen: { $0.houseworkBoardScreen(board) },
+            snapshot: { $0.houseworkBoardSnapshot(board, calendar: calendar, actions: $1) },
+            actions: { $0.houseworkBoardActions(board, calendar: calendar) }
+        )
+    }
+
+}

@@ -38,7 +38,7 @@ public final class FixtureAnnouncementListHost: AnnouncementListHosting {
 
     public func dismissList() {
         // iOSでは、シートが消えたときに`onDisappear`で送る
-        list?.send(.disappeared)
+        list?.send(.dismissed)
         list = nil
     }
 

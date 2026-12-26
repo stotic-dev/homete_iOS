@@ -93,3 +93,17 @@ private extension AppIntrospector {
     }
 
 }
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// お知らせの一覧を開く元の画面（ダッシュボードのベル）
+    static func announcementList(_ host: any AnnouncementListHosting) -> Self {
+        Self(
+            screen: { $0.announcementScreen(host) },
+            snapshot: { $0.announcementSnapshot(host, actions: $1) },
+            actions: { $0.announcementActions(host) }
+        )
+    }
+
+}

@@ -59,3 +59,17 @@ extension AppIntrospector {
     }
 
 }
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// サブスクリプション管理の画面（設定からpushで開いた状態）
+    static func subscriptionManagement(_ host: any SubscriptionManagementHosting) -> Self {
+        Self(
+            screen: { $0.subscriptionManagementScreen(host) },
+            snapshot: { $0.subscriptionManagementSnapshot(host, actions: $1) },
+            actions: { $0.subscriptionManagementActions(host) }
+        )
+    }
+
+}

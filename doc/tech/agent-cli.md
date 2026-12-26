@@ -4,6 +4,7 @@
 > いくつもの画面から開くシートを、開く元の画面の代役から動かしている経緯は [ADR-0077](../adr/0077-housework-memo-edit-view-model-and-host-fixture.md) を参照。
 > 家事詳細を、開く元の画面の代役から動かしている経緯は [ADR-0078](../adr/0078-housework-detail-view-model-and-host-fixture.md) を参照。
 > 端末内の保存を本物で通し、行動テストをLinux（Ubuntu）のCIで流している経緯は [ADR-0080](../adr/0080-split-persistence-target-and-linux-behavior-ci.md) を参照。
+> 一番下の画面を、画面ごとの名前・状態・操作の求め方を持つstructにしている経緯は [ADR-0085](../adr/0085-introspection-root-as-per-screen-closures.md) を参照。
 
 `AgentToolsPackage` の `homete-cli` と行動テストは、`HometeAppCore` のViewModel（iOSのアプリが使うものと同じ）を、
 シミュレーターを起動せずに動かす。ViewModelにした画面の振る舞いを短い周期で確かめるときは、まずここで確かめる。
@@ -216,7 +217,7 @@ printf '%s\n' \
 | `debugMenu` | `openOnboarding` / `openCohabitantRegistration` / `openPaywall` / `startRegistrationTutorial` / `resetScreenTutorials` / `startLiveActivity` / `endLiveActivity` / `prepareAppReview`（`trigger`: `purchase`・`thanks_count`・`thanks_after_two_weeks`） / `resetAppReview` / `revoke` / `revokeAndRefresh` / `resetAllData`、`confirmReset` / `cancel`（退会の確認を出しているときだけ）、`closeAlert`（ほかのアラートを出しているときだけ）（アラートを出しているときは、ほかの操作は並ばない。退会してデータを消している途中は何も並ばない） | `DebugMenuViewModel.Action.coverTapped` / `.registrationTutorialTapped` / `.resetScreenTutorialsTapped` / `.startLiveActivityTapped` / `.endLiveActivityTapped` / `.prepareAppReviewTapped` / `.resetAppReviewTapped` / `.revokeTapped` / `.revokeAndRefreshTapped` / `.resetAllDataTapped` / `.resetConfirmed` / `.alertDismissed` |
 | `debugMenuFullScreen` | `closeCover` | `DebugMenuViewModel.Action.coverDismissed` |
 | `announcementListHost` | `openAnnouncements` | 代役が`AnnouncementListViewModel`を作り、`.appeared`を送る（ベルを押す） |
-| `announcementList` | `openAnnouncement`（`id`。お知らせがあるときだけ） / `refresh`（お知らせがあるか、取得済みで空のとき） / `retry`（取得に失敗し、まだ取得できていないときだけ） / `close` / `dismiss` | `AnnouncementListViewModel.Action.announcementTapped` / `.refreshPulled` / `.retryTapped` / `.closeTapped`、代役が`.disappeared`を送ってシートを閉じる |
+| `announcementList` | `openAnnouncement`（`id`。お知らせがあるときだけ） / `refresh`（お知らせがあるか、取得済みで空のとき） / `retry`（取得に失敗し、まだ取得できていないときだけ） / `close` / `dismiss` | `AnnouncementListViewModel.Action.announcementTapped` / `.refreshPulled` / `.retryTapped` / `.closeTapped`、代役が`.dismissed`を送ってシートを閉じる |
 | `announcementDetail` | `back`（リンクを開く操作はブラウザに任せるので並べない） | `.detailDismissed` |
 | `cohabitantJoinHost` | `openJoin` | 代役が`CohabitantJoinViewModel`を作り、招待の概要を取得する（`appear()`） |
 | `cohabitantJoin` | `join`（参加の確認を出しているときだけ） / `close`（どの状態でも。閉じるボタン・「あとで」・参加を終えたあとのボタン）（全画面で出すので、下へスワイプして閉じる `dismiss` は無い） | `CohabitantJoinViewModel.Action.joinTapped` / `.closeTapped` |
@@ -480,7 +481,9 @@ CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift
 3. 外部依存の振る舞いを変えたいなら、`HometeScenarioSupport` のfixture（`FixtureHouseworkBackend` など）に制御を足し、`Scenario` に名前付きのシナリオを足す（CLIから選べるのは `Scenario.all` に入れたものだけ）。
    `FixtureHouseworkBackend` の家事の状態を変える関数は、サーバー（homete_backend の `docs/api.md`）と同じ規則（`expectedState`・担当者の割合の検査とポイントの計算・テンプレートの家事の重複・ありがとうの判定）で検査する。サーバーの規則を変えたら、fixtureもそろえる
    端末内の保存はfixtureにせず、`ScenarioStorage` から本物のClientを作る（上の「外部依存と保存先」）。
-   いくつもの画面から開くシートのように、開く元の画面がViewModelになっていない画面は、`AgentSession.Root` に一番下の画面を足し、開く元の画面の代役（`FixtureMemoEditHost` など）から始める
+   いくつもの画面から開くシートのように、開く元の画面がViewModelになっていない画面は、`AgentSession.Root` に一番下の画面を足し、開く元の画面の代役（`FixtureMemoEditHost` など）から始める。
+   一番下の画面は、`AgentSession.Root` の作り方（`static func dashboard(_:calendar:)` など）を、その画面の操作と同じファイル（`AppIntrospector+Dashboard.swift`）に足す。
+   画面の名前・状態・操作の求め方をそこで渡すので、`AppIntrospector` に分岐は足さない（[ADR-0085](../adr/0085-introspection-root-as-per-screen-closures.md)）。シナリオ側は `Scenario.makeRoot` の振り分けに1行足し、作り方は `Scenario+Xxx.swift` に置く
 4. 一連の振る舞いを `HometeBehaviorTests` に足し、このドキュメントの「今ある操作」「シナリオ」の表を更新する
 
 Introspectionに業務ロジックや画面ごとの分岐を書き足さない。CLIからDomainのStoreを直接呼んでViewModelを迂回しない。

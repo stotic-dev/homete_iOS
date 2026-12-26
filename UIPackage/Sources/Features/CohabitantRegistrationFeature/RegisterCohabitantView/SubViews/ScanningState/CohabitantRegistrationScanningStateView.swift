@@ -8,6 +8,7 @@
 import CohabitantRegistrationFeatureUI
 import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import SwiftUI
 

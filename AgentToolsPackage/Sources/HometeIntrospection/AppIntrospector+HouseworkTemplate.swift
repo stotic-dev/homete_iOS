@@ -363,3 +363,17 @@ private extension AppIntrospector {
     }
 
 }
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// 家事テンプレートの画面
+    static func houseworkTemplate(_ template: HouseworkTemplateViewModel) -> Self {
+        Self(
+            screen: { $0.houseworkTemplateScreen(template) },
+            snapshot: { $0.houseworkTemplateSnapshot(template, actions: $1) },
+            actions: { $0.houseworkTemplateActions(template) }
+        )
+    }
+
+}

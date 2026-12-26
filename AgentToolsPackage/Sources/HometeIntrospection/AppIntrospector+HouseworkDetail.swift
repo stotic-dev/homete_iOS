@@ -247,3 +247,17 @@ private extension AppIntrospector {
     }
 
 }
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// 家事詳細を開く元の画面
+    static func houseworkDetail(_ host: any HouseworkDetailHosting) -> Self {
+        Self(
+            screen: { $0.houseworkDetailScreen(host) },
+            snapshot: { $0.houseworkDetailSnapshot(host, availableActions: $1) },
+            actions: { $0.houseworkDetailActions(host) }
+        )
+    }
+
+}

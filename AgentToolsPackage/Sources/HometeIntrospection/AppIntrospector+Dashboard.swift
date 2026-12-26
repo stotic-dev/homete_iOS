@@ -131,3 +131,18 @@ private extension AppIntrospector {
     }
 
 }
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// ダッシュボード。今日の家事・貢献度のサマリーカード・やり残している家事を子に持ち、分析画面はカードから出す
+    /// - Parameter calendar: やり残している家事の日付・分析画面の期間を日付で出すのに使う
+    static func dashboard(_ dashboard: DashboardViewModel, calendar: Calendar) -> Self {
+        Self(
+            screen: { $0.dashboardScreen(dashboard) },
+            snapshot: { $0.dashboardSnapshot(dashboard, calendar: calendar, actions: $1) },
+            actions: { $0.dashboardActions(dashboard) }
+        )
+    }
+
+}
