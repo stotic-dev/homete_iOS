@@ -4,6 +4,7 @@
 > いくつもの画面から開くシートを、開く元の画面の代役から動かしている経緯は [ADR-0077](../adr/0077-housework-memo-edit-view-model-and-host-fixture.md) を参照。
 > 家事詳細を、開く元の画面の代役から動かしている経緯は [ADR-0078](../adr/0078-housework-detail-view-model-and-host-fixture.md) を参照。
 > 端末内の保存を本物で通し、行動テストをLinux（Ubuntu）のCIで流している経緯は [ADR-0080](../adr/0080-split-persistence-target-and-linux-behavior-ci.md) を参照。
+> 一番下の画面を、画面ごとの名前・状態・操作の求め方を持つstructにしている経緯は [ADR-0085](../adr/0085-introspection-root-as-per-screen-closures.md) を参照。
 
 `AgentToolsPackage` の `homete-cli` と行動テストは、`HometeAppCore` のViewModel（iOSのアプリが使うものと同じ）を、
 シミュレーターを起動せずに動かす。ViewModelにした画面の振る舞いを短い周期で確かめるときは、まずここで確かめる。
@@ -482,7 +483,7 @@ CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift
    端末内の保存はfixtureにせず、`ScenarioStorage` から本物のClientを作る（上の「外部依存と保存先」）。
    いくつもの画面から開くシートのように、開く元の画面がViewModelになっていない画面は、`AgentSession.Root` に一番下の画面を足し、開く元の画面の代役（`FixtureMemoEditHost` など）から始める。
    一番下の画面は、`AgentSession.Root` の作り方（`static func dashboard(_:calendar:)` など）を、その画面の操作と同じファイル（`AppIntrospector+Dashboard.swift`）に足す。
-   画面の名前・状態・操作の求め方をそこで渡すので、`AppIntrospector` に分岐は足さない。シナリオ側は `Scenario.makeRoot` の振り分けに1行足し、作り方は `Scenario+Xxx.swift` に置く
+   画面の名前・状態・操作の求め方をそこで渡すので、`AppIntrospector` に分岐は足さない（[ADR-0085](../adr/0085-introspection-root-as-per-screen-closures.md)）。シナリオ側は `Scenario.makeRoot` の振り分けに1行足し、作り方は `Scenario+Xxx.swift` に置く
 4. 一連の振る舞いを `HometeBehaviorTests` に足し、このドキュメントの「今ある操作」「シナリオ」の表を更新する
 
 Introspectionに業務ロジックや画面ごとの分岐を書き足さない。CLIからDomainのStoreを直接呼んでViewModelを迂回しない。
