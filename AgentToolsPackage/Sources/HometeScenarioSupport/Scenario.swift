@@ -45,6 +45,8 @@ public struct Scenario: Sendable {
         case incompleteHouseworkList
         /// ダッシュボード。グループを購読し、読み込みを終えた状態から始める
         case dashboard(DashboardSetup)
+        /// 設定画面（メニュー）・通知設定。開いた状態から始める
+        case setting(SettingScenarioRoot)
 
     }
 
@@ -94,7 +96,8 @@ public struct Scenario: Sendable {
             return true
 
         // StoreKitとの境界（`PurchaseClient`）は、どちらの向き先でもfixtureにしか向けていない
-        case .paywall:
+        // 設定画面も、招待・サインアウト・通知の許可などの境界をfixtureにしか向けていない
+        case .paywall, .setting:
             return true
 
         // グループの購読はどの向き先でもfixture（`FixtureCohabitantBackend`）なので、失敗の注入もfixtureでしか確かめない
@@ -240,6 +243,9 @@ public extension Scenario {
         .houseworkBoard, .houseworkBoardPostponeSameTitle, .houseworkBoardWriteFailsOnce, .houseworkBoardTemplate,
         .incompleteHouseworkList,
         .dashboard, .dashboardPremium, .dashboardLoadFailsOnce,
+        .setting, .settingAnonymous, .settingPremium, .settingInvitationFails,
+        .settingNotification, .settingNotificationLiveActivityOff, .settingNotificationNotDetermined,
+        .settingNotificationDenied,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -336,6 +342,9 @@ private extension Scenario {
                 tasks: tasks,
                 lifetime: lifetime
             )
+
+        case let .setting(root):
+            return makeSettingRoot(root, profileBackend: profileBackend, tasks: tasks)
         }
     }
 

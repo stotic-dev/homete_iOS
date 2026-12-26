@@ -73,6 +73,18 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case incompleteHouseworkList
     /// ダッシュボード（グループに所属しているとき）
     case dashboard
+    /// 設定画面（メニュー）。確認のアラートもここで出す
+    case setting
+    /// 設定画面からpushで開いた画面（中身は設定画面のViewModelが持たない）
+    case settingPushed
+    /// 設定画面から全画面で出した画面（家事テンプレート・いつもの家事・ペイウォール）
+    case settingFullScreen
+    /// 設定画面から出したシート（招待の共有・Apple連携・プロフィール設定）
+    case settingSheet
+    /// 通知設定（通知が許可されているときの設定）
+    case settingNotification
+    /// 通知設定の、通知の許可の案内
+    case settingNotificationGuide
 
 }
 
@@ -129,6 +141,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var dashboard: DashboardSnapshot?
     /// 一番下がダッシュボードでなければ`nil`
     public var pastIncompleteHousework: PastIncompleteHouseworkSnapshot?
+    /// 一番下が設定画面（メニュー）でなければ`nil`
+    public var setting: SettingSnapshot?
+    /// 一番下が通知設定でなければ`nil`
+    public var settingNotification: SettingNotificationSnapshot?
 
     public init(
         currentScreen: ScreenName,
@@ -155,7 +171,9 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         houseworkBoard: HouseworkBoardSnapshot? = nil,
         incompleteHouseworkList: IncompleteHouseworkListSnapshot? = nil,
         dashboard: DashboardSnapshot? = nil,
-        pastIncompleteHousework: PastIncompleteHouseworkSnapshot? = nil
+        pastIncompleteHousework: PastIncompleteHouseworkSnapshot? = nil,
+        setting: SettingSnapshot? = nil,
+        settingNotification: SettingNotificationSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -182,6 +200,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.incompleteHouseworkList = incompleteHouseworkList
         self.dashboard = dashboard
         self.pastIncompleteHousework = pastIncompleteHousework
+        self.setting = setting
+        self.settingNotification = settingNotification
     }
 
 }

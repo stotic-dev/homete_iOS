@@ -71,6 +71,14 @@ struct ScenarioBackendTests {
         "dashboard": [.fixture, .emulator],
         "dashboard-premium": [.fixture, .emulator],
         "dashboard-load-fails-once": [.fixture],
+        "setting": [.fixture],
+        "setting-anonymous": [.fixture],
+        "setting-premium": [.fixture],
+        "setting-invitation-fails": [.fixture],
+        "setting-notification": [.fixture],
+        "setting-notification-live-activity-off": [.fixture],
+        "setting-notification-not-determined": [.fixture],
+        "setting-notification-denied": [.fixture],
     ]
 
 }
