@@ -29,6 +29,9 @@ extension AppIntrospector {
                 availableActions: actions,
                 settingNotification: SettingNotificationSnapshot(host)
             )
+
+        case let .debugMenu(host):
+            AppSnapshot(currentScreen: currentScreen, availableActions: actions, debugMenu: DebugMenuSnapshot(host))
         }
     }
 
@@ -47,6 +50,9 @@ extension AppIntrospector {
 
         case let .notification(host):
             return host.notification.state.isAuthorized == false ? .settingNotificationGuide : .settingNotification
+
+        case let .debugMenu(host):
+            return debugMenuScreen(host)
         }
     }
 
@@ -57,6 +63,9 @@ extension AppIntrospector {
 
         case let .notification(host):
             settingNotificationActions(host.notification)
+
+        case let .debugMenu(host):
+            debugMenuActions(host)
         }
     }
 

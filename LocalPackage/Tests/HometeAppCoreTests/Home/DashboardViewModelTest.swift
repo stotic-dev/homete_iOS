@@ -287,6 +287,8 @@ private extension DashboardViewModelTest {
             houseworkListStore: HouseworkListStore(),
             contributionStore: .makeForTest(items: [], fetchedRange: today ... today, calendar: .japanese),
             cohabitantStore: cohabitantStore,
+            encouragementCommentStore: .init(comment: nil),
+            encouragementDisplayRecordClient: .previewValue,
             analyticsClient: analyticsClient,
             intentDonationClient: .init(),
             calendar: .japanese,
