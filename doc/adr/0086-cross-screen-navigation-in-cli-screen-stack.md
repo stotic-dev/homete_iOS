@@ -49,6 +49,30 @@ pushの並びは`HometeUI`の`AppNavigationPath`と、Featureの中のRoute（`R
 * 画面の中のシートと、画面をまたぐpushで表し方が違う（前者は`currentScreen`だけ、後者は`screenStack`も）。そろえるときに、既存の期待値を変える
 * `HometeUI`の`AppNavigationPath`と`HometeAppCore`の`ScreenNavigationPath`が並ぶ。ほかの画面のpushを載せるときに、順に`ScreenNavigationPath`へ移す
 
+## 追記: 設定画面から開く画面（2026-12-27）
+
+設定画面から開く画面（通知設定・問い合わせ・サブスクリプション管理・ライセンス・デバッグメニューへのpush、
+家事テンプレート・いつもの家事・ペイウォールの全画面、Apple連携・プロフィール設定のシート）を載せるにあたり、次の2つを決めた。
+
+### pushの並びは、設定画面のViewModelの`state.path`のまま持つ
+
+* 設定画面は、`ScreenNavigationPath`を作る前から`SettingViewModel`の`state.path`にpushの並びを持ち、iOSの`NavigationStack`はそれにつないでいる。
+  ViewModelは、通知から開く画面（問い合わせの詳細）と、退会の確認から開くサブスクリプション管理を、自分でpathに積む
+* `ScreenNavigationPath`へ移すと、これらをViewModelの外へ出すことになり、ViewModelの振る舞いが変わる。移さずに、CLIの重ね方（`AgentSession.Root.pushing`）を、
+  pathを読む関数と戻る関数で受け取れるようにした。決定事項の「pushの並びは`ScreenNavigationPath`で持つ」は、
+  「pushの並びは`HometeAppCore`の値で持つ（`ScreenNavigationPath`か、画面のViewModelの`State`）」と読み替える
+* 開く画面をViewModelが作らないことは変えない。CLIでは、シナリオがpathの値から、その画面を一番下に出すシナリオと同じ作り方で作る
+* 問い合わせの一覧と詳細は、iOSではどちらも設定画面のpathに積むが、CLIでは1つの画面（`InquiryHosting`）として重ねる。
+  問い合わせのシナリオが一覧から詳細を開く操作・戻る操作を持っているため。詳細を開く・閉じると設定画面のpathが変わる点はiOSと同じ
+
+### 全画面・シートも`screenStack`の層にする
+
+* 層の出し方（`ScreenLayer.Presentation`）に`sheet`と`fullScreen`を足し、設定画面から全画面・シートで出した画面も、pushと同じく上に重ねる。
+  今までの`settingPushed`・`settingFullScreen`・`settingSheet`（戻る・閉じる操作だけ）をやめ、開いた先の画面の名前・状態・操作を出す。設定のシナリオの出力は変わる
+* 全画面・シートは、出した画面が自分の閉じるボタンを持つので、戻る操作（`back`）は足さない。スワイプで閉じられるシート（Apple連携）には`dismiss`を足す
+* 招待の共有シートはOSのシートで、中身を持たない。層にせず、設定画面の操作（`completeShare`・`cancelShare`）のまま、`currentScreen`を`settingInvitationShare`にする
+* 画面の中のシート（完了にするシートなど）を層にするかは、今までどおり決めない。設定画面から出す画面は、それぞれが一番下に出すシナリオを持つ別の画面なので、画面をまたぐものとして扱う
+
 ## 参考
 
 * [doc/tech/agent-cli.md](../tech/agent-cli.md)
