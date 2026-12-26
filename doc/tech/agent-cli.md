@@ -335,7 +335,7 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `launch-logged-in` | Apple IDでサインイン済みで、グループに入っているアカウント `own` がある状態で起動し、ホームに入る |
 | `launch-not-registered` | 匿名でサインイン済みで、アカウントをまだ登録していない状態で起動し、オンボーディングに入る。全ステップを終えるとホームに入る |
 | `launch-account-link-required` | 匿名のままグループに参加しているアカウント `anonymous` で起動し、全画面のApple連携の画面に入る |
-| `launch-account-load-fails` | サインイン済みだが、アカウントを取得できない状態で起動する。失敗を添えた説明画面に戻る（fixtureでは、取得の失敗によるサインアウトは認証のStoreに届かない） |
+| `launch-account-load-fails` | Apple IDでサインイン済みだが、最初のアカウントの取得だけ失敗する状態で起動する。サインアウトして、失敗を添えた説明画面に戻る。ログインし直すとホームに入る |
 | `launch-force-update` | `launch-logged-in` と同じ。強制アップデートが必要で、ホームの代わりに案内を出す |
 | `launch-maintenance` | `launch-force-update` と同じ。メンテナンス中でもあり、強制アップデートより優先してメンテナンスの案内を出す |
 
