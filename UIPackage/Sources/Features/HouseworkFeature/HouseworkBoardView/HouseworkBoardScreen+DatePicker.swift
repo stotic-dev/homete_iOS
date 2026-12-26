@@ -3,8 +3,8 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import HouseworkFeatureUI
 import SwiftUI
@@ -13,30 +13,23 @@ import SwiftUI
 extension HouseworkBoardScreen {
 
     func datePicker() -> some View {
-        NavigationStack {
+        let dateList = viewModel.state.dateList
+        return NavigationStack {
             HouseworkDatePickerView(
                 selectedDate: dateList.selectedDate,
                 selectableRange: dateList.selectableRange(calendar: calendar),
                 hasStorageLimit: dateList.hasStorageLimit,
-                onSelect: { selectedDateInDatePicker($0) },
-                onTapClose: { isPresentingDatePicker = false },
-                onTapStorageLimit: { tappedStorageLimitInDatePicker() }
+                onSelect: { date in
+                    withAnimation {
+                        viewModel.send(.datePickerDateSelected(date))
+                    }
+                },
+                onTapClose: { viewModel.send(.sheetDismissed) },
+                onTapStorageLimit: { viewModel.send(.datePickerStorageLimitTapped) }
             )
         }
         .presentationDragIndicator(.visible)
         .trackScreenView(.houseworkDatePicker)
-    }
-
-    func selectedDateInDatePicker(_ date: Date) {
-        withAnimation {
-            dateList.selectDate(date, calendar: calendar)
-        }
-        isPresentingDatePicker = false
-    }
-
-    func tappedStorageLimitInDatePicker() {
-        hasPendingDatePickerPaywall = true
-        isPresentingDatePicker = false
     }
 
 }
