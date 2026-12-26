@@ -18,7 +18,36 @@
 
 見た目（レイアウト・文言）は確かめられない。それはVRTとシミュレーターで確かめる（`swift-code-verification`・`simulator-e2e-check` スキル）。
 
-いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・手伝った人を足すシート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、ダッシュボード（今日の家事・貢献度のサマリーカード・励ましのカード・やり残している家事と、そこから開く完了にするシート・貢献度の分析画面）、家事の登録シート（と、そこから開くメモの編集シート）、設定画面から開くプロフィール設定のシート（と、写真を選ぶと出る範囲を決める画面）、ありがとうを伝えられる家事の一覧（今日・過去）と、そこから開くメッセージを添えるシート、ペイウォール、お知らせの一覧（と、そこから開く詳細）、ログイン前の説明画面と、そこからシートで出すApple IDでのログイン、アカウント連携の画面、アカウント登録直後のオンボーディング（ニックネームの登録・パートナー登録・Apple連携・通知の案内・プレミアムプランの特典の説明）、招待リンクからグループに参加する画面。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
+いまCLIから動かせる画面は次のとおり。名前は `currentScreen` に出る値（`ScreenName`）で、シナリオの中身は下の「シナリオ」、操作は「今ある操作」にある。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
+
+| 画面 | シナリオ | 始めたときの `currentScreen` | そこから開ける画面 |
+|---|---|---|---|
+| 今日の家事 | `empty`・`today`・`complete-fails-once`・`completed-by-partner`・`template-registered-by-partner` | `todayHousework` | `houseworkComplete` |
+| ダッシュボード（今日の家事・貢献度のサマリーカード・励ましのカード・やり残している家事） | `dashboard*`・`contribution*` | `dashboard` | `houseworkComplete`・`contributionAnalytics`。pushで `thanksTargetList`・`pastThanksTargetList`・`incompleteHouseworkList`・`houseworkDetail` |
+| 家事ボード | `board*` | `houseworkBoard` | `houseworkRegister`・`houseworkBoardDatePicker`・`houseworkComplete`・`houseworkThanks`・`houseworkAddHelper`。pushで `houseworkDetail` |
+| 今日の未完了の家事の一覧 | `incomplete-list*` | `incompleteHouseworkList` | `houseworkComplete`。pushで `houseworkDetail` |
+| 家事詳細（代役 `houseworkDetailHost` から開く） | `detail*` | `houseworkDetail` | `houseworkComplete`・`houseworkMemoEdit`・`houseworkAddHelper`・`houseworkPostponeDatePicker`・`houseworkThanks`・`houseworkImagePicker`・`houseworkImageViewer` |
+| ありがとうを伝えられる家事の一覧（今日・過去） | `thanks-today*`・`thanks-fails-once`・`thanks-past*` | `thanksTargetList`・`pastThanksTargetList` | `houseworkThanks` |
+| 家事メモの編集シート（代役 `memoEditHost` から開く） | `memo-*` | `houseworkMemoEdit` | なし |
+| 家事の登録シート（代役 `registerHouseworkHost` から開く） | `register*` | `registerHouseworkHost` | `registerHousework`・`houseworkMemoEdit` |
+| 家事テンプレート | `template-none`・`template-weekly`・`template-other-editor`・`template-conflict`・`template-load-fails-once`・`template-save-fails-once` | `houseworkTemplate` | `houseworkTemplateDetail`・`houseworkTemplateItemEdit`・`houseworkMemoEdit` |
+| いつもの家事の管理 | `frequent-*` | `frequentHouseworkManagement` | `frequentHouseworkCategory`・`frequentHouseworkEdit`・`frequentHouseworkImport`・`houseworkMemoEdit` |
+| 設定 | `setting`・`setting-anonymous`・`setting-premium`・`setting-invitation-fails` | `setting` | `settingPushed`・`settingFullScreen`・`settingSheet`（開いた先の中身は、それぞれの画面のシナリオで動かす） |
+| 通知設定 | `setting-notification*` | `settingNotification`・`settingNotificationGuide` | なし |
+| プロフィール設定 | `profile*` | `profileSetting` | `profileImageCrop` |
+| お問い合わせ | `inquiries*` | `inquiryList` | `inquiryCreation`・`inquiryDetail` |
+| サブスクリプションの管理 | `subscription-management*` | `subscriptionManagement` | `subscriptionManagementPaywall` |
+| デバッグメニュー | `debug-menu*` | `debugMenu` | `debugMenuFullScreen` |
+| ペイウォール（代役 `paywallHost` から開く） | `paywall*` | `paywall` | なし |
+| お知らせ（代役 `announcementListHost` から開く） | `announcements*` | `announcementListHost` | `announcementList`・`announcementDetail` |
+| ログイン前の説明画面 | `welcome*` | `welcome` | `login` |
+| アカウント連携（代役 `accountLinkHost` から開く） | `account-link*` | `accountLink` | なし |
+| アカウント登録直後のオンボーディング | `onboarding*` | `onboardingRegistration` | `partnerRegistration`・`onboardingShareSheet`・`onboardingCohabitantRegistration`・`onboardingCohabitantJoin`・`accountLink`・`onboardingNotificationPermission`・`premiumIntroduction`・`onboardingPaywall` |
+| 招待リンクからグループに参加する画面（代役 `cohabitantJoinHost` から開く） | `join*` | `cohabitantJoin` | なし |
+| 同居人の登録（P2P。代役 `cohabitantRegistrationHost` から開く） | `p2p-registration*` | `cohabitantRegistration` | `cohabitantRegistrationShareSheet` |
+| 起動（`AppLaunchViewModel`） | `launch-*` | `launching` から、ログインの状態に応じて `welcome`・`onboardingRegistration`・`launchHome`・`launchAccountLink`・`launchForceUpdate`・`launchMaintenance` | なし（行き先の中身は、それぞれの画面のシナリオで動かす） |
+
+`*` は、その名前で始まるシナリオすべて。
 
 一番下の画面はシナリオで決まる。メモの編集シートは家事・テンプレート・いつもの家事のどこからでも開く共通のシートなので、開く元の画面は代役（`FixtureMemoEditHost`。画面名 `memoEditHost`）にしている。代役は、保存されたメモを自分のメモにして `memoEditHost.memo` に出すことと、シートを開き直すことだけをする。
 
@@ -27,7 +56,7 @@
 家事の登録シートも、ダッシュボード・家事ボードの「＋」から開くので、開く元の画面は代役（`FixtureRegisterHouseworkHost`。画面名 `registerHouseworkHost`）にしている。代役は、シートを出すときにその時点のいつもの家事・プランを渡すことと、登録した・登録せずに閉じた結果を `registerHouseworkHost.lastOutcome` に出すことだけをする。家事テンプレートのStoreは渡していないので、繰り返しは設定できない（iOSでテンプレートを読み込めていないときと同じ）。
 
 ダッシュボード（`DashboardViewModel`。画面名 `dashboard`）は、今日の家事・貢献度のサマリーカード・やり残している家事を子のViewModelに持ち、一番下の画面になる。貢献度のサマリーカードと分析画面は、ダッシュボードから確かめる。
-グループの購読はfixture（`FixtureCohabitantBackend`）にしていて、購読のたびにグループを1回届けて終わる（終わらない購読を残さない）。家事詳細・未完了の一覧・ありがとうの一覧への画面遷移と、行のクイックアクションは、まだダッシュボードから動かせない（遷移先のViewModelを子にするときに足す）。
+グループの購読はfixture（`FixtureCohabitantBackend`）にしていて、購読のたびにグループを1回届けて終わる（終わらない購読を残さない）。家事詳細・今日の未完了の家事の一覧・ありがとうの一覧へは、ダッシュボードの上にpushで重ねて開ける（下の「画面をまたぐpush」）。行のクイックアクションは、まだダッシュボードから動かせない（家事ボード・今日の未完了の家事の一覧からは動かせる）。
 `today` などの「今日の家事」だけのシナリオは、今日の家事（`TodayHouseworkViewModel`。画面名 `todayHousework`）を一番下の画面にしたまま残している。
 
 ## CLIを動かす
@@ -380,6 +409,8 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `thanks-past-empty` | 過去のありがとう漏れの一覧。ありがとう漏れが無く、操作は並ばない |
 | `template-load-fails-once` | `template-weekly` と同じ。最初のテンプレートの取得だけ失敗し、読み込めなかった画面を出す（`retry` で読み直す） |
 | `template-save-fails-once` | `template-weekly` と同じ。最初の保存だけ失敗し、変更を残したままエラーを出す |
+| `dashboard-many-incomplete` | ダッシュボード。今日の未完了の家事が5件あり、「もっと表示する」から今日の未完了の家事の一覧を開ける。明日にも洗濯があり、今日の洗濯を明日へまわすと確認のアラートを出す |
+| `dashboard-write-fails-once` | `dashboard` と同じ。最初の書き込みだけ失敗する |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 
@@ -389,6 +420,37 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 |---|---|
 | 端末内の保存（GRDBのDB・UserDefaults） | 本物（InfraPackageの `HometePersistence`）。シナリオの環境ごとに分けた保存先（`ScenarioStorage`）を使う |
 | Firestore・Cloud Functions・Storageなど | fixture（`FixtureHouseworkBackend`・`FixtureProfileBackend` など）。成功・失敗はシナリオで決める。`FixtureProfileBackend` は上げた画像の保存先だけを持ち、画像のIDを `image-1` から順に振る。写真の切り抜きは、範囲によらず決まったJPEGを返す |
+
+fixtureと代役は `HometeScenarioSupport` にある。外部依存の境界のClientを差し替えるもの（`FixtureXxxBackend`）と、開く元の画面がCLIに無いときに、開く・閉じた結果を受けるだけをする代役（`FixtureXxxHost`）がある。
+
+| fixture | 代わりにするもの |
+|---|---|
+| `FixtureHouseworkBackend` | 家事のFirestore・Functions。`writeFailures` の回数だけ書き込みを失敗させる |
+| `FixtureHouseworkTemplateBackend` | 家事テンプレートのFirestore。保存はバージョンの楽観ロックで、取得・保存を決めた回数だけ失敗させられる |
+| `FixtureFrequentHouseworkBackend` | いつもの家事のFirestore。リスナーは始めたときと書き込みのたびに値を流す |
+| `FixtureHouseworkEntryHistory` | 端末内に保存する家事の入力履歴（シナリオごとに作り直す） |
+| `FixtureCohabitantBackend` | グループの購読。購読のたびにグループを1回届けて終わる |
+| `FixtureCohabitantInvitationBackend` | 招待リンクを受け付けるFunctions |
+| `FixtureAccountBackend` | アカウントのFirestore |
+| `FixtureAuthBackend` | Firebase Auth（Sign in with Appleでのログイン・連携を含む）。サインインすると認証状態のリスナーへ流す |
+| `FixtureProfileBackend` | アカウントと、プロフィール画像のStorage |
+| `FixtureAnnouncementBackend` | お知らせを配信するサーバー |
+| `FixtureInquiryBackend` | 問い合わせのFunctions |
+| `FixturePurchaseBackend` | StoreKit・RevenueCatとの境界（ペイウォール・サブスクリプションの管理） |
+| `FixtureP2PBackend` | `P2PSessionClient`（Multipeer Connectivity。[ADR-0084](../adr/0084-p2p-session-client-boundary.md)）。相手の端末は、同じ状態機械をもう1つ動かして演じる |
+
+| 代役（画面名） | 開く画面 |
+|---|---|
+| `FixtureMemoEditHost`（`memoEditHost`） | 家事メモの編集シート |
+| `FixtureHouseworkDetailHost`（`houseworkDetailHost`） | 家事詳細 |
+| `FixtureRegisterHouseworkHost`（`registerHouseworkHost`） | 家事の登録シート |
+| `FixturePaywallHost`（`paywallHost`） | ペイウォール |
+| `FixtureAnnouncementListHost`（`announcementListHost`） | お知らせの一覧（ダッシュボードのベルの代わり） |
+| `FixtureAccountLinkHost`（`accountLinkHost`） | アカウント連携 |
+| `FixtureCohabitantJoinHost`（`cohabitantJoinHost`） | 招待リンクからグループに参加する画面（`AppTabView` の代わり） |
+| `FixtureCohabitantRegistrationHost`（`cohabitantRegistrationHost`） | 同居人の登録 |
+| `FixtureAppLaunchHost` | 起動（`RootView` の代わりに、認証・アカウントの変化を `AppLaunchViewModel` へ渡す） |
+| `FixtureSettingHost`・`FixtureSettingNotificationHost`・`FixtureInquiryHost`・`FixtureSubscriptionManagementHost`・`FixtureDebugMenuHost` | 設定・通知設定・お問い合わせ・サブスクリプションの管理・デバッグメニュー。外へ出る操作（サインアウト・設定アプリ・OSの管理画面を開くなど）を数える。お問い合わせの代役は、詳細を設定画面のナビゲーションの代わりに自分へ積む |
 
 外部依存の向き先（`ScenarioBackend`）には、fixtureのほかにFirebase Emulator Suite（`emulator`）がある（[ADR-0081](../adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)）。
 エミュレーターでは、`HometeFirebaseClients` の本物のClientを通して、クエリ・データの変換・セキュリティルール・Callableまで確かめられる。
