@@ -36,6 +36,11 @@ public struct ThanksTargetListScreen: View {
             summary: viewModel.summary,
             ownUserId: viewModel.context.account.id,
             members: viewModel.context.members,
+            profileIcon: { storagePath, diameter in
+                ProfileImageLoader(storagePath: storagePath, diameter: diameter) { image in
+                    ProfileIcon(image: image, diameter: diameter)
+                }
+            },
             isSelecting: viewModel.isSelectingBinding,
             selectedIDs: viewModel.selectedIDsBinding,
             onTapRow: { viewModel.send(.rowTapped(itemId: $0.id)) },

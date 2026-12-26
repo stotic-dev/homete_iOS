@@ -31,6 +31,10 @@ public final class ContributionStore {
     private var appliedUpdateNumber = 0
     /// 最初の反映を待っている処理
     private var loadWaiters: [CheckedContinuation<Void, Never>] = []
+    /// 最後に反映した集計のもとにした家事。まだ反映していなければ空（`appliedUpdateNumber`が0）
+    private var appliedItems: [HouseworkItem] = []
+    /// 集計の反映を待っている処理
+    private var updateWaiters: [CheckedContinuation<Void, Never>] = []
 
     // MARK: initialize
 
@@ -67,6 +71,24 @@ public final class ContributionStore {
         guard loadState == .loading else { return }
         await withCheckedContinuation { continuation in
             loadWaiters.append(continuation)
+        }
+    }
+
+    /// `HouseworkManager`の今の家事で集計し、`contiribution`に反映し終えるまで待つ
+    ///
+    /// 家事が変わってから集計を反映するまでは、購読の通知とバックグラウンドの集計を挟むため、呼び出し側は終わりを知れない。
+    /// CLI・行動テストが、家事を完了にしたあとの貢献度を確かめられるようにするため
+    /// - Note: 待っている間に家事がまた変われば、その家事の集計まで待つ
+    public func waitUntilUpToDate() async {
+        while true {
+            let latestItems = await houseworkManager.allItems
+            // 確かめてから待ち始めるまでの間に反映が挟まらないよう、間に`await`を置かない
+            if appliedUpdateNumber > 0, appliedItems == latestItems {
+                return
+            }
+            await withCheckedContinuation { continuation in
+                updateWaiters.append(continuation)
+            }
         }
     }
 
@@ -111,6 +133,12 @@ private extension ContributionStore {
         guard updateNumber > appliedUpdateNumber else { return }
         appliedUpdateNumber = updateNumber
         contiribution = contribution
+        appliedItems = items
+        let waiters = updateWaiters
+        updateWaiters = []
+        for waiter in waiters {
+            waiter.resume()
+        }
     }
 
 }

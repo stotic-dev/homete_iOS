@@ -95,7 +95,9 @@ private extension SettingViewScreen {
             unreadInquiryCount: viewModel.unreadInquiryCount,
             isAnonymous: loginContext.isAnonymous,
             profileIcon: { storagePath, diameter in
-                ProfileImageComponent(storagePath: storagePath, diameter: diameter)
+                ProfileImageLoader(storagePath: storagePath, diameter: diameter) { image in
+                    ProfileIcon(image: image, diameter: diameter)
+                }
             },
             onTapProfile: { viewModel.send(.profileTapped) },
             onTapMenuItem: { viewModel.send(.menuItemTapped($0)) },

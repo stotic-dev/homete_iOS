@@ -16,7 +16,7 @@
 
 見た目（レイアウト・文言）は確かめられない。それはVRTとシミュレーターで確かめる（`swift-code-verification`・`simulator-e2e-check` スキル）。
 
-いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・手伝った人を足すシート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、貢献度のサマリーカードと分析画面、家事の登録シート（と、そこから開くメモの編集シート）、設定画面から開くプロフィール設定のシート（と、写真を選ぶと出る範囲を決める画面）、ありがとうを伝えられる家事の一覧（今日・過去）と、そこから開くメッセージを添えるシート、ペイウォール。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
+いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・手伝った人を足すシート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、ダッシュボード（今日の家事・貢献度のサマリーカード・やり残している家事と、そこから開く完了にするシート・貢献度の分析画面）、家事の登録シート（と、そこから開くメモの編集シート）、設定画面から開くプロフィール設定のシート（と、写真を選ぶと出る範囲を決める画面）、ありがとうを伝えられる家事の一覧（今日・過去）と、そこから開くメッセージを添えるシート、ペイウォール。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
 
 一番下の画面はシナリオで決まる。メモの編集シートは家事・テンプレート・いつもの家事のどこからでも開く共通のシートなので、開く元の画面は代役（`FixtureMemoEditHost`。画面名 `memoEditHost`）にしている。代役は、保存されたメモを自分のメモにして `memoEditHost.memo` に出すことと、シートを開き直すことだけをする。
 
@@ -24,8 +24,9 @@
 
 家事の登録シートも、ダッシュボード・家事ボードの「＋」から開くので、開く元の画面は代役（`FixtureRegisterHouseworkHost`。画面名 `registerHouseworkHost`）にしている。代役は、シートを出すときにその時点のいつもの家事・プランを渡すことと、登録した・登録せずに閉じた結果を `registerHouseworkHost.lastOutcome` に出すことだけをする。家事テンプレートのStoreは渡していないので、繰り返しは設定できない（iOSでテンプレートを読み込めていないときと同じ）。
 
-貢献度のサマリーカードは、ダッシュボードの一部だがダッシュボード全体はまだViewModelになっていないため、カード（`ContributionSummaryViewModel`。画面名 `contributionSummary`）を一番下の画面にする。
-メモの編集シートと違って開く元の代役は置かない。分析画面へ進むかはカード自身のViewModelが持っていて、代わりに受け持つ役目が無いため。ダッシュボードをViewModelにしたら、カードをその子にする。
+ダッシュボード（`DashboardViewModel`。画面名 `dashboard`）は、今日の家事・貢献度のサマリーカード・やり残している家事を子のViewModelに持ち、一番下の画面になる。貢献度のサマリーカードと分析画面は、ダッシュボードから確かめる。
+グループの購読はfixture（`FixtureCohabitantBackend`）にしていて、購読のたびにグループを1回届けて終わる（終わらない購読を残さない）。家事詳細・未完了の一覧・ありがとうの一覧への画面遷移と、行のクイックアクションは、まだダッシュボードから動かせない（遷移先のViewModelを子にするときに足す）。
+`today` などの「今日の家事」だけのシナリオは、今日の家事（`TodayHouseworkViewModel`。画面名 `todayHousework`）を一番下の画面にしたまま残している。
 
 ## CLIを動かす
 
@@ -143,14 +144,15 @@ printf '%s\n' \
 | `houseworkImagePicker` | `pickImages`（`count`: 1〜あと選べる枚数。フォトライブラリのとき） / `takePhoto`（カメラのとき） | `.imagesPicked`（画像として読める決まったデータを、選んだ枚数だけ渡す） |
 | `houseworkImagePicker` | `cancel` | `.pickerDismissed` |
 | `houseworkImageViewer` | `close` | `HouseworkImageViewerViewModel.Action.closeTapped` |
-| `contributionSummary` | `showAnalytics`（今月の記録があるときだけ） | `ContributionSummaryViewModel.Action.analyticsTapped` |
+| `dashboard` | `complete`（`id`。今日の未完了の家事があるときだけ） | `TodayHouseworkViewModel.Action.completeTapped` |
+| `dashboard` | `showAnalytics`（今月の記録があるときだけ） | `ContributionSummaryViewModel.Action.analyticsTapped` |
 | `contributionAnalytics` | `selectPeriodType`（`type`: `week`・`month`・`year`） | `ContributionAnalyticsViewModel.Action.periodTypeSelected` |
 | `contributionAnalytics` | `showPreviousPeriod` | `.previousPeriodTapped` |
 | `contributionAnalytics` | `showNextPeriod`（直近の期間でないときだけ） | `.nextPeriodTapped` |
 | `contributionAnalytics` | `showLatestAchievedPeriod`（期間中に記録が無いときだけ） | `.latestAchievedPeriodTapped` |
 | `contributionAnalytics` | `showPremium`（無料プランで保存期間を超えたときだけ） | `.upgradeTapped` |
 | `contributionAnalytics` | `removeAds`（広告を出しているときだけ） | `.removeAdsTapped` |
-| `contributionAnalytics` | `back` | `ContributionSummaryViewModel.Action.analyticsDismissed`（戻る） |
+| `contributionAnalytics` | `back` | `ContributionSummaryViewModel.Action.analyticsDismissed`（戻る。ダッシュボードへ戻る） |
 | `contributionAnalytics` | `closePaywall`（ペイウォールを出している間だけ。ほかの操作は並ばない） | `.paywallDismissed` |
 | `profileSetting` | `inputUserName`（`name`。入力欄の内容を置き換える。保存している途中は並ばない） | `ProfileSettingViewModel.Action.userNameChanged` |
 | `profileSetting` | `pickImage` / `pickUnreadableImage`（写真の読み込み・切り抜き・保存をしていないときだけ。前者は横400×縦300の写真を選んで範囲を決める画面を出し、後者は読み込めない写真を選ぶ） | `.imagePicked` |
@@ -186,10 +188,27 @@ printf '%s\n' \
 | `paywallHost` | `openPaywall` | 代役が`PaywallViewModel`を作り、`.appeared`を送る |
 | `paywall` | `selectPackage`（`id`。契約中のプランは選べない） / `purchase`（プランを選んでいるときだけ） / `restore`（プランの一覧を出しているときだけ） / `close` | `PaywallViewModel.Action.packageSelected` / `.purchaseTapped` / `.restoreTapped` / `.closeTapped` |
 | `paywall` | `retry`（取得に失敗したときだけ） / `closeAlert`（アラートが出ているときだけ。ほかの操作は並ばない） | `.retryTapped` / `.alertDismissed` |
+| `houseworkBoard` | `selectDate`（`date`: `yyyy-MM-dd`。`houseworkBoard.dates` のどれか） / `selectTab`（`tab`: `incomplete`・`completed`） | `HouseworkBoardViewModel.Action.dateSelected` / `.stateSelected` |
+| `houseworkBoard` | `openCalendar` / `showPremium`（保存期間の案内を出しているときだけ） / `openTemplate` / `add` / `startSelecting` | `.yearMonthTapped` / `.storageLimitTapped` / `.houseworkTemplateTapped` / `.addTapped` / `.selectingChanged(true)` |
+| `houseworkBoard` | `complete`（`id`。未完了の家事があるときだけ） / `sendThanks`（`id`。ハートが出ている完了の家事だけ） / `menu`（`id`・`action`: その行の `menuActions` のどれか） | `.completeTapped` / `.thanksTapped` / `.menuActionSelected` |
+| `houseworkBoard` | `stopSelecting` / `toggleSelection`（`id`。選べる家事だけ） / `bulk`（`action`: `houseworkBoard.bulkActions` のどれか）（選択モードの間だけ。`startSelecting`・`openTemplate` と行の操作の代わりに並ぶ。日付・タブ・カレンダーの操作と `add` はそのまま並ぶ） | `.selectingChanged(false)` / `.selectionChanged` / `.bulkActionTapped` |
+| `houseworkBoard` | `retry`（読み込みに失敗したときだけ。ほかの操作は並ばない） | `.retryTapped` |
+| `houseworkBoard`・`incompleteHouseworkList` | `confirmPostpone` / `cancelPostpone`（まわす前の確認を出している間だけ） / `dismissError`（エラーが出ているときだけ）（ほかの操作は並ばない） | `HouseworkQuickActionViewModel.Action.postponeConfirmed` / `.postponeConfirmationDismissed` / `.errorDismissed`（ボードの書き込みのエラーは `HouseworkBoardViewModel.Action.errorDismissed`） |
+| `houseworkBoard` | `closePaywall` / `closeTemplate`（ペイウォール・家事テンプレートを全画面で出している間だけ。ほかの操作は並ばない） | `.fullScreenDismissed` |
+| `houseworkBoardDatePicker` | `selectCalendarDate`（`date`。カレンダーで選べる日） / `showPremium`（保存期間の案内を出しているときだけ） / `close` / `dismiss` | `.datePickerDateSelected` / `.datePickerStorageLimitTapped` / `.sheetDismissed` と、カレンダーが閉じきった `.sheetDisappeared` |
+| `houseworkRegister`・`houseworkThanks`・`houseworkAddHelper`（家事ボードから開いたとき） | `dismiss` | `.sheetDismissed` と `.sheetDisappeared` |
+| `houseworkComplete`（家事ボード・未完了の家事の一覧から開いたとき） | `houseworkComplete` と同じ。`dismiss` だけ送り先が変わる | `HouseworkBoardViewModel.Action.completionDismissed` / `IncompleteHouseworkListViewModel.Action.completionDismissed` |
+| `incompleteHouseworkList` | `complete`（`id`） / `menu`（`id`・`action`）（家事があるときだけ） | `IncompleteHouseworkListViewModel.Action.completeTapped` / `.menuActionSelected` |
+| `dashboard` | `removeAds`（広告を出しているときだけ） / `openHouseworkTemplate`（テンプレートが1件も無いときだけ） | `DashboardViewModel.Action.removeAdsPromotionTapped` / `.templateBannerTapped` |
+| `dashboard` | `closePaywall` / `closeHouseworkTemplate`（ペイウォール・家事テンプレートの画面を出している間だけ。ほかの操作は並ばない。テンプレートの画面の中は動かせない） | `.paywallDismissed` / `.houseworkTemplateDismissed` |
+| `dashboard` | `retry`（読み込みに失敗したときだけ。ほかの操作は並ばない。読み込み中は何も並ばない） | `.retryTapped` |
+| `dashboard` | `completePast`（`id`。やり残している家事があるときだけ。シートの操作は `houseworkComplete` と同じ） / `scrollToEnd`（同じ。プレミアムなら、さらに前の家事を読み込む） | `PastIncompleteHouseworkViewModel.Action.completeTapped` / `.endAppeared` |
 
 ペイウォールは全画面で出すので、下へのスワイプで閉じる操作は無い。購入・復元の途中は全画面の通信中の表示で、操作が並ばない。iOSでペイウォールの前に出す`PaywallGate`（匿名のときのApple連携、購入者をアカウントに結び付ける準備）はCLIには無く、準備が済んだ状態から始める。StoreKitとの境界の`PurchaseClient`はfixture（`FixturePurchaseBackend`）で、購入・復元の結果はシナリオで決める。
 
 家事の登録シートで画像を添える操作は、CLIにはまだ無い（`RegisterHouseworkViewModelTest`で確かめている）。登録・画像の読み込みの途中は、iOSの全画面の通信中の表示と同じく操作が並ばない。
+
+家事ボードの行を押して家事詳細を開く操作（pushする家事詳細）は、CLIには並べない。家事詳細は `detail` のシナリオで動かす。家事の登録・ありがとう・手伝った人のシートと、家事テンプレート・ペイウォールの全画面の画面は、中身をボードのViewModelが持たないので閉じる操作だけが並ぶ。家事ボードのシナリオはiOSのリアルタイムリスナーを張らず、開いたときに7日前まで遡って家事を取り、選んだ日の家事も取るだけにする（`Scenario+HouseworkBoard.swift`）。
 
 いつもの家事のカテゴリは、カスタムカテゴリだけ `name` を出す。プリセットと「その他」は表示する言語で名前が変わるので、`id` だけを出す。
 
@@ -217,7 +236,7 @@ printf '%s\n' \
 | `detail-completed` | `detail` と同じ家事で、パートナーが完了にした料理 `cooking` の詳細を開く |
 | `detail-postpone-same-title` | `detail` と同じ。明日にも洗濯 `laundry-tomorrow` があり、明日へまわすと確認のアラートを出す |
 | `detail-images` | 家事詳細を開いた状態。プレミアムプランで、自分の画像 `own-image` と同居人の画像 `partner-image` を添えた今日の未完了の洗濯 `laundry`。足した画像のIDは `image-1` から順に振る |
-| `contribution` | 貢献度のサマリーカード。今日に自分の洗濯 `laundry`（10pt）とパートナーの料理 `cooking`（30pt）、40日前に自分の掃除 `cleaning`（20pt）、半年前にパートナーの買い物 `shopping`（15pt）を終えている。起動時に取得済みなのは今日の分だけで、前の期間へ戻ると追加でフェッチする（無料プラン。3ヶ月より前は保存期間の案内を出す） |
+| `contribution` | ダッシュボード（テンプレート無し）。貢献度のサマリーカードを確かめる。今日に自分の洗濯 `laundry`（10pt）とパートナーの料理 `cooking`（30pt）、40日前に自分の掃除 `cleaning`（20pt）、半年前にパートナーの買い物 `shopping`（15pt）を終えている。起動時に取得済みなのは今日の分だけで、前の期間へ戻ると追加でフェッチする（無料プラン。3ヶ月より前は保存期間の案内を出す） |
 | `contribution-premium` | `contribution` と同じ。プレミアムプランを購読中（保存期間の制限と広告が無い） |
 | `profile` | プロフィール設定。ユーザー名は「たいち」、プロフィール画像は未登録 |
 | `profile-with-image` | `profile` と同じ。プロフィール画像を登録してある（`Account/own/ProfileImages/registered.jpg`） |
@@ -241,6 +260,14 @@ printf '%s\n' \
 | `paywall-restorable` | `paywall` と同じ。年額の購入を復元できる |
 | `paywall-load-fails-once` | `paywall` と同じ。最初のプランの取得だけ失敗する |
 | `paywall-plan-change` | `paywall` と同じ。年額を契約中で、プランを変えるために開く（年額は選べない） |
+| `board` | 家事ボード。`today` と同じ今日の家事3件と、昨日の未完了のゴミ出し `trash-yesterday`（無料プラン。日付の一覧の先頭に保存期間の案内を出す） |
+| `board-postpone-same-title` | `board` と同じ。明日にも洗濯 `laundry-tomorrow` があり、今日の洗濯を明日へまわすと確認のアラートを出す |
+| `board-write-fails-once` | `board` と同じ。最初の書き込みだけ失敗する |
+| `board-template` | `board` と同じ。今日の曜日の家事テンプレートに、まだ登録していない風呂掃除 `template-bath-20260101`（15pt）がある |
+| `incomplete-list` | 今日の未完了の家事の一覧。`today` と同じ家事（洗濯 `laundry`・掃除 `cleaning` が未完了） |
+| `dashboard` | ダッシュボード。今日の未完了の洗濯 `laundry`（10pt）とパートナーが完了にした料理 `cooking`（30pt）、昨日のやり残しのゴミ出し `trash`（5pt）、4ヶ月前のやり残しの窓拭き `window`（15pt）。今日より前は3ヶ月分を読み込んだ状態から始めるので、窓拭きはまだ出ない（無料プラン・テンプレート無し） |
+| `dashboard-premium` | `dashboard` と同じ。プレミアムプランを購読中で、テンプレートを登録している。やり残しの末尾までスクロールすると窓拭きを読み込む |
+| `dashboard-load-fails-once` | `dashboard` と同じ。最初のグループの購読だけ失敗し、読み込みに失敗した画面から始まる |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 
@@ -292,7 +319,7 @@ try await driver.performAndSettle("save")
 - サーバーに書かれた家事は `driver.serverItems()` で確かめる（fixtureなら手元の家事、エミュレーターならFirestoreから読んだ家事）
 - `BehaviorDriver` は `try await BehaviorDriver(.today)` で作る。向き先は環境変数 `HOMETE_BACKEND`（`fixture`・`emulator`）で決まり、既定はfixture
 - fixtureでしか動かないシナリオ（失敗を注入するもの・家事テンプレートの画面）のテストには、`@Test(…, .supported(by: .completeFailsOnce))` を付ける（Suiteの全部が当てはまるなら`@Suite`に付ける）。エミュレーターに向けたときは飛ばされる
-- iOSでは家事のリスナーが書き込んだ家事を届けるが、CLI・行動テストにはリスナーが無い。`settle()` は処理が終わった後、書き込みがサーバーに届くのを待ち、サーバーの家事が前に見たときから変わっていれば家事の一覧を取り直してStoreへ届ける（`ScenarioStoreRefresher`。fixtureでもエミュレーターでも同じ。メモの保存・別の日へまわす・画像を添えるのように、書いた後に一覧を取り直さない操作も反映するため）。変わっていなければ取り直さないので、競合のシナリオは操作する前の古い画面のまま始まる
+- iOSでは家事のリスナーが書き込んだ家事を届けるが、CLI・行動テストにはリスナーが無い。`settle()` は処理が終わった後、書き込みがサーバーに届くのを待ち、サーバーの家事が前に見たときから変わっていれば、変わった家事の日の家事を取り直してStoreへ届ける（`ScenarioStoreRefresher`。fixtureでもエミュレーターでも同じ。メモの保存・別の日へまわす・画像を添えるのように、書いた後に一覧を取り直さない操作も反映するため）。変わっていなければ取り直さないので、競合のシナリオは操作する前の古い画面のまま始まる
 - CLIのプロセスそのもの（JSONの入出力）は `CLIProcessTests` で確かめている。操作を足しただけなら、行動テストはIntrospection経由で書けばよい
 
 ### エミュレーターに向けて行動テストを流す

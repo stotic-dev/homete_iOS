@@ -51,7 +51,14 @@ public struct CohabitantMemberList: Sendable, Equatable {
     /// - Parameter id: ユーザーID
     /// - Returns: ユーザー名
     public func userName(_ id: String) -> String? {
-        _value.first { $0.id == id }?.userName
+        member(id)?.userName
+    }
+
+    /// 現在の家族グループの中から指定のユーザーIDのメンバーを取得する
+    /// - Parameter id: ユーザーID
+    /// - Returns: メンバー。グループを抜けたなどで見つからなければ`nil`
+    public func member(_ id: String) -> CohabitantMember? {
+        _value.first { $0.id == id }
     }
 
 }

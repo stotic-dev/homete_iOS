@@ -13,7 +13,7 @@ import SwiftUI
 /// 何を並べるかは呼び出し側が決め、この画面は渡された値を描いてタップを伝えるだけにする。
 /// 選択モードでは、まだありがとうを送っていない家事を日付をまたいで選び、一括でありがとうを送れる
 /// （今日の一覧・家事ボードの複数選択と同じ操作）。
-public struct PastThanksTargetListView: View {
+public struct PastThanksTargetListView<ProfileIconContent: View>: View {
 
     @Environment(\.calendar) var calendar
     @Environment(\.locale) var locale
@@ -21,6 +21,8 @@ public struct PastThanksTargetListView: View {
     let summary: PastThanksPromptSummary
     let ownUserId: String
     let members: CohabitantMemberList
+    /// プロフィール画像の保存先から表示する画像。読み込みはロジックを持つ側（`HouseworkFeature`）が行う
+    let profileIcon: (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
     @Binding var isSelecting: Bool
     /// 選択中の家事のID
     ///
@@ -37,6 +39,7 @@ public struct PastThanksTargetListView: View {
         summary: PastThanksPromptSummary,
         ownUserId: String,
         members: CohabitantMemberList,
+        @ViewBuilder profileIcon: @escaping (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent,
         isSelecting: Binding<Bool>,
         selectedIDs: Binding<Set<String>>,
         onTapRow: @escaping (HouseworkBoardItem) -> Void,
@@ -46,6 +49,7 @@ public struct PastThanksTargetListView: View {
         self.summary = summary
         self.ownUserId = ownUserId
         self.members = members
+        self.profileIcon = profileIcon
         _isSelecting = isSelecting
         _selectedIDs = selectedIDs
         self.onTapRow = onTapRow
@@ -161,9 +165,10 @@ private extension PastThanksTargetListView {
         return HouseBoardListRow(
             houseworkItem: item.originalItem,
             completionInfo: .init(
-                executorNames: item.executors.compactMap { members.userName($0.userId) },
+                executors: item.executors.compactMap { members.member($0.userId) },
                 thanksStatus: thanksStatus
             ),
+            profileIcon: profileIcon,
             showsCompleteButton: false,
             // ありがとうを伝えるための一覧なので、ほかの操作は家事ボードや詳細に任せる
             showsMoreButton: false,
@@ -250,6 +255,7 @@ public extension PastThanksPromptSummary {
             summary: .previewSample,
             ownUserId: "ownUserId",
             members: .thanksTargetPreviewSample,
+            profileIcon: ProfileIcon.preview,
             isSelecting: .constant(false),
             selectedIDs: .constant([]),
             onTapRow: { _ in },
@@ -267,6 +273,7 @@ public extension PastThanksPromptSummary {
             summary: summary,
             ownUserId: "ownUserId",
             members: .thanksTargetPreviewSample,
+            profileIcon: ProfileIcon.preview,
             isSelecting: .constant(true),
             // 日付をまたいで選べることが分かるよう、昨日と3日前の未送信の家事を選ぶ
             selectedIDs: .constant([summary.dailyItems[0].items[0].id, summary.dailyItems[1].items[0].id]),
@@ -284,6 +291,7 @@ public extension PastThanksPromptSummary {
             summary: .init(dailyItems: [], notSentCount: 0, executorNames: []),
             ownUserId: "ownUserId",
             members: .init(value: [], ownId: "ownUserId"),
+            profileIcon: ProfileIcon.preview,
             isSelecting: .constant(false),
             selectedIDs: .constant([]),
             onTapRow: { _ in },
