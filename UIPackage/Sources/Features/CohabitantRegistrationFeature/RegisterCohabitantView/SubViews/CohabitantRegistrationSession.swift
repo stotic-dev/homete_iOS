@@ -7,22 +7,18 @@
 
 import CohabitantRegistrationFeatureUI
 import Combine
+import HometeAppCore
 import HometeDomain
 import HometeDomainUI
 import HometeUI
 import SwiftUI
 
-/// P2Pセッションの出来事を`CohabitantRegistrationStore`のイベントへ変換し、状態に応じた画面を出し分けるView
-/// - Note: 登録の進め方（遷移・送信・保存）の判断は`CohabitantRegistrationStateMachine`が持つ。
-///         このViewはセッションと画面操作をイベントに写し、返ってきた状態を描画するだけに留める
+/// 登録の進み具合に応じた画面を出し分けるView
+/// - Note: 登録の進め方（遷移・送信・保存）の判断は`CohabitantRegistrationStateMachine`が持ち、
+///         セッションの出来事は`CohabitantRegistrationViewModel`がイベントに写す。このViewは状態を描画し、操作を送るだけに留める
 struct CohabitantRegistrationSession: View {
 
-    @Environment(\.dismiss) var dismiss
-    @Environment(\.connectedPeers) var connectedPeers
-    @Environment(\.p2pSessionReceiveData) var receiveData
-
-    let store: CohabitantRegistrationStore
-    let connection: any P2PSessionConnection
+    let viewModel: CohabitantRegistrationViewModel
 
     /// 役割の通知を送り直す間隔
     /// - Note: 相手が登録処理に入る前に送った通知は届かないため、相手からの返答が来るまで送り続ける
@@ -30,13 +26,9 @@ struct CohabitantRegistrationSession: View {
 
     var body: some View {
         ZStack {
-            switch store.state.phase {
+            switch viewModel.state.registration?.phase {
             case let .scanning(scanning):
-                CohabitantRegistrationScanningStateView(
-                    scanning: scanning,
-                    store: store,
-                    connection: connection
-                )
+                CohabitantRegistrationScanningStateView(scanning: scanning, viewModel: viewModel)
                 .transition(.push(from: .trailing))
 
             case .processing:
@@ -48,29 +40,20 @@ struct CohabitantRegistrationSession: View {
                     title: .localized("登録が完了しました！"),
                     message: .localized("これからは、あなたとパートナーの家事を分担し、協力していくことができます。")
                 ) {
-                    dismiss()
+                    viewModel.send(.completionCloseTapped)
                 }
                 .hideNavigationBar()
                 .trackScreenView(.cohabitantCompletion)
                 .transition(.push(from: .trailing))
+
+            case nil:
+                EmptyView()
             }
         }
-        .animation(.spring, value: store.state.phase)
-        .cohabitantRegistrationAlert(store: store)
-        .onChange(of: connectedPeers, initial: true) { _, newValue in
-            store.send(.peersChanged(newValue))
-        }
-        .onChange(of: receiveData) { _, newValue in
-            guard let newValue,
-                  let message = CohabitantRegistrationMessage(newValue.body) else { return }
-            store.send(.received(message, from: newValue.sender))
-        }
+        .animation(.spring, value: viewModel.state.registration?.phase)
+        .cohabitantRegistrationAlert(viewModel: viewModel)
         .onReceive(roleNotificationTimer) { _ in
-            store.send(.tick)
-        }
-        .onChange(of: store.state.isDismissRequested) {
-            guard store.state.isDismissRequested else { return }
-            dismiss()
+            viewModel.send(.tick)
         }
     }
 
@@ -81,20 +64,21 @@ private extension View {
     /// 登録処理で発生したエラーのアラート
     /// - Note: アラートを閉じた後の進み方（選び直しに戻す・画面を閉じる）は状態機械が決めるため、
     ///         ここでは閉じたことだけを伝える
-    func cohabitantRegistrationAlert(store: CohabitantRegistrationStore) -> some View {
-        alert(
-            store.state.alert?.title ?? "",
+    func cohabitantRegistrationAlert(viewModel: CohabitantRegistrationViewModel) -> some View {
+        let alert = viewModel.state.registration?.alert
+        return self.alert(
+            alert?.title ?? "",
             isPresented: .init(
-                get: { store.state.alert != nil },
+                get: { alert != nil },
                 set: { isPresented in
                     guard !isPresented else { return }
-                    store.send(.userDismissedAlert)
+                    viewModel.send(.registrationAlertDismissed)
                 }
             )
         ) {
             Button("OK") {}
         } message: {
-            if let message = store.state.alert?.message {
+            if let message = alert?.message {
                 Text(message)
             }
         }
