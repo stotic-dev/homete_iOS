@@ -16,7 +16,7 @@
 
 見た目（レイアウト・文言）は確かめられない。それはVRTとシミュレーターで確かめる（`swift-code-verification`・`simulator-e2e-check` スキル）。
 
-いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・手伝った人を足すシート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、ダッシュボード（今日の家事・貢献度のサマリーカード・やり残している家事と、そこから開く完了にするシート・貢献度の分析画面）、家事の登録シート（と、そこから開くメモの編集シート）、設定画面から開くプロフィール設定のシート（と、写真を選ぶと出る範囲を決める画面）、ありがとうを伝えられる家事の一覧（今日・過去）と、そこから開くメッセージを添えるシート、ペイウォール、お知らせの一覧（と、そこから開く詳細）、ログイン前の説明画面と、そこからシートで出すApple IDでのログイン、アカウント連携の画面。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
+いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・手伝った人を足すシート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、ダッシュボード（今日の家事・貢献度のサマリーカード・やり残している家事と、そこから開く完了にするシート・貢献度の分析画面）、家事の登録シート（と、そこから開くメモの編集シート）、設定画面から開くプロフィール設定のシート（と、写真を選ぶと出る範囲を決める画面）、ありがとうを伝えられる家事の一覧（今日・過去）と、そこから開くメッセージを添えるシート、ペイウォール、お知らせの一覧（と、そこから開く詳細）、ログイン前の説明画面と、そこからシートで出すApple IDでのログイン、アカウント連携の画面、アカウント登録直後のオンボーディング（ニックネームの登録・パートナー登録・Apple連携・通知の案内・プレミアムプランの特典の説明）。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
 
 一番下の画面はシナリオで決まる。メモの編集シートは家事・テンプレート・いつもの家事のどこからでも開く共通のシートなので、開く元の画面は代役（`FixtureMemoEditHost`。画面名 `memoEditHost`）にしている。代役は、保存されたメモを自分のメモにして `memoEditHost.memo` に出すことと、シートを開き直すことだけをする。
 
@@ -212,8 +212,19 @@ printf '%s\n' \
 | `accountLink` | `signInWithApple`（`result`は`login`と同じ） / `close`（閉じられる画面のときだけ） | `AccountLinkViewModel.Action.signInWithAppleFinished` / `.closeTapped` |
 | `accountLink` | `switchAccount` / `cancelSwitch`（すでに使われているAppleアカウントの確認を出しているときだけ。ほかの操作は並ばない） | `.switchToExistingAccountTapped` / `.cancelSwitchingTapped` |
 | `welcome`・`login`・`accountLink` | `dismissError`（エラーを出しているときだけ。ほかの操作は並ばない） | `.errorDismissed` |
+| `onboardingRegistration` | `register`（`name`。登録できないニックネームは受け付けない） | `RegistrationAccountViewModel.Action.registerTapped` |
+| `partnerRegistration` | `invite` / `sentInvitation`（送れたかを尋ねているときだけ） / `nextAfterShare`（共有を完了した後だけ） / `nearby` / `invited` / `later` / `dismissError`（エラーのときだけ。ほかの操作は並ばない） | `PartnerRegistrationViewModel.Action.inviteTapped` / `.sentInvitationTapped` / `.nextAfterShareTapped` / `.nearbyTapped` / `.invitedTapped` / `.laterTapped` / `.errorDismissed` |
+| `onboardingShareSheet` | `finishShare`（`result`: `completed`・`canceled`） | `.shareSheetClosed` → `.shareSheetFinished` |
+| `onboardingCohabitantRegistration` | `closeCohabitantRegistration`（`result`: `registered`・`canceled`） | `.cohabitantRegistrationClosed` → `.cohabitantRegistrationDismissed` |
+| `onboardingCohabitantJoin` | `closeCohabitantJoin`（`result`: `joined`・`declined`） | `.cohabitantJoinClosed` → `.cohabitantJoinDismissed` |
+| `accountLink`（オンボーディング） | `signInWithApple`（閉じるボタンは無い） | `AccountLinkViewModel.Action.signInWithAppleFinished` |
+| `onboardingNotificationPermission` | `enableNotification` / `skipNotification`（処理中は並ばない） | `OnboardingNotificationGuideViewModel.Action.enableTapped` / `.skipTapped` |
+| `premiumIntroduction` | `showPaywall` / `skipPremium` | `PremiumIntroductionViewModel.Action.showPaywallTapped` / `.skipTapped` |
+| `onboardingPaywall` | `closePaywall` | `.paywallClosed` → `.paywallDismissed` |
 
 Sign in with Appleのシートは出さず、閉じたときの結果を `signInWithApple` の `result` で渡す（`success` なら決まったサインインの情報）。認証との境界の`AccountAuthClient`はfixture（`FixtureAuthBackend`）で、サインインすると認証状態のリスナーへ新しい認証を流す。サインインに成功しても、iOSのようにRootViewが起動状態（launching → login → loggedIn）を切り替えて画面を差し替えることはしない（AppRootはCLIの対象外）。通信中の表示のまま、`auth`（`AccountAuthStore.currentAuth`）が変わったことで確かめる。アカウントを取得できなかったときのエラー（RootViewから届く`accountLoadFailure`）もCLIには無く、`WelcomeViewModelTest`で確かめている。アカウント連携の画面を開く元は代役で、閉じるボタンはiOSで閉じられる場所（やることリスト・設定・Paywallの前）から開いたときだけ出る。
+
+オンボーディングは、ニックネームの登録から始まる（`onboarding`・`onboarding-apple`・`onboarding-fails`）。OSの共有シートは出さず、閉じたときの結果を `finishShare` の `result` で渡す。通知の許可のダイアログも出さず、`NotificationPermissionClient` のfixtureが許可を返す。招待への参加確認・P2Pでの登録・Paywallは別のFeatureの画面なので、閉じる操作だけの代役を置く。参加確認・P2Pでの登録の代役は、`result` で参加した（登録した）ことにすると、アカウントにグループID `fixture-cohabitant-id` を入れてから閉じる。全ステップを終えたときも、iOSのようにRootViewがホームへ差し替えることはしない。入るはずのログイン状態を `onboarding.finished` で見せ、操作は並ばなくなる。ニックネームの登録の失敗は、`RegistrationAccountViewModelTest` で確かめている。
 
 ペイウォールは全画面で出すので、下へのスワイプで閉じる操作は無い。購入・復元の途中は全画面の通信中の表示で、操作が並ばない。iOSでペイウォールの前に出す`PaywallGate`（匿名のときのApple連携、購入者をアカウントに結び付ける準備）はCLIには無く、準備が済んだ状態から始める。StoreKitとの境界の`PurchaseClient`はfixture（`FixturePurchaseBackend`）で、購入・復元の結果はシナリオで決める。
 
@@ -289,6 +300,9 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `account-link-required` | 匿名のままグループに参加していて、全画面で連携を求められる（閉じられない） |
 | `account-link-in-use` | `account-link` と同じ。Appleアカウントがすでに別のアカウント（`existing`）で使われていて、切り替えるかを確認する |
 | `account-link-fails` | `account-link` と同じ。連携に失敗する |
+| `onboarding` | 匿名（`anonymous`）で始めたオンボーディング。ニックネームの登録から始まる。通知の権限は未決定で、クリップボードに招待リンク（`fixture-pasted-token`）がある。パートナー登録で行動すると、Apple連携を求める |
+| `onboarding-apple` | Apple IDでログインして（`own`）始めたオンボーディング。通知の権限は決定済みで、Apple連携と通知の案内のステップが出ない |
+| `onboarding-fails` | `onboarding` と同じ。招待の発行に失敗し、クリップボードに招待リンクが無い |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 
