@@ -90,6 +90,8 @@ private struct HouseworkAddHelperSheetContent: View {
             )
         }
         .presentationDragIndicator(.visible)
+        // 保存の途中でシートだけ閉じると、結果を受け取れずに子のViewModelが残るため、下へのスワイプで閉じさせない
+        .interactiveDismissDisabled(viewModel.state.isSaving)
         .fullScreenLoadingIndicator(LoadingStateStore(isLoading: viewModel.state.isSaving))
         .commonError(content: errorContent)
         .trackScreenView(.houseworkAddHelper)
