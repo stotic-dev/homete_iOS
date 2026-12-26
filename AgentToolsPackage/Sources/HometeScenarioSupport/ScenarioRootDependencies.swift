@@ -19,5 +19,9 @@ struct ScenarioRootDependencies {
     let tasks: TaskTracker
     /// シナリオの終わりに止める購読を登録する先
     let lifetime: ScenarioLifetime
+    /// 家事詳細のメモの編集シートで足すチェックリストの項目のID。pushで詳細を開き直しても重ならないよう、セッションで1つ
+    let memoItemIds: ScenarioIdSequence
+    /// 家事詳細の画像の欄で上げる画像のID。同じくセッションで1つ
+    let imageIds: ScenarioIdSequence
 
 }

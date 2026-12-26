@@ -211,7 +211,9 @@ public struct Scenario: Sendable {
                     profileBackend: profileBackend,
                     calendar: calendar,
                     tasks: tasks,
-                    lifetime: lifetime
+                    lifetime: lifetime,
+                    memoItemIds: ScenarioIdSequence(prefix: "item"),
+                    imageIds: ScenarioIdSequence(prefix: "image")
                 )),
                 houseworkListStore: houseworkListStore,
                 tasks: tasks,

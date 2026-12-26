@@ -132,7 +132,9 @@ extension Scenario {
             houseworkListStore: houseworkListStore,
             now: Self.now,
             calendar: calendar,
-            tasks: tasks
+            tasks: tasks,
+            memoItemIds: dependencies.memoItemIds,
+            imageIds: dependencies.imageIds
         )
         host.openDetail()
         return host
