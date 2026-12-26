@@ -29,6 +29,8 @@ public struct Scenario: Sendable {
         /// ダッシュボードの貢献度のサマリーカード
         /// - Parameter isPremium: プレミアムプランを購読中か。閲覧できる期間と広告の表示が変わる
         case contribution(isPremium: Bool)
+        /// いつもの家事の管理画面。購読を始めて、読み込んだ状態から始める
+        case frequentHousework(FrequentHouseworkSetup)
 
     }
 
@@ -70,6 +72,10 @@ public struct Scenario: Sendable {
             return true
         }
         if case .houseworkTemplate = root {
+            return true
+        }
+        // いつもの家事のClientは、fixture（`FixtureFrequentHouseworkBackend`）にしか向けていない
+        if case .frequentHousework = root {
             return true
         }
         return false
@@ -138,6 +144,7 @@ public struct Scenario: Sendable {
             items: StoredAllHouseworkList.makeMultiDateList(items: fetchedItems).value
         )
         let tasks = TaskTracker()
+        let lifetime = ScenarioLifetime()
         return ScenarioEnvironment(
             server: server,
             storage: storage,
@@ -146,7 +153,8 @@ public struct Scenario: Sendable {
                     houseworkListStore: houseworkListStore,
                     houseworkManager: houseworkManager,
                     calendar: calendar,
-                    tasks: tasks
+                    tasks: tasks,
+                    lifetime: lifetime
                 ),
                 houseworkListStore: houseworkListStore,
                 tasks: tasks,
@@ -157,7 +165,8 @@ public struct Scenario: Sendable {
                     calendar: calendar,
                     cohabitantId: Self.cohabitantId
                 ).refreshIfChanged
-            )
+            ),
+            lifetime: lifetime
         )
     }
 
@@ -261,7 +270,8 @@ public extension Scenario {
         .empty, .today, .completeFailsOnce, .completedByPartner, .templateRegisteredByPartner, .memoNew, .memoEdit,
         .memoNewPremium, .templateNone, .templateWeekly, .templateOtherEditor, .templateConflict, .houseworkDetail,
         .houseworkDetailCompleted, .houseworkDetailPostponeSameTitle, .houseworkDetailImages, .contribution,
-        .contributionPremium,
+        .contributionPremium, .frequentNone, .frequentRegistered, .frequentLimit, .frequentSaveFailsOnce,
+        .frequentLoadFails,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -291,7 +301,8 @@ private extension Scenario {
         houseworkListStore: HouseworkListStore,
         houseworkManager: HouseworkManager,
         calendar: Calendar,
-        tasks: TaskTracker
+        tasks: TaskTracker,
+        lifetime: ScenarioLifetime
     ) -> AgentSession.Root {
         switch root {
         case .today:
@@ -326,6 +337,9 @@ private extension Scenario {
                 calendar: calendar,
                 tasks: tasks
             )
+
+        case let .frequentHousework(setup):
+            return makeFrequentHouseworkRoot(setup, tasks: tasks, lifetime: lifetime)
         }
     }
 
