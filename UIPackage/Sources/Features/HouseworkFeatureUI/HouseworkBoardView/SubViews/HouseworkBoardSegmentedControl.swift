@@ -31,11 +31,6 @@ public struct HouseworkBoardSegmentedControl: View {
 
 public extension HouseworkState {
 
-    /// セグメント/ページャーの表示対象とする状態一覧（notTodoはボードから除外済みのため対象外）
-    static var pageableCases: [HouseworkState] {
-        [.incomplete, .completed]
-    }
-
     var segmentTitle: LocalizedStringResource {
         switch self {
         case .incomplete: .localized("未完了")
