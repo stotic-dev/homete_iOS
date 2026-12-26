@@ -367,6 +367,10 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `p2p-registration-partner-leaves` | `p2p-registration` と同じ。登録を開始すると、相手との接続が切れる |
 | `p2p-registration-send-fails` | `p2p-registration` と同じ。相手への送信が失敗し、接続が切れる |
 | `p2p-registration-join-fails` | `p2p-registration-follower` と同じ。相手の招待でグループに参加しようとすると失敗する |
+| `board-empty` | 家事ボード。家事が1件も無い（無料プラン）。完了にする・メニューの操作は並ばない |
+| `incomplete-list-empty` | 今日の未完了の家事の一覧。家事が1件も無く、操作は並ばない |
+| `thanks-today-empty` | ありがとうを伝えられる今日の家事の一覧。パートナーが終えた家事が無く、操作は並ばない |
+| `thanks-past-empty` | 過去のありがとう漏れの一覧。ありがとう漏れが無く、操作は並ばない |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 

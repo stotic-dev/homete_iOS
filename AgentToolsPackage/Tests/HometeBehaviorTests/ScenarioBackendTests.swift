@@ -123,6 +123,10 @@ struct ScenarioBackendTests {
         "p2p-registration-partner-leaves": [.fixture],
         "p2p-registration-send-fails": [.fixture],
         "p2p-registration-join-fails": [.fixture],
+        "board-empty": [.fixture, .emulator],
+        "incomplete-list-empty": [.fixture, .emulator],
+        "thanks-today-empty": [.fixture, .emulator],
+        "thanks-past-empty": [.fixture, .emulator],
     ]
 
 }
