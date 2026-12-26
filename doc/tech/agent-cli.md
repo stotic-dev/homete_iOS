@@ -378,6 +378,8 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `incomplete-list-empty` | 今日の未完了の家事の一覧。家事が1件も無く、操作は並ばない |
 | `thanks-today-empty` | ありがとうを伝えられる今日の家事の一覧。パートナーが終えた家事が無く、操作は並ばない |
 | `thanks-past-empty` | 過去のありがとう漏れの一覧。ありがとう漏れが無く、操作は並ばない |
+| `template-load-fails-once` | `template-weekly` と同じ。最初のテンプレートの取得だけ失敗し、読み込めなかった画面を出す（`retry` で読み直す） |
+| `template-save-fails-once` | `template-weekly` と同じ。最初の保存だけ失敗し、変更を残したままエラーを出す |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 
