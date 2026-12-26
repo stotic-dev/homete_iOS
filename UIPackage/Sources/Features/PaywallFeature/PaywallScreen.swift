@@ -76,7 +76,8 @@ private struct PaywallContent: View {
         .task {
             viewModel.send(.appeared)
         }
-        .onDisappear {
+        // 上にシートなどを重ねて一時的に覆われただけでは閉じない（`onDisappear`で閉じると、戻っても操作を受け付けなくなる）
+        .onDismantle {
             viewModel.close()
         }
     }
