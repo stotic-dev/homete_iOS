@@ -36,6 +36,8 @@ public struct Scenario: Sendable {
         case profileSetting(profileImageStoragePath: String?, failsWrites: Bool)
         /// いつもの家事の管理画面。購読を始めて、読み込んだ状態から始める
         case frequentHousework(FrequentHouseworkSetup)
+        /// 家事の登録シートを開く元の画面。いつもの家事の購読を始めて、シートを閉じた状態から始める
+        case registerHousework(RegisterHouseworkSetup)
 
     }
 
@@ -75,13 +77,13 @@ public struct Scenario: Sendable {
     /// fixture（`FixtureHouseworkTemplateBackend`）にしか向けていないので、エミュレーターに向けても確かめられない
     /// （テンプレートを最初に保存しようとしたときの競合`partnerSave`の注入も、fixtureでしか作れない）。
     /// プロフィール設定の画面はStorageを使うが、エミュレーターの向き先（`HometeEmulatorSupport`）はStorageを持たない
-    /// いつもの家事の画面も、いつもの家事のClientをfixture（`FixtureFrequentHouseworkBackend`）にしか向けていない
+    /// いつもの家事の画面と家事の登録シートも、いつもの家事のClientをfixture（`FixtureFrequentHouseworkBackend`）にしか向けていない
     var requiresFixture: Bool {
         if writeFailures > 0 {
             return true
         }
         switch root {
-        case .houseworkTemplate, .profileSetting, .frequentHousework:
+        case .houseworkTemplate, .profileSetting, .frequentHousework, .registerHousework:
             return true
         default:
             return false
@@ -302,7 +304,8 @@ public extension Scenario {
         .memoNewPremium, .templateNone, .templateWeekly, .templateOtherEditor, .templateConflict, .houseworkDetail,
         .houseworkDetailCompleted, .houseworkDetailPostponeSameTitle, .houseworkDetailImages, .contribution,
         .contributionPremium, .frequentNone, .frequentRegistered, .frequentLimit, .frequentSaveFailsOnce,
-        .frequentLoadFails, .profile, .profileWithImage, .profileSaveFails,
+        .frequentLoadFails, .register, .registerFrequentLimit, .registerFailsOnce, .registerFrequentSaveFails,
+        .profile, .profileWithImage, .profileSaveFails,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -398,6 +401,9 @@ private extension Scenario {
 
         case let .frequentHousework(setup):
             return makeFrequentHouseworkRoot(setup, tasks: tasks, lifetime: lifetime)
+
+        case let .registerHousework(setup):
+            return makeRegisterHouseworkRoot(setup, store: houseworkListStore, tasks: tasks, lifetime: lifetime)
         }
     }
 
