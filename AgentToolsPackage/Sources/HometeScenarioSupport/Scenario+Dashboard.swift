@@ -112,7 +112,8 @@ extension Scenario {
             intentDonationClient: .init(),
             calendar: calendar,
             tasks: tasks,
-            resubscribe: resubscribe
+            // シナリオの日付・アカウント・プランは変わらないので、渡された値は使わない
+            resubscribe: { _ in await resubscribe() }
         )
         dashboard.contributionSummary.send(.contributionChanged)
         Self.sendContributionChanges(from: contributionStore, to: dashboard.contributionSummary)

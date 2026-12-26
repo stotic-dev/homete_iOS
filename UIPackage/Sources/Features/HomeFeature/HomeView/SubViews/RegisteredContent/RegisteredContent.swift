@@ -40,8 +40,8 @@ struct RegisteredContent: View {
 
     @LoadingState var loadingState
 
-    /// - Parameter onRetry: 「再読み込み」で、グループと家事を購読し直す処理
-    static func make(onRetry: @escaping @MainActor () async -> Void) -> some View {
+    /// - Parameter onRetry: 「再読み込み」で、渡した時点の日付・アカウント・プランでグループと家事を購読し直す処理
+    static func make(onRetry: @escaping @MainActor (DashboardViewModel.Context) async -> Void) -> some View {
         RegisteredContentLoader(onRetry: onRetry)
     }
 
@@ -212,7 +212,7 @@ private struct RegisteredContentLoader: View {
     @Environment(\.calendar) var calendar
     @Environment(\.appDependencies) var appDependencies
 
-    let onRetry: @MainActor () async -> Void
+    let onRetry: @MainActor (DashboardViewModel.Context) async -> Void
 
     var body: some View {
         RegisteredContent(viewModel: .init(

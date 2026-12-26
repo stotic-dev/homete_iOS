@@ -120,9 +120,10 @@ public final class DashboardViewModel {
     @ObservationIgnored private let analyticsClient: AnalyticsClient
     @ObservationIgnored private let tasks: TaskTracker
     /// グループと家事を購読し直す。購読はダッシュボードの外（`HomeView`）が持つため、外から渡す
-    @ObservationIgnored private let resubscribe: @MainActor () async -> Void
+    /// - Note: 処理は最初に作ったときのものを持ち続けるため、日付・アカウント・プランは処理に捕まえさせず、押した時点の`context`を渡す
+    @ObservationIgnored private let resubscribe: @MainActor (Context) async -> Void
 
-    /// - Parameter resubscribe: 「再読み込み」で、グループと家事を購読し直す処理
+    /// - Parameter resubscribe: 「再読み込み」で、渡した時点の日付・アカウント・プランでグループと家事を購読し直す処理
     public init(
         context: Context,
         houseworkListStore: HouseworkListStore,
@@ -132,7 +133,7 @@ public final class DashboardViewModel {
         intentDonationClient: IntentDonationClient,
         calendar: Calendar,
         tasks: TaskTracker,
-        resubscribe: @escaping @MainActor () async -> Void
+        resubscribe: @escaping @MainActor (Context) async -> Void
     ) {
         self.context = context
         self.houseworkListStore = houseworkListStore
@@ -206,8 +207,10 @@ private extension DashboardViewModel {
 
         case .retryTapped:
             state.isLoading = true
+            // プランが変わっていれば、そのプランで閲覧できる期間で取り直す
+            let context = context
             tasks.run {
-                await self.resubscribe()
+                await self.resubscribe(context)
                 self.update(.retryFinished)
             }
 
