@@ -188,11 +188,12 @@ public final class FixtureSettingNotificationHost: SettingNotificationHosting {
 
     private let recorder: Recorder
 
-    init(setup: SettingNotificationSetup, calendar: Calendar, now: Date, tasks: TaskTracker) {
+    /// - Parameter storage: 端末に保存する通知の許可と設定。設定画面から開くときは、開き直しても同じものを使う
+    init(storage: SettingNotificationStorage, calendar: Calendar, now: Date, tasks: TaskTracker) {
         let recorder = Recorder()
         self.recorder = recorder
-        let permission = PermissionState(setup.permission)
-        let liveActivityUseCase = Self.makeLiveActivityUseCase(areActivitiesEnabled: setup.areActivitiesEnabled)
+        let permission = storage.permission
+        let liveActivityUseCase = Self.makeLiveActivityUseCase(storage: storage)
         notification = SettingNotificationViewModel(
             notificationPermissionClient: .init(
                 requestAuthorization: { permission.request() },
@@ -204,8 +205,8 @@ public final class FixtureSettingNotificationHost: SettingNotificationHosting {
             makeReminder: {
                 // iOSでは、出てきた設定の画面が`appeared`を送る。CLIには画面が無いので、作ったその場で送る
                 let reminder = DailyCompletionReminderSettingViewModel(
-                    dailyCompletionReminderUseCase: .init(client: .init()),
-                    announcementTopicUseCase: .init(client: .init()),
+                    dailyCompletionReminderUseCase: .init(client: storage.dailyCompletionReminderClient),
+                    announcementTopicUseCase: .init(client: storage.announcementTopicClient),
                     thanksLiveActivityUseCase: liveActivityUseCase,
                     openSystemSettings: { recorder.openedSystemSettingsCount += 1 },
                     calendar: calendar,
@@ -219,9 +220,10 @@ public final class FixtureSettingNotificationHost: SettingNotificationHosting {
         )
     }
 
-    /// 日本時間で、Live Activityに対応している端末のUseCase。受け取る設定は端末の中に覚えておく
-    static func makeLiveActivityUseCase(areActivitiesEnabled: Bool) -> ThanksLiveActivityUseCase {
-        let preference = PreferenceBox()
+    /// 日本時間で、Live Activityに対応している端末のUseCase。受け取る設定は`storage`（端末の中）に覚えておく
+    static func makeLiveActivityUseCase(storage: SettingNotificationStorage) -> ThanksLiveActivityUseCase {
+        let preference = storage.liveActivityPreference
+        let areActivitiesEnabled = storage.areActivitiesEnabled
         return ThanksLiveActivityUseCase(
             liveActivityClient: .init(isSupported: { true }, areActivitiesEnabled: { areActivitiesEnabled }),
             tokenClient: .previewValue,
@@ -231,8 +233,47 @@ public final class FixtureSettingNotificationHost: SettingNotificationHosting {
             ),
             accountAuthClient: .previewValue,
             analyticsClient: .previewValue,
-            dailyCompletionReminderUseCase: .init(client: .init()),
+            dailyCompletionReminderUseCase: .init(client: storage.dailyCompletionReminderClient),
             timeZone: { TimeZone(identifier: "Asia/Tokyo") ?? .current }
+        )
+    }
+
+}
+
+/// 端末に保存する、通知の許可と通知の設定（ふりかえり通知・お知らせの通知・Live Activity）
+///
+/// iOSではOSとUserDefaultsが持ち、通知設定の画面を閉じても残る。設定画面から開くときは、設定画面と同じ間使い続ける
+final class SettingNotificationStorage: @unchecked Sendable {
+
+    fileprivate let permission: PermissionState
+    fileprivate let liveActivityPreference = PreferenceBox()
+    let areActivitiesEnabled: Bool
+
+    private let lock = NSLock()
+    private var reminderSetting = DailyCompletionReminderSetting.initial
+    private var completedDayIdentifier: String?
+    private var isAnnouncementEnabled = true
+
+    init(_ setup: SettingNotificationSetup) {
+        permission = PermissionState(setup.permission)
+        areActivitiesEnabled = setup.areActivitiesEnabled
+    }
+
+    var dailyCompletionReminderClient: DailyCompletionReminderClient {
+        .init(
+            loadSetting: { self.lock.withLock { self.reminderSetting } },
+            saveSetting: { setting in self.lock.withLock { self.reminderSetting = setting } },
+            loadCompletedDayIdentifier: { self.lock.withLock { self.completedDayIdentifier } },
+            saveCompletedDayIdentifier: { identifier in
+                self.lock.withLock { self.completedDayIdentifier = identifier }
+            }
+        )
+    }
+
+    var announcementTopicClient: AnnouncementTopicClient {
+        .init(
+            loadIsEnabled: { self.lock.withLock { self.isAnnouncementEnabled } },
+            saveIsEnabled: { isEnabled in self.lock.withLock { self.isAnnouncementEnabled = isEnabled } }
         )
     }
 

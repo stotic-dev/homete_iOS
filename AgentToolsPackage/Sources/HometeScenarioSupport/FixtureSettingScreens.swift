@@ -37,7 +37,12 @@ final class FixtureSettingScreens: SettingScreensProviding {
     private var notification: FixtureSettingNotificationHost?
     private var houseworkTemplate: HouseworkTemplateViewModel?
     private var frequentHousework: FrequentHouseworkManagementViewModel?
-    /// テンプレート・いつもの家事の保存先とStore。iOSではタブの画面が持ち、全画面を閉じて開き直しても同じものを使う
+    // 開いた画面を閉じても、iOSで残るもの（端末・サーバーの保存先、タブの画面が持つStore）。
+    // 開くたびに作るのは画面のViewModelとHostだけにし、これらは設定画面と同じ間使い続ける
+
+    /// 通知の許可と設定（OS・UserDefaults）
+    private let notificationStorage = SettingNotificationStorage(.init(permission: .authorized))
+    /// テンプレート・いつもの家事の保存先とStore。iOSではタブの画面が持つ
     private lazy var houseworkTemplateStorage = scenario.makeHouseworkTemplateStorage(.init(hasTemplate: false))
     private lazy var frequentHouseworkStorage = scenario.makeFrequentHouseworkStorage(
         .init(),
@@ -56,7 +61,7 @@ final class FixtureSettingScreens: SettingScreensProviding {
         switch destination {
         case .notification:
             let host = FixtureSettingNotificationHost(
-                setup: .init(permission: .authorized),
+                storage: notificationStorage,
                 calendar: Scenario.calendar,
                 now: Scenario.now,
                 tasks: tasks

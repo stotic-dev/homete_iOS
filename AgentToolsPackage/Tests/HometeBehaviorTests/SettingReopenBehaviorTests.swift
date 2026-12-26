@@ -19,6 +19,34 @@ private typealias Inquiry = InquiryExpectations
 @Suite(.supported(by: .setting), .tearsDownScenarios)
 struct SettingReopenBehaviorTests {
 
+    @Test("通知設定でふりかえり通知をオフにして戻り、開き直すと、オフのまま出す")
+    func notification() async throws {
+        // Arrange
+
+        let driver = try await settledSettingDriver(.setting)
+        try await driver.performAndSettle("tapMenu", ["item": "notificationPermission"])
+        try await driver.performAndSettle("setReminderEnabled", ["isEnabled": "false"])
+        try await driver.performAndSettle("back")
+
+        // Act
+
+        try await driver.performAndSettle("tapMenu", ["item": "notificationPermission"])
+
+        // Assert
+
+        #expect(driver.snapshot == Expected.layered(
+            Notification.notificationScreen(
+                .settingNotification,
+                .init(isAuthorized: true, reminder: Notification.reminder(isEnabled: false)),
+                actions: [
+                    Notification.setReminderEnabled, Notification.setLiveActivityEnabled,
+                    Notification.setAnnouncementEnabled, Expected.back,
+                ]
+            ),
+            (.settingNotification, .push)
+        ))
+    }
+
     @Test("テンプレートに家事を足して保存し、閉じて開き直して足すと、前に足した家事と違うIDを振る")
     func houseworkTemplate() async throws {
         // Arrange

@@ -158,7 +158,12 @@ extension Scenario {
 
     @MainActor
     func makeSettingNotificationRoot(_ setup: SettingNotificationSetup, tasks: TaskTracker) -> AgentSession.Root {
-        let host = FixtureSettingNotificationHost(setup: setup, calendar: Self.calendar, now: Self.now, tasks: tasks)
+        let host = FixtureSettingNotificationHost(
+            storage: SettingNotificationStorage(setup),
+            calendar: Self.calendar,
+            now: Self.now,
+            tasks: tasks
+        )
         host.notification.send(.appeared)
         return .setting(.notification(host))
     }
