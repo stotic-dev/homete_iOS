@@ -74,6 +74,12 @@ public final class AppIntrospector {
 
         case let .setting(root):
             return settingSnapshot(root, actions: actions)
+
+        case let .announcementList(host):
+            return announcementSnapshot(host, actions: actions)
+
+        case let .auth(root):
+            return authSnapshot(root, actions: actions)
         }
     }
 
@@ -89,6 +95,7 @@ public final class AppIntrospector {
                 .union(Self.houseworkBoardActionNames)
                 .union(Self.dashboardActionNames)
                 .union(Self.settingActionNames)
+                .union(Self.announcementActionNames)
             if knownNames.contains(request.action) {
                 throw IntrospectionError(
                     code: .actionNotAvailable,
@@ -151,7 +158,7 @@ extension AppIntrospector {
         "cancelCrop",
         "showAnalytics", "selectPeriodType", "showPreviousPeriod", "showNextPeriod", "showLatestAchievedPeriod",
         "removeAds", "back",
-    ]).union(houseworkDetailActionNames)
+    ]).union(houseworkDetailActionNames).union(authActionNames)
 
     var currentScreen: ScreenName {
         switch session.root {
@@ -193,6 +200,12 @@ extension AppIntrospector {
 
         case let .setting(root):
             settingScreen(root)
+
+        case let .announcementList(host):
+            announcementScreen(host)
+
+        case let .auth(root):
+            authScreen(root)
         }
     }
 
@@ -236,6 +249,12 @@ extension AppIntrospector {
 
         case let .setting(root):
             settingActions(root)
+
+        case let .announcementList(host):
+            announcementActions(host)
+
+        case let .auth(root):
+            authActions(root)
         }
     }
 

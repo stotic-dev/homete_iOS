@@ -3,8 +3,9 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
+import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import SettingFeatureUI
 import SwiftUI
@@ -16,12 +17,6 @@ public struct SubscriptionManagementScreen: View {
 
     @Environment(SubscriptionStore.self) var subscriptionStore
     @Environment(\.loginContext) var loginContext
-    @Environment(\.routeResolver) var router
-    @LoadingState var loadingState
-
-    @State var isShowPaywall = false
-    @State var isPresentedRestoreResultAlert = false
-    @State var restoreResultMessage: LocalizedStringResource = ""
 
     /// 単独で出したときに閉じる。設定からpushしたときは`nil`
     let onClose: (() -> Void)?
@@ -36,6 +31,25 @@ public struct SubscriptionManagementScreen: View {
     }
 
     public var body: some View {
+        SubscriptionManagementContentScreen(
+            viewModel: SubscriptionManagementViewModel(
+                accountId: loginContext.account.id,
+                subscriptionStore: subscriptionStore
+            ),
+            onClose: onClose
+        )
+    }
+
+}
+
+/// ViewModelを持ち、サブスクリプション管理を描く
+private struct SubscriptionManagementContentScreen: View {
+
+    @Environment(\.routeResolver) var router
+    @State var viewModel: SubscriptionManagementViewModel
+    let onClose: (() -> Void)?
+
+    var body: some View {
         if let onClose {
             NavigationStack {
                 content()
@@ -54,24 +68,23 @@ public struct SubscriptionManagementScreen: View {
 
 // MARK: - UI定義
 
-private extension SubscriptionManagementScreen {
+private extension SubscriptionManagementContentScreen {
 
     func content() -> some View {
         SubscriptionManagementView(
-            plan: subscriptionStore.plan,
-            onTapChangePlan: { isShowPaywall = true },
-            onTapRestorePurchases: { tappedRestorePurchasesButton() },
-            onTapManageSubscription: { tappedManageSubscriptionButton() }
+            plan: viewModel.plan,
+            onTapChangePlan: { viewModel.send(.changePlanTapped) },
+            onTapRestorePurchases: { viewModel.send(.restorePurchasesTapped) },
+            onTapManageSubscription: { viewModel.send(.manageSubscriptionTapped) }
         )
-        .fullScreenLoadingIndicator(loadingState)
+        .fullScreenLoadingIndicator(isLoading: viewModel.state.isProcessing)
         .fullScreenCoverOnIOS(
-            isPresented: $isShowPaywall,
-            // 契約中なら、契約プラン画面ではなくプランの一覧を開く（このPaywallから開いた契約プラン画面へ戻り続けないように）
+            isPresented: isPresentedPaywall,
             content: {
-                router.resolve(.paywall(step: .subscriptionManagement, isPlanChange: subscriptionStore.isPremium))
+                router.resolve(.paywall(step: .subscriptionManagement, isPlanChange: viewModel.isPlanChange))
             }
         )
-        .alert(.localized("購入の復元"), isPresented: $isPresentedRestoreResultAlert) {
+        .alert(.localized("購入の復元"), isPresented: isPresentedRestoreResult) {
             Button("OK") {}
         } message: {
             Text(restoreResultMessage)
@@ -79,33 +92,36 @@ private extension SubscriptionManagementScreen {
         .trackScreenView(.subscriptionManagement)
     }
 
-}
-
-// MARK: - プレゼンテーションロジック
-
-private extension SubscriptionManagementScreen {
-
-    func tappedRestorePurchasesButton() {
-        loadingState.task {
-            await restorePurchases()
+    var isPresentedPaywall: Binding<Bool> {
+        Binding {
+            viewModel.state.isPresentedPaywall
+        } set: { isPresented in
+            if !isPresented {
+                viewModel.send(.paywallDismissed)
+            }
         }
     }
 
-    func restorePurchases() async {
-        do {
-            let isRestored = try await subscriptionStore.restorePurchases(for: loginContext.account.id)
-            restoreResultMessage = isRestored
-                ? .localized("購入を復元しました")
-                : .localized("復元できる購入が見つかりませんでした")
-        } catch {
-            restoreResultMessage = .localized("購入の復元に失敗しました。時間をおいて再度お試しください")
+    var isPresentedRestoreResult: Binding<Bool> {
+        Binding {
+            viewModel.state.restoreResult != nil
+        } set: { isPresented in
+            if !isPresented {
+                viewModel.send(.restoreResultDismissed)
+            }
         }
-        isPresentedRestoreResultAlert = true
     }
 
-    func tappedManageSubscriptionButton() {
-        loadingState.task {
-            await subscriptionStore.showManageSubscriptions()
+    var restoreResultMessage: LocalizedStringResource {
+        switch viewModel.state.restoreResult {
+        case .restored:
+            .localized("購入を復元しました")
+
+        case .notFound:
+            .localized("復元できる購入が見つかりませんでした")
+
+        case .failed, .none:
+            .localized("購入の復元に失敗しました。時間をおいて再度お試しください")
         }
     }
 
