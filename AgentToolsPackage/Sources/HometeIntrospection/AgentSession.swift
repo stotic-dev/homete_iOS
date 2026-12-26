@@ -48,6 +48,8 @@ public final class AgentSession {
         case incompleteHouseworkList(IncompleteHouseworkListViewModel, calendar: Calendar)
         /// お知らせの一覧を開く元の画面（ダッシュボードのベル）
         case announcementList(any AnnouncementListHosting)
+        /// サブスクリプション管理の画面（設定からpushで開いた状態）
+        case subscriptionManagement(any SubscriptionManagementHosting)
         /// ログイン前の説明画面と、アカウント連携の画面
         case auth(AuthRoot)
 

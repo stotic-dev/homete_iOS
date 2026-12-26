@@ -118,6 +118,8 @@ final class FixturePurchaseBackend: @unchecked Sendable {
     private let accountId: String
     /// 呼ばれるのはMainActorのViewModelからだけなので、排他はしない
     private var remainingLoadFailures: Int
+    /// OSのサブスクリプション管理の画面を開いた回数。上と同じく排他はしない
+    private(set) var openedManageSubscriptionsCount = 0
 
     init(setup: PaywallSetup, accountId: String) {
         self.setup = setup
@@ -128,6 +130,9 @@ final class FixturePurchaseBackend: @unchecked Sendable {
     var purchaseClient: PurchaseClient {
         PurchaseClient(
             appUserId: { [accountId] in accountId },
+            showManageSubscriptions: { [self] in
+                openedManageSubscriptionsCount += 1
+            },
             restorePurchases: { [setup] in
                 switch setup.restore {
                 case .restored:

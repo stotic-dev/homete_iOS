@@ -84,5 +84,9 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case accountLinkHost
     /// 匿名のアカウントをAppleアカウントと連携する画面
     case accountLink
+    /// サブスクリプション管理
+    case subscriptionManagement
+    /// サブスクリプション管理から全画面で出したプランの一覧（中身はペイウォールのシナリオで動かす）
+    case subscriptionManagementPaywall
 
 }

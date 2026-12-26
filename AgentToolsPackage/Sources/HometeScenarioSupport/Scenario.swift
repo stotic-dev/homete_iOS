@@ -47,6 +47,8 @@ public struct Scenario: Sendable {
         case dashboard(DashboardSetup)
         /// お知らせの一覧を開く元の画面（ベル）。起動時の取得を終えた状態から始める
         case announcementList(AnnouncementSetup)
+        /// サブスクリプション管理。購入の復元の結果と、契約中のプランを前提で決める
+        case subscriptionManagement(PaywallSetup)
         /// ログイン前の説明画面か、アカウント連携の画面
         case auth(AuthScenarioRoot)
 
@@ -98,7 +100,7 @@ public struct Scenario: Sendable {
             return true
 
         // StoreKitとの境界（`PurchaseClient`）は、どちらの向き先でもfixtureにしか向けていない
-        case .paywall:
+        case .paywall, .subscriptionManagement:
             return true
 
         // 認証の境界（`AccountAuthClient`）は、どちらの向き先でもfixtureにしか向けていない
@@ -249,6 +251,7 @@ public extension Scenario {
         .thanksToday, .thanksPast, .thanksFailsOnce,
         .paywall, .paywallCancel, .paywallPending, .paywallFails, .paywallRestorable, .paywallLoadFailsOnce,
         .paywallPlanChange,
+        .subscriptionManagement, .subscriptionManagementRestoreNotFound, .subscriptionManagementRestoreFails,
         .houseworkBoard, .houseworkBoardPostponeSameTitle, .houseworkBoardWriteFailsOnce, .houseworkBoardTemplate,
         .incompleteHouseworkList,
         .dashboard, .dashboardPremium, .dashboardLoadFailsOnce,
@@ -354,6 +357,9 @@ private extension Scenario {
 
         case let .announcementList(setup):
             return makeAnnouncementRoot(setup, tasks: tasks)
+
+        case let .subscriptionManagement(setup):
+            return makeSubscriptionManagementRoot(setup, tasks: tasks)
 
         case let .auth(root):
             return makeAuthRoot(root, tasks: tasks, lifetime: lifetime)
