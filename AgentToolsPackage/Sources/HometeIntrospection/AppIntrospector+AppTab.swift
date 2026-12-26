@@ -108,9 +108,10 @@ public extension AgentSession.Root {
                 guard host.join == nil else { return }
                 host.tabRoot(host.tab.state.selectedTab).didSettle?(introspector)
             },
-            // 選んでいるタブの中身だけが見えている
+            // 選んでいるタブの中身だけが見えている。招待の参加画面は全画面でタブの画面ごと覆うので、出している間は何も見えていない
             visibleLifecycles: { introspector in
-                host.tabRoot(host.tab.state.selectedTab).visibleLifecycles?(introspector) ?? []
+                guard host.join == nil else { return [] }
+                return host.tabRoot(host.tab.state.selectedTab).visibleLifecycles?(introspector) ?? []
             }
         )
     }

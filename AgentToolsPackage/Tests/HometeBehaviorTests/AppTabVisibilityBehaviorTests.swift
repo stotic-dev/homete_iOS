@@ -7,9 +7,10 @@ import HometeIntrospection
 import HometeScenarioSupport
 import Testing
 
-/// タブを切り替えたとき、隠れるタブ・出るタブの中身に出入りを伝える（iOSの`TabView`の`onDisappear`・`onAppear`。doc/adr/0086）
+/// 見えている画面が変わったとき、隠れた画面・出た画面に出入りを伝える（iOSの`onDisappear`・`onAppear`。doc/adr/0086）
 ///
-/// 届いたありがとうは、ダッシュボードが出た回ごとに数え、1日3回まで出す。起動して1回目、タブを往復するたびに1回ずつ数える
+/// 届いたありがとうは、ダッシュボードが出た回ごとに数え、1日3回まで出す。起動して1回目、タブを往復するたび・
+/// 招待の参加画面（全画面）を開いて閉じるたびに1回ずつ数える
 @MainActor
 @Suite(.supported(by: .launchThanksReceived), .tearsDownScenarios)
 struct AppTabVisibilityBehaviorTests {
@@ -46,6 +47,38 @@ struct AppTabVisibilityBehaviorTests {
         #expect(driver.snapshot == thanksReceivedHome(receivedThanks: nil))
     }
 
+    @Test("招待の参加画面を開いて閉じるのを2回してから3回目を閉じると、ダッシュボードが出た4回目なので、届いたありがとうを出さない")
+    func fourthAppearanceAfterJoinCoverHidesReceivedThanks() async throws {
+        // Arrange
+
+        let driver = try await settledDriver(joinCoverCycles: 2)
+        try await driver.performAndSettle("openJoin")
+
+        // Act
+
+        try await driver.performAndSettle("close")
+
+        // Assert
+
+        #expect(driver.snapshot == thanksReceivedHome(receivedThanks: nil))
+    }
+
+    @Test("招待の参加画面を開いて閉じるのを1回してから2回目を閉じると、ダッシュボードが出た3回目なので、届いたありがとうをまだ出す")
+    func thirdAppearanceAfterJoinCoverStillShowsReceivedThanks() async throws {
+        // Arrange
+
+        let driver = try await settledDriver(joinCoverCycles: 1)
+        try await driver.performAndSettle("openJoin")
+
+        // Act
+
+        try await driver.performAndSettle("close")
+
+        // Assert
+
+        #expect(driver.snapshot == thanksReceivedHome(receivedThanks: .init(count: 1, senderNames: ["はなこ"])))
+    }
+
     @Test("分析画面を出したままタブを3回往復してから戻っても、カードは隠れていたので数えず、届いたありがとうを出す")
     func roundTripsOverAnalyticsDoNotCount() async throws {
         // Arrange
@@ -77,6 +110,16 @@ private extension AppTabVisibilityBehaviorTests {
         for _ in 0 ..< roundTrips {
             try await driver.performAndSettle("selectAppTab", ["tab": "homework"])
             try await driver.performAndSettle("selectAppTab", ["tab": "dashboard"])
+        }
+        return driver
+    }
+
+    /// 起動してから、招待の参加画面を開いて閉じるのを`joinCoverCycles`回した状態
+    func settledDriver(joinCoverCycles: Int) async throws -> BehaviorDriver {
+        let driver = try await settledDriver(roundTrips: 0)
+        for _ in 0 ..< joinCoverCycles {
+            try await driver.performAndSettle("openJoin")
+            try await driver.performAndSettle("close")
         }
         return driver
     }
