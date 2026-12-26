@@ -38,8 +38,6 @@ public extension HouseworkDetailViewModel {
 
         /// ありがとうを伝える・コメントを書き足す・編集する
         case thanks
-        /// 手伝った人を足す
-        case addHelper
         /// まわす日を選ぶカレンダー
         case postponeDatePicker
 
@@ -49,7 +47,7 @@ public extension HouseworkDetailViewModel {
 
         /// 表示している家事。家事の一覧が変わったら最新の記録に合わせる
         public var item: HouseworkBoardItem
-        /// 出しているシート（完了にするシート・メモの編集シートを除く）
+        /// 出しているシート（子のViewModelを持つ、完了にするシート・メモの編集シート・手伝った人を足すシートを除く）
         public var presentedSheet: Sheet?
         /// カレンダーで選んだ、まわす先の日。カレンダーが閉じきるのを待ってからまわす
         public var pendingPostponeDate: Date?
@@ -101,9 +99,9 @@ public extension HouseworkDetailViewModel {
         case contextChanged(Context)
         /// ナビゲーションバー・メニューのアクションを押した
         case actionTapped(HouseworkDetailAction)
-        /// ありがとう・手伝った人の追加・カレンダーのシートを閉じ始めた（下へのスワイプ・シートの中の操作）
+        /// ありがとう・カレンダーのシートを閉じ始めた（下へのスワイプ・シートの中の操作）
         case sheetDismissed
-        /// ありがとう・手伝った人の追加・カレンダーのシートが閉じきった
+        /// ありがとう・カレンダーのシートが閉じきった
         case sheetDisappeared(Sheet)
         /// ありがとうのシートで、この家事に初めてありがとうを伝えた
         case firstThanksSent
@@ -116,6 +114,8 @@ public extension HouseworkDetailViewModel {
         case postponeConfirmationDismissed
         /// 完了にするシートを下へスワイプして閉じた
         case completionDismissed
+        /// 手伝った人を足すシートを下へスワイプして閉じた
+        case addHelperDismissed
         /// メモの「編集」を押した
         case editMemoTapped
         /// メモの編集シートを下へスワイプして閉じた
