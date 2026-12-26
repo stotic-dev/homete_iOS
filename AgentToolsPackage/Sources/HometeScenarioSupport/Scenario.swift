@@ -40,6 +40,8 @@ public struct Scenario: Sendable {
         case registerHousework(RegisterHouseworkSetup)
         /// ありがとうを伝えられる家事の一覧。`isPast`なら過去のありがとう漏れの一覧
         case thanksTargetList(isPast: Bool)
+        /// ログイン前の説明画面か、アカウント連携の画面
+        case auth(AuthScenarioRoot)
 
     }
 
@@ -87,6 +89,11 @@ public struct Scenario: Sendable {
         switch root {
         case .houseworkTemplate, .profileSetting, .frequentHousework, .registerHousework:
             return true
+
+        // 認証の境界（`AccountAuthClient`）は、どちらの向き先でもfixtureにしか向けていない
+        case .auth:
+            return true
+
         default:
             return false
         }
@@ -218,6 +225,8 @@ public extension Scenario {
         .frequentLoadFails, .register, .registerFrequentLimit, .registerFailsOnce, .registerFrequentSaveFails,
         .profile, .profileWithImage, .profileSaveFails,
         .thanksToday, .thanksPast, .thanksFailsOnce,
+        .welcome, .welcomeInvited, .welcomeFails,
+        .accountLink, .accountLinkRequired, .accountLinkInUse, .accountLinkFails,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -293,6 +302,9 @@ private extension Scenario {
 
         case let .thanksTargetList(isPast):
             return makeThanksTargetListRoot(isPast, store: houseworkListStore, manager: houseworkManager, tasks: tasks)
+
+        case let .auth(root):
+            return makeAuthRoot(root, tasks: tasks, lifetime: lifetime)
         }
     }
 

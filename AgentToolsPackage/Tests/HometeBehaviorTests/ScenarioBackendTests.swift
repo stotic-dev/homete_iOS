@@ -51,6 +51,13 @@ struct ScenarioBackendTests {
             "thanks-today": [.fixture, .emulator],
             "thanks-past": [.fixture, .emulator],
             "thanks-fails-once": [.fixture],
+            "welcome": [.fixture],
+            "welcome-invited": [.fixture],
+            "welcome-fails": [.fixture],
+            "account-link": [.fixture],
+            "account-link-required": [.fixture],
+            "account-link-in-use": [.fixture],
+            "account-link-fails": [.fixture],
         ]
         #expect(actual == expected)
     }

@@ -40,6 +40,8 @@ public final class AgentSession {
         case registerHousework(any RegisterHouseworkHosting)
         /// ありがとうを伝えられる家事の一覧（今日・過去）。開く元の代役は置かない
         case thanksTargetList(ThanksTargetListRoot, calendar: Calendar)
+        /// ログイン前の説明画面と、アカウント連携の画面
+        case auth(AuthRoot)
 
     }
 
@@ -52,6 +54,16 @@ public final class AgentSession {
         case today(TodayThanksTargetListViewModel)
         /// 過去のありがとう漏れの一覧
         case past(PastThanksTargetListViewModel)
+
+    }
+
+    /// 一番下に置く、認証まわりの画面
+    public enum AuthRoot {
+
+        /// ログイン前の説明画面。`AccountAuthStore`はサインインした結果を見せるのに使う
+        case welcome(WelcomeViewModel, AccountAuthStore)
+        /// アカウント連携の画面を開く元の画面
+        case accountLink(any AccountLinkHosting)
 
     }
 

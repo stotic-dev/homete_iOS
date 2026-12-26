@@ -67,6 +67,9 @@ public final class AppIntrospector {
 
         case let .thanksTargetList(list, calendar):
             return thanksTargetListSnapshot(list, calendar: calendar)
+
+        case let .auth(root):
+            return authSnapshot(root, actions: actions)
         }
     }
 
@@ -140,7 +143,7 @@ extension AppIntrospector {
         "cancelCrop",
         "showAnalytics", "selectPeriodType", "showPreviousPeriod", "showNextPeriod", "showLatestAchievedPeriod",
         "removeAds", "back",
-    ]).union(houseworkDetailActionNames)
+    ]).union(houseworkDetailActionNames).union(authActionNames)
 
     var currentScreen: ScreenName {
         switch session.root {
@@ -170,6 +173,9 @@ extension AppIntrospector {
 
         case let .thanksTargetList(list, _):
             thanksTargetListScreen(list)
+
+        case let .auth(root):
+            authScreen(root)
         }
     }
 
@@ -201,6 +207,9 @@ extension AppIntrospector {
 
         case let .thanksTargetList(list, _):
             thanksTargetListActions(list)
+
+        case let .auth(root):
+            authActions(root)
         }
     }
 

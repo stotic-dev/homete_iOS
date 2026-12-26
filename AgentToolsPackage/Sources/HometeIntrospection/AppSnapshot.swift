@@ -61,6 +61,14 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case thanksTargetList
     /// 過去のありがとう漏れの一覧
     case pastThanksTargetList
+    /// ログイン前の説明画面
+    case welcome
+    /// 説明画面からシートで出す、Apple IDでのログイン
+    case login
+    /// アカウント連携の画面を開く元の画面（代役）
+    case accountLinkHost
+    /// 匿名のアカウントをAppleアカウントと連携する画面
+    case accountLink
 
 }
 
@@ -105,6 +113,16 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var thanksTargetList: ThanksTargetListSnapshot?
     /// ありがとうの一覧からメッセージを添えるシートを出していなければ`nil`
     public var houseworkThanks: HouseworkThanksSnapshot?
+    /// 一番下が説明画面かアカウント連携の画面を開く元の画面でなければ`nil`
+    public var auth: AuthSnapshot?
+    /// 一番下が説明画面でなければ`nil`
+    public var welcome: WelcomeSnapshot?
+    /// ログインのシートを出していなければ`nil`
+    public var login: LoginSnapshot?
+    /// 一番下がアカウント連携の画面を開く元の画面でなければ`nil`
+    public var accountLinkHost: AccountLinkHostSnapshot?
+    /// アカウント連携の画面を出していなければ`nil`
+    public var accountLink: AccountLinkSnapshot?
 
     public init(
         currentScreen: ScreenName,
@@ -125,7 +143,12 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         registerHouseworkHost: RegisterHouseworkHostSnapshot? = nil,
         registerHousework: RegisterHouseworkSnapshot? = nil,
         thanksTargetList: ThanksTargetListSnapshot? = nil,
-        houseworkThanks: HouseworkThanksSnapshot? = nil
+        houseworkThanks: HouseworkThanksSnapshot? = nil,
+        auth: AuthSnapshot? = nil,
+        welcome: WelcomeSnapshot? = nil,
+        login: LoginSnapshot? = nil,
+        accountLinkHost: AccountLinkHostSnapshot? = nil,
+        accountLink: AccountLinkSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -146,6 +169,11 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.registerHousework = registerHousework
         self.thanksTargetList = thanksTargetList
         self.houseworkThanks = houseworkThanks
+        self.auth = auth
+        self.welcome = welcome
+        self.login = login
+        self.accountLinkHost = accountLinkHost
+        self.accountLink = accountLink
     }
 
 }
