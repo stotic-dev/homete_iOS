@@ -18,12 +18,11 @@ P2P登録の進め方（役割決め・招待トークンの受け渡し・完�
 ## 決定事項
 
 * `HometeDomain/Dependencies/`に`P2PSessionClient`を足し、`AppDependencies`に載せる
-  * `makeSession(userName)`で画面ごとのセッション（`P2PSessionConnection`）を張る。アプリ全体で1つのセッションを共有するのではなく、画面ごとに張るのはこれまでと同じ
-  * セッションは次のものを持つ
-    * 自分のピアID
-    * つながった・切れた・受け取ったの出来事の`AsyncStream`
-    * 探すのを始める・やめる（広告と検索）
-    * 送る・止める
+  * `makeSession(userName, onEvent)`で画面ごとのセッション（`P2PSessionConnection`）を張る。アプリ全体で1つのセッションを共有するのではなく、画面ごとに張るのはこれまでと同じ
+  * つながった・切れた・受け取ったの出来事は、張るときに渡すメインアクターのハンドラ（`onEvent`）へ届いた順に渡す
+    * `AsyncStream`で渡すと、受け取る側に終わらない繰り返しが要り、CLI・行動テストが操作のあとに出来事の処理を待てない。ハンドラなら、fixtureは操作と同じ流れの中で出来事を届けられる
+    * 実体では、別のスレッドで呼ばれる`MCSession`のデリゲートの出来事をいったん`AsyncStream`に積み、メインアクターで順にハンドラへ渡す
+  * セッションは自分のピアIDを持ち、探すのを始める・やめる（広告と検索）、送る、止めるを行う。止めたらハンドラを手放す
   * ピアは`CohabitantRegistrationPeerID`（表示名）で表し、`MCPeerID`を境界の外へ出さない
   * 送信の口（`CohabitantRegistrationMessageSender`）は残し、セッションの送信で実装する。`CohabitantRegistrationStore`と状態機械は変えない
 * MultipeerConnectivityを使う実体は`InfraPackage/Sources/HometeInfrastructure/P2P/`へ移す
@@ -46,7 +45,7 @@ P2P登録の進め方（役割決め・招待トークンの受け渡し・完�
 
 * `CohabitantRegistrationFeature`がMultipeerConnectivityをimportしなくなり、P2Pの出来事をfixtureで差し替えられる
   * CLI・行動テストでは、相手の端末をもう1つの状態機械で動かし、役割決めから招待の受け渡しまでを端末なしで通せる
-* 出来事を1つずつ`AsyncStream`で受け取るので、Viewの`onChange`で続けて届いた受信がまとまって取りこぼされることが無くなる
+* ViewModelは出来事を1つずつハンドラで受け取るので、Viewの`onChange`で続けて届いた受信がまとまって取りこぼされることが無くなる
 
 ### 決定にあたり考慮したデメリット
 
