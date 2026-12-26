@@ -3,6 +3,7 @@
 //  AgentToolsPackage
 //
 
+import Foundation
 import HometeAppCore
 import HometeDomain
 
@@ -51,9 +52,18 @@ public final class AppIntrospector {
                 contributionAnalytics: summary.analytics.map { ContributionAnalyticsSnapshot($0, calendar: calendar) }
             )
 
+        case let .profileSetting(profileSetting, accountStore):
+            return AppSnapshot(
+                currentScreen: currentScreen,
+                availableActions: actions,
+                profileSetting: ProfileSettingSnapshot(profileSetting, accountStore: accountStore)
+            )
+
         case let .frequentHousework(management):
             return frequentHouseworkSnapshot(management, actions: actions)
 
+        case let .registerHousework(host):
+            return registerHouseworkSnapshot(host, actions: actions)
         case let .thanksTargetList(list, calendar):
             return thanksTargetListSnapshot(list, calendar: calendar)
 
@@ -68,6 +78,7 @@ public final class AppIntrospector {
             let knownNames = Self.allActionNames
                 .union(Self.houseworkTemplateActionNames)
                 .union(Self.frequentHouseworkActionNames)
+                .union(Self.registerHouseworkActionNames)
                 .union(Self.thanksTargetListActionNames)
             if knownNames.contains(request.action) {
                 throw IntrospectionError(
@@ -129,7 +140,9 @@ extension AppIntrospector {
     static let allActionNames: Set<String> = Set([
         "complete", "selectEffort", "toggleMember", "save", "close", "dismiss", "finishPraise", "dismissError",
         "openMemo", "inputText", "addItem", "editItem", "removeItem", "confirmDiscard", "cancelDiscard",
-        "showPremium", "closePaywall",
+        "showPremium", "closePaywall", "inputUserName", "pickImage", "pickUnreadableImage", "zoomCrop", "moveCrop",
+        "confirmCrop",
+        "cancelCrop",
         "showAnalytics", "selectPeriodType", "showPreviousPeriod", "showNextPeriod", "showLatestAchievedPeriod",
         "removeAds", "back",
     ]).union(houseworkDetailActionNames)
@@ -151,9 +164,14 @@ extension AppIntrospector {
         case let .contribution(summary, _):
             summary.analytics == nil ? .contributionSummary : .contributionAnalytics
 
+        case let .profileSetting(profileSetting, _):
+            profileSetting.state.cropping == nil ? .profileSetting : .profileImageCrop
+
         case let .frequentHousework(management):
             frequentHouseworkScreen(management)
 
+        case let .registerHousework(host):
+            registerHouseworkScreen(host)
         case let .thanksTargetList(list, _):
             thanksTargetListScreen(list, screen: .thanksTargetList)
 
@@ -189,8 +207,14 @@ extension AppIntrospector {
         case let .contribution(summary, _):
             return contributionActions(summary)
 
+        case let .profileSetting(profileSetting, _):
+            return profileSettingActions(profileSetting)
+
         case let .frequentHousework(management):
             return frequentHouseworkActions(management)
+
+        case let .registerHousework(host):
+            return registerHouseworkActions(host)
 
         case let .thanksTargetList(list, _):
             return thanksTargetListActions(list)
@@ -356,6 +380,9 @@ extension AppIntrospector {
         }
         return actions
     }
+
+    /// 写真を選んだときに、縮小・圧縮した結果として渡すJPEG。中身は確かめないので、JPEGの先頭の印だけにする
+    nonisolated static let pickedJPEG = Data([0xFF, 0xD8, 0xFF, 0xD9])
 
     static func checklistItemId(
         _ arguments: [String: String],

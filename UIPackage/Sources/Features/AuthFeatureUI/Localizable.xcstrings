@@ -35,16 +35,6 @@
         }
       }
     },
-    "10文字以内で入力してください" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter up to 10 characters"
-          }
-        }
-      }
-    },
     "Appleでサインイン" : {
       "localizations" : {
         "en" : {
@@ -81,28 +71,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Welcome to homeau"
-          }
-        }
-      }
-    },
-    "あと%lld文字" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld character left"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld characters left"
-                }
-              }
-            }
           }
         }
       }
@@ -394,16 +362,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This Week's Share"
-          }
-        }
-      }
-    },
-    "例：たろう" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "e.g. Alex"
           }
         }
       }

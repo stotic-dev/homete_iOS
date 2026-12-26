@@ -202,4 +202,113 @@ struct CohabitantStoreTest {
         }
     }
 
+    @Test("取得済みのメンバーを取り直すと、自分以外のメンバーの名前・プロフィール画像を最新のものに差し替える")
+    func refreshMemberProfiles() async {
+        // Arrange
+
+        let store = CohabitantStore(
+            members: [
+                .init(id: inputOwnId, userName: "自分"),
+                .init(
+                    id: "partnerId",
+                    userName: "はなこ",
+                    profileImageStoragePath: "Account/partnerId/ProfileImages/old.jpg"
+                ),
+            ],
+            ownId: inputOwnId,
+            accountInfoClient: .init(fetch: { userId in
+                #expect(userId == "partnerId")
+                return Account(
+                    id: "partnerId",
+                    userName: "はなちゃん",
+                    cohabitantId: "testCohabitantId",
+                    profileImageStoragePath: "Account/partnerId/ProfileImages/new.jpg"
+                )
+            })
+        )
+
+        // Act
+
+        await store.refreshMemberProfiles()
+
+        // Assert
+
+        #expect(store.members == CohabitantMemberList(
+            value: [
+                .init(id: inputOwnId, userName: "自分"),
+                .init(
+                    id: "partnerId",
+                    userName: "はなちゃん",
+                    profileImageStoragePath: "Account/partnerId/ProfileImages/new.jpg"
+                ),
+            ],
+            ownId: inputOwnId
+        ))
+    }
+
+    @Test("取り直している間に購読を解除したら、前のグループのメンバーを差し替えない")
+    func refreshMemberProfilesAbortsWhenRemoved() async {
+        // Arrange
+
+        let gate = TestGate()
+        let initialMembers: Set<CohabitantMember> = [
+            .init(id: inputOwnId, userName: "自分"),
+            .init(id: "partnerId", userName: "はなこ"),
+        ]
+        let store = CohabitantStore(
+            members: initialMembers,
+            ownId: inputOwnId,
+            accountInfoClient: .init(fetch: { _ in
+                await gate.wait()
+                return Account(id: "partnerId", userName: "はなちゃん", cohabitantId: "testCohabitantId")
+            })
+        )
+
+        // Act
+
+        let task = Task { await store.refreshMemberProfiles() }
+        await gate.waitUntilArrived()
+        await store.removeSnapshotListener()
+        gate.open()
+        await task.value
+
+        // Assert
+
+        #expect(store.members == CohabitantMemberList(value: initialMembers, ownId: inputOwnId))
+    }
+
+    @Test(
+        "自分のアカウントが変わったら、メンバー一覧の自分の名前・プロフィール画像を差し替え、別のアカウントは反映しない",
+        arguments: [
+            (
+                "testOwnId",
+                CohabitantMember(
+                    id: "testOwnId",
+                    userName: "じろう",
+                    profileImageStoragePath: "Account/testOwnId/ProfileImages/a.jpg"
+                )
+            ),
+            ("anotherId", CohabitantMember(id: "testOwnId", userName: "自分")),
+        ]
+    )
+    func applyOwnAccount(accountId: String, expectedOwn: CohabitantMember) {
+        // Arrange
+
+        let partner = CohabitantMember(id: "partnerId", userName: "はなこ")
+        let store = CohabitantStore(members: [.init(id: inputOwnId, userName: "自分"), partner], ownId: inputOwnId)
+
+        // Act
+
+        store.applyOwnAccount(Account(
+            id: accountId,
+            userName: "じろう",
+            cohabitantId: inputCohabitantId,
+            profileImageStoragePath: "Account/\(accountId)/ProfileImages/a.jpg"
+        ))
+
+        // Assert
+
+        #expect(store.members == CohabitantMemberList(value: [expectedOwn, partner], ownId: inputOwnId))
+    }
+
 }

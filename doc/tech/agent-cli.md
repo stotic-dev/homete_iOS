@@ -16,11 +16,13 @@
 
 見た目（レイアウト・文言）は確かめられない。それはVRTとシミュレーターで確かめる（`swift-code-verification`・`simulator-e2e-check` スキル）。
 
-いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・手伝った人を足すシート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、貢献度のサマリーカードと分析画面、ありがとうを伝えられる家事の一覧（今日・過去）と、そこから開くメッセージを添えるシート。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
+いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・手伝った人を足すシート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、貢献度のサマリーカードと分析画面、家事の登録シート（と、そこから開くメモの編集シート）、設定画面から開くプロフィール設定のシート（と、写真を選ぶと出る範囲を決める画面）、ありがとうを伝えられる家事の一覧（今日・過去）と、そこから開くメッセージを添えるシート。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
 
 一番下の画面はシナリオで決まる。メモの編集シートは家事・テンプレート・いつもの家事のどこからでも開く共通のシートなので、開く元の画面は代役（`FixtureMemoEditHost`。画面名 `memoEditHost`）にしている。代役は、保存されたメモを自分のメモにして `memoEditHost.memo` に出すことと、シートを開き直すことだけをする。
 
 家事詳細も、今日の家事・家事ボードなどいくつもの画面から開くので、開く元の画面は代役（`FixtureHouseworkDetailHost`。画面名 `houseworkDetailHost`）にしている。代役は、家事の一覧にある最新の記録で詳細を開くことと、「やらない」にした・別の日へまわして詳細が閉じた結果を `houseworkDetailHost.outcome` に出すことだけをする。`houseworkDetailHost.housework` には、家事の一覧にあるその家事の最新の記録が入る。
+
+家事の登録シートも、ダッシュボード・家事ボードの「＋」から開くので、開く元の画面は代役（`FixtureRegisterHouseworkHost`。画面名 `registerHouseworkHost`）にしている。代役は、シートを出すときにその時点のいつもの家事・プランを渡すことと、登録した・登録せずに閉じた結果を `registerHouseworkHost.lastOutcome` に出すことだけをする。家事テンプレートのStoreは渡していないので、繰り返しは設定できない（iOSでテンプレートを読み込めていないときと同じ）。
 
 貢献度のサマリーカードは、ダッシュボードの一部だがダッシュボード全体はまだViewModelになっていないため、カード（`ContributionSummaryViewModel`。画面名 `contributionSummary`）を一番下の画面にする。
 メモの編集シートと違って開く元の代役は置かない。分析画面へ進むかはカード自身のViewModelが持っていて、代わりに受け持つ役目が無いため。ダッシュボードをViewModelにしたら、カードをその子にする。
@@ -31,6 +33,7 @@
 make run-cli                                  # シナリオ today（今日の家事が3件）で起動
 make run-cli SCENARIO=complete-fails-once     # シナリオを選ぶ
 make run-cli SCENARIO=memo-edit               # メモの編集シートから始める
+make run-cli SCENARIO=profile                 # プロフィール設定から始める
 ```
 
 標準入力から1行に1つのコマンドを受け取り、標準出力へ1行に1つのJSONを返す。ビルドのログ・Storeの`print`などの診断は標準エラー出力に出るので、
@@ -149,6 +152,14 @@ printf '%s\n' \
 | `contributionAnalytics` | `removeAds`（広告を出しているときだけ） | `.removeAdsTapped` |
 | `contributionAnalytics` | `back` | `ContributionSummaryViewModel.Action.analyticsDismissed`（戻る） |
 | `contributionAnalytics` | `closePaywall`（ペイウォールを出している間だけ。ほかの操作は並ばない） | `.paywallDismissed` |
+| `profileSetting` | `inputUserName`（`name`。入力欄の内容を置き換える。保存している途中は並ばない） | `ProfileSettingViewModel.Action.userNameChanged` |
+| `profileSetting` | `pickImage` / `pickUnreadableImage`（写真の読み込み・切り抜き・保存をしていないときだけ。前者は横400×縦300の写真を選んで範囲を決める画面を出し、後者は読み込めない写真を選ぶ） | `.imagePicked` |
+| `profileSetting` | `save`（変更があり、ユーザー名がアカウント登録と同じ規則を満たし、写真の準備・保存をしていないときだけ。変えたユーザー名と切り抜いた画像をまとめて保存し、保存できたらシートを閉じる） | `.saveTapped` |
+| `profileSetting` | `close` / `dismiss`（保存している途中は並ばない。変更があれば閉じずに破棄の確認を出す） | `.closeTapped` / `.dismissAttempted`（変更が無いときの `dismiss` は `.closeTapped`） |
+| `profileSetting` | `confirmDiscard` / `cancelDiscard`（破棄の確認を出している間だけ。ほかの操作は並ばない） | `.discardConfirmed` / `.discardConfirmDismissed` |
+| `profileSetting` | `dismissError`（エラーが出ているときだけ） | `.errorDismissed` |
+| `profileImageCrop` | `zoomCrop`（`scale`: 倍率） / `moveCrop`（`x`・`y`: 画像のピクセル）。範囲は画像からはみ出さないよう丸める | `.cropChanged` |
+| `profileImageCrop` | `confirmCrop` / `cancelCrop` | `.cropConfirmed`（切り抜いた画像をプレビューに出す。まだ保存しない） / `.cropCancelled` |
 | `frequentHouseworkManagement` | `add` / `manageCategories` / `import`（読み込んだ後だけ。`import` はテンプレートに家事があるときだけ） | `FrequentHouseworkManagementViewModel.Action.addTapped` / `.manageCategoriesTapped` / `.importTapped` |
 | `frequentHouseworkManagement` | `openHousework` / `delete`（`id`）、`moveItems`（`ids`: 1つのカテゴリの全部の家事のIDを、並べ替え後の順にカンマ区切りで）（家事があるときだけ） | `.itemTapped` / `.deleteTapped` / `.itemsMoved` |
 | `frequentHouseworkManagement` | `showPremium`（無料プランで家事があるときだけ。上限の案内からも並ぶ） / `closeAlert`（上限の案内を出している間だけ） | `.upgradeTapped` / `.limitAlertDismissed` |
@@ -161,11 +172,19 @@ printf '%s\n' \
 | `frequentHouseworkEdit` | `openMemo`（シートの操作は `houseworkMemoEdit` と同じ） / `confirm`（確定できるときだけ。追加する家事のIDは `new-1` から順に振る） / `close` / `dismiss` | `.memoTapped` / `.confirmTapped` / `.closeTapped`、`FrequentHouseworkManagementViewModel.Action.editDismissed` |
 | `frequentHouseworkImport` | `toggleCandidate`（`title`。登録済みの候補は押せない） / `import`（選んだ候補があるときだけ） / `close` / `dismiss` | `FrequentHouseworkImportViewModel.Action.candidateTapped` / `.importTapped` / `.closeTapped`、`FrequentHouseworkManagementViewModel.Action.importDismissed` |
 | `frequentHouseworkImport` | `showPremium` / `closeAlert`（上限の案内を出している間だけ） | `.upgradeTapped` / `.limitAlertDismissed` |
+| `registerHouseworkHost` | `openRegister` | 代役が`RegisterHouseworkViewModel`を作り、`.appeared`を送る |
+| `registerHousework` | `selectTab`（`tab`: `frequent`・`manual`） / `showPending`（登録予定があるときだけ） / `register`（登録できるときだけ。家事のIDは `id-1` から順に振る） / `cancel` / `dismiss`（入力していないときだけ） | `RegisterHouseworkViewModel.Action.tabSelected` / `.pendingEntriesTapped` / `.registerTapped` / `.cancelTapped`、代役がシートを閉じる |
+| `registerHousework`（「いつもの家事」タブ） | `toggleFrequent`（`id`。無料プランで上限を超えた家事は押せない） / `manageFrequent` | `.frequentItemToggled` / `.manageFrequentTapped` |
+| `registerHousework`（「新しく入力」タブ） | `inputTitle`（`title`） / `selectPoint`（`point`: 1〜100） / `openMemo`（シートの操作は `houseworkMemoEdit` と同じ） / `useHistory`（`title`。入力履歴があるときだけ） / `queue`（続けて入力できるときだけ） | `.titleChanged` / `.pointChanged` / `.memoTapped` / `.historyTapped` / `.queueTapped` |
+| `registerHousework`（「新しく入力」タブ） | `toggleSaveAsFrequent`（同じ名前のいつもの家事が無いときだけ） / `selectCategory`（`id`。保存をオンにしているときだけ。「その他」は `uncategorized`） / `showFrequentLimit`（無料プランで上限に達しているときだけ） | `.savesAsFrequentChanged` / `.categoryChanged` / `.frequentLimitTapped` |
+| `registerHousework`（上に出したもの） | `removePending`（`id`: `pendingEntries` の `id`） / `close`（登録予定の一覧） / `confirmDiscard` / `cancelDiscard`（破棄の確認） / `showPremium` / `closeAlert`（上限の案内、いつもの家事に保存できなかったアラート） / `closePaywall` / `closeManagement` / `dismissError` | `.pendingEntryRemoved` / `.discardConfirmed` / `.frequentLimitPaywallTapped` / `.frequentSaveFailureConfirmed` / `.presentationDismissed` / `.errorDismissed` |
 | `houseworkImageViewer` | `showImage`（`id`。画像が2枚以上のときだけ） / `deleteImage`（表示している画像を消せるときだけ） | `.pageChanged` / `.deleteTapped` |
 | `houseworkImageViewer` | `confirmDeleteImage` / `cancelDeleteImage`（消す前の確認を出している間だけ。ほかの操作は並ばない）、`closeImageAlert` / `dismissError`（アラートが出ているときだけ） | `.deleteConfirmed`＋`.deleteConfirmationDismissed` / `.deleteConfirmationDismissed`、`.imageErrorDismissed` / `.errorDismissed` |
 | `thanksTargetList`・`pastThanksTargetList` | `sendThanks`（`id`。まだ送っていない家事だけ） / `openThanks`（`id`） / `startSelecting`（まだ送っていない家事があるときだけ） / `dismissError`（エラーが出ているときだけ。ほかの操作は並ばない） | `ThanksTargetListViewModel.Action.heartTapped` / `.rowTapped` / `.selectingChanged(true)` / `.errorDismissed` |
 | `thanksTargetList`・`pastThanksTargetList`（複数選択モード） | `select` / `deselect`（`id`） / `sendBulkThanks`（選んだ家事に、まだ送っていない家事があるときだけ） / `stopSelecting` | `.selectionChanged` / `.bulkThanksTapped` / `.selectingChanged(false)` |
 | `houseworkThanks` | `inputMessage`（`message`） / `send`（送れるメッセージのときだけ） / `dismiss` / `dismissError`（エラーが出ているときだけ。ほかの操作は並ばない） | `HouseworkThanksViewModel.Action.messageChanged` / `.sendTapped` / `.dismissed`、`ThanksTargetListViewModel.Action.thanksDismissed`＋`.thanksDisappeared` / `.errorDismissed` |
+
+家事の登録シートで画像を添える操作は、CLIにはまだ無い（`RegisterHouseworkViewModelTest`で確かめている）。登録・画像の読み込みの途中は、iOSの全画面の通信中の表示と同じく操作が並ばない。
 
 いつもの家事のカテゴリは、カスタムカテゴリだけ `name` を出す。プリセットと「その他」は表示する言語で名前が変わるので、`id` だけを出す。
 
@@ -195,11 +214,18 @@ printf '%s\n' \
 | `detail-images` | 家事詳細を開いた状態。プレミアムプランで、自分の画像 `own-image` と同居人の画像 `partner-image` を添えた今日の未完了の洗濯 `laundry`。足した画像のIDは `image-1` から順に振る |
 | `contribution` | 貢献度のサマリーカード。今日に自分の洗濯 `laundry`（10pt）とパートナーの料理 `cooking`（30pt）、40日前に自分の掃除 `cleaning`（20pt）、半年前にパートナーの買い物 `shopping`（15pt）を終えている。起動時に取得済みなのは今日の分だけで、前の期間へ戻ると追加でフェッチする（無料プラン。3ヶ月より前は保存期間の案内を出す） |
 | `contribution-premium` | `contribution` と同じ。プレミアムプランを購読中（保存期間の制限と広告が無い） |
+| `profile` | プロフィール設定。ユーザー名は「たいち」、プロフィール画像は未登録 |
+| `profile-with-image` | `profile` と同じ。プロフィール画像を登録してある（`Account/own/ProfileImages/registered.jpg`） |
+| `profile-save-fails` | `profile-with-image` と同じ。アカウント・画像の書き込みがすべて失敗する |
 | `frequent-none` | いつもの家事の管理画面。まだ登録していない。テンプレートに洗濯・掃除（月曜）と料理（木曜）がある（無料プラン） |
 | `frequent-registered` | いつもの家事の管理画面。洗濯のカテゴリ `preset.laundry` に洗濯 `laundry`・洗濯物をたたむ `folding`、カテゴリ「庭」`garden` に水やり `watering`、「その他」に布団干し `futon`。テンプレートは `frequent-none` と同じ（無料プラン） |
 | `frequent-limit` | いつもの家事の管理画面。無料プランの上限の10件（`item1`〜`item10`）まで登録している |
 | `frequent-save-fails-once` | `frequent-registered` と同じ。最初の書き込みだけ失敗する |
 | `frequent-load-fails` | `frequent-registered` と同じ。最初の購読が失敗し、読み込みに失敗した画面から始まる |
+| `register` | 家事の登録シートを開く元の画面。いつもの家事に洗濯 `laundry`（10pt）・風呂掃除 `bath`（20pt）があり、入力履歴にゴミ出し（5pt）がある（無料プラン）。いつもの家事に保存した家事のIDは `frequent-1` から順に振る |
+| `register-frequent-limit` | 家事の登録シートを開く元の画面。無料プランの上限の10件（`item1`〜`item10`）までいつもの家事を登録している |
+| `register-fails-once` | `register` と同じ。最初の家事の書き込みだけ失敗する |
+| `register-frequent-save-fails` | `register` と同じ。いつもの家事への書き込みだけ失敗する（家事は登録できる） |
 | `thanks-today` | ありがとうを伝えられる今日の家事の一覧。パートナーが料理 `cooking`（まだ送っていない）・洗濯 `laundry`（ありがとうだけ送った）を終えている。自分が終えた掃除は並ばない |
 | `thanks-past` | 過去のありがとう漏れの一覧。昨日にパートナーが買い物 `shopping`・ゴミ出し `trash`、2日前に風呂掃除 `bath` を終えている（どれもまだ送っていない） |
 | `thanks-fails-once` | `thanks-today` と同じ。最初の書き込みだけ失敗する |
@@ -211,17 +237,18 @@ printf '%s\n' \
 | 外部依存 | CLI・行動テストでの扱い |
 |---|---|
 | 端末内の保存（GRDBのDB・UserDefaults） | 本物（InfraPackageの `HometePersistence`）。シナリオの環境ごとに分けた保存先（`ScenarioStorage`）を使う |
-| Firestore・Cloud Functionsなど | fixture（`FixtureHouseworkBackend` など）。成功・失敗はシナリオで決める |
+| Firestore・Cloud Functions・Storageなど | fixture（`FixtureHouseworkBackend`・`FixtureProfileBackend` など）。成功・失敗はシナリオで決める。`FixtureProfileBackend` は上げた画像の保存先だけを持ち、画像のIDを `image-1` から順に振る。写真の切り抜きは、範囲によらず決まったJPEGを返す |
 
 外部依存の向き先（`ScenarioBackend`）には、fixtureのほかにFirebase Emulator Suite（`emulator`）がある（[ADR-0081](../adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)）。
 エミュレーターでは、`HometeFirebaseClients` の本物のClientを通して、クエリ・データの変換・セキュリティルール・Callableまで確かめられる。
 エミュレーターに向けて動かせる入口は、iOSシミュレーターの行動テストと、macOSのCLI・行動テスト（下の「エミュレーターに向けて行動テストを流す」「macOSのCLI・行動テストをエミュレーターに向ける」）。Linuxでは動かせない。
 
-- シナリオごとに、どの向き先で動くか（`Scenario.supportedBackends`）。書き込みの失敗を注入するシナリオ（`writeFailures`）と、家事テンプレートの画面のシナリオ（`template-*`。テンプレートのClientを`FixtureHouseworkTemplateBackend`にしか向けていない）・いつもの家事の管理画面のシナリオ（`frequent-*`。いつもの家事のClientを`FixtureFrequentHouseworkBackend`にしか向けていない）はfixtureだけで動く
+- シナリオごとに、どの向き先で動くか（`Scenario.supportedBackends`）。書き込みの失敗を注入するシナリオ（`writeFailures`）と、家事テンプレートの画面のシナリオ（`template-*`。テンプレートのClientを`FixtureHouseworkTemplateBackend`にしか向けていない）・いつもの家事の管理画面と家事の登録シートのシナリオ（`frequent-*`・`register*`。いつもの家事のClientを`FixtureFrequentHouseworkBackend`にしか向けていない）と、Storageを使うプロフィール設定のシナリオ（`profile*`。エミュレーターの向き先にStorageが無い）はfixtureだけで動く
 - エミュレーターに入れるユーザーとドキュメント（`Scenario.makeSeed()`）。fixtureと同じメンバー・サーバーに保存されている家事から作り、`ScenarioSeed.apply(to:)` でエミュレーターの中身を消してから入れる
 - エミュレーターのREST API（InfraPackageの `HometeEmulatorSupport`）。ホストはFirebaseの標準の環境変数（`FIRESTORE_EMULATOR_HOST`・`FIREBASE_AUTH_EMULATOR_HOST`）と `FIREBASE_FUNCTIONS_EMULATOR_HOST` から読む
 - エミュレーターに向けたFirebaseの構成（InfraPackageの `HometeEmulatorClients`）。`EmulatorFirebase.configure()` が `demo-homete` の `FirebaseApp` を作ってAuth・Firestore・Functionsを向け、ダミーのApp Checkのトークンを付ける。`signIn(uid:)` は署名の無いカスタムトークンでサインインする
 - エミュレーターに向けたシナリオの環境（AgentToolsPackageの `HometeScenarioEmulator`）。`Scenario.makeEmulatorEnvironment(storage:firebase:)` がシードを入れて本人（`own`）でサインインし、本物のClientで `AgentSession` を作る
+  - シードを入れたら、シードした家事すべてにFunctions（`sethouseworkexpiredat`）が保持期限（`expiredAt`）を付けるまで待ってから始める（20秒で失敗）。このトリガーは家事・グループ・メンバーのAccountをトランザクションで読むので、付け終わる前に進めると、同じAccountに書く次のシナリオのシードとぶつかる
   - グループのIDはシナリオを始めるたびに変える（`fixture-cohabitant-<UUID>`、`Scenario.inCohabitant(_:)`）。前のシナリオの家事で動いているトリガー（`sethouseworkexpiredat` のトランザクションなど）が、同じパスに書く次のシードとぶつかって `Transaction lock timeout` になるため。画面の出力（JSON）にグループのIDは出ないので、fixtureと同じ出力になる。メンバー・家事のIDは変えない
 - `AgentSession.settle()` は、エミュレーターでは書き込みがサーバーに届くまで（`EmulatorFirebase.waitForSync`）も待つ。操作のあと非同期に進む変化は `AgentSession.waitUntil(timeout:_:)` で条件が満たされるまで待つ
 - シナリオの環境は、fixtureでもエミュレーターでもFirestoreを購読しない。`completed-by-partner` のように、サーバーより古い画面から始めるシナリオがあるため。サーバー側だけで起きた変化（パートナーの操作・Functionsが書いたドキュメント）は画面に届かないので、確かめるときは `driver.serverItems()` でサーバーを読む。画面で確かめたいシナリオを足すときは、購読と、環境を手放すときの解除を足す
@@ -277,7 +304,8 @@ make emulator-stop                                               # startで起�
 ```
 
 - エミュレーターのプロジェクトIDは `demo-homete`。ログ・PIDはworktreeの `Build/firebase-emulator/`、DerivedDataは `Build/EmulatorDerivedData` に置く。homete_backendのファイルは書き換えない
-- ポート（Auth 9099・Firestore 8080・Functions 5001）をほかのエミュレーターが使っていれば、起動せずに止まる。ほかの人が起動したエミュレーターは止めない
+- Auth・Firestore・Functions・Storageを起動する。Storageはアプリからは使わないが、Functionsのトリガー（`deleteuserdata`・`deletehouseworkimages`）が消す画像の置き場所として要る。無いとトリガーが1件ずつ失敗に時間をかけてFunctionsのエミュレーターが詰まり、ほかのトリガーが遅れる
+- ポート（Auth 9099・Firestore 8080・Functions 5001・Storage 9199）をほかのエミュレーターが使っていれば、起動せずに止まる。ほかの人が起動したエミュレーターは止めない
 - シミュレーターはxqで借りたもの（`XQ_SIM_UDID`）を使う。xqを通さないときは `SIMULATOR=<名前>`（既定は `iPhone 17`）
 - テストは並べずに1件ずつ流す（テストプランで並列を切っている）。シナリオを始めるたびにエミュレーターの中身を消してシードを入れ直す
 - エミュレーターに向けるテスト（`make test-behavior-simulator`・`make test-behavior BACKEND=emulator`・`make test-emulator-clients`）は、Mac全体で1本ずつ流れる（`scripts/with-emulator-lock.sh`）。ほかのworktreeなどで流れていれば、終わるまで待つ
