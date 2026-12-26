@@ -5,8 +5,8 @@
 
 #if DEBUG
 
-import HometeDomainUI
 import HometeDomain
+import HometeDomainUI
 import SwiftUI
 
 /// 登録済みのアカウントでもP2P登録フローを通しで確認するためのデバッグ画面

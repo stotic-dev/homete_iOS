@@ -3,8 +3,8 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
 import HometeDomain
+import HometeDomainUI
 import SwiftUI
 
 /// 張ったセッションで`CohabitantRegistrationStore`を1つだけ作るView
