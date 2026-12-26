@@ -47,7 +47,7 @@ struct ProfileSettingBehaviorTests {
                     finished: true
                 )
             ),
-            serverAccount: account.replacingUserName("はなこ").replacingProfileImageStoragePath(registeredPath),
+            serverAccount: makeServerAccount(userName: "はなこ", profileImageStoragePath: registeredPath),
             imagePaths: [registeredPath]
         ))
     }
@@ -150,7 +150,7 @@ struct ProfileSettingBehaviorTests {
                     hasPendingImage: true
                 )
             ),
-            serverAccount: account.replacingProfileImageStoragePath(registeredPath),
+            serverAccount: makeServerAccount(profileImageStoragePath: registeredPath),
             imagePaths: [registeredPath]
         ))
     }
@@ -229,7 +229,7 @@ struct ProfileSettingBehaviorTests {
                     finished: true
                 )
             ),
-            serverAccount: account.replacingUserName("はなこ").replacingProfileImageStoragePath(firstUploadedPath),
+            serverAccount: makeServerAccount(userName: "はなこ", profileImageStoragePath: firstUploadedPath),
             imagePaths: [firstUploadedPath]
         ))
     }
@@ -264,7 +264,7 @@ struct ProfileSettingBehaviorTests {
                     error: "userNameSaveFailed"
                 )
             ),
-            serverAccount: account.replacingProfileImageStoragePath(registeredPath),
+            serverAccount: makeServerAccount(profileImageStoragePath: registeredPath),
             imagePaths: [registeredPath]
         ))
     }
@@ -425,6 +425,17 @@ private extension ProfileSettingBehaviorTests {
             snapshot: driver.snapshot,
             serverAccount: driver.profileBackend.account,
             imagePaths: driver.profileBackend.imagePaths
+        )
+    }
+
+    /// 保存した後のサーバーのアカウント。名前と画像の保存先のほかは、シナリオのアカウントのまま残っていることを確かめる
+    func makeServerAccount(userName: String = "たいち", profileImageStoragePath: String?) -> Account {
+        Account(
+            id: "own",
+            userName: userName,
+            cohabitantId: "fixture-cohabitant",
+            isPremium: false,
+            profileImageStoragePath: profileImageStoragePath
         )
     }
 
