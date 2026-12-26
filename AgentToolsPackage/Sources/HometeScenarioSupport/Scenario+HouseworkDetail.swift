@@ -76,19 +76,34 @@ extension Scenario {
         _ dependencies: ScenarioRootDependencies
     ) -> AgentSession.Root {
         .houseworkDetail(
-            makeHouseworkDetailHost(houseworkId: houseworkId, openingItem: nil, isPremium: isPremium, dependencies)
+            makeHouseworkDetailHost(
+                houseworkId: houseworkId,
+                openingItem: nil,
+                isPremium: isPremium,
+                templateContext: .init(metadata: nil, houseworkTemplate: []),
+                dependencies
+            )
         )
     }
 
     /// 開く元の画面からpushで開いた家事詳細。詳細を閉じたら`pop`で開く元の画面の並びから外す
+    ///
+    /// iOSの`HouseworkDetailLoader`と同じく、開く元の画面の行の家事と、アプリ全体の家事テンプレートを渡す
     @MainActor
     func makePushedHouseworkDetail(
         _ item: HouseworkBoardItem,
         isPremium: Bool,
+        templateContext: HouseworkTemplateContext,
         _ dependencies: ScenarioRootDependencies,
         pop: @escaping @MainActor () -> Void
     ) -> PushedScreen {
-        let host = makeHouseworkDetailHost(houseworkId: item.id, openingItem: item, isPremium: isPremium, dependencies)
+        let host = makeHouseworkDetailHost(
+            houseworkId: item.id,
+            openingItem: item,
+            isPremium: isPremium,
+            templateContext: templateContext,
+            dependencies
+        )
         host.didClose = pop
         // 詳細は自分で戻る操作（`back`）を並べ、アラート・確認の間は並べないので、重ねる側は戻る操作を足さない
         return PushedScreen(root: .houseworkDetail(host))
@@ -99,6 +114,7 @@ extension Scenario {
         houseworkId: String,
         openingItem: HouseworkBoardItem?,
         isPremium: Bool,
+        templateContext: HouseworkTemplateContext,
         _ dependencies: ScenarioRootDependencies
     ) -> FixtureHouseworkDetailHost {
         let houseworkListStore = dependencies.houseworkListStore
@@ -111,7 +127,7 @@ extension Scenario {
                 account: ownAccount,
                 members: Self.members,
                 isPremium: isPremium,
-                templateContext: .init(metadata: nil, houseworkTemplate: [])
+                templateContext: templateContext
             ),
             houseworkListStore: houseworkListStore,
             now: Self.now,

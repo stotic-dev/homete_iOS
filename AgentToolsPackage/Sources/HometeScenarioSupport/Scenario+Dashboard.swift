@@ -134,17 +134,21 @@ extension Scenario {
             dashboard.encouragement.send(.appeared)
             await dashboard.encouragement.updateComment()
         }
-        return makeDashboardNavigationRoot(dashboard, isPremium: setup.isPremium, dependencies)
+        return makeDashboardNavigationRoot(dashboard, setup, dependencies)
     }
 
     /// ダッシュボードを一番下に出し、pushで開く画面をその上に重ねられるようにする
     @MainActor
     func makeDashboardNavigationRoot(
         _ dashboard: DashboardViewModel,
-        isPremium: Bool,
+        _ setup: DashboardSetup,
         _ dependencies: ScenarioRootDependencies
     ) -> AgentSession.Root {
         let navigation = ScreenNavigationPath<DashboardRoute>()
+        let pushed = DashboardPushedSetup(
+            isPremium: setup.isPremium,
+            templateContext: Self.templateContext(hasTemplate: setup.hasTemplate, calendar: dependencies.calendar)
+        )
         return .dashboard(
             dashboard,
             calendar: dependencies.calendar,
@@ -152,7 +156,7 @@ extension Scenario {
             destination: { route, pop in
                 makeDashboardDestination(
                     route,
-                    isPremium: isPremium,
+                    pushed,
                     dependencies,
                     push: { navigation.push($0) },
                     pop: pop
@@ -169,14 +173,16 @@ extension Scenario {
     @MainActor
     func makeDashboardDestination(
         _ route: DashboardRoute,
-        isPremium: Bool,
+        _ setup: DashboardPushedSetup,
         _ dependencies: ScenarioRootDependencies,
         push: @escaping @MainActor (DashboardRoute) -> Void,
         pop: @escaping @MainActor () -> Void
     ) -> PushedScreen {
         switch route {
         case .incompleteHouseworkList:
-            PushedScreen(root: makeIncompleteHouseworkListRoot(dependencies) { push(.houseworkDetail($0)) })
+            PushedScreen(root: makeIncompleteHouseworkListRoot(templateContext: setup.templateContext, dependencies) {
+                push(.houseworkDetail($0))
+            })
 
         case .thanksTargetList, .pastThanksTargetList:
             PushedScreen(
@@ -190,7 +196,13 @@ extension Scenario {
             )
 
         case let .houseworkDetail(item):
-            makePushedHouseworkDetail(item, isPremium: isPremium, dependencies, pop: pop)
+            makePushedHouseworkDetail(
+                item,
+                isPremium: setup.isPremium,
+                templateContext: setup.templateContext,
+                dependencies,
+                pop: pop
+            )
         }
     }
 
@@ -352,5 +364,14 @@ extension Scenario {
             encouragement.send(.displayChanged)
         }
     }
+
+}
+
+/// ダッシュボードからpushで開く画面に渡す、シナリオの前提
+struct DashboardPushedSetup {
+
+    var isPremium: Bool
+    /// iOSのEnvironmentの`houseworkTemplateContext`にあたる、アプリ全体の家事テンプレート
+    var templateContext: HouseworkTemplateContext
 
 }

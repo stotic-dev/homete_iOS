@@ -343,7 +343,10 @@ private extension Scenario {
             return makeHouseworkBoardRoot(setup, dependencies)
 
         case .incompleteHouseworkList:
-            return makeIncompleteHouseworkListRoot(dependencies)
+            return makeIncompleteHouseworkListRoot(
+                templateContext: .init(metadata: nil, houseworkTemplate: []),
+                dependencies
+            )
 
         case let .dashboard(setup):
             return makeDashboardRoot(setup, dependencies)

@@ -218,4 +218,46 @@ struct DashboardNavigationBehaviorTests {
         #expect(driver.snapshot == expected)
     }
 
+    @Test("家事ボードから開いた未登録のテンプレートの家事を次週の同じ曜日へまわすと、家事テンプレートの家事にまとめる確認を出す")
+    func postponeTemplateItemFromBoardDetailNeedsMerge() async throws {
+        // Arrange
+
+        let driver = try await settledBoardDriver(.houseworkBoardTemplate)
+        try await driver.performAndSettle("openDetail", ["id": "template-bath-20260101"])
+        try driver.perform("postpone")
+
+        // Act
+
+        try await driver.performAndSettle("selectPostponeDate", ["date": "2026-01-08"])
+
+        // Assert
+
+        let bath = HouseworkDetailItemSnapshot(
+            id: "template-bath-20260101",
+            title: "風呂掃除",
+            point: 15,
+            state: "incomplete"
+        )
+        var expected = AppSnapshot(
+            currentScreen: .houseworkDetail,
+            availableActions: [
+                ActionDescriptor(name: "confirmPostpone", summary: "確認のアラートで「まわす」「まとめる」を押す"),
+                ActionDescriptor(name: "cancelPostpone", summary: "確認のアラートで「キャンセル」を押す"),
+            ],
+            houseworkDetailHost: .init(housework: nil),
+            houseworkDetail: .init(
+                housework: bath,
+                image: HouseworkDetailImageSnapshot(addState: "premiumRequired"),
+                primaryAction: "complete",
+                menuActions: ["postpone", "remove"],
+                postponeConfirmation: .init(destination: "2026-01-08", reason: "merge")
+            )
+        )
+        expected.screenStack = [
+            ScreenLayer(screen: .houseworkBoard, presentation: .root),
+            ScreenLayer(screen: .houseworkDetail, presentation: .push),
+        ]
+        #expect(driver.snapshot == expected)
+    }
+
 }

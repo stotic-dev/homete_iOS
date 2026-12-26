@@ -95,15 +95,13 @@ extension Scenario {
             await houseworkManager.fetchIfNeeded(until: date, cohabitantId: cohabitantId, calendar: calendar)
         }
         let initialFetchDate = Self.day(after: -Self.initialFetchDays, from: Self.startOfToday)
+        let templateContext = Self.templateContext(hasTemplate: setup.hasTemplate, calendar: calendar)
         let board = HouseworkBoardViewModel(
             context: .init(
                 now: Self.now,
                 account: ownAccount,
                 members: Self.members,
-                templateContext: setup.hasTemplate ? Self.boardTemplateContext(calendar: calendar) : .init(
-                    metadata: nil,
-                    houseworkTemplate: []
-                ),
+                templateContext: templateContext,
                 storagePolicy: .init(isPremium: setup.isPremium),
                 isTemplateLoading: false
             ),
@@ -119,13 +117,20 @@ extension Scenario {
         )
         board.send(.appeared)
         return .houseworkBoard(board, calendar: calendar) { item, pop in
-            makePushedHouseworkDetail(item, isPremium: setup.isPremium, dependencies, pop: pop)
+            makePushedHouseworkDetail(
+                item,
+                isPremium: setup.isPremium,
+                templateContext: templateContext,
+                dependencies,
+                pop: pop
+            )
         }
     }
 
     /// - Parameter openDetail: 家事の行を押して家事詳細をpushする処理。一覧を一番下に出すシナリオでは`nil`
     @MainActor
     func makeIncompleteHouseworkListRoot(
+        templateContext: HouseworkTemplateContext,
         _ dependencies: ScenarioRootDependencies,
         openDetail: (@MainActor (HouseworkBoardItem) -> Void)? = nil
     ) -> AgentSession.Root {
@@ -138,7 +143,7 @@ extension Scenario {
                     now: Self.now,
                     account: ownAccount,
                     members: Self.members,
-                    templateContext: .init(metadata: nil, houseworkTemplate: [])
+                    templateContext: templateContext
                 ),
                 houseworkListStore: houseworkListStore,
                 calendar: calendar,
@@ -155,6 +160,14 @@ extension Scenario {
 
     /// 家事ボードを開いたときに、今日から遡って取る日数
     static let initialFetchDays = 7
+
+    /// 家事テンプレートを登録しているシナリオで、画面へ渡す家事テンプレート。登録していなければ空
+    ///
+    /// iOSはアプリ全体で1つの家事テンプレート（Environmentの`houseworkTemplateContext`）を、
+    /// 家事ボード・今日の未完了の家事の一覧・家事詳細のどれにも渡す。CLIも同じ値をどの画面にも渡す
+    static func templateContext(hasTemplate: Bool, calendar: Calendar) -> HouseworkTemplateContext {
+        hasTemplate ? boardTemplateContext(calendar: calendar) : .init(metadata: nil, houseworkTemplate: [])
+    }
 
     /// 今日の曜日に、まだ登録していない風呂掃除（`bath`）を置いた家事テンプレート
     static func boardTemplateContext(calendar: Calendar) -> HouseworkTemplateContext {
