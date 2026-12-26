@@ -89,6 +89,10 @@ struct ScenarioBackendTests {
         "setting-notification-live-activity-off": [.fixture],
         "setting-notification-not-determined": [.fixture],
         "setting-notification-denied": [.fixture],
+        "join": [.fixture],
+        "join-already-member": [.fixture],
+        "join-expired": [.fixture],
+        "join-fails": [.fixture],
     ]
 
 }

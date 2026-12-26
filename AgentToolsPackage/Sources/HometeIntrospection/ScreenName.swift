@@ -96,5 +96,9 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case settingNotification
     /// 通知設定の、通知の許可の案内
     case settingNotificationGuide
+    /// 招待リンクからグループに参加する画面を開く元の画面の代役
+    case cohabitantJoinHost
+    /// 招待リンクからグループに参加する画面
+    case cohabitantJoin
 
 }

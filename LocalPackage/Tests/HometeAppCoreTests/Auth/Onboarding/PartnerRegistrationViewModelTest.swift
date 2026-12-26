@@ -7,8 +7,8 @@
 import HometeDomain
 import Testing
 
-@MainActor
 /// パートナー登録のうち、リンクでの招待（発行・共有シート・送ったかの確認）
+@MainActor
 struct PartnerRegistrationViewModelTest {
 
     // MARK: リンクで招待

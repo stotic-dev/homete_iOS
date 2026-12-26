@@ -15,7 +15,7 @@ struct OnboardingFlowViewModelTest {
     private static let registeredAccount = Account(id: "accountId", userName: "たろう", cohabitantId: nil)
     /// 通知の案内を出し、Apple連携を求めないときのステップの並び
     private static let stepsWithoutLink: [OnboardingStep] = [
-        .registration, .partnerRegistration, .notificationPermission, .premiumIntroduction
+        .registration, .partnerRegistration, .notificationPermission, .premiumIntroduction,
     ]
 
     @Test("始めたら、ニックネームの登録から案内する。Appleでログインして始めた人には連携のステップを並べない")
@@ -90,7 +90,7 @@ struct OnboardingFlowViewModelTest {
             state: .init(
                 step: .accountLink,
                 steps: [
-                    .registration, .partnerRegistration, .accountLink, .notificationPermission, .premiumIntroduction
+                    .registration, .partnerRegistration, .accountLink, .notificationPermission, .premiumIntroduction,
                 ]
             ),
             content: .accountLink(isClosable: false),
