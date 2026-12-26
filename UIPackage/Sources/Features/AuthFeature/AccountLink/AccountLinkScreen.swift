@@ -58,6 +58,9 @@ public struct AccountLinkScreen: View {
 }
 
 /// ViewModelを作って持ち、`AccountLinkView`へつなぐ
+///
+/// - Note: `onDisappear`でViewModelを閉じない。上に別の画面が全画面で重なっただけでも呼ばれ、戻ってきても操作を受け付けなくなるため。
+///         ViewModelは画面を破棄したときに`@State`ごと手放す
 private struct AccountLinkContent: View {
 
     @State var viewModel: AccountLinkViewModel
@@ -100,9 +103,6 @@ private struct AccountLinkContent: View {
         .fullScreenLoadingIndicator(isLoading: viewModel.state.isLoading)
         .commonError(content: errorContent)
         .trackScreenView(.accountLink)
-        .onDisappear {
-            viewModel.close()
-        }
     }
 
 }

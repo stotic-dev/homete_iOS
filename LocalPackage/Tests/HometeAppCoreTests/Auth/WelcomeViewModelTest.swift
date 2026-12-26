@@ -197,6 +197,23 @@ struct WelcomeViewModelTest {
         #expect(actual == .init(state: .init(), loginState: nil))
     }
 
+    @Test("ログインのシートを出して閉じた後も、説明画面の操作を受け付ける")
+    func startTapped_afterLoginDismissed() async {
+        // Arrange
+        let fixture = AuthViewModelFixture(failing: [:])
+        let sut = makeViewModel(fixture)
+        sut.send(.existingAccountTapped)
+        sut.send(.loginDismissed)
+
+        // Act
+        sut.send(.startTapped)
+        await fixture.tasks.waitUntilIdle()
+
+        // Assert
+        let actual = StartResult(state: sut.state, calls: fixture.calls.value)
+        #expect(actual == .init(state: .init(isLoading: true), calls: [.signInAnonymously]))
+    }
+
     // MARK: アカウントの取得の失敗
 
     @Test("サインインの後にアカウントを取得できなかったら、通信中の表示を畳んでエラーを出す")

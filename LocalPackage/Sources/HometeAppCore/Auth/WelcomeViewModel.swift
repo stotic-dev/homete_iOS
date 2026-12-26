@@ -61,9 +61,6 @@ public final class WelcomeViewModel {
     public private(set) var state = State()
     /// シートで出しているApple IDでのログイン。出していなければnil
     public private(set) var login: LoginViewModel?
-    /// 閉じたか。以降に届いた操作・非同期の結果は捨てる
-    public private(set) var isClosed = false
-
     @ObservationIgnored private let accountAuthStore: AccountAuthStore
     @ObservationIgnored private let cohabitantInvitationClient: CohabitantInvitationClient
     @ObservationIgnored private let tasks: TaskTracker
@@ -84,13 +81,6 @@ public final class WelcomeViewModel {
         update(.action(action))
     }
 
-    /// 画面が消えたときに呼ぶ。以降の操作と、途中だった処理の結果を反映しない
-    public func close() {
-        isClosed = true
-        login?.close()
-        login = nil
-    }
-
 }
 
 // MARK: - 状態の変更
@@ -98,7 +88,6 @@ public final class WelcomeViewModel {
 private extension WelcomeViewModel {
 
     func update(_ message: Message) {
-        guard !isClosed else { return }
         switch message {
         case let .action(action):
             handle(action)

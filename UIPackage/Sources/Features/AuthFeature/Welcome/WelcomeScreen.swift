@@ -46,6 +46,9 @@ public struct WelcomeScreen: View {
 }
 
 /// ViewModelを作って持ち、`WelcomeView`へつなぐ
+///
+/// - Note: `onDisappear`でViewModelを閉じない。横向きのiPhoneではログインのシートが全画面になり、説明画面の`onDisappear`が
+///         呼ばれるため、閉じると戻ってきても操作を受け付けなくなる。ViewModelは画面を破棄したときに`@State`ごと手放す
 private struct WelcomeContent: View {
 
     @Environment(PendingInvitationStore.self) var pendingInvitationStore
@@ -93,9 +96,6 @@ private struct WelcomeContent: View {
         // 起動時にアカウントを取得できず説明画面になった場合も、理由が分かるよう表示時点の値を拾う
         .onChange(of: accountLoadFailure, initial: true) {
             onChangeAccountLoadFailure()
-        }
-        .onDisappear {
-            viewModel.close()
         }
     }
 
