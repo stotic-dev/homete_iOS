@@ -135,7 +135,9 @@ public extension AgentSession.Root {
                     items: list.summary.incompleteItems,
                     open: openDetail
                 )
-            }
+            },
+            // 完了にするシート・まわす確認・エラーのアラートを出している間は戻れない
+            canGoBack: { list.completion == nil && $0.quickActionModalActions(list.quickActions) == nil }
         )
     }
 

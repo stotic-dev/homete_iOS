@@ -74,6 +74,8 @@ struct ScenarioBackendTests {
         "dashboard": [.fixture, .emulator],
         "dashboard-premium": [.fixture, .emulator],
         "dashboard-load-fails-once": [.fixture],
+        "dashboard-many-incomplete": [.fixture, .emulator],
+        "dashboard-write-fails-once": [.fixture],
         "announcements": [.fixture],
         "announcements-empty": [.fixture],
         "announcements-load-fails": [.fixture],

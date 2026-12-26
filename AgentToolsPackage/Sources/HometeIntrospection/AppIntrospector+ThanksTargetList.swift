@@ -205,11 +205,8 @@ public extension AgentSession.Root {
             snapshot: { introspector, _ in introspector.thanksTargetListSnapshot(list, calendar: calendar) },
             actions: { introspector in
                 let actions = introspector.thanksTargetListActions(list)
-                guard let openPastList,
-                      case let .today(today) = list,
-                      today.thanks == nil,
-                      today.state.error == nil,
-                      !today.state.isSelecting else { return actions }
+                // 「昨日までの家事を見る」は今日の一覧だけにあり、戻るボタンを押せるときと同じく、シート・アラート・複数選択モードの間は押せない
+                guard let openPastList, case .today = list, list.canGoBack else { return actions }
                 return actions + [
                     AppIntrospector.AvailableAction(
                         "openPastList",
@@ -219,8 +216,26 @@ public extension AgentSession.Root {
                     },
                 ]
             },
-            didSettle: { $0.thanksSheetDisappearedIfNeeded(list) }
+            didSettle: { $0.thanksSheetDisappearedIfNeeded(list) },
+            canGoBack: { _ in list.canGoBack }
         )
+    }
+
+}
+
+extension AgentSession.ThanksTargetListRoot {
+
+    /// pushで開いたとき、戻るボタンを押せるか。メッセージを添えるシート・エラーのアラートを出している間と、
+    /// 複数選択モードの間（iOSは戻るボタンを隠す）は押せない
+    @MainActor
+    var canGoBack: Bool {
+        switch self {
+        case let .today(list):
+            list.thanks == nil && list.state.error == nil && !list.state.isSelecting
+
+        case let .past(list):
+            list.thanks == nil && list.state.error == nil && !list.state.isSelecting
+        }
     }
 
 }

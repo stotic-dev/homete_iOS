@@ -90,7 +90,8 @@ extension Scenario {
     ) -> PushedScreen {
         let host = makeHouseworkDetailHost(houseworkId: item.id, openingItem: item, isPremium: isPremium, dependencies)
         host.didClose = pop
-        return PushedScreen(root: .houseworkDetail(host), screen: .houseworkDetail)
+        // 詳細は自分で戻る操作（`back`）を並べ、アラート・確認の間は並べないので、重ねる側は戻る操作を足さない
+        return PushedScreen(root: .houseworkDetail(host))
     }
 
     @MainActor

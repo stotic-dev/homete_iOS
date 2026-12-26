@@ -176,10 +176,7 @@ extension Scenario {
     ) -> PushedScreen {
         switch route {
         case .incompleteHouseworkList:
-            PushedScreen(
-                root: makeIncompleteHouseworkListRoot(dependencies) { push(.houseworkDetail($0)) },
-                screen: .incompleteHouseworkList
-            )
+            PushedScreen(root: makeIncompleteHouseworkListRoot(dependencies) { push(.houseworkDetail($0)) })
 
         case .thanksTargetList, .pastThanksTargetList:
             PushedScreen(
@@ -189,8 +186,7 @@ extension Scenario {
                     manager: dependencies.houseworkManager,
                     tasks: dependencies.tasks,
                     openPastList: { push(.pastThanksTargetList) }
-                ),
-                screen: route == .pastThanksTargetList ? .pastThanksTargetList : .thanksTargetList
+                )
             )
 
         case let .houseworkDetail(item):
@@ -226,7 +222,7 @@ extension Scenario {
 
 }
 
-private extension Scenario {
+extension Scenario {
 
     /// 貢献度が変わるたびに、サマリーカードへ伝える
     ///

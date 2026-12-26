@@ -10,13 +10,11 @@ import HometeDomain
 @MainActor
 public struct PushedScreen {
 
+    /// 戻る操作を並べるかは、この画面の`canGoBack`が決める
     public let root: AgentSession.Root
-    /// その画面の上にシートなどを出していないときの名前。この名前のときだけ、戻る操作を並べる
-    public let screen: ScreenName
 
-    public init(root: AgentSession.Root, screen: ScreenName) {
+    public init(root: AgentSession.Root) {
         self.root = root
-        self.screen = screen
     }
 
 }
@@ -124,9 +122,9 @@ extension AgentSession.Root {
             actions: { introspector in
                 guard let top = pushed.current().last else { return base.actions(introspector) }
                 let actions = top.root.actions(introspector)
-                // 一番上の画面がシート・アラートを出している間は、戻るボタンは押せない
-                guard top.root.screen(introspector) == top.screen,
-                      !actions.contains(where: { $0.descriptor.name == "back" }) else { return actions }
+                // 一番上の画面がシート・アラート・確認を出している間などは、戻るボタンは押せない。
+                // 画面の名前はアラート中も変わらないので、押せるかは画面自身に答えさせる
+                guard top.root.canGoBack?(introspector) == true else { return actions }
                 return actions + [
                     AppIntrospector.AvailableAction("back", summary: "戻るボタンを押す（pushした画面を閉じる）") { _ in
                         pushed.pop()

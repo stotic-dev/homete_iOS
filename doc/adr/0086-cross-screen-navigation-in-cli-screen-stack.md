@@ -21,7 +21,7 @@ pushの並びは`HometeUI`の`AppNavigationPath`と、Featureの中のRoute（`R
 * CLIでは、一番下の画面（`AgentSession.Root`）の上に、pushした画面を重ねる（`AgentSession.Root.pushing(onto:navigation:destination:didPopToBase:)`）
   * 積んでいる間は、一番上の画面の状態・操作を出し、`AppSnapshot.screenStack`に一番下から一番上までの画面（`ScreenLayer`。`screen`と`presentation`の`root`・`push`）を入れる
   * `screenStack`は、画面をまたいで2つ以上重ねているときだけ入れる。今までの画面の中のシート（完了にするシートなど）は、今までどおり`currentScreen`だけで表し、既存のシナリオの出力は変えない
-  * 一番上の画面がシート・アラートを出していないときだけ、戻る操作（`back`）を並べる。戻って一番下の画面が出たら、iOSの`onAppear`にあたる処理を送る（ダッシュボードは励ましのカードの`.appeared`）。積んだときは`onDisappear`にあたる処理を送る
+  * 一番上の画面が今戻るボタンを押せるときだけ、戻る操作（`back`）を並べる。押せるかは画面自身が答える（`AgentSession.Root.canGoBack`）。アラート・確認を出している間も画面の名前は変わらないので、名前の比較では決めない。シート・アラート・確認を出している間と、iOSが戻るボタンを隠している間（ありがとうの一覧の複数選択モード）は押せない。自分で戻る操作を並べる画面は`canGoBack`を持たず、重ねる側は`back`を足さない。戻って一番下の画面が出たら、iOSの`onAppear`にあたる処理を送る（ダッシュボードは励ましのカードの`.appeared`）。積んだときは`onDisappear`にあたる処理を送る
 * 画面をまたぐ遷移は、開く元の画面ごとに順に載せる。まずダッシュボードから、ありがとうの一覧（今日・過去）と今日の未完了の家事の一覧へのpush。家事詳細へのpush・家事ボード・設定・`AppTabView`のシートは、続くPRで同じ形に載せる
 * 画面の中のシートも`screenStack`に`sheet`・`fullScreen`として並べるかは、開く元の画面を載せるときに、その画面のシナリオの出力を変えてよいかと合わせて決める（今は決めない）
 
