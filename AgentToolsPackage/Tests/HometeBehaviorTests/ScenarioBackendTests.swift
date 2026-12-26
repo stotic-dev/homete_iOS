@@ -98,6 +98,7 @@ struct ScenarioBackendTests {
         "join-already-member": [.fixture],
         "join-expired": [.fixture],
         "join-fails": [.fixture],
+        "dashboard-thanks-received": [.fixture, .emulator],
     ]
 
 }

@@ -97,6 +97,7 @@ public final class AppIntrospector {
                 .union(Self.paywallActionNames)
                 .union(Self.houseworkBoardActionNames)
                 .union(Self.dashboardActionNames)
+                .union(Self.encouragementActionNames)
                 .union(Self.settingActionNames)
                 .union(Self.debugMenuActionNames)
                 .union(Self.announcementActionNames)

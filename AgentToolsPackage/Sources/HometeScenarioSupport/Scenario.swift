@@ -269,6 +269,7 @@ public extension Scenario {
         .settingNotificationDenied, .debugMenu, .debugMenuFails,
         .onboarding, .onboardingApple, .onboardingFails,
         .cohabitantJoin, .cohabitantJoinAlreadyMember, .cohabitantJoinExpired, .cohabitantJoinFails,
+        .dashboardThanksReceived,
     ]
 
     static func named(_ name: String) -> Scenario? {

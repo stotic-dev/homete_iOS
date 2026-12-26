@@ -23,6 +23,8 @@ enum DashboardExpectations {
     static let yesterdaySection = PastIncompleteHouseworkSnapshot.Section(date: "2025-12-31", items: [trash])
     /// プレミアムで末尾までスクロールすると読み込む、4ヶ月前のやり残し
     static let fourMonthsAgoSection = PastIncompleteHouseworkSnapshot.Section(date: "2025-09-01", items: [window])
+    /// 励ましのカード。パートナーの料理にまだありがとうを伝えていないので、ありがとうの促しを出す
+    static let encouragementAtStart = EncouragementSnapshot(lead: "thanksPrompt", promptCount: 1)
 
     /// 読み込みを終え、シート・全画面を出していないダッシュボード
     /// - Parameters:
@@ -39,7 +41,8 @@ enum DashboardExpectations {
             todayHousework: todayAtStart,
             contributionSummary: contributionAtStart,
             dashboard: dashboard ?? .init(showsAdvertisement: !isPremium, showsTemplateBanner: !isPremium),
-            pastIncompleteHousework: pastIncompleteHousework
+            pastIncompleteHousework: pastIncompleteHousework,
+            encouragement: encouragementAtStart
         )
     }
 
