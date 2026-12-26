@@ -147,8 +147,13 @@ private extension HomeView {
         houseworkListStore: HouseworkListStore,
         encouragementCommentStore: EncouragementCommentStore
     ) -> some View {
-        RegisteredContent(onRetry: {
-            await didAppearRegisteredContent()
+        // ダッシュボードのViewModelは最初に渡した処理を持ち続けるため、日付・アカウント・プランは押した時点の値を受け取る
+        RegisteredContent.make(onRetry: { context in
+            await subscribeRegisteredContent(
+                account: context.account,
+                now: context.now,
+                storagePolicy: .init(isPremium: context.isPremium)
+            )
         })
         // プランが変わったら、そのプランで閲覧できる期間で家事を取り直す。
         // 取り直さないと、プレミアムを解約した後もプレミアムで読み込んだ過去の家事が表示されたままになる
@@ -223,12 +228,23 @@ private extension HomeView {
     }
 
     func didAppearRegisteredContent() async {
-        guard let cohabitantId = loginContext.account.cohabitantId else {
+        await subscribeRegisteredContent(account: loginContext.account, now: now, storagePolicy: storagePolicy)
+    }
+
+    /// グループと家事を購読する
+    /// - Note: `HouseworkManager`・`CohabitantStore`は同じものを使い続けるので、`self`から読む。
+    ///         日付・アカウント・プランは変わるため、呼んだ時点の値を受け取る
+    func subscribeRegisteredContent(
+        account: Account,
+        now: Date,
+        storagePolicy: HouseworkStoragePolicy
+    ) async {
+        guard let cohabitantId = account.cohabitantId else {
             // パートナー登録完了後にcohabitantIdが無いケースは想定外なので表明としてassertionFailureを行う
             assertionFailure("Required param is nil(cohabitantId)")
             return
         }
-        await cohabitantStore.addSnapshotListenerIfNeeded(cohabitantId, ownId: loginContext.account.id)
+        await cohabitantStore.addSnapshotListenerIfNeeded(cohabitantId, ownId: account.id)
         await houseworkManager.setupObserver(
             currentTime: now,
             cohabitantId: cohabitantId,

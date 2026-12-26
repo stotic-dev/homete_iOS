@@ -19,18 +19,14 @@ import SwiftUI
 public struct ContributionSummaryComponent: View {
 
     @Environment(ContributionStore.self) var contributionStore
-    @Environment(SubscriptionStore.self) var subscriptionStore
-    @Environment(\.cohabitantMembers) var members
-    @Environment(\.loginContext.account) var account
-    @Environment(\.now) var now
-    @Environment(\.isAdsEnabled) var isAdsEnabled
     /// プレビューやチュートリアルでは注入されないため、無くても描画できるようにする
     @Environment(PendingRouteStore.self) var pendingRouteStore: PendingRouteStore?
 
-    @State var viewModel: ContributionSummaryViewModel
+    /// ダッシュボードのViewModel（`DashboardViewModel.contributionSummary`）。画面の外から決まる値はダッシュボードが渡す
+    let viewModel: ContributionSummaryViewModel
 
-    public static func make() -> some View {
-        ContributionSummaryLoader()
+    public init(viewModel: ContributionSummaryViewModel) {
+        self.viewModel = viewModel
     }
 
     public var body: some View {
@@ -38,9 +34,6 @@ public struct ContributionSummaryComponent: View {
             viewModel.send(.analyticsTapped)
         }
         .animation(.default, value: viewModel.state.summary)
-        .onChange(of: context) { _, context in
-            viewModel.send(.contextChanged(context))
-        }
         .task(id: contributionStore.contiribution) {
             viewModel.send(.contributionChanged)
         }
@@ -60,17 +53,6 @@ public struct ContributionSummaryComponent: View {
 
 private extension ContributionSummaryComponent {
 
-    /// 集計・表示に使う、画面の外から決まる値
-    var context: ContributionSummaryViewModel.Context {
-        .init(
-            now: now,
-            members: members,
-            account: account,
-            isPremium: subscriptionStore.isPremium,
-            isAdsEnabled: isAdsEnabled
-        )
-    }
-
     /// 分析画面の表示状態。戻る操作で閉じたこともViewModelへ伝える
     var analytics: Binding<ContributionAnalyticsViewModel?> {
         .init(
@@ -81,37 +63,6 @@ private extension ContributionSummaryComponent {
                 }
             }
         )
-    }
-
-}
-
-/// 環境の値から`ContributionSummaryViewModel`を作って、`ContributionSummaryComponent`に渡す
-private struct ContributionSummaryLoader: View {
-
-    @Environment(ContributionStore.self) var contributionStore
-    @Environment(SubscriptionStore.self) var subscriptionStore
-    @Environment(\.cohabitantMembers) var members
-    @Environment(\.loginContext.account) var account
-    @Environment(\.now) var now
-    @Environment(\.calendar) var calendar
-    @Environment(\.isAdsEnabled) var isAdsEnabled
-    @Environment(\.appDependencies) var appDependencies
-
-    var body: some View {
-        ContributionSummaryComponent(viewModel: .init(
-            context: .init(
-                now: now,
-                members: members,
-                account: account,
-                isPremium: subscriptionStore.isPremium,
-                isAdsEnabled: isAdsEnabled
-            ),
-            contributionStore: contributionStore,
-            analyticsClient: appDependencies.analyticsClient,
-            intentDonationClient: appDependencies.intentDonationClient,
-            calendar: calendar,
-            tasks: TaskTracker()
-        ))
     }
 
 }

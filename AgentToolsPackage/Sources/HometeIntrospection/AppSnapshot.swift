@@ -27,7 +27,7 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case houseworkDetailHost
     /// 家事詳細
     case houseworkDetail
-    /// 家事詳細から開く、ありがとうを伝えるシート（中身はCLIでは動かせない）
+    /// ありがとうを伝えるシート（ありがとうの一覧から開いたときだけ中身を動かせる。家事詳細から開いたものは閉じるだけ）
     case houseworkThanks
     /// 家事詳細から開く、手伝った人を足すシート
     case houseworkAddHelper
@@ -35,7 +35,7 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case houseworkPostponeDatePicker
     /// 家事詳細の画像の欄から開く、画像を選ぶ画面（フォトライブラリ・カメラ）
     case houseworkImagePicker
-    /// 家事詳細の画像の欄から開く、画像の拡大表示（消す操作はCLIでは動かせない）
+    /// 家事詳細の画像の欄から開く、画像の拡大表示
     case houseworkImageViewer
     /// ダッシュボードの貢献度のサマリーカード
     case contributionSummary
@@ -57,6 +57,10 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case registerHouseworkHost
     /// 家事の登録シート
     case registerHousework
+    /// ありがとうを伝えられる今日の家事の一覧
+    case thanksTargetList
+    /// 過去のありがとう漏れの一覧
+    case pastThanksTargetList
 
 }
 
@@ -97,6 +101,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var registerHouseworkHost: RegisterHouseworkHostSnapshot?
     /// 家事の登録シートを出していなければ`nil`
     public var registerHousework: RegisterHouseworkSnapshot?
+    /// 一番下がありがとうの一覧（今日・過去）でなければ`nil`
+    public var thanksTargetList: ThanksTargetListSnapshot?
+    /// ありがとうの一覧からメッセージを添えるシートを出していなければ`nil`
+    public var houseworkThanks: HouseworkThanksSnapshot?
 
     public init(
         currentScreen: ScreenName,
@@ -115,7 +123,9 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         frequentHousework: FrequentHouseworkManagementSnapshot? = nil,
         houseworkAddHelper: HouseworkAddHelperSnapshot? = nil,
         registerHouseworkHost: RegisterHouseworkHostSnapshot? = nil,
-        registerHousework: RegisterHouseworkSnapshot? = nil
+        registerHousework: RegisterHouseworkSnapshot? = nil,
+        thanksTargetList: ThanksTargetListSnapshot? = nil,
+        houseworkThanks: HouseworkThanksSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -134,6 +144,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.houseworkAddHelper = houseworkAddHelper
         self.registerHouseworkHost = registerHouseworkHost
         self.registerHousework = registerHousework
+        self.thanksTargetList = thanksTargetList
+        self.houseworkThanks = houseworkThanks
     }
 
 }
