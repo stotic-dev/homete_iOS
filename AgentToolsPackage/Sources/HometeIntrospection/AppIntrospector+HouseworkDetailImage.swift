@@ -15,6 +15,7 @@ extension AppIntrospector {
 
     static let houseworkDetailImageActionNames: Set<String> = [
         "addImage", "openImage", "pickImages", "takePhoto", "cancel", "closeImageAlert", "dismissImageError",
+        "showImage", "deleteImage", "confirmDeleteImage", "cancelDeleteImage",
     ]
 
     /// 画像の欄から開いた画面。出していなければ`nil`
@@ -38,11 +39,7 @@ extension AppIntrospector {
             return imagePickerActions(source, image: image, host: host)
         }
         if let viewer = image.viewer {
-            return [
-                AvailableAction("close", summary: "拡大表示の閉じるボタンを押す") { _ in
-                    viewer.send(.closeTapped)
-                },
-            ]
+            return imageViewerActions(viewer)
         }
         if state.isPresentedPaywall {
             return [
@@ -157,6 +154,61 @@ private extension AppIntrospector {
                 image.send(.pickerDismissed)
             },
         ]
+    }
+
+    /// 画像の拡大表示の操作
+    ///
+    /// 消している途中は全画面の通信中の表示で、何も操作できない
+    func imageViewerActions(_ viewer: HouseworkImageViewerViewModel) -> [AvailableAction] {
+        let state = viewer.state
+        if state.isDeleting {
+            return []
+        }
+        if let deletingImage = state.deletingImage {
+            return [
+                AvailableAction("confirmDeleteImage", summary: "消す前の確認で「消す」を押す") { _ in
+                    viewer.send(.deleteConfirmed(deletingImage))
+                    viewer.send(.deleteConfirmationDismissed)
+                },
+                AvailableAction("cancelDeleteImage", summary: "消す前の確認で「キャンセル」を押す") { _ in
+                    viewer.send(.deleteConfirmationDismissed)
+                },
+            ]
+        }
+        if state.imageError != nil {
+            return [
+                AvailableAction("closeImageAlert", summary: "画像のアラートを閉じる") { _ in
+                    viewer.send(.imageErrorDismissed)
+                },
+            ]
+        }
+        if state.error != nil {
+            return [
+                AvailableAction("dismissError", summary: "エラーのアラートを閉じる") { _ in
+                    viewer.send(.errorDismissed)
+                },
+            ]
+        }
+        var actions = [AvailableAction]()
+        if viewer.images.count > 1 {
+            actions.append(AvailableAction(
+                "showImage",
+                summary: "横にスワイプして、表示する画像を変える",
+                arguments: ["id"]
+            ) { arguments in
+                viewer.send(.pageChanged(arguments["id", default: ""]))
+            })
+        }
+        // 消すボタンは、表示している画像が消せるときだけ出す
+        if viewer.deletableIds.contains(state.selectedId) {
+            actions.append(AvailableAction("deleteImage", summary: "表示している画像の消すボタンを押す（消す前の確認を出す）") { _ in
+                viewer.send(.deleteTapped(state.selectedId))
+            })
+        }
+        actions.append(AvailableAction("close", summary: "拡大表示の閉じるボタンを押す") { _ in
+            viewer.send(.closeTapped)
+        })
+        return actions
     }
 
 }

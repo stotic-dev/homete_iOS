@@ -212,8 +212,12 @@ public struct HouseworkDetailImageSnapshot: Codable, Equatable, Sendable {
     public var deletableImageIds: [String]
     /// 出している、画像を選ぶ画面（`library`・`camera`）
     public var pickSource: String?
-    /// 拡大表示の画面で最初に出した画像のID
+    /// 拡大表示の画面で表示している画像のID
     public var viewerImageId: String?
+    /// 拡大表示で、消す前の確認を出している画像のID
+    public var deletingImageId: String?
+    /// 拡大表示で、画像を消している途中か
+    public var isDeletingImage: Bool
     public var isPresentedPaywall: Bool
     /// 選んだ画像を上げている途中か。途中は全画面の通信中の表示で操作できない
     public var isUploading: Bool
@@ -229,6 +233,8 @@ public struct HouseworkDetailImageSnapshot: Codable, Equatable, Sendable {
         deletableImageIds: [String] = [],
         pickSource: String? = nil,
         viewerImageId: String? = nil,
+        deletingImageId: String? = nil,
+        isDeletingImage: Bool = false,
         isPresentedPaywall: Bool = false,
         isUploading: Bool = false,
         imageError: String? = nil,
@@ -240,6 +246,8 @@ public struct HouseworkDetailImageSnapshot: Codable, Equatable, Sendable {
         self.deletableImageIds = deletableImageIds
         self.pickSource = pickSource
         self.viewerImageId = viewerImageId
+        self.deletingImageId = deletingImageId
+        self.isDeletingImage = isDeletingImage
         self.isPresentedPaywall = isPresentedPaywall
         self.isUploading = isUploading
         self.imageError = imageError
@@ -256,10 +264,12 @@ public struct HouseworkDetailImageSnapshot: Codable, Equatable, Sendable {
             deletableImageIds: viewModel.deletableIds.sorted(),
             pickSource: state.pickSource.map(SnapshotName.imagePickSource),
             viewerImageId: viewModel.viewer?.state.selectedId,
+            deletingImageId: viewModel.viewer?.state.deletingImage?.id,
+            isDeletingImage: viewModel.viewer?.state.isDeleting ?? false,
             isPresentedPaywall: state.isPresentedPaywall,
             isUploading: state.isUploading,
-            imageError: state.imageError.map(SnapshotName.imageError),
-            error: state.error.map(SnapshotName.error)
+            imageError: (viewModel.viewer?.state.imageError ?? state.imageError).map(SnapshotName.imageError),
+            error: (viewModel.viewer?.state.error ?? state.error).map(SnapshotName.error)
         )
     }
 
