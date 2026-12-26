@@ -1,6 +1,6 @@
 //
 //  MyPeerData.swift
-//  homete
+//  InfraPackage
 //
 //  Created by 佐藤汰一 on 2025/08/30.
 //
@@ -9,6 +9,9 @@ import HometeDomain
 import MultipeerConnectivity
 
 struct MyPeerData: Equatable {
+
+    /// 自分のピアIDを保存しておくキー。以前は`@AppStorage`で同じキーに保存していたので、保存済みのピアIDをそのまま使える
+    static let archivedDataKey = "archivedPeerIDDataKey"
 
     let id: MCPeerID
     let archivedData: Data?

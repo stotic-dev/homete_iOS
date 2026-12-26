@@ -47,6 +47,7 @@ public struct AppDependencies: Sendable {
     public let thanksLiveActivityClient: ThanksLiveActivityClient
     public let liveActivityTokenClient: LiveActivityTokenClient
     public let thanksLiveActivityPreferenceClient: ThanksLiveActivityPreferenceClient
+    public let p2pSessionClient: P2PSessionClient
     /// デバッグメニュー専用。リリースビルドでは何もしない実装が入る
     public let debugAuthClient: DebugAuthClient
     /// デバッグメニュー専用。リリースビルドでは何もしない実装が入る
@@ -107,6 +108,7 @@ public struct AppDependencies: Sendable {
         thanksLiveActivityClient: ThanksLiveActivityClient = .previewValue,
         liveActivityTokenClient: LiveActivityTokenClient = .previewValue,
         thanksLiveActivityPreferenceClient: ThanksLiveActivityPreferenceClient = .previewValue,
+        p2pSessionClient: P2PSessionClient = .previewValue,
         debugAuthClient: DebugAuthClient = .previewValue,
         debugLocalDataClient: DebugLocalDataClient = .previewValue,
         debugLiveActivityClient: DebugLiveActivityClient = .previewValue
@@ -148,6 +150,7 @@ public struct AppDependencies: Sendable {
         self.thanksLiveActivityClient = thanksLiveActivityClient
         self.liveActivityTokenClient = liveActivityTokenClient
         self.thanksLiveActivityPreferenceClient = thanksLiveActivityPreferenceClient
+        self.p2pSessionClient = p2pSessionClient
         self.debugAuthClient = debugAuthClient
         self.debugLocalDataClient = debugLocalDataClient
         self.debugLiveActivityClient = debugLiveActivityClient

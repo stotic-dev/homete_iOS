@@ -5,12 +5,13 @@
 //  Created by 佐藤汰一 on 2025/08/27.
 //
 
-import MultipeerConnectivity
+import Foundation
+import HometeDomain
 
 struct P2PSessionReceiveData: Equatable, Identifiable {
 
     let id: UUID
-    let sender: MCPeerID
+    let sender: CohabitantRegistrationPeerID
     let body: Data
 
 }

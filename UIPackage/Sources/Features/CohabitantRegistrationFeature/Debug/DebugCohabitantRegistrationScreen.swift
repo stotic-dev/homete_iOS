@@ -17,14 +17,19 @@ import SwiftUI
 public struct DebugCohabitantRegistrationScreen: View {
 
     @Environment(\.loginContext.account) var account
+    @Environment(\.appDependencies.p2pSessionClient) var p2pSessionClient
 
     public init() {}
 
     public var body: some View {
         CohabitantRegistrationView()
             // サーバーへの書き込み・Analyticsの送信を実環境に飛ばさないため、
-            // 依存をまるごとpreviewValueにした上で、書き込みを握り潰すモックだけ差し込む
-            .environment(\.appDependencies, .init(cohabitantInvitationClient: .debugMock(account: account)))
+            // 依存をまるごとpreviewValueにした上で、書き込みを握り潰すモックだけ差し込む。
+            // P2Pは実際の通信で確かめたいので、アプリのClientをそのまま引き継ぐ
+            .environment(\.appDependencies, .init(
+                cohabitantInvitationClient: .debugMock(account: account),
+                p2pSessionClient: p2pSessionClient
+            ))
             .environment(AccountStore(accountInfoClient: .debugMock(account: account), account: account))
     }
 

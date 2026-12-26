@@ -4,8 +4,8 @@
 //
 
 /// P2Pセッションへメッセージを送る口
-/// - Note: セッションは画面ごとに張られ`AppDependencies`には載らないため、Storeへ直接注入する。
-///         実装はFeature側（MultipeerConnectivity）が担う
+/// - Note: セッションは画面ごとに張るため、張ったセッションごとにStoreへ注入する。
+///         実装は`P2PRegistrationMessageSender`（`P2PSessionClient`で張ったセッションで送る）
 @MainActor
 public protocol CohabitantRegistrationMessageSender {
 
