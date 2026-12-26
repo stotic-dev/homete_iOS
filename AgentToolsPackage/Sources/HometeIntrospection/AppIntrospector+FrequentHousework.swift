@@ -261,3 +261,17 @@ private extension AppIntrospector {
     }
 
 }
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// いつもの家事の管理画面
+    static func frequentHousework(_ management: FrequentHouseworkManagementViewModel) -> Self {
+        Self(
+            screen: { $0.frequentHouseworkScreen(management) },
+            snapshot: { $0.frequentHouseworkSnapshot(management, actions: $1) },
+            actions: { $0.frequentHouseworkActions(management) }
+        )
+    }
+
+}

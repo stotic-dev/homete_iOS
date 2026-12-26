@@ -73,10 +73,11 @@ extension Scenario {
     func makeHouseworkDetailRoot(
         houseworkId: String,
         isPremium: Bool,
-        houseworkListStore: HouseworkListStore,
-        calendar: Calendar,
-        tasks: TaskTracker
+        _ dependencies: ScenarioRootDependencies
     ) -> AgentSession.Root {
+        let houseworkListStore = dependencies.houseworkListStore
+        let calendar = dependencies.calendar
+        let tasks = dependencies.tasks
         let host = FixtureHouseworkDetailHost(
             houseworkId: houseworkId,
             context: .init(

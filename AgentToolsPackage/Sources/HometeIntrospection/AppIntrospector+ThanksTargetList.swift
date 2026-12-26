@@ -188,3 +188,18 @@ extension AppIntrospector {
     }
 
 }
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// ありがとうを伝えられる家事の一覧（今日・過去）。開く元の代役は置かない
+    static func thanksTargetList(_ list: AgentSession.ThanksTargetListRoot, calendar: Calendar) -> Self {
+        Self(
+            screen: { $0.thanksTargetListScreen(list) },
+            snapshot: { introspector, _ in introspector.thanksTargetListSnapshot(list, calendar: calendar) },
+            actions: { $0.thanksTargetListActions(list) },
+            didSettle: { $0.thanksSheetDisappearedIfNeeded(list) }
+        )
+    }
+
+}

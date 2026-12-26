@@ -103,3 +103,17 @@ private extension AppIntrospector {
     }
 
 }
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// ペイウォールを開く元の画面
+    static func paywall(_ host: any PaywallHosting) -> Self {
+        Self(
+            screen: { $0.paywallScreen(host) },
+            snapshot: { $0.paywallSnapshot(host, actions: $1) },
+            actions: { $0.paywallHostActions(host) }
+        )
+    }
+
+}

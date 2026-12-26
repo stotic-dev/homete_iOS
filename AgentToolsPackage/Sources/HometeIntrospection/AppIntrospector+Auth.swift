@@ -218,3 +218,17 @@ extension AppIntrospector {
     }
 
 }
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// ログイン前の説明画面と、アカウント連携の画面
+    static func auth(_ root: AgentSession.AuthRoot) -> Self {
+        Self(
+            screen: { $0.authScreen(root) },
+            snapshot: { $0.authSnapshot(root, actions: $1) },
+            actions: { $0.authActions(root) }
+        )
+    }
+
+}

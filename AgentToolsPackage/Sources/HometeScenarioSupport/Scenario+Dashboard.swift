@@ -77,15 +77,15 @@ extension Scenario {
     /// iOSでダッシュボードが出たときと同じく、グループを購読し、購読の結果を受けて読み込み中・失敗を組み立てた状態から始める。
     /// 貢献度のサマリーカードは、出たときと同じく集計を始める
     @MainActor
-    // swiftlint:disable:next function_parameter_count
     func makeDashboardRoot(
         _ setup: DashboardSetup,
-        houseworkListStore: HouseworkListStore,
-        houseworkManager: HouseworkManager,
-        calendar: Calendar,
-        tasks: TaskTracker,
-        lifetime: ScenarioLifetime
+        _ dependencies: ScenarioRootDependencies
     ) -> AgentSession.Root {
+        let houseworkListStore = dependencies.houseworkListStore
+        let houseworkManager = dependencies.houseworkManager
+        let calendar = dependencies.calendar
+        let tasks = dependencies.tasks
+        let lifetime = dependencies.lifetime
         let cohabitantId = ownCohabitantId
         let ownId = Self.account.id
         let cohabitantStore = makeDashboardCohabitantStore(setup)

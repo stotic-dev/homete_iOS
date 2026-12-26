@@ -84,11 +84,12 @@ extension Scenario {
     @MainActor
     func makeHouseworkBoardRoot(
         _ setup: HouseworkBoardSetup,
-        houseworkListStore: HouseworkListStore,
-        houseworkManager: HouseworkManager,
-        calendar: Calendar,
-        tasks: TaskTracker
+        _ dependencies: ScenarioRootDependencies
     ) -> AgentSession.Root {
+        let houseworkListStore = dependencies.houseworkListStore
+        let houseworkManager = dependencies.houseworkManager
+        let calendar = dependencies.calendar
+        let tasks = dependencies.tasks
         let cohabitantId = ownCohabitantId
         let fetch: @MainActor @Sendable (Date) async -> Void = { date in
             await houseworkManager.fetchIfNeeded(until: date, cohabitantId: cohabitantId, calendar: calendar)
@@ -121,12 +122,11 @@ extension Scenario {
     }
 
     @MainActor
-    func makeIncompleteHouseworkListRoot(
-        houseworkListStore: HouseworkListStore,
-        calendar: Calendar,
-        tasks: TaskTracker
-    ) -> AgentSession.Root {
-        .incompleteHouseworkList(
+    func makeIncompleteHouseworkListRoot(_ dependencies: ScenarioRootDependencies) -> AgentSession.Root {
+        let houseworkListStore = dependencies.houseworkListStore
+        let calendar = dependencies.calendar
+        let tasks = dependencies.tasks
+        return .incompleteHouseworkList(
             IncompleteHouseworkListViewModel(
                 context: .init(
                     now: Self.now,

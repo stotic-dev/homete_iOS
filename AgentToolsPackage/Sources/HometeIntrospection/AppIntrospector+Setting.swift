@@ -324,3 +324,17 @@ private extension AppIntrospector {
     }
 
 }
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// 設定画面（メニュー）・通知設定。開く元の代役は置かない
+    static func setting(_ root: AgentSession.SettingRoot) -> Self {
+        Self(
+            screen: { $0.settingScreen(root) },
+            snapshot: { $0.settingSnapshot(root, actions: $1) },
+            actions: { $0.settingActions(root) }
+        )
+    }
+
+}
