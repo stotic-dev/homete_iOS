@@ -34,6 +34,11 @@ public final class AgentSession {
         case contribution(ContributionSummaryViewModel, calendar: Calendar)
         /// いつもの家事の管理画面
         case frequentHousework(FrequentHouseworkManagementViewModel)
+        /// 家事ボード
+        /// - Parameter calendar: 日付を`yyyy-MM-dd`で読み書きするのに使う
+        case houseworkBoard(HouseworkBoardViewModel, calendar: Calendar)
+        /// 今日の未完了の家事の一覧（ダッシュボードの「もっと見る」からpushで開く）
+        case incompleteHouseworkList(IncompleteHouseworkListViewModel, calendar: Calendar)
 
     }
 

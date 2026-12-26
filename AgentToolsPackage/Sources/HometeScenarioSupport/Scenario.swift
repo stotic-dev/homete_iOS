@@ -31,6 +31,10 @@ public struct Scenario: Sendable {
         case contribution(isPremium: Bool)
         /// いつもの家事の管理画面。購読を始めて、読み込んだ状態から始める
         case frequentHousework(FrequentHouseworkSetup)
+        /// 家事ボード。`isPremium`で保存期間（遡って選べる日数）が変わる
+        case houseworkBoard(isPremium: Bool)
+        /// 今日の未完了の家事の一覧
+        case incompleteHouseworkList
 
     }
 
@@ -272,6 +276,7 @@ public extension Scenario {
         .houseworkDetailCompleted, .houseworkDetailPostponeSameTitle, .houseworkDetailImages, .contribution,
         .contributionPremium, .frequentNone, .frequentRegistered, .frequentLimit, .frequentSaveFailsOnce,
         .frequentLoadFails,
+        .houseworkBoard, .houseworkBoardPostponeSameTitle, .houseworkBoardWriteFailsOnce, .incompleteHouseworkList,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -340,53 +345,23 @@ private extension Scenario {
 
         case let .frequentHousework(setup):
             return makeFrequentHouseworkRoot(setup, tasks: tasks, lifetime: lifetime)
+
+        case let .houseworkBoard(isPremium):
+            return Self.makeHouseworkBoardRoot(
+                isPremium: isPremium,
+                houseworkListStore: houseworkListStore,
+                houseworkManager: houseworkManager,
+                calendar: calendar,
+                tasks: tasks
+            )
+
+        case .incompleteHouseworkList:
+            return Self.makeIncompleteHouseworkListRoot(
+                houseworkListStore: houseworkListStore,
+                calendar: calendar,
+                tasks: tasks
+            )
         }
-    }
-
-    static func todayItems(today: Date) -> [HouseworkItem] {
-        [
-            item(id: "laundry", title: "洗濯", point: 10, today: today, createdOrder: 0),
-            item(id: "cleaning", title: "掃除", point: 20, today: today, createdOrder: 1),
-            item(
-                id: "cooking",
-                title: "料理",
-                point: 30,
-                today: today,
-                createdOrder: 2,
-                state: .completed,
-                executors: [.init(userId: "partner", percentage: 100, point: 30)]
-            ),
-        ]
-    }
-
-}
-
-extension Scenario {
-
-    /// シナリオの家事。`today`の日の家事として、登録した順（`createdOrder`）に並べる
-    static func item(
-        id: String,
-        title: String,
-        point: Int,
-        today: Date,
-        createdOrder: Int,
-        state: HouseworkState = .incomplete,
-        executors: [HouseworkExecutor] = [],
-        templateHouseworkItemId: HouseworkTemplateItem.ItemId? = nil
-    ) -> HouseworkItem {
-        HouseworkItem(
-            id: id,
-            indexedDate: .init(value: today),
-            title: title,
-            point: point,
-            state: state,
-            executors: executors,
-            effort: .normal,
-            executedAt: state == .completed ? today : nil,
-            templateHouseworkItemId: templateHouseworkItemId,
-            // 登録した順に並ぶよう、作った日時をずらす
-            createdAt: today.addingTimeInterval(TimeInterval(createdOrder))
-        )
     }
 
 }
