@@ -1,51 +1,28 @@
 //
 //  RegistrationAccountScreen.swift
-//  homete
-//
-//  Created by 佐藤汰一 on 2025/12/20.
+//  LocalPackage
 //
 
-import HometeDomainUI
 import AuthFeatureUI
+import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import SwiftUI
 
+/// オンボーディングの最初の、ニックネームの登録
+///
+/// 状態と登録は`RegistrationAccountViewModel`が持ち、このViewはつなぐだけにする
 struct RegistrationAccountScreen: View {
 
-    @LoadingState var loadingState
-
-    let authInfo: AccountAuthResult
-    let authSubscriptionSyncUseCase: AuthSubscriptionSyncUseCase
-    /// アカウント登録が完了したときに呼ばれる
-    let onRegistered: (Account) -> Void
+    let viewModel: RegistrationAccountViewModel
 
     var body: some View {
         RegistrationAccountView { userName in
-            loadingState.task {
-                await tappedRegistrationButton(userName: userName)
-            }
+            viewModel.send(.registerTapped(userName))
         }
-        .fullScreenLoadingIndicator(loadingState)
+        .fullScreenLoadingIndicator(isLoading: viewModel.state.isLoading)
         .trackScreenView(.registrationAccount)
-    }
-
-}
-
-// MARK: プレゼンテーションロジック
-
-private extension RegistrationAccountScreen {
-
-    func tappedRegistrationButton(userName: UserName) async {
-        do {
-            let account = try await authSubscriptionSyncUseCase.syncOnRegistered(
-                auth: authInfo,
-                userName: userName
-            )
-            onRegistered(account)
-        } catch {
-            print("occurred error: \(error)")
-        }
     }
 
 }
