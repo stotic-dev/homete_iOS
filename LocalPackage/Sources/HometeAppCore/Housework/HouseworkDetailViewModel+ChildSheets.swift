@@ -31,6 +31,26 @@ extension HouseworkDetailViewModel {
         completion = nil
     }
 
+    func presentAddHelper() {
+        guard addHelper == nil else { return }
+        addHelper = HouseworkAddHelperViewModel(
+            item: state.item,
+            step: .detail,
+            members: context.members,
+            account: context.account,
+            houseworkListStore: houseworkListStore,
+            tasks: tasks,
+            onFinish: { [weak self] _ in
+                self?.closeAddHelper()
+            }
+        )
+    }
+
+    func closeAddHelper() {
+        addHelper?.close()
+        addHelper = nil
+    }
+
     func presentMemoEdit() {
         guard memoEdit == nil, state.item.originalItem.canEditMemo else { return }
         memoEdit = HouseworkMemoEditViewModel(
