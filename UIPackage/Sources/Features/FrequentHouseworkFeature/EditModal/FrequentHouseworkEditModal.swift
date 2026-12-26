@@ -12,106 +12,124 @@ import HouseworkMemoFeature
 import SwiftUI
 
 /// いつもの家事の追加・編集モーダル（ハーフモーダル / 新規・編集兼用）
+///
+/// 状態と判断は`FrequentHouseworkEditViewModel`にあり、ここでは状態を読んで`send(_:)`するだけにする。
+/// モーダルを出すかと、確定した入力の保存は呼び出し側が持つ
 struct FrequentHouseworkEditModal: View {
 
-    @Environment(\.dismiss) var dismiss
     @Environment(SubscriptionStore.self) var subscriptionStore
 
-    @LoadingState var loadingState
-    @CommonError var commonErrorContent
-
-    @State var input: FrequentHouseworkEditInput
-    /// このモーダルから追加したカテゴリ
-    /// - Note: 追加直後は購読が届くまで`context`に入らないため、選択肢と名前の重複の判定に足す
-    @State var addedCategories: [FrequentHouseworkCustomCategory] = []
-    @State var memoEdit: HouseworkMemoEditViewModel?
-
-    let target: FrequentHouseworkEditTarget
-    let context: FrequentHouseworkContext
-    let onConfirm: (FrequentHouseworkEditInput) -> Void
-    /// 新しいカテゴリを作る
-    /// - Returns: 作ったカテゴリ。作れる状態にない場合は`nil`
-    let onCreateCategory: (String) async throws -> FrequentHouseworkCustomCategory?
+    let viewModel: FrequentHouseworkEditViewModel
 
     var body: some View {
         NavigationStack {
             FrequentHouseworkEditView(
-                input: $input,
-                target: target,
-                context: context,
-                addedCategories: addedCategories,
-                onTapClose: { dismiss() },
-                onTapConfirm: { tappedConfirmButton() },
-                onTapMemo: { tappedMemo() },
-                onConfirmNewCategory: { confirmedNewCategory(name: $0) }
+                input: input,
+                target: state.target,
+                context: viewModel.editingContext,
+                addedCategories: state.addedCategories,
+                onTapClose: { viewModel.send(.closeTapped) },
+                onTapConfirm: { viewModel.send(.confirmTapped) },
+                onTapMemo: { viewModel.send(.memoTapped) },
+                onConfirmNewCategory: { viewModel.send(.newCategoryConfirmed(name: $0)) }
             )
         }
         .presentationDetents([.medium, .large])
-        .houseworkMemoEditSheet($memoEdit)
-        .commonError(content: $commonErrorContent)
-        .fullScreenLoadingIndicator(loadingState)
+        .houseworkMemoEditSheet(memoEdit)
+        .commonError(content: errorContent)
+        .fullScreenLoadingIndicator(LoadingStateStore(isLoading: state.isCreatingCategory))
         .trackScreenView(.frequentHouseworkEdit)
+        // 次に開くメモの編集シートの上限に使う
+        .onChange(of: subscriptionStore.isPremium) { _, isPremium in
+            viewModel.send(.planChanged(isPremium: isPremium))
+        }
     }
 
 }
 
-extension FrequentHouseworkEditModal {
+// MARK: - 表示内容
 
-    /// 対象に応じた初期値で開く
-    init(
-        target: FrequentHouseworkEditTarget,
-        context: FrequentHouseworkContext,
-        onConfirm: @escaping (FrequentHouseworkEditInput) -> Void,
-        onCreateCategory: @escaping (String) async throws -> FrequentHouseworkCustomCategory?
-    ) {
-        let initialInput: FrequentHouseworkEditInput = switch target {
-        case .create:
-            .initial
+private extension FrequentHouseworkEditModal {
 
-        case let .edit(item):
-            .init(item: item, context: context)
-        }
-        self.init(
-            input: initialInput,
-            target: target,
-            context: context,
-            onConfirm: onConfirm,
-            onCreateCategory: onCreateCategory
+    var state: FrequentHouseworkEditViewModel.State {
+        viewModel.state
+    }
+
+    /// 入力欄。変わった項目ごとにActionで送る（メモはメモの編集シートから受け取る）
+    var input: Binding<FrequentHouseworkEditInput> {
+        .init(
+            get: { state.input },
+            set: { newValue in
+                let current = state.input
+                if newValue.title != current.title {
+                    viewModel.send(.titleChanged(newValue.title))
+                }
+                if newValue.point != current.point {
+                    viewModel.send(.pointChanged(newValue.point))
+                }
+                if newValue.categoryId != current.categoryId {
+                    viewModel.send(.categorySelected(newValue.categoryId))
+                }
+            }
+        )
+    }
+
+    /// メモの編集シート。下へスワイプして閉じたことはActionで送り、閉じるかはViewModelが決める
+    var memoEdit: Binding<HouseworkMemoEditViewModel?> {
+        .init(
+            get: { viewModel.memoEdit },
+            set: { newValue in
+                if newValue == nil {
+                    viewModel.send(.memoDismissed)
+                }
+            }
+        )
+    }
+
+    var errorContent: Binding<DomainErrorAlertContent> {
+        .init(
+            get: { .init(isPresenting: state.error != nil, error: state.error) },
+            set: { newValue in
+                if !newValue.isPresenting {
+                    viewModel.send(.errorDismissed)
+                }
+            }
         )
     }
 
 }
 
-// MARK: - プレゼンテーションロジック
+// MARK: - モーダルの表示
 
-private extension FrequentHouseworkEditModal {
+extension View {
 
-    func tappedMemo() {
-        memoEdit = .make(memo: input.memo, isPremium: subscriptionStore.isPremium) { outcome in
-            memoEdit = nil
-            // すべて消したメモも空のまま残す。旧バージョンのアプリによる上書きを防ぐため（ADR-0034）
-            if case let .saved(memo) = outcome {
-                input.memo = memo
-            }
+    /// いつもの家事を追加・編集するモーダルを出す
+    ///
+    /// モーダルを出しているかは、`FrequentHouseworkManagementViewModel`が持つ子のViewModelの有無で決める。
+    /// 下へのスワイプで閉じたら、ViewModelを閉じてから`nil`にする（`nil`にするBindingで、閉じたことをActionとして送る）。
+    /// - Parameter viewModel: 出しているモーダルのViewModel。出していなければ`nil`
+    func frequentHouseworkEditSheet(_ viewModel: Binding<FrequentHouseworkEditViewModel?>) -> some View {
+        sheet(item: closingOnDismiss(viewModel)) { presented in
+            FrequentHouseworkEditModal(viewModel: presented)
         }
     }
 
-    func tappedConfirmButton() {
-        onConfirm(input)
-        dismiss()
-    }
+}
 
-    /// カテゴリを追加し、そのまま選択状態にする
-    func confirmedNewCategory(name: String) {
-        loadingState.task {
-            do {
-                guard let createdCategory = try await onCreateCategory(name) else { return }
-                addedCategories.append(createdCategory)
-                input.categoryId = createdCategory.id
-            } catch {
-                commonErrorContent = .init(error: error)
+private extension View {
+
+    func closingOnDismiss(
+        _ viewModel: Binding<FrequentHouseworkEditViewModel?>
+    ) -> Binding<FrequentHouseworkEditViewModel?> {
+        .init(
+            get: { viewModel.wrappedValue },
+            set: { newValue in
+                if newValue == nil {
+                    viewModel.wrappedValue?.close()
+                }
+                viewModel.wrappedValue = newValue
             }
-        }
+        )
     }
 
 }

@@ -29,7 +29,7 @@ private struct RouteResolverInjectionModifier: ViewModifier {
                 case .houseworkTemplate:
                     HouseworkTemplateScreen.make()
                 case .frequentHouseworkManagement:
-                    FrequentHouseworkManagementScreen()
+                    FrequentHouseworkManagementScreen.make()
                 case let .paywall(step, isPlanChange):
                     PaywallGate(step: step, isPlanChange: isPlanChange)
                 case let .accountLink(entry):
