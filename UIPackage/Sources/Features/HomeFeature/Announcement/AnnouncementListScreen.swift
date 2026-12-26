@@ -35,8 +35,8 @@ struct AnnouncementListScreen: View {
                 onTapRetry: { viewModel.send(.retryTapped) },
                 onTapClose: { viewModel.send(.closeTapped) }
             )
-            .navigationDestination(for: Announcement.self) { announcement in
-                AnnouncementDetailScreen(announcement: announcement)
+            .navigationDestination(for: AnnouncementRoute.self) { route in
+                navigationHandler(route)
             }
         }
         .task {
@@ -53,10 +53,18 @@ struct AnnouncementListScreen: View {
 
 private extension AnnouncementListScreen {
 
-    /// 詳細へのpushの状態。戻る操作で閉じたこともViewModelへ伝える
-    var navigationPath: Binding<[Announcement]> {
+    @ViewBuilder
+    func navigationHandler(_ route: AnnouncementRoute) -> some View {
+        switch route {
+        case let .detail(announcement):
+            AnnouncementDetailScreen(announcement: announcement)
+        }
+    }
+
+    /// 詳細へのpushの状態。ViewModelの`state.detail`とRouteを変換し、戻る操作で閉じたこともViewModelへ伝える
+    var navigationPath: Binding<[AnnouncementRoute]> {
         .init(
-            get: { viewModel.state.detail.map { [$0] } ?? [] },
+            get: { viewModel.state.detail.map { [.detail($0)] } ?? [] },
             set: { path in
                 if path.isEmpty {
                     viewModel.send(.detailDismissed)
