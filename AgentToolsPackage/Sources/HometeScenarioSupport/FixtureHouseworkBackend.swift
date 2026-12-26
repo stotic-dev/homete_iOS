@@ -52,6 +52,9 @@ public actor FixtureHouseworkBackend {
             updateMemoHandler: { houseworkId, memo, _ in
                 try await self.updateMemo(houseworkId, memo: memo)
             },
+            createItemsHandler: { items, _ in
+                try await self.write(items)
+            },
             addImagesHandler: { houseworkId, images, _ in
                 try await self.addImages(houseworkId, images: images)
             },
