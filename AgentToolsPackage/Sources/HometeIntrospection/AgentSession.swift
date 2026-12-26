@@ -32,8 +32,12 @@ public final class AgentSession {
         /// ダッシュボード全体はまだViewModelになっていないため、カードを一番下の画面にする（開く元の代役は置かない）
         /// - Parameter calendar: 分析画面の期間を日付で出すのに使う
         case contribution(ContributionSummaryViewModel, calendar: Calendar)
+        /// 設定画面から開くプロフィール設定。`AccountStore`はほかの画面が読む自分のアカウント
+        case profileSetting(ProfileSettingViewModel, AccountStore)
         /// いつもの家事の管理画面
         case frequentHousework(FrequentHouseworkManagementViewModel)
+        /// 家事の登録シートを開く元の画面
+        case registerHousework(any RegisterHouseworkHosting)
 
     }
 

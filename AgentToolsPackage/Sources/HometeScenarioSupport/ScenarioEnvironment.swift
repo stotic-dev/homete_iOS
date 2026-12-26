@@ -11,6 +11,8 @@ public struct ScenarioEnvironment {
 
     /// サーバーに保存されている家事を読む先（fixtureか、エミュレーター）
     public let server: any ScenarioServer
+    /// 自分のアカウントとプロフィール画像の保存先（fixtureだけ）
+    public let profileBackend: FixtureProfileBackend
     /// 端末内の保存先。環境を手放すまで中身を残す
     public let storage: ScenarioStorage
     public let session: AgentSession

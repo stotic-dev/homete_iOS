@@ -91,7 +91,11 @@ public final class CohabitantStore {
                                 print("Not found account(cohabitantId: \(cohabitantId), userId: \(member))")
                                 continue
                             }
-                            members.insert(.init(id: member, userName: account.userName))
+                            members.insert(.init(
+                                id: member,
+                                userName: account.userName,
+                                profileImageStoragePath: account.profileImageStoragePath
+                            ))
                             print("loaded cohabitant members: \(members)")
                         } catch {
                             print("error occurred: \(error)")
@@ -109,6 +113,43 @@ public final class CohabitantStore {
                 print("error occurred at cohabitant snapshot listener: \(error)")
                 loadState = .failed(DomainError.make(error) ?? .other)
                 listenerTask = nil
+            }
+        }
+    }
+
+    /// 自分のユーザー名・プロフィール画像の変更を、メンバー一覧の自分にも反映する
+    /// - Note: グループの購読はメンバーの増減しか伝えず、自分のアカウントの変更は`AccountStore`にしか届かない。
+    ///         反映しないと、家事の担当者など一覧から引く自分の名前が古いまま出る
+    public func applyOwnAccount(_ account: Account) {
+        guard account.id == members.ownId,
+              let own = members.value.first(where: { $0.id == account.id }) else { return }
+        let updated = CohabitantMember(
+            id: account.id,
+            userName: account.userName,
+            profileImageStoragePath: account.profileImageStoragePath
+        )
+        guard own != updated else { return }
+        members.insert(updated)
+    }
+
+    /// 取得済みのメンバー（自分以外）のユーザー名・プロフィール画像を取り直す
+    /// - Note: グループの購読はメンバーの増減しか伝えないので、取得済みのメンバーが名前や画像を変えても
+    ///         手元に届かない。画像を差し替えると前の画像は消されるため、古い保存先のままだと読み込めなくなる。
+    ///         メンバーを表示する画面を開いたときに呼ぶ
+    public func refreshMemberProfiles() async {
+        let generation = listenerGeneration
+        for member in members.others {
+            do {
+                guard let account = try await accountInfoClient.fetch(member.id) else { continue }
+                // 取り直している間にグループを抜けた・切り替えた場合は、前のグループのメンバーを戻さない
+                guard generation == listenerGeneration else { return }
+                members.insert(.init(
+                    id: member.id,
+                    userName: account.userName,
+                    profileImageStoragePath: account.profileImageStoragePath
+                ))
+            } catch {
+                print("Failed refreshing cohabitant member(userId: \(member.id)): \(error)")
             }
         }
     }
