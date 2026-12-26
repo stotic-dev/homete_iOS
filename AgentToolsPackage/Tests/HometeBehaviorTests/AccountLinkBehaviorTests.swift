@@ -177,7 +177,11 @@ struct AccountLinkBehaviorTests {
 
         // Assert
 
-        #expect(error?.code == .invalidArguments)
+        let expected = IntrospectionError(
+            code: .invalidArguments,
+            message: "result unknown は渡せません（success・canceled・failed）"
+        )
+        #expect(error == expected)
     }
 
 }
