@@ -209,12 +209,11 @@ printf '%s\n' \
 | `dashboard` | `completePast`（`id`。やり残している家事があるときだけ。シートの操作は `houseworkComplete` と同じ） / `scrollToEnd`（同じ。プレミアムなら、さらに前の家事を読み込む） | `PastIncompleteHouseworkViewModel.Action.completeTapped` / `.endAppeared` |
 | `dashboard` | `dismissReceivedThanks`（励ましのカードに届いたありがとうを出しているときだけ。スナップショットの `encouragement` にカードの中身が出る。AIのコメントの評価は、評価したかをViewが覚えているポップアップの中にあるので並べない） | `EncouragementCommentViewModel.Action.receivedThanksDismissed` |
 | `dashboard` | `openThanksPrompt` / `openPastThanksPrompt`（励ましのカードの先頭が、ありがとうの促し・過去のありがとうの促しのときだけ） / `showMoreIncomplete`（今日の家事に並べきれない未完了の家事があるときだけ）。押すと、ダッシュボードの上にありがとうの一覧（今日・過去）・今日の未完了の家事の一覧を重ねる（下の「画面をまたぐpush」） | `EncouragementCommentViewModel.Action.thanksTapped` / `.pastThanksTapped` のあと、`ScreenNavigationPath.push` |
-| pushで重ねた画面（`screenStack` があるとき） | 重ねた画面の操作に加えて `back`（その画面がシート・アラートを出していないときだけ） | `ScreenNavigationPath.pop` |
+| pushで重ねた画面（`screenStack` があるとき） | 重ねた画面の操作に加えて `back`（その画面がシート・アラートを出していないときだけ） | `ScreenNavigationPath.pop`（設定画面は `SettingViewModel.Action.pathChanged`） |
+| 全画面・シートで重ねた画面（`screenStack` の `fullScreen`・`sheet`） | 重ねた画面の操作（閉じるボタンは、その画面の `close`）。スワイプで閉じられるシート（設定画面のApple連携）だけ `dismiss` を足す | 設定画面は `.fullScreenDismissed` / `.accountLinkDismissed` / `.profileSettingDismissed`（開いた画面が閉じたのを、処理が終わった後に伝える） |
 | `setting` | `tapMenu`（`item`: `setting.menuItems` のどれか） / `openProfile` / `linkAccount`（匿名のときだけ） / `logout` / `deleteAccount` / `close` | `SettingViewModel.Action.menuItemTapped` / `.profileTapped` / `.accountLinkTapped` / `.logoutTapped` / `.accountDeletionTapped` / `.closeTapped` |
 | `setting`（確認のアラート・エラー） | `confirmLogout` / `confirmDeleteAccount` / `manageSubscription`（自動更新中だけ） / `cancel`、`dismissError`（ほかの操作は並ばない） | `.logoutConfirmed` / `.accountDeletionConfirmed` / `.manageSubscriptionInDeletionTapped` / `.alertDismissed` / `.errorDismissed` |
-| `settingPushed` | `back` / `selectLicense`（`id`。ライセンスの一覧を開いているときだけ） | `.pathChanged` / `.licenseTapped` |
-| `settingFullScreen` | `close` | `.fullScreenDismissed` |
-| `settingSheet` | `completeShare` / `cancelShare`（招待の共有シート）、`dismiss`（Apple連携・プロフィール設定のシート） | `.shareDismissed`＋`.shareFinished` / `.accountLinkDismissed` / `.profileSettingDismissed` |
+| `settingInvitationShare` | `completeShare` / `cancelShare` | `.shareDismissed`＋`.shareFinished` |
 | `settingNotificationGuide` | `enableNotification` / `skip` | `SettingNotificationViewModel.Action.enableNotificationTapped` / `.skipTapped` |
 | `settingNotification` | `setReminderEnabled`（`isEnabled`） / `setReminderTime`（`time`: `HH:mm`。オンのときだけ） / `setLiveActivityEnabled`（`isEnabled`。対応している端末だけ） / `openSystemSettings`（設定アプリでLive Activityが許可されていないときだけ） / `setAnnouncementEnabled`（`isEnabled`） | `DailyCompletionReminderSettingViewModel.Action.enabledChanged` / `.timeChanged` / `.liveActivityEnabledChanged` / `.openSystemSettingsTapped` / `.announcementNotificationEnabledChanged` |
 | `debugMenu` | `openOnboarding` / `openCohabitantRegistration` / `openPaywall` / `startRegistrationTutorial` / `resetScreenTutorials` / `startLiveActivity` / `endLiveActivity` / `prepareAppReview`（`trigger`: `purchase`・`thanks_count`・`thanks_after_two_weeks`） / `resetAppReview` / `revoke` / `revokeAndRefresh` / `resetAllData`、`confirmReset` / `cancel`（退会の確認を出しているときだけ）、`closeAlert`（ほかのアラートを出しているときだけ）（アラートを出しているときは、ほかの操作は並ばない。退会してデータを消している途中は何も並ばない） | `DebugMenuViewModel.Action.coverTapped` / `.registrationTutorialTapped` / `.resetScreenTutorialsTapped` / `.startLiveActivityTapped` / `.endLiveActivityTapped` / `.prepareAppReviewTapped` / `.resetAppReviewTapped` / `.revokeTapped` / `.revokeAndRefreshTapped` / `.resetAllDataTapped` / `.resetConfirmed` / `.alertDismissed` |
@@ -318,7 +317,7 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `dashboard-premium` | `dashboard` と同じ。プレミアムプランを購読中で、テンプレートを登録している。やり残しの末尾までスクロールすると窓拭きを読み込む |
 | `dashboard-load-fails-once` | `dashboard` と同じ。最初のグループの購読だけ失敗し、読み込みに失敗した画面から始まる |
 | `dashboard-thanks-received` | ダッシュボード。今日の家事が2件とも完了済みで、自分の洗濯 `laundry` にはなこさんからありがとうが届いていて、パートナーの料理 `cooking` には自分がありがとうを伝えた。励ましのカードに、ねぎらいのコメント（AIが作った決まった文）と届いたありがとうが出る |
-| `setting` | 設定画面。グループに参加している無料プランのアカウント（Apple連携済み）。問い合わせの未読が2件ある。招待のトークンは `invitation-token` |
+| `setting` | 設定画面。グループに参加している無料プランのアカウント（Apple連携済み）。問い合わせは `inquiries` と同じで、未読が1件ある。招待のトークンは `invitation-token`。開いた画面（push・全画面・シート）を上に重ねて動かせる |
 | `setting-anonymous` | `setting` と同じ。匿名のまま（Apple連携の行が出て、招待を送るとApple連携のシートを出す） |
 | `setting-premium` | `setting` と同じ。自動更新中のプレミアムプランを契約している（退会の確認に解約手続きへの導線が出る） |
 | `setting-invitation-fails` | `setting` と同じ。招待リンクの発行が失敗する |
@@ -485,7 +484,16 @@ CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift
 ```
 
 `screenStack` は画面をまたいで2つ以上重ねているときだけ出る。画面の中のシート（完了にするシートなど）は、今までどおり `currentScreen` だけで表す。
-ダッシュボードから家事詳細へのpush、家事ボード・設定からのpushは、まだ重ねられない（家事詳細は代役から、設定から開く画面は戻る・閉じる操作だけ）。
+ダッシュボードから家事詳細へのpush、家事ボードからのpushは、まだ重ねられない（家事詳細は代役から開く）。
+
+設定画面（`setting`）からは、pushした画面のほか、全画面（`presentation` が `fullScreen`）・シート（`sheet`）で出した画面も重ねる。
+pushの並びは `SettingViewModel` の `state.path` から決める。問い合わせの一覧と詳細は1つの画面として重ね、詳細を開くと設定画面の `path` に積む。
+iOSで設定画面と同じ実体を使うもの（アカウント・認証・問い合わせの一覧・サブスクリプション）は、fixtureでも開いた画面と共有する。
+開いた画面で連携・購入して画面の外の値が変わると、設定画面のメニューにも出る（Apple連携を終えると `linkAccount` が消えるなど）。
+
+```json
+"screenStack": [{"screen": "setting", "presentation": "root"}, {"screen": "paywall", "presentation": "fullScreen"}]
+```
 
 ## 画面・操作・シナリオを足す
 
