@@ -41,7 +41,7 @@ public extension Scenario {
     /// エミュレーターに入れておくユーザーとドキュメント
     func makeSeed() throws -> ScenarioSeed {
         let today = Self.startOfToday
-        let cohabitantId = Self.cohabitantId
+        let cohabitantId = ownCohabitantId
         let members = Self.members.value
         let accounts = members.map { member in
             Account(id: member.id, userName: member.userName, cohabitantId: cohabitantId)
@@ -62,12 +62,31 @@ public extension Scenario {
 
 public extension Scenario {
 
-    /// 本人が入っているグループのID
+    /// 本人が`cohabitantId`のグループに入っている、同じシナリオ
+    ///
+    /// エミュレーターでは、シナリオを始めるたびにグループのIDを変える（`makeEmulatorEnvironment`）。画面の出力（JSON）に
+    /// グループのIDは出ないので、fixtureと同じ出力になる。メンバー・家事のIDは変えない
+    func inCohabitant(_ cohabitantId: String) -> Scenario {
+        var scenario = self
+        scenario.ownCohabitantId = cohabitantId
+        return scenario
+    }
+
+    /// 本人が入っているグループのID（fixture）
     static var cohabitantId: String {
         guard let cohabitantId = account.cohabitantId else {
             preconditionFailure("シナリオの本人はグループに入っている")
         }
         return cohabitantId
+    }
+
+}
+
+extension Scenario {
+
+    /// `ownCohabitantId`のグループに入っている本人
+    var ownAccount: Account {
+        Account(id: Self.account.id, userName: Self.account.userName, cohabitantId: ownCohabitantId)
     }
 
 }

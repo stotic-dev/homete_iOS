@@ -69,6 +69,7 @@ fixtureでは、クエリ・データの変換・セキュリティルール・C
 * App Checkは、ダミーのトークンを返す`AppCheckProviderFactory`をクライアントに設定する。homete_backendの`enforceAppCheck: true`は変えない
   * Functionsのエミュレーターはトークンを検証せずに読むだけで、ヘッダーが無いときだけ拒否する
 * エミュレーターのプロジェクトIDは`demo-homete`にする。`demo-`で始まるIDは本物のプロジェクトにつながらない
+* エミュレーターはGoogleの認証情報（ADC・firebase-toolsのログイン情報）が見えない環境で起動する（`scripts/firebase-emulator.sh`）。`demo-`のプロジェクトでも、認証情報が見えるとFunctionsはエミュレートしていないStorageへ本番のGoogle APIを叩きに行く。見えなければ、Storageを使うトリガー（`deleteuserdata`・`deletehouseworkimages`）は本番に行かずに失敗して終わる
 * エミュレーターの起動・停止はhomete_iOSのmakeのターゲットにする。設定（`firebase.json`・ルール・Functions）はhomete_backendのものを使う（チェックアウトの場所は`HOMETE_BACKEND_DIR`、既定は`../homete_backend`）
 
 ### 購読の反映の待ち方
@@ -105,6 +106,11 @@ fixtureでは、クエリ・データの変換・セキュリティルール・C
   * `make test-emulator-clients`・`make test-behavior BACKEND=emulator`・`make test-behavior-simulator`は、どれも`/tmp`の同じロックを取ってから流す。ビルドはロックの外で済ませる（シミュレーターの入口はxcodebuildがビルドも行うので、全体をロックの中で流す）
   * ロックはflock（`/usr/bin/perl`）で取る。持っているプロセスが異常終了してもカーネルが外すので、古いロックは残らない。PIDで生死を確かめる方法は、サンドボックスの中から他人のプロセスが見えず、生きているロックを古いと取り違えるので使わない
   * `/usr/bin/perl`はSIPで守られていて`DYLD_*`を落とすので、Keychainの差し替えを読み込ませる環境変数は`env`の引数で渡す
+* **Sign in with Appleは、署名の無いIDトークン（`alg: none`）で確かめる。エミュレーターが本物と違う振る舞いをするものは確かめない**
+  * Authのエミュレーターは署名を確かめずに`sub`でAppleのユーザーを作るので、`signIn`・`linkWithApple`・`reauthenticateWithApple`・`signInWithExistingCredential`は本物のSDKで流せる（`AuthEmulator.unsignedAppleIDToken`）
+  * `revokeAppleToken`は確かめない。エミュレーターが`accounts:revokeToken`を実装していない（501）
+  * 別のAppleアカウントでの再認証が`userMismatch`で失敗することは確かめない。エミュレーターは通してしまう
+  * `DebugAuthClient.revokeOwnRefreshTokens`は、stgのプロジェクトでないと関数が拒否する（`demo-homete`では拒否されることだけを確かめる）
 
 ### 未確定のこと
 
