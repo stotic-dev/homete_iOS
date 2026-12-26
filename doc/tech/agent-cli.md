@@ -226,6 +226,10 @@ printf '%s\n' \
 | `accountLink` | `signInWithApple`（`result`は`login`と同じ） / `close`（閉じられる画面のときだけ） | `AccountLinkViewModel.Action.signInWithAppleFinished` / `.closeTapped` |
 | `accountLink` | `switchAccount` / `cancelSwitch`（すでに使われているAppleアカウントの確認を出しているときだけ。ほかの操作は並ばない） | `.switchToExistingAccountTapped` / `.cancelSwitchingTapped` |
 | `welcome`・`login`・`accountLink` | `dismissError`（エラーを出しているときだけ。ほかの操作は並ばない） | `.errorDismissed` |
+| `inquiryList` | `create`（どの状態でも） / `openInquiry`（`id`。問い合わせがあるときだけ） / `loadMore`（次のページがあるときだけ） / `refresh`（一覧か空の画面を出しているときだけ）、`retry`（一度も取得できていないうちに失敗したときだけ） | `InquiryListViewModel.Action.createTapped` / `.inquiryTapped` / `.endReached` / `.retryTapped` |
+| `inquiryCreation` | `selectCategory`（`category`: `bug`・`feature`・`usage`・`account`・`other`） / `inputBody`（`body`） / `submit`（種類と本文がそろったときだけ） / `close`（送信中は `submit`・`close` が並ばない） | `InquiryCreationViewModel.Action.categorySelected` / `.bodyChanged` / `.submitTapped` / `.closeTapped` |
+| `inquiryCreation` | `discard` / `cancelDiscard`（破棄の確認を出しているときだけ）、`closeAlert`（送れなかったときだけ）（ほかの操作は並ばない） | `.discardConfirmed` / `.discardConfirmDismissed` / `.failureDismissed` |
+| `inquiryDetail` | `inputBody`（`body`） / `submit`（本文があり、送信中でないときだけ） / `loadOlder`（古いメッセージがあり、読み込み中でないときだけ） / `refresh` / `back`。問い合わせをまだ出せていないときは `retry`（取得に失敗したときだけ。見つからないときは並ばない） / `back`、`closeAlert`（送れなかったときだけ。ほかの操作は並ばない） | `InquiryDetailViewModel.Action.messageChanged` / `.submitTapped` / `.loadOlderTapped` / `.retryTapped` / 代役が詳細を外して一覧に `.appeared` を送る / `.failureDismissed` |
 | `onboardingRegistration` | `register`（`name`。登録できないニックネームは受け付けない） | `RegistrationAccountViewModel.Action.registerTapped` |
 | `partnerRegistration` | `invite` / `sentInvitation`（送れたかを尋ねているときだけ） / `nextAfterShare`（共有を完了した後だけ） / `nearby` / `invited` / `later` / `dismissError`（エラーのときだけ。ほかの操作は並ばない） | `PartnerRegistrationViewModel.Action.inviteTapped` / `.sentInvitationTapped` / `.nextAfterShareTapped` / `.nearbyTapped` / `.invitedTapped` / `.laterTapped` / `.errorDismissed` |
 | `onboardingShareSheet` | `finishShare`（`result`: `completed`・`canceled`） | `.shareSheetClosed` → `.shareSheetFinished` |
@@ -330,6 +334,10 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `account-link-required` | 匿名のままグループに参加していて、全画面で連携を求められる（閉じられない） |
 | `account-link-in-use` | `account-link` と同じ。Appleアカウントがすでに別のアカウント（`existing`）で使われていて、切り替えるかを確認する |
 | `account-link-fails` | `account-link` と同じ。連携に失敗する |
+| `inquiries` | 問い合わせの一覧（設定からpushで開いた状態）。運営の返信が未読の不具合の報告 `bug-report`（メッセージ4件。最新の2件を出し、残りは `loadOlder`）と、返信の無い使い方の質問 `usage` がある。詳細を開くと、iOSの設定画面のナビゲーションの代わりに代役が積む |
+| `inquiries-empty` | 問い合わせの一覧。問い合わせがまだ1件も無い |
+| `inquiries-send-fails` | `inquiries` と同じ。問い合わせの作成とメッセージの送信が、送信頻度の上限（`rateLimited`）で失敗する |
+| `inquiries-load-fails-once` | `inquiries` と同じ。最初の一覧の取得だけ失敗し、読み込みに失敗した画面から始まる |
 | `onboarding` | 匿名（`anonymous`）で始めたオンボーディング。ニックネームの登録から始まる。通知の権限は未決定で、クリップボードに招待リンク（`fixture-pasted-token`）がある。パートナー登録で行動すると、Apple連携を求める |
 | `onboarding-apple` | Apple IDでログインして（`own`）始めたオンボーディング。通知の権限は決定済みで、Apple連携と通知の案内のステップが出ない |
 | `onboarding-fails` | `onboarding` と同じ。招待の発行に失敗し、クリップボードに招待リンクが無い |

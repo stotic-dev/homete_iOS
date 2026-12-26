@@ -84,6 +84,9 @@ public final class AppIntrospector {
         case let .auth(root):
             return authSnapshot(root, actions: actions)
 
+        case let .inquiry(host):
+            return inquirySnapshot(host, actions: actions)
+
         case let .cohabitantJoin(host):
             return cohabitantJoinSnapshot(host, actions: actions)
         }
@@ -104,6 +107,7 @@ public final class AppIntrospector {
                 .union(Self.settingActionNames)
                 .union(Self.debugMenuActionNames)
                 .union(Self.announcementActionNames)
+                .union(Self.inquiryActionNames)
                 .union(Self.subscriptionManagementActionNames)
                 .union(Self.cohabitantJoinActionNames)
             if knownNames.contains(request.action) {
@@ -220,6 +224,9 @@ extension AppIntrospector {
         case let .auth(root):
             authScreen(root)
 
+        case let .inquiry(host):
+            inquiryScreen(host)
+
         case let .cohabitantJoin(host):
             cohabitantJoinScreen(host)
         }
@@ -274,6 +281,9 @@ extension AppIntrospector {
 
         case let .auth(root):
             authActions(root)
+
+        case let .inquiry(host):
+            inquiryActions(host)
 
         case let .cohabitantJoin(host):
             cohabitantJoinActions(host)
