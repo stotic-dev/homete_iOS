@@ -196,7 +196,14 @@ struct CohabitantRegistrationScreenTest {
         sut.send(.registrationAlertDismissed)
 
         // Assert
-        #expect(sut.state.isFinished)
+        #expect(sut.state == .init(
+            myPeerID: cohabitantRegistrationMyPeerID,
+            registration: .init(
+                phase: .processing(.init(role: .lead(.init()), confirmedRolePeers: [peer])),
+                connectedPeers: [peer],
+                isDismissRequested: true
+            )
+        ))
     }
 
     @Test("状態機械が閉じることを決めた後に画面が隠れても、閉じたままにする")

@@ -63,14 +63,27 @@ struct CohabitantRegistrationSessionTest {
         #expect(sut.state == .init(isClosed: true))
     }
 
-    @Test("相手を探す画面の表示・非表示に合わせて、探すのを始める・やめる")
-    func scanningAppearedAndDisappeared() async {
+    @Test("相手を探す画面を出すと、探すのを始める")
+    func scanningAppeared() async {
         // Arrange
         let fixture = CohabitantRegistrationViewModelFixture()
         let sut = await fixture.makeSessionStartedSUT()
 
         // Act
         sut.send(.scanningAppeared)
+
+        // Assert
+        #expect(fixture.connection?.calls == [.startScan])
+    }
+
+    @Test("相手を探す画面を消すと、探すのをやめる")
+    func scanningDisappeared() async {
+        // Arrange
+        let fixture = CohabitantRegistrationViewModelFixture()
+        let sut = await fixture.makeSessionStartedSUT()
+        sut.send(.scanningAppeared)
+
+        // Act
         sut.send(.scanningDisappeared)
 
         // Assert
