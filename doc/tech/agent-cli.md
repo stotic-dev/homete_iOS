@@ -145,6 +145,20 @@ printf '%s\n' \
 | `contributionAnalytics` | `removeAds`（広告を出しているときだけ） | `.removeAdsTapped` |
 | `contributionAnalytics` | `back` | `ContributionSummaryViewModel.Action.analyticsDismissed`（戻る） |
 | `contributionAnalytics` | `closePaywall`（ペイウォールを出している間だけ。ほかの操作は並ばない） | `.paywallDismissed` |
+| `frequentHouseworkManagement` | `add` / `manageCategories` / `import`（読み込んだ後だけ。`import` はテンプレートに家事があるときだけ） | `FrequentHouseworkManagementViewModel.Action.addTapped` / `.manageCategoriesTapped` / `.importTapped` |
+| `frequentHouseworkManagement` | `openHousework` / `delete`（`id`）、`moveItems`（`ids`: 1つのカテゴリの全部の家事のIDを、並べ替え後の順にカンマ区切りで）（家事があるときだけ） | `.itemTapped` / `.deleteTapped` / `.itemsMoved` |
+| `frequentHouseworkManagement` | `showPremium`（無料プランで家事があるときだけ。上限の案内からも並ぶ） / `closeAlert`（上限の案内を出している間だけ） | `.upgradeTapped` / `.limitAlertDismissed` |
+| `frequentHouseworkManagement` | `retry`（読み込みに失敗したときだけ） / `close` | `.retryTapped` / `.closeTapped` |
+| `frequentHouseworkManagement`・`frequentHouseworkCategory`・`frequentHouseworkEdit`・`frequentHouseworkImport` | `dismissError`（エラーが出ているときだけ） / `closePaywall`（ペイウォールを出している間だけ。ほかの操作は並ばない） | `.errorDismissed` / `.paywallDismissed` |
+| `frequentHouseworkCategory` | `addCategory`、`renameCategory` / `deleteCategory`（`id`）、`moveCategories`（`ids`: 全部のカテゴリのID）、`back` | `FrequentHouseworkCategoryViewModel.Action.addTapped` / `.categoryTapped` / `.deleteTapped` / `.categoriesMoved`、`FrequentHouseworkManagementViewModel.Action.categoryDismissed` |
+| `frequentHouseworkCategory` | `inputName`（`name`） / `confirmName`（決定できる名前のときだけ） / `cancelName`（名前のアラートを出している間だけ。作ったカテゴリのIDは `new-1` から順に振る） | `.nameChanged` / `.nameConfirmed` / `.nameAlertDismissed` |
+| `frequentHouseworkCategory` | `confirmDelete` / `cancelDelete`（削除の確認を出している間だけ） | `.deleteConfirmed` / `.deleteAlertDismissed` |
+| `frequentHouseworkEdit` | `inputTitle`（`title`） / `selectPoint`（`point`: 1〜100） / `selectCategory`（`id`。「その他」は `uncategorized`） / `createCategory`（`name`） | `FrequentHouseworkEditViewModel.Action.titleChanged` / `.pointChanged` / `.categorySelected` / `.newCategoryConfirmed` |
+| `frequentHouseworkEdit` | `openMemo`（シートの操作は `houseworkMemoEdit` と同じ） / `confirm`（確定できるときだけ。追加する家事のIDは `new-1` から順に振る） / `close` / `dismiss` | `.memoTapped` / `.confirmTapped` / `.closeTapped`、`FrequentHouseworkManagementViewModel.Action.editDismissed` |
+| `frequentHouseworkImport` | `toggleCandidate`（`title`。登録済みの候補は押せない） / `import`（選んだ候補があるときだけ） / `close` / `dismiss` | `FrequentHouseworkImportViewModel.Action.candidateTapped` / `.importTapped` / `.closeTapped`、`FrequentHouseworkManagementViewModel.Action.importDismissed` |
+| `frequentHouseworkImport` | `showPremium` / `closeAlert`（上限の案内を出している間だけ） | `.upgradeTapped` / `.limitAlertDismissed` |
+
+いつもの家事のカテゴリは、カスタムカテゴリだけ `name` を出す。プリセットと「その他」は表示する言語で名前が変わるので、`id` だけを出す。
 
 シートの上でプレミアムプランを購読して戻る操作は、CLIには無い（購読はペイウォールの中で行われ、ViewModelは`.planChanged`を受け取るだけのため）。上限がその場で変わることは`HometeAppCoreTests`の`HouseworkMemoEditViewModelTest`で確かめている。
 
@@ -172,6 +186,11 @@ printf '%s\n' \
 | `detail-images` | 家事詳細を開いた状態。プレミアムプランで、自分の画像 `own-image` と同居人の画像 `partner-image` を添えた今日の未完了の洗濯 `laundry`。足した画像のIDは `image-1` から順に振る |
 | `contribution` | 貢献度のサマリーカード。今日に自分の洗濯 `laundry`（10pt）とパートナーの料理 `cooking`（30pt）、40日前に自分の掃除 `cleaning`（20pt）、半年前にパートナーの買い物 `shopping`（15pt）を終えている。起動時に取得済みなのは今日の分だけで、前の期間へ戻ると追加でフェッチする（無料プラン。3ヶ月より前は保存期間の案内を出す） |
 | `contribution-premium` | `contribution` と同じ。プレミアムプランを購読中（保存期間の制限と広告が無い） |
+| `frequent-none` | いつもの家事の管理画面。まだ登録していない。テンプレートに洗濯・掃除（月曜）と料理（木曜）がある（無料プラン） |
+| `frequent-registered` | いつもの家事の管理画面。洗濯のカテゴリ `preset.laundry` に洗濯 `laundry`・洗濯物をたたむ `folding`、カテゴリ「庭」`garden` に水やり `watering`、「その他」に布団干し `futon`。テンプレートは `frequent-none` と同じ（無料プラン） |
+| `frequent-limit` | いつもの家事の管理画面。無料プランの上限の10件（`item1`〜`item10`）まで登録している |
+| `frequent-save-fails-once` | `frequent-registered` と同じ。最初の書き込みだけ失敗する |
+| `frequent-load-fails` | `frequent-registered` と同じ。最初の購読が失敗し、読み込みに失敗した画面から始まる |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 
@@ -186,11 +205,12 @@ printf '%s\n' \
 エミュレーターでは、`HometeFirebaseClients` の本物のClientを通して、クエリ・データの変換・セキュリティルール・Callableまで確かめられる。
 エミュレーターに向けて動かせる入口は、iOSシミュレーターの行動テストと、macOSのCLI・行動テスト（下の「エミュレーターに向けて行動テストを流す」「macOSのCLI・行動テストをエミュレーターに向ける」）。Linuxでは動かせない。
 
-- シナリオごとに、どの向き先で動くか（`Scenario.supportedBackends`）。書き込みの失敗を注入するシナリオ（`writeFailures`）と、家事テンプレートの画面のシナリオ（`template-*`。テンプレートのClientを`FixtureHouseworkTemplateBackend`にしか向けていない）はfixtureだけで動く
+- シナリオごとに、どの向き先で動くか（`Scenario.supportedBackends`）。書き込みの失敗を注入するシナリオ（`writeFailures`）と、家事テンプレートの画面のシナリオ（`template-*`。テンプレートのClientを`FixtureHouseworkTemplateBackend`にしか向けていない）・いつもの家事の管理画面のシナリオ（`frequent-*`。いつもの家事のClientを`FixtureFrequentHouseworkBackend`にしか向けていない）はfixtureだけで動く
 - エミュレーターに入れるユーザーとドキュメント（`Scenario.makeSeed()`）。fixtureと同じメンバー・サーバーに保存されている家事から作り、`ScenarioSeed.apply(to:)` でエミュレーターの中身を消してから入れる
 - エミュレーターのREST API（InfraPackageの `HometeEmulatorSupport`）。ホストはFirebaseの標準の環境変数（`FIRESTORE_EMULATOR_HOST`・`FIREBASE_AUTH_EMULATOR_HOST`）と `FIREBASE_FUNCTIONS_EMULATOR_HOST` から読む
 - エミュレーターに向けたFirebaseの構成（InfraPackageの `HometeEmulatorClients`）。`EmulatorFirebase.configure()` が `demo-homete` の `FirebaseApp` を作ってAuth・Firestore・Functionsを向け、ダミーのApp Checkのトークンを付ける。`signIn(uid:)` は署名の無いカスタムトークンでサインインする
 - エミュレーターに向けたシナリオの環境（AgentToolsPackageの `HometeScenarioEmulator`）。`Scenario.makeEmulatorEnvironment(storage:firebase:)` がシードを入れて本人（`own`）でサインインし、本物のClientで `AgentSession` を作る
+  - グループのIDはシナリオを始めるたびに変える（`fixture-cohabitant-<UUID>`、`Scenario.inCohabitant(_:)`）。前のシナリオの家事で動いているトリガー（`sethouseworkexpiredat` のトランザクションなど）が、同じパスに書く次のシードとぶつかって `Transaction lock timeout` になるため。画面の出力（JSON）にグループのIDは出ないので、fixtureと同じ出力になる。メンバー・家事のIDは変えない
 - `AgentSession.settle()` は、エミュレーターでは書き込みがサーバーに届くまで（`EmulatorFirebase.waitForSync`）も待つ。操作のあと非同期に進む変化は `AgentSession.waitUntil(timeout:_:)` で条件が満たされるまで待つ
 - シナリオの環境は、fixtureでもエミュレーターでもFirestoreを購読しない。`completed-by-partner` のように、サーバーより古い画面から始めるシナリオがあるため。サーバー側だけで起きた変化（パートナーの操作・Functionsが書いたドキュメント）は画面に届かないので、確かめるときは `driver.serverItems()` でサーバーを読む。画面で確かめたいシナリオを足すときは、購読と、環境を手放すときの解除を足す
 

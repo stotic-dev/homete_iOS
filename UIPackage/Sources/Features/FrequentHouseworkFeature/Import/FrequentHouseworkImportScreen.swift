@@ -3,58 +3,49 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
 import FrequentHouseworkFeatureUI
+import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import SwiftUI
 
 /// テンプレートの家事をいつもの家事に取り込むシート
+///
+/// 状態と判断は`FrequentHouseworkImportViewModel`にあり、ここでは状態を読んで`send(_:)`するだけにする。
 /// - Note: 管理画面の「⋯」と空状態から開く
 struct FrequentHouseworkImportScreen: View {
 
-    @Environment(\.dismiss) var dismiss
-    @Environment(\.frequentHouseworkContext) var context
     @Environment(\.houseworkTemplateContext) var templateContext
     @Environment(\.loginContext.cohabitantId) var cohabitantId
     @Environment(\.routeResolver) var router
-    @Environment(FrequentHouseworkStore.self) var store: FrequentHouseworkStore?
     @Environment(SubscriptionStore.self) var subscriptionStore
 
-    @LoadingState var loadingState
-    @CommonError var commonErrorContent
-
-    @State var selection = FrequentHouseworkImportSelection()
-    @State var isPresentingLimitAlert = false
-    @State var isShowPaywall = false
+    let viewModel: FrequentHouseworkImportViewModel
 
     var body: some View {
         FrequentHouseworkImportView(
-            candidates: candidates,
-            checkedTitles: selection.checkedTitles(in: candidates),
-            importCount: selection.selectedCount,
-            onTapClose: { dismiss() },
-            onTapCandidate: { candidate in tappedCandidate(candidate) },
-            onTapImport: { tappedImportButton() }
+            candidates: viewModel.candidates,
+            checkedTitles: viewModel.checkedTitles,
+            importCount: state.selection.selectedCount,
+            onTapClose: { viewModel.send(.closeTapped) },
+            onTapCandidate: { viewModel.send(.candidateTapped(title: $0.id)) },
+            onTapImport: { viewModel.send(.importTapped) }
         )
-        .alert(
-            .localized("無料プランでは、いつもの家事を\(FrequentHouseworkLimitPolicy.freeLimit)件まで登録できます"),
-            isPresented: $isPresentingLimitAlert
-        ) {
-            Button(.localized("プレミアムプランを見る")) {
-                showPaywall()
-            }
-            Button(.localized("閉じる"), role: .cancel) {}
-        } message: {
-            Text("プレミアムプランにすると、件数を気にせず登録できます。", bundle: #bundle)
-        }
+        .frequentHouseworkLimitAlert(
+            isPresented: isPresentedLimitAlert,
+            onTapUpgrade: { viewModel.send(.upgradeTapped) }
+        )
         .fullScreenCoverOnIOS(
-            isPresented: $isShowPaywall,
+            isPresented: isPresentedPaywall,
             content: { router.resolve(.paywall(step: .frequentHouseworkLimit)) }
         )
-        .commonError(content: $commonErrorContent)
-        .fullScreenLoadingIndicator(loadingState)
+        .commonError(content: errorContent)
+        .fullScreenLoadingIndicator(LoadingStateStore(isLoading: state.isImporting))
         .trackScreenView(.frequentHouseworkImport)
+        .onChange(of: context) {
+            viewModel.send(.contextChanged(context))
+        }
     }
 
 }
@@ -63,53 +54,47 @@ struct FrequentHouseworkImportScreen: View {
 
 private extension FrequentHouseworkImportScreen {
 
-    /// テンプレートの全曜日から集めた、名前で重複を除いた候補
-    var candidates: [FrequentHouseworkImportCandidate] {
-        context.importCandidates(from: templateContext.houseworkTemplate)
+    var state: FrequentHouseworkImportViewModel.State {
+        viewModel.state
     }
 
-    var limitPolicy: FrequentHouseworkLimitPolicy {
-        .init(isPremium: subscriptionStore.isPremium)
+    var context: FrequentHouseworkImportViewModel.Context {
+        .init(
+            cohabitantId: cohabitantId,
+            isPremium: subscriptionStore.isPremium,
+            templateDays: templateContext.houseworkTemplate
+        )
     }
 
-}
-
-// MARK: - プレゼンテーションロジック
-
-private extension FrequentHouseworkImportScreen {
-
-    func tappedCandidate(_ candidate: FrequentHouseworkImportCandidate) {
-        let remainingCount = limitPolicy.remainingCount(currentCount: context.items.count)
-        switch selection.toggling(candidate, remainingCount: remainingCount) {
-        case let .changed(newSelection):
-            selection = newSelection
-
-        case .limitReached:
-            store?.logLimitReached(step: .management)
-            isPresentingLimitAlert = true
-
-        case .unavailable:
-            break
-        }
+    var isPresentedLimitAlert: Binding<Bool> {
+        dismissBinding(isPresented: state.isPresentedLimitAlert, onDismiss: .limitAlertDismissed)
     }
 
-    func tappedImportButton() {
-        // 読み込み前・リスナーが止まった後の一覧で判定すると、件数上限や名前の重複をすり抜けてしまう
-        guard let store, store.loadState == .loaded, let cohabitantId else { return }
-        let targets = selection.importTargets(from: candidates)
-        guard !targets.isEmpty else { return }
-        loadingState.task {
-            do {
-                try await store.importFromTemplate(targets, limitPolicy: limitPolicy, cohabitantId: cohabitantId)
-                dismiss()
-            } catch {
-                commonErrorContent = .init(error: error)
+    var isPresentedPaywall: Binding<Bool> {
+        dismissBinding(isPresented: state.isPresentedPaywall, onDismiss: .paywallDismissed)
+    }
+
+    var errorContent: Binding<DomainErrorAlertContent> {
+        .init(
+            get: { .init(isPresenting: state.error != nil, error: state.error) },
+            set: { newValue in
+                if !newValue.isPresenting {
+                    viewModel.send(.errorDismissed)
+                }
             }
-        }
+        )
     }
 
-    func showPaywall() {
-        isShowPaywall = true
+    /// 表示を閉じたことをActionで送るBinding
+    func dismissBinding(isPresented: Bool, onDismiss: FrequentHouseworkImportViewModel.Action) -> Binding<Bool> {
+        .init(
+            get: { isPresented },
+            set: { newValue in
+                if !newValue {
+                    viewModel.send(onDismiss)
+                }
+            }
+        )
     }
 
 }

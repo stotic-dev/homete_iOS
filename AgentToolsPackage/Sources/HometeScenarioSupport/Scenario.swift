@@ -29,6 +29,8 @@ public struct Scenario: Sendable {
         /// ダッシュボードの貢献度のサマリーカード
         /// - Parameter isPremium: プレミアムプランを購読中か。閲覧できる期間と広告の表示が変わる
         case contribution(isPremium: Bool)
+        /// いつもの家事の管理画面。購読を始めて、読み込んだ状態から始める
+        case frequentHousework(FrequentHouseworkSetup)
 
     }
 
@@ -41,6 +43,8 @@ public struct Scenario: Sendable {
     /// サーバーに保存されている家事。画面（`items`）より新しい状態から始めるときだけ渡す
     private let serverItems: (@Sendable (_ today: Date) -> [HouseworkItem])?
     private let writeFailures: Int
+    /// 本人が入っているグループのID。エミュレーターではシナリオを始めるたびに変える（`inCohabitant(_:)`）
+    public internal(set) var ownCohabitantId = Scenario.cohabitantId
 
     public init(
         name: String,
@@ -70,6 +74,10 @@ public struct Scenario: Sendable {
             return true
         }
         if case .houseworkTemplate = root {
+            return true
+        }
+        // いつもの家事のClientは、fixture（`FixtureFrequentHouseworkBackend`）にしか向けていない
+        if case .frequentHousework = root {
             return true
         }
         return false
@@ -138,6 +146,7 @@ public struct Scenario: Sendable {
             items: StoredAllHouseworkList.makeMultiDateList(items: fetchedItems).value
         )
         let tasks = TaskTracker()
+        let lifetime = ScenarioLifetime()
         return ScenarioEnvironment(
             server: server,
             storage: storage,
@@ -146,7 +155,8 @@ public struct Scenario: Sendable {
                     houseworkListStore: houseworkListStore,
                     houseworkManager: houseworkManager,
                     calendar: calendar,
-                    tasks: tasks
+                    tasks: tasks,
+                    lifetime: lifetime
                 ),
                 houseworkListStore: houseworkListStore,
                 tasks: tasks,
@@ -155,9 +165,10 @@ public struct Scenario: Sendable {
                     itemsAtStart: serverItemsAtStart,
                     houseworkManager: houseworkManager,
                     calendar: calendar,
-                    cohabitantId: Self.cohabitantId
+                    cohabitantId: ownCohabitantId
                 ).refreshIfChanged
-            )
+            ),
+            lifetime: lifetime
         )
     }
 
@@ -261,7 +272,8 @@ public extension Scenario {
         .empty, .today, .completeFailsOnce, .completedByPartner, .templateRegisteredByPartner, .memoNew, .memoEdit,
         .memoNewPremium, .templateNone, .templateWeekly, .templateOtherEditor, .templateConflict, .houseworkDetail,
         .houseworkDetailCompleted, .houseworkDetailPostponeSameTitle, .houseworkDetailImages, .contribution,
-        .contributionPremium,
+        .contributionPremium, .frequentNone, .frequentRegistered, .frequentLimit, .frequentSaveFailsOnce,
+        .frequentLoadFails,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -291,12 +303,13 @@ private extension Scenario {
         houseworkListStore: HouseworkListStore,
         houseworkManager: HouseworkManager,
         calendar: Calendar,
-        tasks: TaskTracker
+        tasks: TaskTracker,
+        lifetime: ScenarioLifetime
     ) -> AgentSession.Root {
         switch root {
         case .today:
             return .today(TodayHouseworkViewModel(
-                context: .init(now: Self.now, template: template, members: Self.members, account: Self.account),
+                context: .init(now: Self.now, template: template, members: Self.members, account: ownAccount),
                 houseworkListStore: houseworkListStore,
                 calendar: calendar,
                 tasks: tasks
@@ -311,7 +324,7 @@ private extension Scenario {
             return makeHouseworkTemplateRoot(setup, tasks: tasks)
 
         case let .houseworkDetail(houseworkId, isPremium):
-            return Self.makeHouseworkDetailRoot(
+            return makeHouseworkDetailRoot(
                 houseworkId: houseworkId,
                 isPremium: isPremium,
                 houseworkListStore: houseworkListStore,
@@ -320,12 +333,15 @@ private extension Scenario {
             )
 
         case let .contribution(isPremium):
-            return Self.makeContributionRoot(
+            return makeContributionRoot(
                 isPremium: isPremium,
                 houseworkManager: houseworkManager,
                 calendar: calendar,
                 tasks: tasks
             )
+
+        case let .frequentHousework(setup):
+            return makeFrequentHouseworkRoot(setup, tasks: tasks, lifetime: lifetime)
         }
     }
 
