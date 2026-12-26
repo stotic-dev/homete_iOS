@@ -297,12 +297,21 @@ private extension AppIntrospector {
         }
     }
 
+    /// `HH:mm`（時・分とも2桁の数字）を読む。空の要素・数字でない要素・範囲の外は、読み飛ばさずに誤りにする
     static func time(_ arguments: [String: String]) throws(IntrospectionError) -> (hour: Int, minute: Int) {
-        let parts = arguments["time", default: ""].split(separator: ":").compactMap { Int($0) }
-        guard parts.count == 2, (0 ..< 24).contains(parts[0]), (0 ..< 60).contains(parts[1]) else {
+        let parts = arguments["time", default: ""].split(separator: ":", omittingEmptySubsequences: false)
+        guard parts.count == 2,
+              let hour = twoDigits(parts[0]), (0 ..< 24).contains(hour),
+              let minute = twoDigits(parts[1]), (0 ..< 60).contains(minute)
+        else {
             throw IntrospectionError(code: .invalidArguments, message: "time は HH:mm（00:00〜23:59）です")
         }
-        return (parts[0], parts[1])
+        return (hour, minute)
+    }
+
+    static func twoDigits(_ text: Substring) -> Int? {
+        guard text.count == 2, text.allSatisfy(\.isASCII), text.allSatisfy(\.isNumber) else { return nil }
+        return Int(text)
     }
 
 }

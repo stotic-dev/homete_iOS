@@ -84,6 +84,31 @@ struct SettingNotificationBehaviorTests {
         #expect(error == Expected.invalidTimeError)
     }
 
+    @Test(
+        "時刻がHH:mmの形でなければ、引数の誤りを返し、時刻を変えない",
+        arguments: ["07:oops:30", "07::30", "7:30", "07:3", "07:30:00", "0a:30", "", "07-30"]
+    )
+    func malformedTime(time: String) async throws {
+        // Arrange
+
+        let driver = try await settledSettingDriver(.settingNotification)
+
+        // Act
+
+        let error = #expect(throws: IntrospectionError.self) {
+            try driver.perform("setReminderTime", ["time": time])
+        }
+
+        // Assert
+
+        #expect(error == Expected.invalidTimeError)
+        #expect(driver.snapshot == Expected.notificationScreen(
+            .settingNotification,
+            .init(isAuthorized: true, reminder: Expected.reminder()),
+            actions: Expected.reminderActions
+        ))
+    }
+
     @Test("Live Activityをオフにすると、Live Activityの設定をオフにする")
     func disableLiveActivity() async throws {
         // Arrange
