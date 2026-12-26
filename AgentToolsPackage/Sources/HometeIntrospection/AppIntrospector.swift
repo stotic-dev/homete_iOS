@@ -44,14 +44,6 @@ public final class AppIntrospector {
         case let .houseworkDetail(host):
             return houseworkDetailSnapshot(host, availableActions: actions)
 
-        case let .contribution(summary, calendar):
-            return AppSnapshot(
-                currentScreen: currentScreen,
-                availableActions: actions,
-                contributionSummary: ContributionSummarySnapshot(summary),
-                contributionAnalytics: summary.analytics.map { ContributionAnalyticsSnapshot($0, calendar: calendar) }
-            )
-
         case let .profileSetting(profileSetting, accountStore):
             return AppSnapshot(
                 currentScreen: currentScreen,
@@ -76,6 +68,9 @@ public final class AppIntrospector {
 
         case let .incompleteHouseworkList(list, calendar):
             return incompleteHouseworkListSnapshot(list, calendar: calendar, actions: actions)
+
+        case let .dashboard(dashboard, calendar):
+            return dashboardSnapshot(dashboard, calendar: calendar, actions: actions)
         }
     }
 
@@ -89,6 +84,7 @@ public final class AppIntrospector {
                 .union(Self.thanksTargetListActionNames)
                 .union(Self.paywallActionNames)
                 .union(Self.houseworkBoardActionNames)
+                .union(Self.dashboardActionNames)
             if knownNames.contains(request.action) {
                 throw IntrospectionError(
                     code: .actionNotAvailable,
@@ -167,9 +163,6 @@ extension AppIntrospector {
         case let .houseworkDetail(host):
             houseworkDetailScreen(host)
 
-        case let .contribution(summary, _):
-            summary.analytics == nil ? .contributionSummary : .contributionAnalytics
-
         case let .profileSetting(profileSetting, _):
             profileSetting.state.cropping == nil ? .profileSetting : .profileImageCrop
 
@@ -190,6 +183,9 @@ extension AppIntrospector {
 
         case let .incompleteHouseworkList(list, _):
             list.completion == nil ? .incompleteHouseworkList : .houseworkComplete
+
+        case let .dashboard(dashboard, _):
+            dashboardScreen(dashboard)
         }
     }
 
@@ -206,9 +202,6 @@ extension AppIntrospector {
 
         case let .houseworkTemplate(template):
             houseworkTemplateActions(template)
-
-        case let .contribution(summary, _):
-            contributionActions(summary)
 
         case let .profileSetting(profileSetting, _):
             profileSettingActions(profileSetting)
@@ -230,6 +223,9 @@ extension AppIntrospector {
 
         case let .incompleteHouseworkList(list, _):
             incompleteHouseworkListActions(list)
+
+        case let .dashboard(dashboard, _):
+            dashboardActions(dashboard)
         }
     }
 

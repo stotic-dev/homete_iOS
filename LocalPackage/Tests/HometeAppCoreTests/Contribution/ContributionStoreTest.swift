@@ -157,4 +157,34 @@ extension ContributionStoreTest {
         #expect(store.contiribution == expectedContribution)
     }
 
+    @Test("家事が変わったあと、waitUntilUpToDateは変わった家事の集計をcontributionに反映し終えてから戻る")
+    func waitUntilUpToDate_returnsAfterReflectingLatestItems() async {
+        // Arrange
+        let jan10 = Date.previewDate(year: 2026, month: 1, day: 10)
+        let jan11 = Date.previewDate(year: 2026, month: 1, day: 11)
+        let manager = HouseworkManager(
+            houseworkClient: .init(fetchItemsHandler: { _, _, _ in
+                [.makeForTest(id: 2, indexedDate: jan11, point: 20, state: .completed, executorId: "alice")]
+            }),
+            allItems: [.makeForTest(id: 1, indexedDate: jan10, point: 30, state: .completed, executorId: "alice")],
+            fetchedRange: jan10 ... jan11
+        )
+        let store = ContributionStore(houseworkManager: manager, calendar: calendar)
+        await store.waitUntilLoaded()
+        await manager.reloadUnobservedDays([jan11], cohabitantId: inputCohabitantId, calendar: calendar)
+
+        // Act
+        await store.waitUntilUpToDate()
+
+        // Assert
+        let expectedContribution = HouseworkContribution.makeForTest(
+            list: ["alice": [
+                .init(indexedDay: jan10, point: .init(value: 30)),
+                .init(indexedDay: jan11, point: .init(value: 20)),
+            ]],
+            calendar: calendar
+        )
+        #expect(store.contiribution == expectedContribution)
+    }
+
 }
