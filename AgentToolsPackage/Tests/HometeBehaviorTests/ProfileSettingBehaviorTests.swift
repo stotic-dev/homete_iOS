@@ -118,8 +118,16 @@ struct ProfileSettingBehaviorTests {
         // Assert
 
         // 拡大率2で一辺150。右へは画像の端（x=250から400）で止まり、上へは20動く
-        #expect(driver.snapshot.profileSetting?.crop == .init(
-            .init(imageWidth: 400, imageHeight: 300, zoom: 2, centerX: 325, centerY: 130)
+        #expect(driver.snapshot == AppSnapshot(
+            currentScreen: .profileImageCrop,
+            availableActions: profileImageCropActions,
+            profileSetting: .init(
+                userName: "たいち",
+                remainingCharacters: 7,
+                savedUserName: "たいち",
+                accountUserName: "たいち",
+                crop: .init(.init(imageWidth: 400, imageHeight: 300, zoom: 2, centerX: 325, centerY: 130))
+            )
         ))
     }
 
@@ -186,7 +194,7 @@ struct ProfileSettingBehaviorTests {
 
         let driver = try await BehaviorDriver(.profile)
         try await driver.performAndSettle("pickUnreadableImage")
-        let errorSnapshot = driver.snapshot.profileSetting
+        let errorSnapshot = driver.snapshot
 
         // Act
 
@@ -194,8 +202,30 @@ struct ProfileSettingBehaviorTests {
 
         // Assert
 
-        let actual = [errorSnapshot?.error, driver.snapshot.profileSetting?.error]
-        #expect(actual == ["imageUnreadable", nil])
+        let actual = [errorSnapshot, driver.snapshot]
+        #expect(actual == [
+            AppSnapshot(
+                currentScreen: .profileSetting,
+                availableActions: profileSettingActions(hasError: true),
+                profileSetting: .init(
+                    userName: "たいち",
+                    remainingCharacters: 7,
+                    savedUserName: "たいち",
+                    accountUserName: "たいち",
+                    error: "imageUnreadable"
+                )
+            ),
+            AppSnapshot(
+                currentScreen: .profileSetting,
+                availableActions: profileSettingActions(),
+                profileSetting: .init(
+                    userName: "たいち",
+                    remainingCharacters: 7,
+                    savedUserName: "たいち",
+                    accountUserName: "たいち"
+                )
+            ),
+        ])
     }
 
     // MARK: - 保存
