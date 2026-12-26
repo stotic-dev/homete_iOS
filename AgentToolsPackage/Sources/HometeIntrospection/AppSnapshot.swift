@@ -76,6 +76,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var accountLinkHost: AccountLinkHostSnapshot?
     /// アカウント連携の画面を出していなければ`nil`
     public var accountLink: AccountLinkSnapshot?
+    /// 一番下が設定画面（メニュー）でなければ`nil`
+    public var setting: SettingSnapshot?
+    /// 一番下が通知設定でなければ`nil`
+    public var settingNotification: SettingNotificationSnapshot?
     /// 一番下が参加の画面を開く元の画面でなければ`nil`
     public var cohabitantJoinHost: CohabitantJoinHostSnapshot?
     /// 参加の画面を出していなければ`nil`
@@ -115,6 +119,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         login: LoginSnapshot? = nil,
         accountLinkHost: AccountLinkHostSnapshot? = nil,
         accountLink: AccountLinkSnapshot? = nil,
+        setting: SettingSnapshot? = nil,
+        settingNotification: SettingNotificationSnapshot? = nil,
         cohabitantJoinHost: CohabitantJoinHostSnapshot? = nil,
         cohabitantJoin: CohabitantJoinSnapshot? = nil
     ) {
@@ -151,6 +157,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.login = login
         self.accountLinkHost = accountLinkHost
         self.accountLink = accountLink
+        self.setting = setting
+        self.settingNotification = settingNotification
         self.cohabitantJoinHost = cohabitantJoinHost
         self.cohabitantJoin = cohabitantJoin
     }
