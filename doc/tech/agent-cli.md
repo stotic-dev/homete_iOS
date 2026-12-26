@@ -212,6 +212,10 @@ printf '%s\n' \
 | `accountLink` | `signInWithApple`（`result`は`login`と同じ） / `close`（閉じられる画面のときだけ） | `AccountLinkViewModel.Action.signInWithAppleFinished` / `.closeTapped` |
 | `accountLink` | `switchAccount` / `cancelSwitch`（すでに使われているAppleアカウントの確認を出しているときだけ。ほかの操作は並ばない） | `.switchToExistingAccountTapped` / `.cancelSwitchingTapped` |
 | `welcome`・`login`・`accountLink` | `dismissError`（エラーを出しているときだけ。ほかの操作は並ばない） | `.errorDismissed` |
+| `inquiryList` | `create` / `openInquiry`（`id`。問い合わせがあるときだけ） / `loadMore`（次のページがあるときだけ） / `refresh`、`retry`（一度も取得できていないうちに失敗したときだけ。ほかの操作は並ばない） | `InquiryListViewModel.Action.createTapped` / `.inquiryTapped` / `.endReached` / `.retryTapped` |
+| `inquiryCreation` | `selectCategory`（`category`: `bug`・`feature`・`usage`・`account`・`other`） / `inputBody`（`body`） / `submit`（種類と本文がそろったときだけ） / `close` | `InquiryCreationViewModel.Action.categorySelected` / `.bodyChanged` / `.submitTapped` / `.closeTapped` |
+| `inquiryCreation` | `discard` / `cancelDiscard`（破棄の確認を出しているときだけ）、`closeAlert`（送れなかったときだけ）（ほかの操作は並ばない） | `.discardConfirmed` / `.discardConfirmDismissed` / `.failureDismissed` |
+| `inquiryDetail` | `inputBody`（`body`） / `submit`（本文があるときだけ） / `loadOlder`（古いメッセージがあるときだけ） / `refresh` / `back`、`closeAlert`（送れなかったときだけ。ほかの操作は並ばない） | `InquiryDetailViewModel.Action.messageChanged` / `.submitTapped` / `.loadOlderTapped` / `.retryTapped` / 代役が詳細を外して一覧に `.appeared` を送る / `.failureDismissed` |
 
 Sign in with Appleのシートは出さず、閉じたときの結果を `signInWithApple` の `result` で渡す（`success` なら決まったサインインの情報）。認証との境界の`AccountAuthClient`はfixture（`FixtureAuthBackend`）で、サインインすると認証状態のリスナーへ新しい認証を流す。サインインに成功しても、iOSのようにRootViewが起動状態（launching → login → loggedIn）を切り替えて画面を差し替えることはしない（AppRootはCLIの対象外）。通信中の表示のまま、`auth`（`AccountAuthStore.currentAuth`）が変わったことで確かめる。アカウントを取得できなかったときのエラー（RootViewから届く`accountLoadFailure`）もCLIには無く、`WelcomeViewModelTest`で確かめている。アカウント連携の画面を開く元は代役で、閉じるボタンはiOSで閉じられる場所（やることリスト・設定・Paywallの前）から開いたときだけ出る。
 
@@ -289,6 +293,10 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `account-link-required` | 匿名のままグループに参加していて、全画面で連携を求められる（閉じられない） |
 | `account-link-in-use` | `account-link` と同じ。Appleアカウントがすでに別のアカウント（`existing`）で使われていて、切り替えるかを確認する |
 | `account-link-fails` | `account-link` と同じ。連携に失敗する |
+| `inquiries` | 問い合わせの一覧（設定からpushで開いた状態）。運営の返信が未読の不具合の報告 `bug-report`（メッセージ4件。最新の2件を出し、残りは `loadOlder`）と、返信の無い使い方の質問 `usage` がある。詳細を開くと、iOSの設定画面のナビゲーションの代わりに代役が積む |
+| `inquiries-empty` | 問い合わせの一覧。問い合わせがまだ1件も無い |
+| `inquiries-send-fails` | `inquiries` と同じ。問い合わせの作成とメッセージの送信が、送信頻度の上限（`rateLimited`）で失敗する |
+| `inquiries-load-fails-once` | `inquiries` と同じ。最初の一覧の取得だけ失敗し、読み込みに失敗した画面から始まる |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 

@@ -50,6 +50,8 @@ public final class AgentSession {
         case announcementList(any AnnouncementListHosting)
         /// ログイン前の説明画面と、アカウント連携の画面
         case auth(AuthRoot)
+        /// 問い合わせの一覧（設定からpushで開いた状態）と、そこから積んだ詳細
+        case inquiry(any InquiryHosting)
 
     }
 

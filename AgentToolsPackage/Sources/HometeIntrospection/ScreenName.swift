@@ -84,5 +84,11 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case accountLinkHost
     /// 匿名のアカウントをAppleアカウントと連携する画面
     case accountLink
+    /// 問い合わせの一覧
+    case inquiryList
+    /// 問い合わせの一覧から出す、問い合わせを作るシート
+    case inquiryCreation
+    /// 問い合わせの詳細（一覧からpushで開く）
+    case inquiryDetail
 
 }

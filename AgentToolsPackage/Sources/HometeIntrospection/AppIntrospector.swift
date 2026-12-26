@@ -77,6 +77,9 @@ public final class AppIntrospector {
 
         case let .auth(root):
             return authSnapshot(root, actions: actions)
+
+        case let .inquiry(host):
+            return inquirySnapshot(host, actions: actions)
         }
     }
 
@@ -92,6 +95,7 @@ public final class AppIntrospector {
                 .union(Self.houseworkBoardActionNames)
                 .union(Self.dashboardActionNames)
                 .union(Self.announcementActionNames)
+                .union(Self.inquiryActionNames)
             if knownNames.contains(request.action) {
                 throw IntrospectionError(
                     code: .actionNotAvailable,
@@ -199,6 +203,9 @@ extension AppIntrospector {
 
         case let .auth(root):
             authScreen(root)
+
+        case let .inquiry(host):
+            inquiryScreen(host)
         }
     }
 
@@ -245,6 +252,9 @@ extension AppIntrospector {
 
         case let .auth(root):
             authActions(root)
+
+        case let .inquiry(host):
+            inquiryActions(host)
         }
     }
 

@@ -81,6 +81,10 @@ struct ScenarioBackendTests {
         "account-link-required": [.fixture],
         "account-link-in-use": [.fixture],
         "account-link-fails": [.fixture],
+        "inquiries": [.fixture],
+        "inquiries-empty": [.fixture],
+        "inquiries-send-fails": [.fixture],
+        "inquiries-load-fails-once": [.fixture],
     ]
 
 }
