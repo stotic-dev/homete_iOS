@@ -16,7 +16,9 @@ import HouseworkMemoFeature
 import SwiftUI
 
 /// 家事の登録シート
-/// - Note: 「いつもの家事」から選ぶのと「新しく入力」するのを同じ登録予定リストにためて、まとめて登録する
+///
+/// 状態と操作は`RegisterHouseworkViewModel`が持ち（doc/adr/0072）、ここではシート・アラートの表示と、
+/// 初めて開いたときのチュートリアルをつなぐ。見た目は`RegisterHouseworkView`に任せる。
 public struct RegisterHouseworkScreen: View {
 
     @Environment(\.dismiss) var dismiss
@@ -26,36 +28,10 @@ public struct RegisterHouseworkScreen: View {
     @Environment(FrequentHouseworkStore.self) var frequentHouseworkStore: FrequentHouseworkStore?
     @Environment(SubscriptionStore.self) var subscriptionStore
     @Environment(\.frequentHouseworkContext) var frequentHouseworkContext
-    @Environment(\.appDependencies.analyticsClient) var analyticsClient
     @Environment(\.appDependencies.houseworkEntryHistoryClient) var houseworkEntryHistoryClient
-    @Environment(\.appDependencies.screenTutorialStateClient) var screenTutorialStateClient
-    @Environment(\.routeResolver) var router
-    @Environment(\.loginContext.cohabitantId) var cohabitantId
-    @Environment(\.loginContext.account.id) var accountId
+    @Environment(\.loginContext.account) var account
     @Environment(\.calendar) var calendar
     @Environment(\.now) var now
-
-    @LoadingState var loadingState
-    @CommonError var commonErrorContent
-
-    @State var draft = RegisterHouseworkDraft()
-    @State var selectedTab = RegisterSourceTab.manual
-    @State var isPresentingPendingList = false
-    @State var isPresentingDiscardAlert = false
-    @State var isPresentingLimitAlert = false
-    @State var isPresentingFrequentSaveFailure = false
-    @State var isShowPaywall = false
-    @State var isShowFrequentManagement = false
-    @State var memoEdit: HouseworkMemoEditViewModel?
-    @State var imagePickSource: HouseworkImagePickSource?
-    @State var isShowImagePaywall = false
-    /// 外す前の確認で確かめている、入力中の家事の画像
-    @State var removingImageId: HouseworkImageUpload.ID?
-    @State var imageError: HouseworkImageError?
-
-    @State var houseworkEntryHistoryList = HouseworkHistoryList(items: [])
-    /// 初めて開いたときに出すチュートリアル。Environmentの依存から作るため、表示されてから用意する
-    @State var tutorialStore: ScreenTutorialStore<RegisterHouseworkTutorialStep>?
 
     let dailyHouseworkList: DailyHouseworkList
     let step: HouseworkAnalyticsStep
@@ -65,29 +41,104 @@ public struct RegisterHouseworkScreen: View {
     }
 
     public var body: some View {
-        RegisterHouseworkView(
-            draft: draft,
-            input: $draft.input,
-            selectedTab: $selectedTab,
+        RegisterHouseworkScreenContent(viewModel: .init(
+            dailyHouseworkList: dailyHouseworkList,
+            step: step,
+            context: context,
+            dependencies: .init(
+                houseworkListStore: houseworkListStore,
+                houseworkTemplateListStore: houseworkTemplateListStore,
+                frequentHouseworkStore: frequentHouseworkStore,
+                houseworkEntryHistoryClient: houseworkEntryHistoryClient
+            ),
+            calendar: calendar,
+            makeId: { UUID().uuidString },
+            now: { [now] in now },
+            makeMemoItemId: { UUID().uuidString },
+            onFinish: { [dismiss] _ in dismiss() }
+        ))
+    }
+
+}
+
+// MARK: - 表示内容
+
+private extension RegisterHouseworkScreen {
+
+    /// 画面の外から決まる値
+    var context: RegisterHouseworkViewModel.Context {
+        .make(
+            account: account,
             frequentHouseworkContext: frequentHouseworkContext,
             isPremium: subscriptionStore.isPremium,
-            canSetRecurrence: canSetRecurrence,
-            history: houseworkEntryHistoryList.items,
+            houseworkTemplateListStore: houseworkTemplateListStore
+        )
+    }
+
+}
+
+private extension RegisterHouseworkViewModel.Context {
+
+    /// - Note: テンプレートの読み込み中・読み込み失敗時は、既存のテンプレートの有無が分からず重複して作成しかねないので繰り返しを設定させない
+    @MainActor
+    static func make(
+        account: Account,
+        frequentHouseworkContext: FrequentHouseworkContext,
+        isPremium: Bool,
+        houseworkTemplateListStore: HouseworkTemplateListStore?
+    ) -> Self {
+        .init(
+            account: account,
+            frequentHouseworkContext: frequentHouseworkContext,
+            isPremium: isPremium,
+            canSetRecurrence: houseworkTemplateListStore?.loadState == .loaded
+        )
+    }
+
+}
+
+/// ViewModelを持ち、シート・アラート・チュートリアルを出す
+private struct RegisterHouseworkScreenContent: View {
+
+    @Environment(HouseworkTemplateListStore.self) var houseworkTemplateListStore: HouseworkTemplateListStore?
+    @Environment(SubscriptionStore.self) var subscriptionStore
+    @Environment(\.frequentHouseworkContext) var frequentHouseworkContext
+    @Environment(\.appDependencies.analyticsClient) var analyticsClient
+    @Environment(\.appDependencies.screenTutorialStateClient) var screenTutorialStateClient
+    @Environment(\.loginContext.account) var account
+    @Environment(\.routeResolver) var router
+
+    @State var viewModel: RegisterHouseworkViewModel
+    /// 初めて開いたときに出すチュートリアル。Environmentの依存から作るため、表示されてから用意する
+    @State var tutorialStore: ScreenTutorialStore<RegisterHouseworkTutorialStep>?
+
+    var body: some View {
+        RegisterHouseworkView(
+            draft: viewModel.state.draft,
+            input: .init(
+                get: { viewModel.state.draft.input },
+                set: { viewModel.send(.inputChanged($0)) }
+            ),
+            selectedTab: selectedTab,
+            frequentHouseworkContext: viewModel.context.frequentHouseworkContext,
+            isPremium: viewModel.context.isPremium,
+            canSetRecurrence: viewModel.context.canSetRecurrence,
+            history: viewModel.state.history.items,
             isCameraAvailable: CameraPicker.isAvailable,
             tutorialStep: tutorialStep,
             actions: .init(
-                onTapCancel: { tappedCancelButton() },
-                onTapRegister: { tappedRegisterButton() },
-                onTapQueue: { tappedQueueButton() },
-                onTapPendingEntries: { isPresentingPendingList = true },
-                onTapManageFrequent: { isShowFrequentManagement = true },
-                onTapFrequentItem: { itemId in draft.toggleFrequentItem(itemId) },
-                onTapHistory: { item in tappedEntryHistoryRow(item) },
-                onTapSaveAsFrequentWhenLimitReached: { tappedSaveAsFrequentWhenLimitReached() },
-                onTapMemo: { tappedMemo() },
-                onTapAddImage: { source in imagePickSource = source },
-                onTapImagePremium: { isShowImagePaywall = true },
-                onTapImage: { imageId in removingImageId = imageId }
+                onTapCancel: { viewModel.send(.cancelTapped) },
+                onTapRegister: { viewModel.send(.registerTapped) },
+                onTapQueue: { viewModel.send(.queueTapped) },
+                onTapPendingEntries: { viewModel.send(.pendingEntriesTapped) },
+                onTapManageFrequent: { viewModel.send(.manageFrequentTapped) },
+                onTapFrequentItem: { viewModel.send(.frequentItemToggled($0)) },
+                onTapHistory: { viewModel.send(.historyTapped($0)) },
+                onTapSaveAsFrequentWhenLimitReached: { viewModel.send(.frequentLimitTapped) },
+                onTapMemo: { viewModel.send(.memoTapped) },
+                onTapAddImage: { viewModel.send(.addImageTapped($0)) },
+                onTapImagePremium: { viewModel.send(.imagePremiumTapped) },
+                onTapImage: { viewModel.send(.imageTapped($0)) }
             ),
             thumbnail: { image in
                 HouseworkImageComponent(source: .pending(image), maxPixelSize: 300, contentMode: .fill)
@@ -95,80 +146,74 @@ public struct RegisterHouseworkScreen: View {
             tutorialCard: { tutorialCard() }
         )
         // チュートリアルの表示中は、カードのボタンで閉じてもらう
-        .interactiveDismissDisabled(draft.hasInput || tutorialStep != nil)
-        .onChange(of: saveAsFrequentState) { _, newState in
-            // 名前を変えて重複・上限に当たったら、オンのままにしない
-            if !newState.isAvailable {
-                draft.input.savesAsFrequent = false
-            }
+        .interactiveDismissDisabled(viewModel.state.draft.hasInput || tutorialStep != nil)
+        .onChange(of: context) { _, context in
+            viewModel.send(.contextChanged(context))
         }
         .onChange(of: tutorialStep) { _, newStep in
             onChangeTutorialStep(newStep)
         }
-        .sheet(isPresented: $isPresentingPendingList) {
+        .sheet(isPresented: isPresented(.pendingEntries)) {
             PendingEntriesSheet(
-                entries: pendingEntries,
-                onTapRemove: { entry in draft.remove(entry) },
-                onTapClose: { isPresentingPendingList = false }
+                entries: viewModel.pendingEntries,
+                onTapRemove: { viewModel.send(.pendingEntryRemoved($0)) },
+                onTapClose: { viewModel.send(.presentationDismissed(.pendingEntries)) }
             )
         }
-        .houseworkMemoEditSheet($memoEdit)
-        .houseworkImagePicker(source: $imagePickSource, maxSelectionCount: remainingImageCount) { originals in
-            pickedImages(originals)
+        .houseworkMemoEditSheet(viewModel.memoEdit, onDismiss: { viewModel.send(.memoDismissed) })
+        .houseworkImagePicker(source: imagePickSource, maxSelectionCount: viewModel.remainingImageCount) { originals in
+            viewModel.send(.imagesPicked(originals))
         }
-        .houseworkImageErrorAlert($imageError)
-        .fullScreenCoverOnIOS(isPresented: $isShowImagePaywall) {
+        .houseworkImageErrorAlert(imageError)
+        .fullScreenCoverOnIOS(isPresented: isPresented(.imagePaywall)) {
             router.resolve(.paywall(step: .houseworkImage))
         }
         .confirmationDialog(
             .localized("この画像を外しますか？"),
-            isPresented: .init(get: { removingImageId != nil }, set: { if !$0 { removingImageId = nil } }),
+            isPresented: isPresentedImageRemoveConfirmation,
             titleVisibility: .visible,
             presenting: removingImageId
         ) { imageId in
             Button(.localized("外す"), role: .destructive) {
-                draft.removeImage(imageId)
+                viewModel.send(.imageRemoveConfirmed(imageId))
             }
             Button(.localized("キャンセル"), role: .cancel) {}
         }
-        .fullScreenCoverOnIOS(isPresented: $isShowFrequentManagement) {
+        .fullScreenCoverOnIOS(isPresented: isPresented(.frequentManagement)) {
             router.resolve(.frequentHouseworkManagement)
         }
         .fullScreenCoverOnIOS(
-            isPresented: $isShowPaywall,
+            isPresented: isPresented(.frequentLimitPaywall),
             content: { router.resolve(.paywall(step: .frequentHouseworkLimit)) }
         )
-        .alert(.localized("入力した内容を破棄しますか？"), isPresented: $isPresentingDiscardAlert) {
+        .alert(.localized("入力した内容を破棄しますか？"), isPresented: isPresented(.discardConfirmation)) {
             Button(.localized("破棄する"), role: .destructive) {
-                dismiss()
+                viewModel.send(.discardConfirmed)
             }
             Button(.localized("入力を続ける"), role: .cancel) {}
         }
         .alert(
             .localized("無料プランでは、いつもの家事を\(FrequentHouseworkLimitPolicy.freeLimit)件まで登録できます"),
-            isPresented: $isPresentingLimitAlert
+            isPresented: isPresented(.frequentLimitAlert)
         ) {
             Button(.localized("プレミアムプランを見る")) {
-                showPaywall()
+                viewModel.send(.frequentLimitPaywallTapped)
             }
             Button(.localized("閉じる"), role: .cancel) {}
         } message: {
             Text("プレミアムプランにすると、件数を気にせず登録できます。", bundle: #bundle)
         }
-        .alert(.localized("いつもの家事に保存できませんでした"), isPresented: $isPresentingFrequentSaveFailure) {
+        .alert(.localized("いつもの家事に保存できませんでした"), isPresented: isPresented(.frequentSaveFailureAlert)) {
             Button("OK") {
-                dismiss()
+                viewModel.send(.frequentSaveFailureConfirmed)
             }
         } message: {
             Text("家事は登録できています。いつもの家事への保存は、管理画面からやり直せます。", bundle: #bundle)
         }
-        .commonError(content: $commonErrorContent)
-        .fullScreenLoadingIndicator(loadingState)
-        .onAppear {
-            onAppear()
-        }
+        .commonError(content: errorContent)
+        .fullScreenLoadingIndicator(isLoading: viewModel.state.isProcessing)
         .task {
-            await loadEntryHistory()
+            viewModel.send(.appeared)
         }
         .task {
             await startTutorialIfNeeded()
@@ -178,44 +223,99 @@ public struct RegisterHouseworkScreen: View {
 
 }
 
-// MARK: - 表示内容
+// MARK: - 表示状態
 
-private extension RegisterHouseworkScreen {
+private extension RegisterHouseworkScreenContent {
 
-    var limitPolicy: FrequentHouseworkLimitPolicy {
-        .init(isPremium: subscriptionStore.isPremium)
+    var context: RegisterHouseworkViewModel.Context {
+        .make(
+            account: account,
+            frequentHouseworkContext: frequentHouseworkContext,
+            isPremium: subscriptionStore.isPremium,
+            houseworkTemplateListStore: houseworkTemplateListStore
+        )
     }
 
-    var memoLimitPolicy: HouseworkMemoLimitPolicy {
-        .init(isPremium: subscriptionStore.isPremium)
+    var selectedTab: Binding<RegisterSourceTab> {
+        .init(
+            get: { viewModel.state.selectedTab == .frequent ? .frequent : .manual },
+            set: { viewModel.send(.tabSelected($0 == .frequent ? .frequent : .manual)) }
+        )
     }
 
-    var imagePolicy: HouseworkImagePolicy {
-        .init(isPremium: subscriptionStore.isPremium)
+    /// シート・アラート・全画面の表示状態。閉じたことをViewModelへ伝える
+    func isPresented(_ presentation: RegisterHouseworkViewModel.Presentation) -> Binding<Bool> {
+        .init(
+            get: { viewModel.state.presentation == presentation },
+            set: { isPresented in
+                if !isPresented {
+                    viewModel.send(.presentationDismissed(presentation))
+                }
+            }
+        )
     }
 
-    /// くり返す家事はテンプレートに登録するため、画像を添えられない。選んだ画像は入力に残したまま隠し、
-    /// くり返しをやめたらまた出す（登録予定リストには載せない）
-    var canAddImages: Bool {
-        draft.input.canAttachImages
+    var imagePickSource: Binding<HouseworkImagePickSource?> {
+        .init(
+            get: {
+                guard case let .imagePicker(source) = viewModel.state.presentation else { return nil }
+                return source
+            },
+            set: { newValue in
+                if newValue == nil, case let .imagePicker(source) = viewModel.state.presentation {
+                    viewModel.send(.presentationDismissed(.imagePicker(source)))
+                }
+            }
+        )
     }
 
-    var imageAddState: HouseworkImageAddState {
-        .make(canAdd: canAddImages, policy: imagePolicy, currentCount: draft.input.images.count)
+    /// 外す前の確認で確かめている、入力中の家事の画像
+    var removingImageId: HouseworkImageUpload.ID? {
+        guard case let .imageRemoveConfirmation(imageId) = viewModel.state.presentation else { return nil }
+        return imageId
     }
 
-    var remainingImageCount: Int {
-        imagePolicy.addableCount(currentCount: draft.input.images.count)
+    var isPresentedImageRemoveConfirmation: Binding<Bool> {
+        .init(
+            get: { removingImageId != nil },
+            set: { isPresented in
+                if !isPresented, let removingImageId {
+                    viewModel.send(.presentationDismissed(.imageRemoveConfirmation(removingImageId)))
+                }
+            }
+        )
     }
 
-    var pendingEntries: [PendingEntry] {
-        draft.pendingEntries(context: frequentHouseworkContext)
+    var imageError: Binding<HouseworkImageError?> {
+        .init(
+            get: { viewModel.state.imageError },
+            set: { newValue in
+                if newValue == nil {
+                    viewModel.send(.imageErrorDismissed)
+                }
+            }
+        )
     }
 
-    /// 繰り返しを設定できるか
-    /// - Note: テンプレートの読み込み中・読み込み失敗時は、既存のテンプレートの有無が分からず重複して作成しかねないので設定させない
-    var canSetRecurrence: Bool {
-        houseworkTemplateListStore?.loadState == .loaded
+    var errorContent: Binding<DomainErrorAlertContent> {
+        .init(
+            get: { viewModel.state.error.map { .init(isPresenting: true, error: $0) } ?? .initial },
+            set: { content in
+                if !content.isPresenting {
+                    viewModel.send(.errorDismissed)
+                }
+            }
+        )
+    }
+
+}
+
+// MARK: - チュートリアル
+
+private extension RegisterHouseworkScreenContent {
+
+    var tutorialStep: RegisterHouseworkTutorialStep? {
+        tutorialStore?.currentStep
     }
 
     @ViewBuilder
@@ -242,40 +342,6 @@ private extension RegisterHouseworkScreen {
         }
     }
 
-    var tutorialStep: RegisterHouseworkTutorialStep? {
-        tutorialStore?.currentStep
-    }
-
-    var saveAsFrequentState: RegisterHouseworkDraft.SaveAsFrequentState {
-        draft.saveAsFrequentState(context: frequentHouseworkContext, limitPolicy: limitPolicy)
-    }
-
-}
-
-// MARK: - プレゼンテーションロジック
-
-private extension RegisterHouseworkScreen {
-
-    func tappedMemo() {
-        memoEdit = .make(memo: draft.input.memo, isPremium: subscriptionStore.isPremium) { outcome in
-            memoEdit = nil
-            // まだ保存していない家事なので、すべて消したメモは「メモなし」に戻す
-            if case let .saved(memo) = outcome {
-                draft.input.memo = memo.isEmpty ? nil : memo
-            }
-        }
-    }
-
-    func onAppear() {
-        // 繰り返しの各種類の初期値は、登録しようとしている日の曜日・日付にしておく
-        draft.input.recurrenceInput = .init(
-            kind: draft.input.recurrenceInput.kind,
-            basedOn: dailyHouseworkList.metaData.indexedDate.value,
-            calendar: calendar
-        )
-        selectedTab = .initial(hasFrequentHousework: !frequentHouseworkContext.isEmpty)
-    }
-
     /// - Note: 無料プランでいつもの家事が上限に達していると、保存のスイッチの代わりにプランの案内が出て
     ///         説明どおりに操作できないため、いつもの家事に保存するステップを除く
     func startTutorialIfNeeded() async {
@@ -284,7 +350,9 @@ private extension RegisterHouseworkScreen {
             analyticsClient: analyticsClient
         )
         tutorialStore = store
-        let isFrequentLimitReached = limitPolicy.isLimitReached(currentCount: frequentHouseworkContext.items.count)
+        let isFrequentLimitReached = viewModel.limitPolicy.isLimitReached(
+            currentCount: viewModel.context.frequentHouseworkContext.items.count
+        )
         await store.startIfNeeded(skipping: isFrequentLimitReached ? [.saveAsFrequent] : [])
     }
 
@@ -292,191 +360,10 @@ private extension RegisterHouseworkScreen {
     func onChangeTutorialStep(_ step: RegisterHouseworkTutorialStep?) {
         switch step {
         case .queue, .saveAsFrequent:
-            selectedTab = .manual
+            viewModel.send(.tabSelected(.manual))
 
         case .inputSource, nil:
             break
-        }
-    }
-
-    func tappedCancelButton() {
-        guard draft.hasInput else {
-            dismiss()
-            return
-        }
-        isPresentingDiscardAlert = true
-    }
-
-    func tappedQueueButton() {
-        draft.queueCurrentInput(id: UUID().uuidString)
-    }
-
-    /// - Note: 名前だけでなく完了ポイントも戻す。ポイントを毎回入れ直さずに済ませるのが履歴の目的のため
-    func tappedEntryHistoryRow(_ item: HouseworkEntryHistoryItem) {
-        draft.input.title = item.title
-        draft.input.point = item.point
-        houseworkEntryHistoryList.moveToFrontIfExists(item.title)
-        let list = houseworkEntryHistoryList
-        Task {
-            await saveEntryHistory(list)
-        }
-    }
-
-    func tappedSaveAsFrequentWhenLimitReached() {
-        frequentHouseworkStore?.logLimitReached(step: .register)
-        isPresentingLimitAlert = true
-    }
-
-    func tappedRegisterButton() {
-        guard let cohabitantId else { return }
-        let entries = pendingEntries
-        guard !entries.isEmpty else { return }
-        loadingState.task {
-            await register(entries, cohabitantId: cohabitantId)
-        }
-    }
-
-    /// 登録予定リストをまとめて登録する
-    /// - Note: 家事の登録に失敗した場合はシートを閉じずに知らせ、登録予定リストを残す
-    func register(_ entries: [PendingEntry], cohabitantId: String) async {
-        await recordEntryHistory(entries)
-
-        do {
-            try await registerHousework(entries, cohabitantId: cohabitantId)
-        } catch {
-            print("Failed registering new housework items: \(error)")
-            if let error = error as? HouseworkImageError {
-                imageError = error
-            } else {
-                commonErrorContent = .init(error: error)
-            }
-            return
-        }
-        await saveAsFrequentIfNeeded(entries, cohabitantId: cohabitantId)
-    }
-
-    /// 繰り返しなしはその日の家事として一括で、繰り返しありはテンプレートに追加する
-    func registerHousework(_ entries: [PendingEntry], cohabitantId: String) async throws {
-        let newItems = entries
-            .filter { $0.recurrence == nil }
-            .map { NewHouseworkEntry(item: makeHouseworkItem($0), source: $0.registerSource, images: $0.images) }
-        try await houseworkListStore.register(
-            newItems: newItems,
-            cohabitantId: cohabitantId,
-            step: step,
-            memoLimitPolicy: memoLimitPolicy,
-            imagePolicy: imagePolicy,
-            uploaderId: accountId
-        )
-
-        for entry in entries {
-            guard let recurrence = entry.recurrence, let houseworkTemplateListStore else { continue }
-            try await houseworkTemplateListStore.appendItemCreatingTemplateIfNeeded(
-                makeTemplateItem(entry),
-                recurrence: recurrence,
-                cohabitantId: cohabitantId,
-                memoLimitPolicy: memoLimitPolicy,
-                newTemplateId: UUID().uuidString
-            )
-        }
-    }
-
-    /// 「いつもの家事に保存する」をオンにした家事を保存する
-    /// - Note: 家事は登録できているため、ここだけ失敗した場合は知らせたうえでシートを閉じる
-    func saveAsFrequentIfNeeded(_ entries: [PendingEntry], cohabitantId: String) async {
-        let inputs = entries
-            .filter(\.savesAsFrequent)
-            .map { FrequentHouseworkInput(title: $0.title, point: $0.point, categoryId: $0.categoryId, memo: $0.memo) }
-        guard !inputs.isEmpty, let frequentHouseworkStore else {
-            dismiss()
-            return
-        }
-        do {
-            try await frequentHouseworkStore.add(
-                inputs,
-                limitPolicy: limitPolicy,
-                memoLimitPolicy: memoLimitPolicy,
-                step: .register,
-                cohabitantId: cohabitantId
-            )
-            dismiss()
-        } catch {
-            print("Failed saving frequent housework: \(error)")
-            isPresentingFrequentSaveFailure = true
-        }
-    }
-
-    func makeHouseworkItem(_ entry: PendingEntry) -> HouseworkItem {
-        .init(
-            id: UUID().uuidString,
-            title: entry.title,
-            point: entry.point,
-            metaData: dailyHouseworkList.metaData,
-            memo: entry.memo
-        )
-    }
-
-    func makeTemplateItem(_ entry: PendingEntry) -> HouseworkTemplateItem {
-        .init(
-            id: .init(uuid: UUID()),
-            title: entry.title,
-            point: entry.point,
-            updatedAt: now,
-            memo: entry.memo
-        )
-    }
-
-    func showPaywall() {
-        isShowPaywall = true
-    }
-
-    /// 選んだ画像を縮小・圧縮して、入力中の家事に添える（上げるのは登録するとき）
-    func pickedImages(_ originals: [@Sendable () async -> Data?]) {
-        loadingState.task {
-            do {
-                let uploads = try await HouseworkImageUpload.make(loading: originals)
-                // 読み込んでいる間に枚数が変わっていても、上限を超えて添えない
-                draft.input.images += uploads.prefix(remainingImageCount)
-            } catch let error as HouseworkImageError {
-                imageError = error
-            } catch {
-                commonErrorContent = .init(error: error)
-            }
-        }
-    }
-
-}
-
-// MARK: - 入力履歴
-
-/// - Note: 履歴は入力を助けるための端末内の控えなので、読み書きに失敗しても家事の登録は止めない
-private extension RegisterHouseworkScreen {
-
-    func loadEntryHistory() async {
-        do {
-            houseworkEntryHistoryList = try await houseworkEntryHistoryClient.fetch()
-        } catch {
-            print("Failed loading housework entry history: \(error)")
-        }
-    }
-
-    /// 「新しく入力」で登録した家事を履歴に残す
-    func recordEntryHistory(_ entries: [PendingEntry]) async {
-        let manualEntries = entries.filter { $0.registerSource == .manual }
-        guard !manualEntries.isEmpty else { return }
-        var list = houseworkEntryHistoryList
-        for entry in manualEntries {
-            list.addNewHistory(.init(title: entry.title, point: entry.point))
-        }
-        houseworkEntryHistoryList = list
-        await saveEntryHistory(list)
-    }
-
-    func saveEntryHistory(_ list: HouseworkHistoryList) async {
-        do {
-            try await houseworkEntryHistoryClient.save(list)
-        } catch {
-            print("Failed saving housework entry history: \(error)")
         }
     }
 
