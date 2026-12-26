@@ -88,9 +88,9 @@ extension Scenario {
 
 }
 
-private extension Scenario {
+extension Scenario {
 
-    /// - Note: アカウントの購読は、fixtureではすぐ終わる（`AccountInfoClient`の既定）
+    /// - Note: アカウントの購読は、fixtureではすぐ終わる（`AccountInfoClient`の既定）。アプリの一番下のシナリオでも使う
     @MainActor
     func makeOnboardingDependencies(
         _ setup: OnboardingSetup,

@@ -96,6 +96,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var cohabitantJoinHost: CohabitantJoinHostSnapshot?
     /// 参加の画面を出していなければ`nil`
     public var cohabitantJoin: CohabitantJoinSnapshot?
+    /// 一番下がアプリの一番下（RootView）でなければ`nil`
+    public var appLaunch: AppLaunchSnapshot?
 
     public init(
         currentScreen: ScreenName,
@@ -140,7 +142,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         premiumIntroduction: PremiumIntroductionSnapshot? = nil,
         onboardingNotification: OnboardingNotificationSnapshot? = nil,
         cohabitantJoinHost: CohabitantJoinHostSnapshot? = nil,
-        cohabitantJoin: CohabitantJoinSnapshot? = nil
+        cohabitantJoin: CohabitantJoinSnapshot? = nil,
+        appLaunch: AppLaunchSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -185,6 +188,7 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.onboardingNotification = onboardingNotification
         self.cohabitantJoinHost = cohabitantJoinHost
         self.cohabitantJoin = cohabitantJoin
+        self.appLaunch = appLaunch
     }
 
 }

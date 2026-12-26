@@ -98,6 +98,13 @@ struct ScenarioBackendTests {
         "join-already-member": [.fixture],
         "join-expired": [.fixture],
         "join-fails": [.fixture],
+        "launch-signed-out": [.fixture],
+        "launch-logged-in": [.fixture],
+        "launch-not-registered": [.fixture],
+        "launch-account-link-required": [.fixture],
+        "launch-account-load-fails": [.fixture],
+        "launch-force-update": [.fixture],
+        "launch-maintenance": [.fixture],
     ]
 
 }

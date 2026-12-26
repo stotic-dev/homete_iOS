@@ -83,6 +83,9 @@ public final class AppIntrospector {
 
         case let .cohabitantJoin(host):
             return cohabitantJoinSnapshot(host, actions: actions)
+
+        case let .appLaunch(host):
+            return appLaunchSnapshot(host, actions: actions)
         }
     }
 
@@ -214,6 +217,9 @@ extension AppIntrospector {
 
         case let .cohabitantJoin(host):
             cohabitantJoinScreen(host)
+
+        case let .appLaunch(host):
+            appLaunchScreen(host)
         }
     }
 
@@ -266,6 +272,9 @@ extension AppIntrospector {
 
         case let .cohabitantJoin(host):
             cohabitantJoinActions(host)
+
+        case let .appLaunch(host):
+            appLaunchActions(host)
         }
     }
 

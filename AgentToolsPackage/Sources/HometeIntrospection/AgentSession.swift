@@ -54,6 +54,8 @@ public final class AgentSession {
         case auth(AuthRoot)
         /// 招待リンクからグループに参加する画面を開く元の画面
         case cohabitantJoin(any CohabitantJoinHosting)
+        /// アプリの一番下（RootView）。起動の状態から、どの画面に入るかを決める
+        case appLaunch(any AppLaunchHosting)
 
     }
 

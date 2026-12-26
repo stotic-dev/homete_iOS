@@ -1,0 +1,57 @@
+//
+//  AppIntrospector+AppLaunch.swift
+//  AgentToolsPackage
+//
+
+import HometeAppCore
+import HometeDomain
+
+/// アプリの一番下（RootView）。説明画面・オンボーディングでは、それぞれの画面の操作をそのまま並べる
+extension AppIntrospector {
+
+    func appLaunchSnapshot(_ host: any AppLaunchHosting, actions: [ActionDescriptor]) -> AppSnapshot {
+        var snapshot = appLaunchAuthRoot(host).map { authSnapshot($0, actions: actions) }
+            ?? AppSnapshot(currentScreen: currentScreen, availableActions: actions)
+        snapshot.appLaunch = AppLaunchSnapshot(host.launch)
+        return snapshot
+    }
+
+    func appLaunchScreen(_ host: any AppLaunchHosting) -> ScreenName {
+        if let root = appLaunchAuthRoot(host) {
+            return authScreen(root)
+        }
+        return switch host.launch.screen {
+        case .maintenance: .launchMaintenance
+        case .forceUpdate: .launchForceUpdate
+        case .home: .launchHome
+        case .accountLink: .launchAccountLink
+        // 説明画面・オンボーディングは`appLaunchAuthRoot`が返す。画面を作る前の一瞬だけここに来る
+        case .launching, .welcome, .onboarding: .launching
+        }
+    }
+
+    /// メンテナンス・強制アップデートの案内、起動中、ホーム、Apple連携の画面の中身は、ここでは動かさない
+    /// （ホームはダッシュボードなどの、Apple連携は`account-link-required`のシナリオで動かす）
+    func appLaunchActions(_ host: any AppLaunchHosting) -> [AvailableAction] {
+        appLaunchAuthRoot(host).map(authActions) ?? []
+    }
+
+}
+
+private extension AppIntrospector {
+
+    /// 説明画面・オンボーディングを出しているときの、認証まわりの画面
+    func appLaunchAuthRoot(_ host: any AppLaunchHosting) -> AgentSession.AuthRoot? {
+        switch host.launch.screen {
+        case .welcome:
+            host.welcome.map { .welcome($0, host.accountAuthStore) }
+
+        case .onboarding:
+            host.onboarding.map { .onboarding($0) }
+
+        case .maintenance, .forceUpdate, .launching, .home, .accountLink:
+            nil
+        }
+    }
+
+}

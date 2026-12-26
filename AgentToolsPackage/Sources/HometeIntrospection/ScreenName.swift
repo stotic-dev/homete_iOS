@@ -121,4 +121,15 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     /// 招待リンクからグループに参加する画面
     case cohabitantJoin
 
+    /// アプリの一番下の、メンテナンス中の案内
+    case launchMaintenance
+    /// アプリの一番下の、強制アップデートの案内
+    case launchForceUpdate
+    /// 起動中
+    case launching
+    /// ログインを終えて入ったホーム（中身はダッシュボードなどのシナリオで動かす）
+    case launchHome
+    /// 匿名のままグループに参加していて、全画面でApple連携を求める画面（中身は`account-link-required`のシナリオで動かす）
+    case launchAccountLink
+
 }
