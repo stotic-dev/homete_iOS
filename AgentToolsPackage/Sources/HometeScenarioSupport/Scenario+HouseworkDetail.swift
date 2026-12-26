@@ -44,25 +44,7 @@ public extension Scenario {
         name: "detail-images",
         summary: "家事詳細。プレミアムプランで、自分と同居人が画像を1枚ずつ添えた今日の未完了の洗濯を開く",
         root: .houseworkDetail(houseworkId: "laundry", isPremium: true),
-        items: { today in
-            [
-                houseworkDetailItem(
-                    id: "laundry",
-                    title: "洗濯",
-                    point: 10,
-                    day: today,
-                    images: [
-                        .make(id: "own-image", houseworkId: "laundry", cohabitantId: cohabitantId, uploaderId: "own"),
-                        .make(
-                            id: "partner-image",
-                            houseworkId: "laundry",
-                            cohabitantId: cohabitantId,
-                            uploaderId: "partner"
-                        ),
-                    ]
-                ),
-            ]
-        }
+        items: houseworkDetailImageItems
     )
 
 }
@@ -97,7 +79,28 @@ extension Scenario {
 
 }
 
-private extension Scenario {
+extension Scenario {
+
+    /// detail-imagesの家事。自分と同居人が画像を1枚ずつ添えた、今日の未完了の洗濯
+    static func houseworkDetailImageItems(today: Date) -> [HouseworkItem] {
+        [
+            houseworkDetailItem(
+                id: "laundry",
+                title: "洗濯",
+                point: 10,
+                day: today,
+                images: [
+                    .make(id: "own-image", houseworkId: "laundry", cohabitantId: cohabitantId, uploaderId: "own"),
+                    .make(
+                        id: "partner-image",
+                        houseworkId: "laundry",
+                        cohabitantId: cohabitantId,
+                        uploaderId: "partner"
+                    ),
+                ]
+            ),
+        ]
+    }
 
     static func houseworkDetailItems(today: Date) -> [HouseworkItem] {
         [

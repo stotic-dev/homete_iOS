@@ -354,6 +354,10 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `launch-account-load-fails` | Apple IDでサインイン済みだが、最初のアカウントの取得だけ失敗する状態で起動する。サインアウトして、失敗を添えた説明画面に戻る。ログインし直すとホームに入る |
 | `launch-force-update` | `launch-logged-in` と同じ。強制アップデートが必要で、ホームの代わりに案内を出す |
 | `launch-maintenance` | `launch-force-update` と同じ。メンテナンス中でもあり、強制アップデートより優先してメンテナンスの案内を出す |
+| `detail-fails-once` | `detail` と同じ。最初の書き込みだけ失敗する（「やらない」・メモのチェック・メモの保存などで、詳細にエラーを出す） |
+| `detail-completed-fails-once` | `detail-completed` と同じ。最初の書き込みだけ失敗する（手伝った人の保存で、シートにエラーを出す） |
+| `detail-images-fails-once` | `detail-images` と同じ。最初の書き込みだけ失敗する（画像を添える・消すときに、画像の欄・拡大表示にエラーを出す） |
+| `incomplete-list-fails-once` | `incomplete-list` と同じ。最初の書き込みだけ失敗する（行のメニューの操作で、一覧にエラーを出す） |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 

@@ -113,6 +113,10 @@ struct ScenarioBackendTests {
         "launch-account-load-fails": [.fixture],
         "launch-force-update": [.fixture],
         "launch-maintenance": [.fixture],
+        "detail-fails-once": [.fixture],
+        "detail-completed-fails-once": [.fixture],
+        "detail-images-fails-once": [.fixture],
+        "incomplete-list-fails-once": [.fixture],
     ]
 
 }

@@ -64,13 +64,13 @@ public struct Scenario: Sendable {
 
     public let name: String
     public let summary: String
-    private let root: Root
+    let root: Root
     /// 今日のテンプレート。未登録のテンプレートの家事も「今日の家事」に並ぶ
     private let template: HouseworkTemplateDay?
     private let items: @Sendable (_ today: Date) -> [HouseworkItem]
     /// サーバーに保存されている家事。画面（`items`）より新しい状態から始めるときだけ渡す
     private let serverItems: (@Sendable (_ today: Date) -> [HouseworkItem])?
-    private let writeFailures: Int
+    let writeFailures: Int
     /// 本人が入っているグループのID。エミュレーターではシナリオを始めるたびに変える（`inCohabitant(_:)`）
     public internal(set) var ownCohabitantId = Scenario.cohabitantId
 
@@ -90,55 +90,6 @@ public struct Scenario: Sendable {
         self.writeFailures = writeFailures
         self.items = items
         self.serverItems = serverItems
-    }
-
-    /// fixtureでしか動かせないか
-    ///
-    /// 書き込みの失敗の注入はfixtureでしか作れない。家事テンプレートの画面は、テンプレートのClientを
-    /// fixture（`FixtureHouseworkTemplateBackend`）にしか向けていないので、エミュレーターに向けても確かめられない
-    /// （テンプレートを最初に保存しようとしたときの競合`partnerSave`の注入も、fixtureでしか作れない）。
-    /// プロフィール設定の画面はStorageを使うが、エミュレーターの向き先（`HometeEmulatorSupport`）はStorageを持たない
-    /// いつもの家事の画面と家事の登録シートも、いつもの家事のClientをfixture（`FixtureFrequentHouseworkBackend`）にしか向けていない
-    var requiresFixture: Bool {
-        if writeFailures > 0 {
-            return true
-        }
-        switch root {
-        case .houseworkTemplate, .profileSetting, .frequentHousework, .registerHousework:
-            return true
-
-        // StoreKitとの境界（`PurchaseClient`）は、どちらの向き先でもfixtureにしか向けていない
-        // 設定画面も、招待・サインアウト・通知の許可などの境界をfixtureにしか向けていない
-        case .paywall, .subscriptionManagement, .setting:
-            return true
-
-        // 認証の境界（`AccountAuthClient`）は、どちらの向き先でもfixtureにしか向けていない
-        case .auth:
-            return true
-
-        // グループの購読はどの向き先でもfixture（`FixtureCohabitantBackend`）なので、失敗の注入もfixtureでしか確かめない
-        case let .dashboard(setup) where setup.cohabitantLoadFailures > 0:
-            return true
-
-        case .announcementList:
-            // お知らせのClientはfixture（`FixtureAnnouncementBackend`）にしか向けていない
-            return true
-
-        case .inquiry:
-            // 問い合わせのClient（Functions）はfixture（`FixtureInquiryBackend`）にしか向けていない
-            return true
-
-        // 招待のClient（Functions）はfixture（`FixtureCohabitantInvitationBackend`）にしか向けていない
-        case .cohabitantJoin:
-            return true
-
-        // 認証（`AccountAuthClient`）とアカウントの取得は、fixtureにしか向けていない
-        case .appLaunch:
-            return true
-
-        default:
-            return false
-        }
     }
 
     /// サーバーに保存されている家事。fixtureの初期値とエミュレーターのシードに使う
@@ -288,6 +239,8 @@ public extension Scenario {
         .dashboardThanksReceived,
         .launchSignedOut, .launchLoggedIn, .launchNotRegistered, .launchAccountLinkRequired, .launchAccountLoadFails,
         .launchForceUpdate, .launchMaintenance,
+        .houseworkDetailFailsOnce, .houseworkDetailCompletedFailsOnce, .houseworkDetailImagesFailsOnce,
+        .incompleteHouseworkListFailsOnce,
     ]
 
     static func named(_ name: String) -> Scenario? {
