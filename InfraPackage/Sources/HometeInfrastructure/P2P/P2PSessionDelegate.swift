@@ -1,10 +1,11 @@
 //
 //  P2PSessionDelegate.swift
-//  homete
+//  InfraPackage
 //
 //  Created by 佐藤汰一 on 2025/08/27.
 //
 
+import HometeDomain
 import MultipeerConnectivity
 
 final class P2PSessionDelegate: NSObject, MCSessionDelegate {
@@ -29,16 +30,16 @@ final class P2PSessionDelegate: NSObject, MCSessionDelegate {
         print("did change session state: \(state.rawValue), peer: \(peerID.displayName)")
         if state == .connected {
             print("connected to: \(peerID.displayName)")
-            continuation.yield(.connected(peerID: peerID))
+            continuation.yield(.connected(.init(displayName: peerID.displayName)))
         } else if state == .notConnected {
             print("disconnected to: \(peerID.displayName)")
-            continuation.yield(.disconnected(peerID: peerID))
+            continuation.yield(.disconnected(.init(displayName: peerID.displayName)))
         }
     }
 
     func session(_: MCSession, didReceive data: Data, fromPeer peerID: MCPeerID) {
         print("didReceive from: \(peerID.displayName), data: \(data)")
-        continuation.yield(.received(data: data, sender: peerID))
+        continuation.yield(.received(data, from: .init(displayName: peerID.displayName)))
     }
 
     /// ...他のMCSessionDelegateメソッドは空実装...

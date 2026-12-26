@@ -5,12 +5,11 @@
 //  Created by 佐藤汰一 on 2025/08/27.
 //
 
-import HometeDomainUI
 import CohabitantRegistrationFeatureUI
 import Combine
 import HometeDomain
+import HometeDomainUI
 import HometeUI
-import MultipeerConnectivity
 import SwiftUI
 
 /// P2Pセッションの出来事を`CohabitantRegistrationStore`のイベントへ変換し、状態に応じた画面を出し分けるView
@@ -23,7 +22,7 @@ struct CohabitantRegistrationSession: View {
     @Environment(\.p2pSessionReceiveData) var receiveData
 
     let store: CohabitantRegistrationStore
-    let session: MCSession?
+    let connection: any P2PSessionConnection
 
     /// 役割の通知を送り直す間隔
     /// - Note: 相手が登録処理に入る前に送った通知は届かないため、相手からの返答が来るまで送り続ける
@@ -33,13 +32,11 @@ struct CohabitantRegistrationSession: View {
         ZStack {
             switch store.state.phase {
             case let .scanning(scanning):
-                P2PScanner(serviceType: .register, session: session) {
-                    CohabitantRegistrationScanningStateView(
-                        scanning: scanning,
-                        store: store,
-                        scannerController: $0
-                    )
-                }
+                CohabitantRegistrationScanningStateView(
+                    scanning: scanning,
+                    store: store,
+                    connection: connection
+                )
                 .transition(.push(from: .trailing))
 
             case .processing:
@@ -61,12 +58,12 @@ struct CohabitantRegistrationSession: View {
         .animation(.spring, value: store.state.phase)
         .cohabitantRegistrationAlert(store: store)
         .onChange(of: connectedPeers, initial: true) { _, newValue in
-            store.send(.peersChanged(Set(newValue.map { CohabitantRegistrationPeerID(displayName: $0.displayName) })))
+            store.send(.peersChanged(newValue))
         }
         .onChange(of: receiveData) { _, newValue in
             guard let newValue,
                   let message = CohabitantRegistrationMessage(newValue.body) else { return }
-            store.send(.received(message, from: .init(displayName: newValue.sender.displayName)))
+            store.send(.received(message, from: newValue.sender))
         }
         .onReceive(roleNotificationTimer) { _ in
             store.send(.tick)

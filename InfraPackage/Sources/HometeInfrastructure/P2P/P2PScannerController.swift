@@ -1,6 +1,6 @@
 //
 //  P2PScannerController.swift
-//  homete
+//  InfraPackage
 //
 //  Created by 佐藤汰一 on 2025/08/26.
 //
@@ -20,16 +20,16 @@ final class P2PScannerController: NSObject {
     init(
         session: MCSession,
         myPeerID: MCPeerID,
-        serviceType: P2PServiceType
+        serviceType: String
     ) {
         self.session = session
         self.myPeerID = myPeerID
         advertiser = MCNearbyServiceAdvertiser(
             peer: myPeerID,
             discoveryInfo: nil,
-            serviceType: serviceType.rawValue
+            serviceType: serviceType
         )
-        browser = MCNearbyServiceBrowser(peer: myPeerID, serviceType: serviceType.rawValue)
+        browser = MCNearbyServiceBrowser(peer: myPeerID, serviceType: serviceType)
 
         super.init()
 
@@ -39,7 +39,7 @@ final class P2PScannerController: NSObject {
 
 }
 
-extension P2PScannerController: P2PScannerClient {
+extension P2PScannerController {
 
     func startScan() {
         isScanning = true
