@@ -98,6 +98,16 @@ extension Scenario {
         tasks: TaskTracker,
         lifetime: ScenarioLifetime
     ) -> AgentSession.Root {
+        .frequentHousework(makeFrequentHouseworkViewModel(setup, tasks: tasks, lifetime: lifetime))
+    }
+
+    /// 設定画面から全画面で出すときも使う
+    @MainActor
+    func makeFrequentHouseworkViewModel(
+        _ setup: FrequentHouseworkSetup,
+        tasks: TaskTracker,
+        lifetime: ScenarioLifetime
+    ) -> FrequentHouseworkManagementViewModel {
         let backend = FixtureFrequentHouseworkBackend(
             items: setup.items,
             categories: setup.categories,
@@ -128,7 +138,7 @@ extension Scenario {
         lifetime.onTearDown {
             await store.stopObserving()
         }
-        return .frequentHousework(viewModel)
+        return viewModel
     }
 
 }
