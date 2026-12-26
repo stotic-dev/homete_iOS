@@ -47,6 +47,8 @@ public struct CohabitantJoinView: View {
                 }
             }
         }
+        // 参加している途中は、下へスワイプして閉じさせない（閉じるボタンでは閉じられる）
+        .interactiveDismissDisabled(viewModel?.state == .processing)
         .task {
             await setupViewModelAndAppear()
         }
