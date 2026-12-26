@@ -144,6 +144,7 @@ public struct Scenario: Sendable {
             items: StoredAllHouseworkList.makeMultiDateList(items: fetchedItems).value
         )
         let tasks = TaskTracker()
+        let lifetime = ScenarioLifetime()
         return ScenarioEnvironment(
             server: server,
             storage: storage,
@@ -152,7 +153,8 @@ public struct Scenario: Sendable {
                     houseworkListStore: houseworkListStore,
                     houseworkManager: houseworkManager,
                     calendar: calendar,
-                    tasks: tasks
+                    tasks: tasks,
+                    lifetime: lifetime
                 ),
                 houseworkListStore: houseworkListStore,
                 tasks: tasks,
@@ -163,7 +165,8 @@ public struct Scenario: Sendable {
                     calendar: calendar,
                     cohabitantId: Self.cohabitantId
                 ).refreshIfChanged
-            )
+            ),
+            lifetime: lifetime
         )
     }
 
@@ -298,7 +301,8 @@ private extension Scenario {
         houseworkListStore: HouseworkListStore,
         houseworkManager: HouseworkManager,
         calendar: Calendar,
-        tasks: TaskTracker
+        tasks: TaskTracker,
+        lifetime: ScenarioLifetime
     ) -> AgentSession.Root {
         switch root {
         case .today:
@@ -335,7 +339,7 @@ private extension Scenario {
             )
 
         case let .frequentHousework(setup):
-            return makeFrequentHouseworkRoot(setup, tasks: tasks)
+            return makeFrequentHouseworkRoot(setup, tasks: tasks, lifetime: lifetime)
         }
     }
 

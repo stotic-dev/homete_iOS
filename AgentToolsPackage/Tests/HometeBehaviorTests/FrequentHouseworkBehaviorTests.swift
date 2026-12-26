@@ -7,10 +7,28 @@ import HometeIntrospection
 import HometeScenarioSupport
 import Testing
 
-/// いつもの家事の管理画面のシナリオは、どれもfixtureでしか動かせない（`Scenario.requiresFixture`）
+/// いつもの家事の管理画面のシナリオは、どれもfixtureでしか動かせない（`Scenario.requiresFixture`）。
+/// シナリオはStoreの終わらない購読を始めるので、テストの後に片付ける（`.tearsDownScenarios`）
 @MainActor
-@Suite(.supported(by: .frequentRegistered))
+@Suite(.supported(by: .frequentRegistered), .tearsDownScenarios)
 struct FrequentHouseworkBehaviorTests {
+
+    @Test("テストの後始末で、シナリオが始めたいつもの家事とカテゴリの購読を解除する")
+    func tearDownStopsObserving() async throws {
+        // Act
+
+        let (backend, keysWhileObserving) = try await ScenarioTearDownScope.withRegistry {
+            let driver = try await settledDriver(.frequentRegistered)
+            let backend = try #require(driver.frequentHouseworkBackend)
+            return await (backend, backend.listenerKeys)
+        }
+
+        // Assert
+
+        #expect(keysWhileObserving == ["frequentHouseworksListener", "frequentHouseworkCategoriesListener"])
+        let keysAfterTearDown = await backend.listenerKeys
+        #expect(keysAfterTearDown == [])
+    }
 
     @Test("管理画面を開くと、カテゴリごとのいつもの家事と、無料プランの登録件数を出す")
     func openManagement() async throws {

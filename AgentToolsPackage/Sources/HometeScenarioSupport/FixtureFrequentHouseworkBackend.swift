@@ -20,6 +20,11 @@ public actor FixtureFrequentHouseworkBackend {
     /// 保存されているカスタムカテゴリ
     public private(set) var categories: [FrequentHouseworkCustomCategory]
 
+    /// 購読中のリスナーのキー（いつもの家事・カスタムカテゴリ）
+    public var listenerKeys: Set<String> {
+        Set(itemsContinuations.keys).union(categoriesContinuations.keys)
+    }
+
     /// 書き込み・削除を失敗させる残りの回数
     private var remainingWriteFailures: Int
     /// いつもの家事の購読を、始めてすぐ終わらせる残りの回数

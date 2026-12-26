@@ -90,9 +90,14 @@ public extension Scenario {
 extension Scenario {
 
     /// いつもの家事の管理画面と、その元になる`FrequentHouseworkStore`を組み立て、
-    /// iOSと同じく、Storeの購読（アプリのログイン後に始める）を始めてから画面を出す
+    /// iOSと同じく、Storeの購読（アプリのログイン後に始める）を始めてから画面を出す。
+    /// 購読は終わらないので、環境を手放すときに止める（`lifetime`）
     @MainActor
-    func makeFrequentHouseworkRoot(_ setup: FrequentHouseworkSetup, tasks: TaskTracker) -> AgentSession.Root {
+    func makeFrequentHouseworkRoot(
+        _ setup: FrequentHouseworkSetup,
+        tasks: TaskTracker,
+        lifetime: ScenarioLifetime
+    ) -> AgentSession.Root {
         let backend = FixtureFrequentHouseworkBackend(
             items: setup.items,
             categories: setup.categories,
@@ -118,6 +123,10 @@ extension Scenario {
         )
         tasks.run {
             await store.startObserving(cohabitantId: Self.cohabitantId)
+        }
+        lifetime.frequentHouseworkBackend = backend
+        lifetime.onTearDown {
+            await store.stopObserving()
         }
         return .frequentHousework(viewModel)
     }
