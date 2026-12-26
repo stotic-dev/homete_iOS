@@ -69,6 +69,7 @@ fixtureでは、クエリ・データの変換・セキュリティルール・C
 * App Checkは、ダミーのトークンを返す`AppCheckProviderFactory`をクライアントに設定する。homete_backendの`enforceAppCheck: true`は変えない
   * Functionsのエミュレーターはトークンを検証せずに読むだけで、ヘッダーが無いときだけ拒否する
 * エミュレーターのプロジェクトIDは`demo-homete`にする。`demo-`で始まるIDは本物のプロジェクトにつながらない
+* エミュレーターはGoogleの認証情報（ADC・firebase-toolsのログイン情報）が見えない環境で起動する（`scripts/firebase-emulator.sh`）。`demo-`のプロジェクトでも、認証情報が見えるとFunctionsはエミュレートしていないStorageへ本番のGoogle APIを叩きに行く。見えなければ、Storageを使うトリガー（`deleteuserdata`・`deletehouseworkimages`）は本番に行かずに失敗して終わる
 * エミュレーターの起動・停止はhomete_iOSのmakeのターゲットにする。設定（`firebase.json`・ルール・Functions）はhomete_backendのものを使う（チェックアウトの場所は`HOMETE_BACKEND_DIR`、既定は`../homete_backend`）
 
 ### 購読の反映の待ち方
