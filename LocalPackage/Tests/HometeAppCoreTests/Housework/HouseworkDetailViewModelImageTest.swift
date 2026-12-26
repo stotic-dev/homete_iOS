@@ -134,7 +134,7 @@ struct HouseworkDetailViewModelImageTest {
         #expect(viewModel.image.state == expected)
     }
 
-    @Test("サムネイルを押すと、その画像から拡大表示を出す")
+    @Test("サムネイルを押すと、その画像から、家事の画像と消せる画像を渡して拡大表示を出す")
     func imageTappedPresentsViewer() {
         // Arrange
 
@@ -146,11 +146,46 @@ struct HouseworkDetailViewModelImageTest {
 
         // Assert
 
-        let expected = HouseworkDetailImageViewModel.State(
-            item: boardItem(laundry(images: [ownImage, partnerImage])),
-            viewerImageId: "partner-image"
-        )
-        #expect(viewModel.image.state == expected)
+        let viewer = viewModel.image.viewer
+        #expect(viewer?.state == .init(selectedId: "partner-image"))
+        #expect(viewer?.images == [ownImage, partnerImage])
+        #expect(viewer?.deletableIds == ["own-image"])
+    }
+
+    @Test("拡大表示を閉じると、拡大表示を手放す")
+    func viewerDismissedReleasesViewer() {
+        // Arrange
+
+        let viewModel = fixture.makeViewModel(item: laundry(images: [ownImage]))
+        viewModel.image.send(.imageTapped("own-image"))
+        let viewer = viewModel.image.viewer
+
+        // Act
+
+        viewer?.send(.closeTapped)
+
+        // Assert
+
+        #expect(viewModel.image.viewer == nil)
+        #expect(viewer?.isClosed == true)
+    }
+
+    @Test("詳細のプランが変わると、拡大表示で消せる画像も変わる")
+    func contextChangedPropagatesToViewer() {
+        // Arrange
+
+        let viewModel = fixture.makeViewModel(item: laundry(images: [ownImage, partnerImage]))
+        viewModel.image.send(.imageTapped("own-image"))
+        var context = viewModel.context
+        context.isPremium = true
+
+        // Act
+
+        viewModel.send(.contextChanged(context))
+
+        // Assert
+
+        #expect(viewModel.image.viewer?.deletableIds == ["own-image", "partner-image"])
     }
 
     @Test("詳細で表示している家事が変わると、画像の欄の家事も変わる")

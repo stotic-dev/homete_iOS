@@ -8,7 +8,7 @@
 /// この一覧で一括で行えるのはありがとうを送ることだけなので、家事ボードの`HouseworkSelection`のように
 /// アクションの組み合わせで選択を制限せず、まだありがとうを送っていない家事だけを選べるようにする。
 ///
-/// - Note: 選択IDの保持は`List(selection:)`に渡すため、View側の`@State`に残す。
+/// - Note: 選択IDは一覧のViewModel（`ThanksTargetListViewModel`）が持ち、Viewが`List(selection:)`に渡す。
 public struct ThanksTargetSelection: Equatable, Sendable {
 
     /// 一覧に並んでいる家事
