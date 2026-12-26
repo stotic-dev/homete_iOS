@@ -32,7 +32,7 @@
 | 家事の登録シート（代役 `registerHouseworkHost` から開く） | `register*` | `registerHouseworkHost` | `registerHousework`・`houseworkMemoEdit` |
 | 家事テンプレート | `template-none`・`template-weekly`・`template-other-editor`・`template-conflict`・`template-load-fails-once`・`template-save-fails-once` | `houseworkTemplate` | `houseworkTemplateDetail`・`houseworkTemplateItemEdit`・`houseworkMemoEdit` |
 | いつもの家事の管理 | `frequent-*` | `frequentHouseworkManagement` | `frequentHouseworkCategory`・`frequentHouseworkEdit`・`frequentHouseworkImport`・`houseworkMemoEdit` |
-| 設定 | `setting`・`setting-anonymous`・`setting-premium`・`setting-invitation-fails` | `setting` | `settingPushed`・`settingFullScreen`・`settingSheet`（開いた先の中身は、それぞれの画面のシナリオで動かす） |
+| 設定 | `setting`・`setting-anonymous`・`setting-premium`・`setting-invitation-fails` | `setting` | `settingInvitationShare`。pushで `settingNotification`（`settingNotificationGuide`）・`subscriptionManagement`・`inquiryList`（`inquiryDetail`）・`debugMenu`・`licenseList`・`licenseDetail`。全画面で `houseworkTemplate`・`frequentHouseworkManagement`・`paywall`。シートで `accountLink`・`profileSetting` |
 | 通知設定 | `setting-notification*` | `settingNotification`・`settingNotificationGuide` | なし |
 | プロフィール設定 | `profile*` | `profileSetting` | `profileImageCrop` |
 | お問い合わせ | `inquiries*` | `inquiryList` | `inquiryCreation`・`inquiryDetail` |
