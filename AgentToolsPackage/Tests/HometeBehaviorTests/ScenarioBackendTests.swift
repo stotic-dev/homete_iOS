@@ -89,6 +89,8 @@ struct ScenarioBackendTests {
         "setting-notification-live-activity-off": [.fixture],
         "setting-notification-not-determined": [.fixture],
         "setting-notification-denied": [.fixture],
+        "debug-menu": [.fixture],
+        "debug-menu-fails": [.fixture],
         "onboarding": [.fixture],
         "onboarding-apple": [.fixture],
         "onboarding-fails": [.fixture],

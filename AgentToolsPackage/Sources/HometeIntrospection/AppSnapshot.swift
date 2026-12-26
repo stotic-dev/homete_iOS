@@ -80,6 +80,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var setting: SettingSnapshot?
     /// 一番下が通知設定でなければ`nil`
     public var settingNotification: SettingNotificationSnapshot?
+    /// 一番下がデバッグメニューでなければ`nil`
+    public var debugMenu: DebugMenuSnapshot?
     /// 一番下がオンボーディングでなければ`nil`
     public var onboarding: OnboardingSnapshot?
     /// オンボーディングのニックネームの登録でなければ`nil`
@@ -131,6 +133,7 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         accountLink: AccountLinkSnapshot? = nil,
         setting: SettingSnapshot? = nil,
         settingNotification: SettingNotificationSnapshot? = nil,
+        debugMenu: DebugMenuSnapshot? = nil,
         onboarding: OnboardingSnapshot? = nil,
         onboardingRegistration: OnboardingRegistrationSnapshot? = nil,
         partnerRegistration: PartnerRegistrationSnapshot? = nil,
@@ -174,6 +177,7 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.accountLink = accountLink
         self.setting = setting
         self.settingNotification = settingNotification
+        self.debugMenu = debugMenu
         self.onboarding = onboarding
         self.onboardingRegistration = onboardingRegistration
         self.partnerRegistration = partnerRegistration

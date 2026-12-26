@@ -98,6 +98,7 @@ public final class AppIntrospector {
                 .union(Self.houseworkBoardActionNames)
                 .union(Self.dashboardActionNames)
                 .union(Self.settingActionNames)
+                .union(Self.debugMenuActionNames)
                 .union(Self.announcementActionNames)
                 .union(Self.cohabitantJoinActionNames)
             if knownNames.contains(request.action) {

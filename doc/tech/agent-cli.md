@@ -210,6 +210,8 @@ printf '%s\n' \
 | `settingSheet` | `completeShare` / `cancelShare`（招待の共有シート）、`dismiss`（Apple連携・プロフィール設定のシート） | `.shareDismissed`＋`.shareFinished` / `.accountLinkDismissed` / `.profileSettingDismissed` |
 | `settingNotificationGuide` | `enableNotification` / `skip` | `SettingNotificationViewModel.Action.enableNotificationTapped` / `.skipTapped` |
 | `settingNotification` | `setReminderEnabled`（`isEnabled`） / `setReminderTime`（`time`: `HH:mm`。オンのときだけ） / `setLiveActivityEnabled`（`isEnabled`。対応している端末だけ） / `openSystemSettings`（設定アプリでLive Activityが許可されていないときだけ） / `setAnnouncementEnabled`（`isEnabled`） | `DailyCompletionReminderSettingViewModel.Action.enabledChanged` / `.timeChanged` / `.liveActivityEnabledChanged` / `.openSystemSettingsTapped` / `.announcementNotificationEnabledChanged` |
+| `debugMenu` | `openOnboarding` / `openCohabitantRegistration` / `openPaywall` / `startRegistrationTutorial` / `resetScreenTutorials` / `startLiveActivity` / `endLiveActivity` / `prepareAppReview`（`trigger`: `purchase`・`thanks_count`・`thanks_after_two_weeks`） / `resetAppReview` / `revoke` / `revokeAndRefresh` / `resetAllData`、`confirmReset` / `cancel`（退会の確認を出しているときだけ）、`closeAlert`（ほかのアラートを出しているときだけ）（アラートを出しているときは、ほかの操作は並ばない。退会してデータを消している途中は何も並ばない） | `DebugMenuViewModel.Action.coverTapped` / `.registrationTutorialTapped` / `.resetScreenTutorialsTapped` / `.startLiveActivityTapped` / `.endLiveActivityTapped` / `.prepareAppReviewTapped` / `.resetAppReviewTapped` / `.revokeTapped` / `.revokeAndRefreshTapped` / `.resetAllDataTapped` / `.resetConfirmed` / `.alertDismissed` |
+| `debugMenuFullScreen` | `closeCover` | `DebugMenuViewModel.Action.coverDismissed` |
 | `announcementListHost` | `openAnnouncements` | 代役が`AnnouncementListViewModel`を作り、`.appeared`を送る（ベルを押す） |
 | `announcementList` | `openAnnouncement`（`id`。お知らせがあるときだけ） / `refresh`（お知らせがあるか、取得済みで空のとき） / `retry`（取得に失敗し、まだ取得できていないときだけ） / `close` / `dismiss` | `AnnouncementListViewModel.Action.announcementTapped` / `.refreshPulled` / `.retryTapped` / `.closeTapped`、代役が`.disappeared`を送ってシートを閉じる |
 | `announcementDetail` | `back`（リンクを開く操作はブラウザに任せるので並べない） | `.detailDismissed` |
@@ -309,6 +311,8 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `setting-notification-live-activity-off` | `setting-notification` と同じ。設定アプリでLive Activityが許可されていない |
 | `setting-notification-not-determined` | 通知設定。通知の許可をまだ決めていない（案内からダイアログで許可する） |
 | `setting-notification-denied` | 通知設定。通知を許可しなかった（案内から設定アプリの通知の設定を開く） |
+| `debug-menu` | 設定画面のデバッグメニュー（設定からpushで開いた状態）。アプリの評価の記録があり、ありがとうを3回受け取って課金のきっかけを使い済み。ログイン情報を失効させると、トークンの取り直しは失敗する。退会・Live Activityの開始などの画面の外で起きることは、代役が数えて `debugMenu.effects` に出す。全画面で出す画面（オンボーディング・P2P登録・Paywall）の中身は動かさない |
+| `debug-menu-fails` | `debug-menu` と同じ。Live Activityの開始・ログイン情報の失効・退会が失敗する |
 | `announcements` | お知らせの一覧を開く元の画面（ベル）。未読のメンテナンスのお知らせ `maintenance`（リンクあり）と、既読のアップデートのお知らせ `release` がある。起動時の取得を終えた状態から始まり、バッジは1 |
 | `announcements-empty` | `announcements` と同じ画面。お知らせがまだ1件も無い |
 | `announcements-load-fails` | `announcements` と同じ。最初の2回の取得（起動時のベルのバッジと、一覧を開いたとき）が失敗する |

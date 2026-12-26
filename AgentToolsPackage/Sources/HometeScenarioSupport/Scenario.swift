@@ -266,7 +266,7 @@ public extension Scenario {
         .accountLink, .accountLinkRequired, .accountLinkInUse, .accountLinkFails,
         .setting, .settingAnonymous, .settingPremium, .settingInvitationFails,
         .settingNotification, .settingNotificationLiveActivityOff, .settingNotificationNotDetermined,
-        .settingNotificationDenied,
+        .settingNotificationDenied, .debugMenu, .debugMenuFails,
         .onboarding, .onboardingApple, .onboardingFails,
         .cohabitantJoin, .cohabitantJoinAlreadyMember, .cohabitantJoinExpired, .cohabitantJoinFails,
     ]
