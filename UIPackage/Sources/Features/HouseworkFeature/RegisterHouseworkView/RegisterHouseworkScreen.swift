@@ -66,7 +66,8 @@ public struct RegisterHouseworkScreen: View {
 
     public var body: some View {
         RegisterHouseworkView(
-            draft: $draft,
+            draft: draft,
+            input: $draft.input,
             selectedTab: $selectedTab,
             frequentHouseworkContext: frequentHouseworkContext,
             isPremium: subscriptionStore.isPremium,
@@ -80,6 +81,7 @@ public struct RegisterHouseworkScreen: View {
                 onTapQueue: { tappedQueueButton() },
                 onTapPendingEntries: { isPresentingPendingList = true },
                 onTapManageFrequent: { isShowFrequentManagement = true },
+                onTapFrequentItem: { itemId in draft.toggleFrequentItem(itemId) },
                 onTapHistory: { item in tappedEntryHistoryRow(item) },
                 onTapSaveAsFrequentWhenLimitReached: { tappedSaveAsFrequentWhenLimitReached() },
                 onTapMemo: { tappedMemo() },
