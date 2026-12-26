@@ -152,6 +152,11 @@ extension FixtureP2PBackend {
 private extension FixtureP2PBackend {
 
     func connect() {
+        // 前の登録の途中で切れたときに相手の端末に出たアラート（接続エラーなど）は、相手が閉じてから探し直している。
+        // 閉じると、相手の端末もメンバーの選び直しに戻る
+        if partnerState.alert != nil {
+            dispatchToPartner(.userDismissedAlert)
+        }
         connection?.deliver(.connected(partnerPeerID))
         dispatchToPartner(.peersChanged([ownPeerID]))
     }

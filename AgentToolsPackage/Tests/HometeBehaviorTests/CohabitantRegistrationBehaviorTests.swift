@@ -127,4 +127,23 @@ struct CohabitantRegistrationBehaviorTests {
         #expect(driver.snapshot == Expected.host())
     }
 
+    @Test("登録処理の途中で閉じてから開き直し、もう一度「登録を開始する」を押すと、相手も選び直して登録処理に入る")
+    func restartRegistration() async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver.settledRegistration(.p2pRegistration)
+        try await driver.performAndSettle("startRegistration")
+        try await driver.performAndSettle("close")
+        try await driver.performAndSettle("confirmClose")
+        try await driver.performAndSettle("openRegistration")
+
+        // Act
+
+        try await driver.performAndSettle("startRegistration")
+
+        // Assert
+
+        #expect(driver.snapshot == Expected.processing(Expected.hanako, role: "lead"))
+    }
+
 }
