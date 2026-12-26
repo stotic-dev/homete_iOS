@@ -52,6 +52,7 @@ public extension AppDependencies {
         thanksLiveActivityClient: liveThanksLiveActivityClient,
         liveActivityTokenClient: .liveValue,
         thanksLiveActivityPreferenceClient: .liveValue,
+        p2pSessionClient: .liveValue,
         debugAuthClient: liveDebugAuthClient,
         debugLocalDataClient: liveDebugLocalDataClient,
         debugLiveActivityClient: liveDebugLiveActivityClient

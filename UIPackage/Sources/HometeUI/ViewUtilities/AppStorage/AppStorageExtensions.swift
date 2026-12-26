@@ -7,23 +7,6 @@
 
 import SwiftUI
 
-// MARK: - Data型の拡張
-
-public extension SwiftUI.AppStorage where Value == Data? {
-
-    init(key: AppStorageOptionalDataKey) {
-        self.init(key.rawValue)
-    }
-
-}
-
-public enum AppStorageOptionalDataKey: String {
-
-    /// アーカイブされたP2P通信での自身のID
-    case archivedPeerIDDataKey
-
-}
-
 // MARK: - カスタムオブジェクト用の拡張
 
 public extension SwiftUI.AppStorage where Value: RawRepresentable, Value.RawValue == String {

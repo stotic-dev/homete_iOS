@@ -1,83 +1,59 @@
 //
 //  P2PSession.swift
-//  homete
-//
-//  Created by 佐藤汰一 on 2025/08/26.
+//  LocalPackage
 //
 
-import HometeDomainUI
 import HometeDomain
-import MultipeerConnectivity
+import HometeDomainUI
 import SwiftUI
 
+/// 画面を出している間だけP2Pセッションを張り、つながっている相手と受け取ったデータを子のViewへ流すView
+///
+/// セッションは`P2PSessionClient`が張る（実体はMultipeerConnectivity。doc/adr/0084）
 struct P2PSession<Content: View>: View {
 
-    @AppStorage(key: .archivedPeerIDDataKey) var archivedPeerIDDataKey
+    @Environment(\.appDependencies.p2pSessionClient) var p2pSessionClient
 
-    @State var session: MCSession?
-    @State var myPeerID: MCPeerID?
-    @State var connectedPeers: Set<MCPeerID> = []
-    @State var sessionDelegate = P2PSessionDelegate()
+    @State var connection: (any P2PSessionConnection)?
+    @State var connectedPeers: Set<CohabitantRegistrationPeerID> = []
     @State var receivedData: P2PSessionReceiveData?
-    @State var messageProxy: P2PSessionMessageProxy?
 
-    let content: (MCSession?) -> Content
     let displayName: String
+    let content: (any P2PSessionConnection) -> Content
 
-    init(displayName: String, @ViewBuilder content: @escaping (MCSession?) -> Content) {
-        self.content = content
+    init(displayName: String, @ViewBuilder content: @escaping (any P2PSessionConnection) -> Content) {
         self.displayName = displayName
+        self.content = content
     }
 
     var body: some View {
-        content(session)
-            .environment(\.myPeerID, myPeerID)
-            .environment(\.connectedPeers, connectedPeers)
-            .environment(\.p2pSessionReceiveData, receivedData)
-            .environment(\.p2pSessionProxy, messageProxy)
-            .task {
-                await onAppear()
+        ZStack {
+            if let connection {
+                content(connection)
+            }
+        }
+        .environment(\.connectedPeers, connectedPeers)
+        .environment(\.p2pSessionReceiveData, receivedData)
+        .task {
+            let connection = p2pSessionClient.makeSession(displayName)
+            self.connection = connection
+            for await event in connection.events {
+                switch event {
+                case let .connected(peerID):
+                    connectedPeers.insert(peerID)
 
-                for await event in sessionDelegate.eventStream {
-                    switch event {
-                    case let .connected(peerID):
-                        connectedPeers.insert(peerID)
+                case let .disconnected(peerID):
+                    connectedPeers.remove(peerID)
 
-                    case let .disconnected(peerID):
-                        connectedPeers.remove(peerID)
-
-                    case let .received(data, sender):
-                        receivedData = .init(id: UUID(), sender: sender, body: data)
-                    }
-
-                    print("\(#file) event: \(event), connectedPeers: \(connectedPeers)")
+                case let .received(data, sender):
+                    receivedData = .init(id: UUID(), sender: sender, body: data)
                 }
+                print("\(#file) event: \(event), connectedPeers: \(connectedPeers)")
             }
-            .onDisappear {
-                sessionDelegate.finish()
-            }
-    }
-
-}
-
-private extension P2PSession {
-
-    func onAppear() async {
-        let myPeerData = MyPeerData.make(
-            archivedData: archivedPeerIDDataKey,
-            displayName: displayName
-        )
-        let session = MCSession(
-            peer: myPeerData.id,
-            securityIdentity: nil,
-            encryptionPreference: .required
-        )
-        myPeerID = myPeerData.id
-        archivedPeerIDDataKey = myPeerData.archivedData
-
-        session.delegate = sessionDelegate
-        messageProxy = P2PSessionMessageProxy(session: session)
-        self.session = session
+        }
+        .onDisappear {
+            connection?.stop()
+        }
     }
 
 }
