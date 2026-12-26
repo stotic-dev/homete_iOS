@@ -119,6 +119,7 @@ private extension ProfileSettingView {
                 .padding(.horizontal, .space16)
                 .accessibilityAddTraits(.isHeader)
             UserNameInputTextField(userName: $userName)
+                .disabled(isSaving)
         }
     }
 

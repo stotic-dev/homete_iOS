@@ -24,16 +24,16 @@ extension AppIntrospector {
         if state.cropping != nil {
             return cropActions(profileSetting)
         }
-        // ユーザー名の入力欄は、保存している途中も入力できる
-        var actions = [
-            AvailableAction(
+        var actions: [AvailableAction] = []
+        if state.canEditUserName {
+            actions.append(AvailableAction(
                 "inputUserName",
                 summary: "ユーザー名を入力する（入力欄の内容を置き換える）",
                 arguments: ["name"]
             ) { arguments in
                 profileSetting.send(.userNameChanged(arguments["name", default: ""]))
-            },
-        ]
+            })
+        }
         if state.canPickImage {
             actions += pickImageActions(profileSetting)
         }

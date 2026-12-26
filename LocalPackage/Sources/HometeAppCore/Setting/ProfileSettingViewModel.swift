@@ -87,6 +87,11 @@ public final class ProfileSettingViewModel: Identifiable {
             !isSaving
         }
 
+        /// ユーザー名を入力できるか。保存できたらシートを閉じるので、保存している間に入れた名前は保存されずに消えてしまう
+        public var canEditUserName: Bool {
+            !isSaving
+        }
+
         /// 下へのスワイプで、確かめずにそのまま閉じられるか。変更があるときは、スワイプで閉じずに破棄の確認を出す
         public var canDismissInteractively: Bool {
             canClose && !hasChanges
@@ -267,6 +272,7 @@ private extension ProfileSettingViewModel {
     func handle(_ action: Action) {
         switch action {
         case let .userNameChanged(value):
+            guard state.canEditUserName else { return }
             state.userName.value = value
 
         case .imagePicked, .cropChanged, .cropConfirmed, .cropCancelled:

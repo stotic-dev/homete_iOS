@@ -413,7 +413,7 @@ struct ProfileSettingViewModelTest {
         #expect(retry == [false, true])
     }
 
-    @Test("保存している間に選んだ写真・押した保存・閉じる操作は受け付けない")
+    @Test("保存している間に入力したユーザー名・選んだ写真・押した保存・閉じる操作は受け付けない")
     func ignoreWhileSaving() async {
         // Arrange
 
@@ -427,6 +427,7 @@ struct ProfileSettingViewModelTest {
 
         // Act
 
+        viewModel.send(.userNameChanged("じろう"))
         viewModel.send(.imagePicked(.init { [source] in
             pickCount.value += 1
             return source
@@ -439,7 +440,7 @@ struct ProfileSettingViewModelTest {
 
         let actual: [Int] = [writeCount.value, pickCount.value]
         #expect(actual == [1, 0])
-        #expect(!viewModel.state.isPresentedDiscardConfirm)
+        #expect(viewModel.state == .init(userName: .init(value: "はなこ"), savedUserName: "はなこ", isFinished: true))
     }
 
 }
