@@ -170,6 +170,35 @@ struct AppLaunchBehaviorTests {
         ))
     }
 
+    @Test("オンボーディングで隣にいるパートナーとグループを作り、Apple連携して終えると、グループに入ったアカウントでホームに入る")
+    func finishOnboardingAfterRegisteringCohabitant() async throws {
+        // Arrange
+
+        let driver = try await settledDriver(.launchNotRegistered)
+        try await driver.performAndSettle("register", ["name": "たろう"])
+        try await driver.performAndSettle("nearby")
+        try await driver.performAndSettle("closeCohabitantRegistration", ["result": "registered"])
+        try await driver.performAndSettle("signInWithApple", ["result": "success"])
+        try await driver.performAndSettle("skipNotification")
+
+        // Act
+
+        try await driver.performAndSettle("skipPremium")
+
+        // Assert
+
+        #expect(driver.snapshot == AppSnapshot(
+            currentScreen: .launchHome,
+            availableActions: [],
+            appLaunch: .init(
+                screen: "home",
+                accountId: "anonymous",
+                isAnonymous: false,
+                cohabitantId: AppIntrospector.joinedCohabitantId
+            )
+        ))
+    }
+
 }
 
 private extension AppLaunchBehaviorTests {

@@ -28,6 +28,8 @@ final class FixtureAppLaunchHost: AppLaunchHosting {
     private(set) var onboarding: OnboardingSession?
 
     private let accountStore: AccountStore
+    /// アカウントの保存先。起動の状態の取得と、オンボーディングの登録で同じものを使う
+    private let accountBackend: FixtureAccountBackend
     /// iOSでオンボーディングと共有しているStore
     private let sharedStores: OnboardingSharedStores
     private let makeOnboarding: MakeOnboarding
@@ -43,7 +45,8 @@ final class FixtureAppLaunchHost: AppLaunchHosting {
         makeOnboarding: @escaping MakeOnboarding,
         tasks: TaskTracker
     ) {
-        let accountStore = AccountStore(accountInfoClient: Self.accountInfoClient(setup))
+        let accountBackend = Self.makeAccountBackend(setup)
+        let accountStore = AccountStore(accountInfoClient: accountBackend.client)
         let sentInvitationStore = SentInvitationStore()
         let authSubscriptionSyncUseCase = AuthSubscriptionSyncUseCase(
             accountStore: accountStore,
@@ -65,10 +68,12 @@ final class FixtureAppLaunchHost: AppLaunchHosting {
         )
         self.accountAuthStore = accountAuthStore
         self.accountStore = accountStore
+        self.accountBackend = accountBackend
         sharedStores = .init(
             accountAuthStore: accountAuthStore,
             accountStore: accountStore,
             sentInvitationStore: sentInvitationStore,
+            pendingInvitationStore: PendingInvitationStore(),
             authSubscriptionSyncUseCase: authSubscriptionSyncUseCase
         )
         self.makeOnboarding = makeOnboarding
@@ -81,7 +86,10 @@ final class FixtureAppLaunchHost: AppLaunchHosting {
         // サインインしていなければ、ここで説明画面になっている
         syncScreens()
         observe(value: { self.accountAuthStore.currentAuth }, onChange: { self.launch.send(.authChanged($0)) })
-        observe(value: { self.accountStore.account }, onChange: { self.launch.send(.accountChanged($0)) })
+        observe(value: { self.accountStore.account }, onChange: { account in
+            self.saveCohabitantId(of: account)
+            self.launch.send(.accountChanged(account))
+        })
         observe(value: { self.launch.launchState }, onChange: { _ in self.syncScreens() })
         observe(value: { self.launch.accountLoadFailure }, onChange: { _ in self.deliverAccountLoadFailure() })
     }
@@ -96,22 +104,25 @@ final class FixtureAppLaunchHost: AppLaunchHosting {
 private extension FixtureAppLaunchHost {
 
     /// 登録済みのアカウント。Apple IDのアカウント`own`はいつも、匿名のアカウントはシナリオが決めたときだけある
-    static func accountInfoClient(_ setup: AppLaunchSetup) -> AccountInfoClient {
-        let ownAccount = Scenario.account
+    static func makeAccountBackend(_ setup: AppLaunchSetup) -> FixtureAccountBackend {
         let anonymousAccount = setup.joinsAnonymousAccount
             ? Account(
                 id: FixtureAuthBackend.anonymousAccountId,
                 userName: "とくめい",
-                cohabitantId: ownAccount.cohabitantId
+                cohabitantId: Scenario.account.cohabitantId
             )
             : nil
-        let failures = RemainingFailures(setup.accountLoadFailures)
-        return AccountInfoClient(fetch: { id in
-            if failures.consume() {
-                throw DomainError.noNetwork
-            }
-            return [ownAccount, anonymousAccount].compactMap(\.self).first { $0.id == id }
-        })
+        return FixtureAccountBackend(
+            accounts: [Scenario.account, anonymousAccount].compactMap(\.self),
+            fetchFailures: setup.accountLoadFailures
+        )
+    }
+
+    /// iOSでは、P2Pでの登録・招待への参加のFunctionsがサーバー側でアカウントにグループを書き、画面はStoreにも反映する。
+    /// オンボーディングの代役の画面はStoreにだけ反映するので、サーバー側の書き込みをここで保存先に移す
+    func saveCohabitantId(of account: Account?) {
+        guard let account, let cohabitantId = account.cohabitantId else { return }
+        accountBackend.applyCohabitantId(cohabitantId, accountId: account.id)
     }
 
     /// iOSのRootViewの`onChange`と同じく、値が変わるたびに`onChange`を呼ぶ
@@ -157,8 +168,8 @@ private extension FixtureAppLaunchHost {
             cohabitantInvitationClient: .init(fetch: { _ in .init(inviterName: nil, expiresAt: Scenario.now) }),
             tasks: tasks
         )
-        // iOSでは表示した直後の`.task(id:)`で、保持している招待トークンを送る（このシナリオでは招待リンクを開いていない）
-        welcome.send(.invitationTokenChanged(nil))
+        // iOSでは表示した直後の`.task(id:)`で、保持している招待トークンを送る（オンボーディングと共有するStoreが持つ。このシナリオでは招待リンクを開いていない）
+        welcome.send(.invitationTokenChanged(sharedStores.pendingInvitationStore.pendingToken))
         return welcome
     }
 
@@ -167,27 +178,6 @@ private extension FixtureAppLaunchHost {
         guard let welcome, let failure = launch.accountLoadFailure else { return }
         welcome.send(.accountLoadFailed(failure))
         launch.send(.accountLoadFailureReceived)
-    }
-
-}
-
-/// 残りの失敗の回数。取得のたびに1回ずつ減らす
-private final class RemainingFailures: @unchecked Sendable {
-
-    private let lock = NSLock()
-    private var count: Int
-
-    init(_ count: Int) {
-        self.count = count
-    }
-
-    /// 残っていれば1回減らして`true`を返す
-    func consume() -> Bool {
-        lock.withLock {
-            guard count > 0 else { return false }
-            count -= 1
-            return true
-        }
     }
 
 }

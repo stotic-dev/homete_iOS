@@ -104,6 +104,7 @@ extension Scenario {
                 accountAuthStore: accountAuthStore,
                 accountStore: accountStore,
                 sentInvitationStore: sentInvitationStore,
+                pendingInvitationStore: PendingInvitationStore(),
                 authSubscriptionSyncUseCase: AuthSubscriptionSyncUseCase(
                     accountStore: accountStore,
                     cohabitantStore: CohabitantStore(),
@@ -156,7 +157,7 @@ extension Scenario {
             isInvitationAvailable: true,
             accountStore: stores.accountStore,
             accountAuthStore: stores.accountAuthStore,
-            pendingInvitationStore: PendingInvitationStore(),
+            pendingInvitationStore: stores.pendingInvitationStore,
             sentInvitationStore: stores.sentInvitationStore
         )
     }
@@ -170,6 +171,8 @@ struct OnboardingSharedStores {
     let accountAuthStore: AccountAuthStore
     let accountStore: AccountStore
     let sentInvitationStore: SentInvitationStore
+    /// 招待リンクから開いたときに保持するトークン。iOSでは説明画面とも共有している
+    let pendingInvitationStore: PendingInvitationStore
     let authSubscriptionSyncUseCase: AuthSubscriptionSyncUseCase
 
 }
