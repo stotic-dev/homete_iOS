@@ -480,7 +480,9 @@ CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift
 3. 外部依存の振る舞いを変えたいなら、`HometeScenarioSupport` のfixture（`FixtureHouseworkBackend` など）に制御を足し、`Scenario` に名前付きのシナリオを足す（CLIから選べるのは `Scenario.all` に入れたものだけ）。
    `FixtureHouseworkBackend` の家事の状態を変える関数は、サーバー（homete_backend の `docs/api.md`）と同じ規則（`expectedState`・担当者の割合の検査とポイントの計算・テンプレートの家事の重複・ありがとうの判定）で検査する。サーバーの規則を変えたら、fixtureもそろえる
    端末内の保存はfixtureにせず、`ScenarioStorage` から本物のClientを作る（上の「外部依存と保存先」）。
-   いくつもの画面から開くシートのように、開く元の画面がViewModelになっていない画面は、`AgentSession.Root` に一番下の画面を足し、開く元の画面の代役（`FixtureMemoEditHost` など）から始める
+   いくつもの画面から開くシートのように、開く元の画面がViewModelになっていない画面は、`AgentSession.Root` に一番下の画面を足し、開く元の画面の代役（`FixtureMemoEditHost` など）から始める。
+   一番下の画面は、`AgentSession.Root` の作り方（`static func dashboard(_:calendar:)` など）を、その画面の操作と同じファイル（`AppIntrospector+Dashboard.swift`）に足す。
+   画面の名前・状態・操作の求め方をそこで渡すので、`AppIntrospector` に分岐は足さない。シナリオ側は `Scenario.makeRoot` の振り分けに1行足し、作り方は `Scenario+Xxx.swift` に置く
 4. 一連の振る舞いを `HometeBehaviorTests` に足し、このドキュメントの「今ある操作」「シナリオ」の表を更新する
 
 Introspectionに業務ロジックや画面ごとの分岐を書き足さない。CLIからDomainのStoreを直接呼んでViewModelを迂回しない。
