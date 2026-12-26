@@ -27,7 +27,8 @@ struct RegisterHouseworkViewModelFixture {
     /// 開いた直後の「新しく入力」タブの入力。繰り返しの初期値は登録する日に合わせる
     var initialInput: RegisterHouseworkDraft.ManualEntry {
         var input = RegisterHouseworkDraft.ManualEntry.initial
-        input.recurrenceInput = .init(kind: .none, basedOn: today, calendar: .japanese)
+        // 2026/1/1は木曜日
+        input.recurrenceInput = .init(kind: .none, weekdays: [.thursday], dayOfMonth: 1)
         return input
     }
 

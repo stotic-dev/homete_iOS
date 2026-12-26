@@ -36,10 +36,16 @@ struct RegisterHouseworkViewModelRegisterTest {
         let expectedItems: [[HouseworkItem]] = [[
             HouseworkItem(
                 id: "id-1",
+                indexedDate: .init(value: fixture.today),
                 title: "ゴミ出し",
                 point: 10,
-                metaData: fixture.dailyHouseworkList.metaData
-            ).updateCreatedAt(fixture.today),
+                state: .incomplete,
+                executors: [],
+                effort: .normal,
+                executedAt: nil,
+                templateHouseworkItemId: nil,
+                createdAt: fixture.today
+            ),
         ]]
         #expect(written.value == expectedItems)
         #expect(savedHistory.value == [.init(items: [.init(title: "ゴミ出し", point: 10)])])
