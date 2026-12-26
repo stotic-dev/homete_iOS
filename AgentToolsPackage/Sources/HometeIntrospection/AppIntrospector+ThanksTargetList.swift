@@ -217,13 +217,26 @@ public extension AgentSession.Root {
                 ]
             },
             didSettle: { $0.thanksSheetDisappearedIfNeeded(list) },
-            canGoBack: { _ in list.canGoBack }
+            canGoBack: { _ in list.canGoBack },
+            coversTabBar: { _ in list.coversTabBar }
         )
     }
 
 }
 
 extension AgentSession.ThanksTargetListRoot {
+
+    /// メッセージを添えるシート・エラーのアラートを出しているか（複数選択モードでもタブバーは出たまま）
+    @MainActor
+    var coversTabBar: Bool {
+        switch self {
+        case let .today(list):
+            list.thanks != nil || list.state.error != nil
+
+        case let .past(list):
+            list.thanks != nil || list.state.error != nil
+        }
+    }
 
     /// pushで開いたとき、戻るボタンを押せるか。メッセージを添えるシート・エラーのアラートを出している間と、
     /// 複数選択モードの間（iOSは戻るボタンを隠す）は押せない

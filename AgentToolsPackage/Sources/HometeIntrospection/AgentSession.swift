@@ -37,19 +37,26 @@ public final class AgentSession {
         /// シート・アラート・確認を出している間や、戻るボタンを隠している間は`false`を返す。
         /// `nil`なら、pushで重ねる側は戻る操作を足さない（pushで開かない画面と、自分で戻る操作を並べる画面）
         let canGoBack: (@MainActor (AppIntrospector) -> Bool)?
+        /// タブの中身にしたとき、今タブバーまで覆う画面（全画面・シート・アラート・確認）を出しているか（doc/adr/0086）
+        ///
+        /// iOSでは、タブの中身が全画面・シート・アラートを出している間はタブバーを押せない。画面の名前はアラート中も変わらないので、
+        /// 覆っているかは画面自身が答える。`nil`なら答えていない（タブの中身にしない画面）ので、覆っているとみなす
+        let coversTabBar: (@MainActor (AppIntrospector) -> Bool)?
 
         init(
             screen: @escaping @MainActor (AppIntrospector) -> ScreenName,
             snapshot: @escaping @MainActor (AppIntrospector, [ActionDescriptor]) -> AppSnapshot,
             actions: @escaping @MainActor (AppIntrospector) -> [AppIntrospector.AvailableAction],
             didSettle: (@MainActor (AppIntrospector) -> Void)? = nil,
-            canGoBack: (@MainActor (AppIntrospector) -> Bool)? = nil
+            canGoBack: (@MainActor (AppIntrospector) -> Bool)? = nil,
+            coversTabBar: (@MainActor (AppIntrospector) -> Bool)? = nil
         ) {
             self.screen = screen
             self.snapshot = snapshot
             self.actions = actions
             self.didSettle = didSettle
             self.canGoBack = canGoBack
+            self.coversTabBar = coversTabBar
         }
 
     }

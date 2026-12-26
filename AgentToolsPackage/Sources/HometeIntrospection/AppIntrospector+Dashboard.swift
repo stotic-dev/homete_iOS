@@ -221,13 +221,28 @@ public extension AgentSession.Root {
             onto: Self(
                 screen: { $0.dashboardScreen(dashboard) },
                 snapshot: { $0.dashboardSnapshot(dashboard, calendar: calendar, actions: $1) },
-                actions: { $0.dashboardActions(dashboard, navigation: navigation) }
+                actions: { $0.dashboardActions(dashboard, navigation: navigation) },
+                coversTabBar: { _ in dashboard.coversTabBar }
             ),
             navigation: navigation,
             destination: destination,
             // 戻ってダッシュボードが出たら、励ましのカードの`onAppear`にあたる`.appeared`を送る
             didPopToBase: { dashboard.encouragement.send(.appeared) }
         )
+    }
+
+}
+
+extension DashboardViewModel {
+
+    /// 完了にするシート・ペイウォール・家事テンプレートの画面（全画面）を出しているか。分析画面はpushなのでタブバーは出たまま
+    @MainActor
+    var coversTabBar: Bool {
+        if today.completion != nil || pastIncomplete.completion != nil
+            || state.isShowingPaywall || state.isShowingHouseworkTemplate {
+            return true
+        }
+        return contributionSummary.analytics?.state.isPresentedPaywall ?? false
     }
 
 }

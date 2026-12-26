@@ -12,6 +12,12 @@ import Testing
 @Suite(.supported(by: .launchLoggedIn), .tearsDownScenarios)
 struct AppTabBehaviorTests {
 
+    private let ownHome = AppLaunchSnapshot(
+        screen: "home",
+        accountId: "own",
+        isAnonymous: false,
+        cohabitantId: "fixture-cohabitant"
+    )
     private let notJoinedHome = AppLaunchSnapshot(screen: "home", accountId: "own", isAnonymous: false)
     private let joinedHome = AppLaunchSnapshot(
         screen: "home",
@@ -41,7 +47,7 @@ struct AppTabBehaviorTests {
             availableActions: boardDefaultActions(complete: false, menu: false, openDetail: false)
                 + [AppTabExpectations.selectAppTab, AppTabExpectations.openJoin],
             houseworkBoard: freePlanBoard(pastIncompleteDates: [], items: []),
-            appLaunch: .init(screen: "home", accountId: "own", isAnonymous: false, cohabitantId: "fixture-cohabitant")
+            appLaunch: ownHome
         )
         expected.appTab = .init(selectedTab: "homework")
         #expect(driver.snapshot == expected)
@@ -62,6 +68,56 @@ struct AppTabBehaviorTests {
         // Assert
 
         #expect(error?.code == .invalidArguments)
+    }
+
+    @Test("ダッシュボードがペイウォールを全画面で出している間は、タブバーを押せないのでタブの操作を並べない")
+    func dashboardPaywallCoversTabBar() async throws {
+        // Arrange
+
+        let driver = try await settledDriver(.launchLoggedIn)
+
+        // Act
+
+        try await driver.performAndSettle("removeAds")
+
+        // Assert
+
+        var expected = AppTabExpectations.homeDashboard(appLaunch: ownHome)
+        expected.availableActions = [ActionDescriptor(name: "closePaywall", summary: "ペイウォールを閉じる")]
+        expected.dashboard = .init(showsAdvertisement: true, showsTemplateBanner: true, isShowingPaywall: true)
+        #expect(driver.snapshot == expected)
+    }
+
+    @Test("家事ボードがカレンダーのシートを出している間は、タブバーを押せないのでタブの操作を並べない")
+    func boardSheetCoversTabBar() async throws {
+        // Arrange
+
+        let driver = try await settledDriver(.launchLoggedIn)
+        try await driver.performAndSettle("selectAppTab", ["tab": "homework"])
+
+        // Act
+
+        try await driver.performAndSettle("openCalendar")
+
+        // Assert
+
+        var expected = AppSnapshot(
+            currentScreen: .houseworkBoardDatePicker,
+            availableActions: [
+                ActionDescriptor(
+                    name: "selectCalendarDate",
+                    summary: "カレンダーで日を選ぶ（yyyy-MM-dd。houseworkBoard.dates の範囲で、未来は7日先まで）",
+                    arguments: ["date"]
+                ),
+                ActionDescriptor(name: "showPremium", summary: "カレンダーの「上限を増やす」を押す"),
+                ActionDescriptor(name: "close", summary: "閉じるボタンを押す"),
+                ActionDescriptor(name: "dismiss", summary: "シートを下へスワイプして閉じる"),
+            ],
+            houseworkBoard: freePlanBoard(pastIncompleteDates: [], items: [], sheet: "datePicker"),
+            appLaunch: ownHome
+        )
+        expected.appTab = .init(selectedTab: "homework")
+        #expect(driver.snapshot == expected)
     }
 
     @Test("グループに入っていないホームで招待リンクを開くと、参加画面をタブの画面の上に全画面で出す")

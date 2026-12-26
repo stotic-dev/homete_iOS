@@ -40,7 +40,12 @@ extension AppIntrospector {
         if let join = host.join {
             return cohabitantJoinActions(join)
         }
-        return selectedTabRoot(host).actions(self) + [selectTabAction(host), openJoinAction(host)]
+        let root = selectedTabRoot(host)
+        let actions = root.actions(self)
+        // タブの中身が全画面・シート・アラートを出している間は、タブバーを押せない。
+        // 覆っているかはタブの中身が答える（答えない画面は覆っているとみなす）
+        guard root.coversTabBar?(self) == false else { return actions }
+        return actions + [selectTabAction(host), openJoinAction(host)]
     }
 
 }
@@ -88,7 +93,8 @@ public extension AgentSession.Root {
         Self(
             screen: { _ in .launchHome },
             snapshot: { _, actions in AppSnapshot(currentScreen: .launchHome, availableActions: actions) },
-            actions: { _ in [] }
+            actions: { _ in [] },
+            coversTabBar: { _ in false }
         )
     }
 

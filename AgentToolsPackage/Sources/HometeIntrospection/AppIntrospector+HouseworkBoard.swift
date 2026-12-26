@@ -356,7 +356,11 @@ public extension AgentSession.Root {
             onto: Self(
                 screen: { $0.houseworkBoardScreen(board) },
                 snapshot: { $0.houseworkBoardSnapshot(board, calendar: calendar, actions: $1) },
-                actions: { $0.houseworkBoardActions(board, calendar: calendar) }
+                actions: { $0.houseworkBoardActions(board, calendar: calendar) },
+                // 完了にするシート・ボードのシート・全画面・アラートを出している間はタブバーを押せない
+                coversTabBar: { introspector in
+                    board.completion != nil || board.state.sheet != nil || introspector.boardModalActions(board) != nil
+                }
             ),
             path: { board.state.detailPath },
             // iOSでは戻るボタンで`NavigationStack`がpathを縮め、ViewModelへ伝える

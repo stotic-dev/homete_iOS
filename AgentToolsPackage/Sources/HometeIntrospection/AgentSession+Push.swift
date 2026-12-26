@@ -133,6 +133,10 @@ extension AgentSession.Root {
             },
             didSettle: { introspector in
                 (pushed.current().last?.root ?? base).didSettle?(introspector)
+            },
+            // pushした画面があれば、一番上の画面が答える（pushした画面ではタブバーは出たまま）
+            coversTabBar: { introspector in
+                (pushed.current().last?.root ?? base).coversTabBar?(introspector) ?? true
             }
         )
     }
