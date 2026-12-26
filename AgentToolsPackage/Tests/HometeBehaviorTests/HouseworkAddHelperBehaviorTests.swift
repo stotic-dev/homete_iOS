@@ -3,6 +3,7 @@
 //  AgentToolsPackage
 //
 
+import Foundation
 import HometeDomain
 import HometeIntrospection
 import HometeScenarioSupport
@@ -111,13 +112,12 @@ struct HouseworkAddHelperBehaviorTests {
                 menuActions: ["redo", "returnToIncomplete", "remove"]
             )
         )
-        #expect(driver.snapshot == expected)
-        let serverExecutors = try await driver.serverItems().first { $0.id == "cooking" }?.executors
-        let expectedExecutors: [HouseworkExecutor] = [
-            .init(userId: "own", percentage: 50, point: 15),
-            .init(userId: "partner", percentage: 50, point: 15),
-        ]
-        #expect(serverExecutors == expectedExecutors)
+        // 向き先によって並び順が違うので、IDの順に並べて比べる
+        let actual = try await SaveResult(
+            snapshot: driver.snapshot,
+            serverItems: driver.serverItems().sorted { $0.id < $1.id }
+        )
+        #expect(actual == SaveResult(snapshot: expected, serverItems: serverItemsAfterAddingOwn))
     }
 
     @Test("閉じるボタンを押すと、保存せずにシートを閉じる")
@@ -152,6 +152,8 @@ struct HouseworkAddHelperBehaviorTests {
     // MARK: - Helper
 
     /// 完了した家事の画像の欄（追加ボタンを出さない）
+    /// シナリオの今日（2026/1/1 0:00 JST）
+    private let today = Date(timeIntervalSince1970: 1_767_193_200)
     private let hiddenImage = HouseworkDetailImageSnapshot(addState: "hidden")
 
     /// detail-completedの料理
@@ -185,6 +187,57 @@ struct HouseworkAddHelperBehaviorTests {
                 ActionDescriptor(name: "remove", summary: "「やらない」を押す"),
                 ActionDescriptor(name: "back", summary: "戻るボタンを押す（家事詳細を閉じる）"),
             ]
+    }
+
+}
+
+private extension HouseworkAddHelperBehaviorTests {
+
+    /// 料理に自分を足して保存した後の、サーバーの家事（IDの順）。料理は担当者とポイントだけが変わり、洗濯はそのまま残る
+    var serverItemsAfterAddingOwn: [HouseworkItem] {
+        [
+            HouseworkItem(
+                id: "cooking",
+                indexedDate: .init(value: today),
+                title: "料理",
+                point: 30,
+                state: .completed,
+                executors: [
+                    .init(userId: "own", percentage: 50, point: 15),
+                    .init(userId: "partner", percentage: 50, point: 15),
+                ],
+                effort: .normal,
+                executedAt: today,
+                templateHouseworkItemId: nil,
+                createdAt: today
+            ),
+            HouseworkItem(
+                id: "laundry",
+                indexedDate: .init(value: today),
+                title: "洗濯",
+                point: 10,
+                state: .incomplete,
+                executors: [],
+                effort: .normal,
+                executedAt: nil,
+                templateHouseworkItemId: nil,
+                createdAt: today,
+                memo: .init(
+                    text: "",
+                    checklist: [
+                        .init(id: "detergent", title: "洗剤", isChecked: true),
+                        .init(id: "softener", title: "柔軟剤", isChecked: false),
+                    ]
+                )
+            ),
+        ]
+    }
+
+    struct SaveResult: Equatable {
+
+        let snapshot: AppSnapshot
+        let serverItems: [HouseworkItem]
+
     }
 
 }
