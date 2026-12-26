@@ -68,7 +68,12 @@ public extension AgentSession.Root {
         Self(
             screen: { $0.subscriptionManagementScreen(host) },
             snapshot: { $0.subscriptionManagementSnapshot(host, actions: $1) },
-            actions: { $0.subscriptionManagementActions(host) }
+            actions: { $0.subscriptionManagementActions(host) },
+            // 復元の結果のアラート・プランの一覧・全画面の通信中の表示を出している間は、戻るボタンを押せない
+            canGoBack: { _ in
+                let state = host.subscriptionManagement.state
+                return !state.isProcessing && !state.isPresentedPaywall && state.restoreResult == nil
+            }
         )
     }
 

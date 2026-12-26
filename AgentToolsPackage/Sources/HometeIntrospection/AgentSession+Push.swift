@@ -70,6 +70,11 @@ final class PushedScreens<Route: Hashable> {
         }
     }
 
+    /// 積んだ画面を、戻るボタンを持つ層にする
+    func overlays() -> [ScreenOverlay] {
+        current().map { ScreenOverlay(root: $0.root, presentation: .push, back: { [weak self] in self?.pop() }) }
+    }
+
 }
 
 @MainActor
@@ -107,34 +112,7 @@ extension AgentSession.Root {
         didPopToBase: (@MainActor () -> Void)? = nil
     ) -> Self {
         let pushed = PushedScreens(path: path, pop: pop, destination: destination, didPopToBase: didPopToBase)
-        return Self(
-            screen: { introspector in
-                (pushed.current().last?.root ?? base).screen(introspector)
-            },
-            snapshot: { introspector, actions in
-                let screens = pushed.current()
-                guard let top = screens.last else { return base.snapshot(introspector, actions) }
-                var snapshot = top.root.snapshot(introspector, actions)
-                snapshot.screenStack = [ScreenLayer(screen: base.screen(introspector), presentation: .root)]
-                    + screens.map { ScreenLayer(screen: $0.root.screen(introspector), presentation: .push) }
-                return snapshot
-            },
-            actions: { introspector in
-                guard let top = pushed.current().last else { return base.actions(introspector) }
-                let actions = top.root.actions(introspector)
-                // 一番上の画面がシート・アラート・確認を出している間などは、戻るボタンは押せない。
-                // 画面の名前はアラート中も変わらないので、押せるかは画面自身に答えさせる
-                guard top.root.canGoBack?(introspector) == true else { return actions }
-                return actions + [
-                    AppIntrospector.AvailableAction("back", summary: "戻るボタンを押す（pushした画面を閉じる）") { _ in
-                        pushed.pop()
-                    },
-                ]
-            },
-            didSettle: { introspector in
-                (pushed.current().last?.root ?? base).didSettle?(introspector)
-            }
-        )
+        return layering(onto: base, overlays: { pushed.overlays() })
     }
 
 }

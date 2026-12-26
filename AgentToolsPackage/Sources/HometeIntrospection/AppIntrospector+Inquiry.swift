@@ -179,7 +179,9 @@ public extension AgentSession.Root {
         Self(
             screen: { $0.inquiryScreen(host) },
             snapshot: { $0.inquirySnapshot(host, actions: $1) },
-            actions: { $0.inquiryActions(host) }
+            actions: { $0.inquiryActions(host) },
+            // 作成のシートを出している間は押せない。詳細を開いている間は、詳細の戻る操作を詳細の画面が並べる
+            canGoBack: { _ in host.list.creation == nil && host.details.isEmpty }
         )
     }
 

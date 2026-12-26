@@ -227,8 +227,21 @@ public extension AgentSession.Root {
         Self(
             screen: { $0.authScreen(root) },
             snapshot: { $0.authSnapshot(root, actions: $1) },
-            actions: { $0.authActions(root) }
+            actions: { $0.authActions(root) },
+            canGoBack: { _ in root.canDismissSheet }
         )
+    }
+
+}
+
+extension AgentSession.AuthRoot {
+
+    /// シートで出したとき、下へスワイプして閉じられるか（doc/adr/0086）。
+    /// Apple連携の画面だけが対象で、連携している途中・確認やエラーのアラートを出している間は閉じられない
+    @MainActor
+    var canDismissSheet: Bool {
+        guard case let .accountLink(host) = self, let state = host.accountLink?.state else { return false }
+        return !state.isLoading && !state.isPresentingExistingAccountAlert && state.error == nil
     }
 
 }
