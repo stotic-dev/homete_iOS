@@ -344,7 +344,18 @@ struct ProfileSettingBehaviorTests {
 
         // Assert
 
-        #expect(driver.snapshot.profileSetting?.isPresentedDiscardConfirm == true)
+        #expect(driver.snapshot == AppSnapshot(
+            currentScreen: .profileSetting,
+            availableActions: discardConfirmProfileActions,
+            profileSetting: .init(
+                userName: "たいち",
+                remainingCharacters: 7,
+                savedUserName: "たいち",
+                accountUserName: "たいち",
+                hasPendingImage: true,
+                isPresentedDiscardConfirm: true
+            )
+        ))
     }
 
     @Test("破棄の確認で「破棄して閉じる」を押すと、何も保存せずにシートを閉じる")
