@@ -280,6 +280,8 @@ public extension Scenario {
         .onboarding, .onboardingApple, .onboardingFails,
         .cohabitantJoin, .cohabitantJoinAlreadyMember, .cohabitantJoinExpired, .cohabitantJoinFails,
         .dashboardThanksReceived,
+        .houseworkDetailFailsOnce, .houseworkDetailCompletedFailsOnce, .houseworkDetailImagesFailsOnce,
+        .incompleteHouseworkListFailsOnce,
     ]
 
     static func named(_ name: String) -> Scenario? {
