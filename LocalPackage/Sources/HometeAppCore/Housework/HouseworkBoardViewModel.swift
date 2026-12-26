@@ -42,20 +42,17 @@ public final class HouseworkBoardViewModel {
     @ObservationIgnored let pendingRouteStore: PendingRouteStore
     @ObservationIgnored let subscription: HouseworkBoardSubscription
     @ObservationIgnored let calendar: Calendar
-    @ObservationIgnored private let makeUUID: @MainActor () -> UUID
     @ObservationIgnored let tasks: TaskTracker
 
     /// - Parameters:
     ///   - pendingRouteStore: 通知・App Intentから開く画面。届いたら、開ける状態になるのを待って開く
     ///   - subscription: 家事とメンバーの購読。CLI・行動テストでは何もしない処理を渡す
-    ///   - makeUUID: 未登録のテンプレートの家事に振るID。iOSではUUID、CLI・テストでは決まった値にする
     public init(
         context: Context,
         houseworkListStore: HouseworkListStore,
         pendingRouteStore: PendingRouteStore,
         subscription: HouseworkBoardSubscription,
         calendar: Calendar,
-        makeUUID: @escaping @MainActor () -> UUID,
         tasks: TaskTracker
     ) {
         self.context = context
@@ -76,7 +73,6 @@ public final class HouseworkBoardViewModel {
         self.pendingRouteStore = pendingRouteStore
         self.subscription = subscription
         self.calendar = calendar
-        self.makeUUID = makeUUID
         self.tasks = tasks
         rebuildBoardList()
         observeStoredItems()
@@ -158,8 +154,7 @@ extension HouseworkBoardViewModel {
             dailyList: houseworkListStore.items.value,
             selectedDateTemplate: context.templateContext.templateOfDay(by: selectedDate, calendar: calendar),
             selectedDate: selectedDate,
-            calendar: calendar,
-            uuidGenerator: makeUUID
+            calendar: calendar
         )
     }
 

@@ -29,8 +29,7 @@ public extension HouseworkBoardList {
         dailyList: [DailyHouseworkList],
         selectedDateTemplate: HouseworkTemplateDay?,
         selectedDate: Date,
-        calendar: Calendar,
-        uuidGenerator: () -> UUID
+        calendar: Calendar
     ) {
         let items = dailyList
             .first {
@@ -50,7 +49,8 @@ public extension HouseworkBoardList {
             registeredItems: items,
             selectedDate: selectedDate,
             calendar: calendar,
-            uuidGenerator: uuidGenerator
+            // 購読の更新で組み立て直しても、メニューなどが持つ未登録の家事のIDが変わらないようにする
+            idGenerator: { $0.unregisteredItemId(occurrenceDate: selectedDate, calendar: calendar) }
         )
         .map { .init(originalItem: $0, isRegistered: false) }
     }
