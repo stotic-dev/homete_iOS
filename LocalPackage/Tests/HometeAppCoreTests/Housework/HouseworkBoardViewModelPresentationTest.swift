@@ -96,6 +96,63 @@ extension HouseworkBoardViewModelPresentationTest.ItemCase {
         #expect(calls.value == [[.init(item: fixture.laundry, isRegistered: true)]])
     }
 
+    @Test("未登録のテンプレートの家事は、購読の更新で並べ直してもIDが変わらず、開いていたメニューの操作が届く")
+    func templateItemMenuAfterStoreUpdate() async throws {
+        // Arrange
+
+        var fixture = HouseworkBoardViewModelFixture()
+        let templateItem = HouseworkTemplateItem(
+            id: .init(id: "trash"),
+            title: "ゴミ出し",
+            point: 5,
+            updatedAt: fixture.yesterday
+        )
+        // 2026-01-01は木曜日
+        fixture.templateContext = .init(
+            metadata: nil,
+            houseworkTemplate: [.init(dayOfWeek: .thursday, items: [templateItem])]
+        )
+        let calls = TestBox<[[HouseworkSkipCommand]]>(value: [])
+        let (stream, continuation) = AsyncThrowingStream<[HouseworkItem], Error>.makeStream()
+        let manager = HouseworkManager(houseworkClient: .init(
+            snapshotListenerHandler: { _, _, _, _ in stream },
+            fetchItemsHandler: { _, _, _ in [] }
+        ))
+        let viewModel = fixture.makeViewModel(store: HouseworkListStore(
+            houseworkCommandClient: .init(skip: { commands, _ in calls.value.append(commands) }),
+            houseworkManager: manager
+        ))
+        await manager.setupObserver(
+            currentTime: fixture.today,
+            cohabitantId: "cohabitant",
+            calendar: .japanese,
+            storagePolicy: .premium
+        )
+        // メニューを開いた時点の行のID
+        let menuItemId = try #require(viewModel.boardList.items.first?.id)
+        continuation.yield([fixture.laundry])
+        for _ in 0 ..< 100 where viewModel.boardList.items.count != 2 {
+            await Task.yield()
+        }
+
+        // Act
+
+        viewModel.send(.menuActionSelected(.remove, id: menuItemId))
+        await fixture.tasks.waitUntilIdle()
+
+        // Assert
+
+        let expected = HouseworkItem(
+            id: "template-trash-20260101",
+            title: "ゴミ出し",
+            point: 5,
+            metaData: .init(selectedDate: fixture.today, calendar: .japanese),
+            templateHouseworkItemId: .init(id: "trash"),
+            memo: nil
+        )
+        #expect(calls.value == [[.init(item: expected, isRegistered: false)]])
+    }
+
     @Test("完了にする前に下へスワイプすると、シートを閉じ、シートのViewModelも閉じる")
     func completionDismissed() {
         // Arrange

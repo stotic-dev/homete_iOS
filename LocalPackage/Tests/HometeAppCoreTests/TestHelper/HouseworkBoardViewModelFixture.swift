@@ -53,9 +53,8 @@ struct HouseworkBoardViewModelFixture {
         .makeForTest(id: "cleaning", indexedDate: yesterday, title: "掃除", point: 20)
     }
 
-    var templateContext: HouseworkTemplateContext {
-        .init(metadata: nil, houseworkTemplate: [])
-    }
+    /// 家事テンプレート。既定はテンプレートなし
+    var templateContext = HouseworkTemplateContext(metadata: nil, houseworkTemplate: [])
 
     func context(storagePolicy: HouseworkStoragePolicy = .premium) -> HouseworkBoardViewModel.Context {
         .init(
@@ -123,7 +122,6 @@ struct HouseworkBoardViewModelFixture {
                 focus: { calls.value.append(.focus($0)) }
             ),
             calendar: .japanese,
-            makeUUID: { UUID(uuidString: "00000000-0000-0000-0000-000000000001") ?? UUID() },
             tasks: tasks
         )
     }

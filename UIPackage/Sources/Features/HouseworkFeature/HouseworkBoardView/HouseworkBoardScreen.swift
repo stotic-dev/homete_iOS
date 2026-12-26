@@ -242,7 +242,6 @@ private struct HouseworkBoardLoader: View {
                     pendingRouteStore: pendingRouteStore,
                     subscription: subscription,
                     calendar: calendar,
-                    makeUUID: { UUID() },
                     tasks: TaskTracker()
                 ),
                 houseworkTemplateListStore: houseworkTemplateListStore
