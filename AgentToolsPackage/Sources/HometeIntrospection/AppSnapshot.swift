@@ -76,6 +76,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var accountLinkHost: AccountLinkHostSnapshot?
     /// アカウント連携の画面を出していなければ`nil`
     public var accountLink: AccountLinkSnapshot?
+    /// 一番下が設定画面（メニュー）でなければ`nil`
+    public var setting: SettingSnapshot?
+    /// 一番下が通知設定でなければ`nil`
+    public var settingNotification: SettingNotificationSnapshot?
 
     public init(
         currentScreen: ScreenName,
@@ -110,7 +114,9 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         welcome: WelcomeSnapshot? = nil,
         login: LoginSnapshot? = nil,
         accountLinkHost: AccountLinkHostSnapshot? = nil,
-        accountLink: AccountLinkSnapshot? = nil
+        accountLink: AccountLinkSnapshot? = nil,
+        setting: SettingSnapshot? = nil,
+        settingNotification: SettingNotificationSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -145,6 +151,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.login = login
         self.accountLinkHost = accountLinkHost
         self.accountLink = accountLink
+        self.setting = setting
+        self.settingNotification = settingNotification
     }
 
 }

@@ -84,5 +84,17 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case accountLinkHost
     /// 匿名のアカウントをAppleアカウントと連携する画面
     case accountLink
+    /// 設定画面（メニュー）。確認のアラートもここで出す
+    case setting
+    /// 設定画面からpushで開いた画面（中身は設定画面のViewModelが持たない）
+    case settingPushed
+    /// 設定画面から全画面で出した画面（家事テンプレート・いつもの家事・ペイウォール）
+    case settingFullScreen
+    /// 設定画面から出したシート（招待の共有・Apple連携・プロフィール設定）
+    case settingSheet
+    /// 通知設定（通知が許可されているときの設定）
+    case settingNotification
+    /// 通知設定の、通知の許可の案内
+    case settingNotificationGuide
 
 }
