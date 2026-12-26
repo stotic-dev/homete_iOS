@@ -176,13 +176,16 @@ public struct Scenario: Sendable {
                 ),
                 houseworkListStore: houseworkListStore,
                 tasks: tasks,
-                waitForBackend: ScenarioStoreRefresher(
+                waitForBackend: { [refresher = ScenarioStoreRefresher(
                     server: server,
                     itemsAtStart: serverItemsAtStart,
                     houseworkManager: houseworkManager,
                     calendar: calendar,
                     cohabitantId: ownCohabitantId
-                ).refreshIfChanged
+                )] in
+                    await refresher.refreshIfChanged()
+                    await lifetime.settle()
+                }
             ),
             lifetime: lifetime
         )
@@ -414,7 +417,8 @@ private extension Scenario {
                 houseworkListStore: houseworkListStore,
                 houseworkManager: houseworkManager,
                 calendar: calendar,
-                tasks: tasks
+                tasks: tasks,
+                lifetime: lifetime
             )
         }
     }

@@ -70,23 +70,18 @@ extension Scenario {
     /// iOSでダッシュボードが出たときと同じく、グループを購読し、購読の結果を受けて読み込み中・失敗を組み立てた状態から始める。
     /// 貢献度のサマリーカードは、出たときと同じく集計を始める
     @MainActor
+    // swiftlint:disable:next function_parameter_count
     func makeDashboardRoot(
         _ setup: DashboardSetup,
         houseworkListStore: HouseworkListStore,
         houseworkManager: HouseworkManager,
         calendar: Calendar,
-        tasks: TaskTracker
+        tasks: TaskTracker,
+        lifetime: ScenarioLifetime
     ) -> AgentSession.Root {
         let cohabitantId = ownCohabitantId
         let ownId = Self.account.id
-        let cohabitantStore = CohabitantStore(
-            members: Set(Self.members.value),
-            ownId: ownId,
-            cohabitantClient: FixtureCohabitantBackend(
-                cohabitant: .init(id: cohabitantId, members: Self.members.value.map(\.id)),
-                loadFailures: setup.cohabitantLoadFailures
-            ).client
-        )
+        let cohabitantStore = makeDashboardCohabitantStore(setup)
         let contributionStore = ContributionStore(houseworkManager: houseworkManager, calendar: calendar)
         // iOSでは購読の結果が届くと、画面が購読の状態を読み直す。CLIでは結果が届くまで待ってから戻る
         let resubscribe: @MainActor () async -> Void = {
@@ -116,7 +111,12 @@ extension Scenario {
             resubscribe: { _ in await resubscribe() }
         )
         dashboard.contributionSummary.send(.contributionChanged)
-        Self.sendContributionChanges(from: contributionStore, to: dashboard.contributionSummary)
+        Self.sendContributionChanges(from: contributionStore, to: dashboard.contributionSummary, tasks: tasks)
+        // 貢献度の集計はStoreがTaskTrackerの外（バックグラウンド）で進めるため、操作のあと反映し終えるまで待つ。
+        // 反映すると、カードへ伝える処理がTaskTrackerに載るので、そのあとの集計し直しはsettleが待てる
+        lifetime.onSettle {
+            await contributionStore.waitUntilUpToDate()
+        }
         tasks.run {
             await resubscribe()
             if setup.loadsPastHousework {
@@ -131,6 +131,19 @@ extension Scenario {
         return .dashboard(dashboard, calendar: calendar)
     }
 
+    /// 決まったグループを届けるfixtureで購読する`CohabitantStore`
+    @MainActor
+    private func makeDashboardCohabitantStore(_ setup: DashboardSetup) -> CohabitantStore {
+        CohabitantStore(
+            members: Set(Self.members.value),
+            ownId: Self.account.id,
+            cohabitantClient: FixtureCohabitantBackend(
+                cohabitant: .init(id: ownCohabitantId, members: Self.members.value.map(\.id)),
+                loadFailures: setup.cohabitantLoadFailures
+            ).client
+        )
+    }
+
 }
 
 private extension Scenario {
@@ -139,17 +152,22 @@ private extension Scenario {
     ///
     /// iOSのカード（`ContributionSummaryComponent`）が、貢献度が変わるたびに集計し直すのと同じにする。
     /// 変わったときに1回だけ呼ばれる監視を、呼ばれるたびに張り直す。Storeを手放せば監視も無くなるので、止める処理は要らない
+    /// カードへ伝える処理は`tasks`に載せ、操作のあとの`settle()`が伝え終えるまで待てるようにする
     @MainActor
     static func sendContributionChanges(
         from store: ContributionStore,
-        to summary: ContributionSummaryViewModel
+        to summary: ContributionSummaryViewModel,
+        tasks: TaskTracker
     ) {
         withObservationTracking {
             _ = store.contiribution
         } onChange: {
-            Task { @MainActor in
-                summary.send(.contributionChanged)
-                sendContributionChanges(from: store, to: summary)
+            // 変わる直前に呼ばれるので、変わった値を読めるようにMainActorの次の順番で伝える
+            MainActor.assumeIsolated {
+                tasks.run {
+                    summary.send(.contributionChanged)
+                    sendContributionChanges(from: store, to: summary, tasks: tasks)
+                }
             }
         }
     }
