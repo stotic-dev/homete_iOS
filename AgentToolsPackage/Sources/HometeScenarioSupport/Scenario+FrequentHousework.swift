@@ -98,16 +98,22 @@ extension Scenario {
         tasks: TaskTracker,
         lifetime: ScenarioLifetime
     ) -> AgentSession.Root {
-        .frequentHousework(makeFrequentHouseworkViewModel(setup, tasks: tasks, lifetime: lifetime))
+        .frequentHousework(makeFrequentHouseworkViewModel(
+            storage: makeFrequentHouseworkStorage(setup, tasks: tasks, lifetime: lifetime),
+            isPremium: setup.isPremium,
+            templateDays: setup.templateDays,
+            tasks: tasks
+        ))
     }
 
-    /// 設定画面から全画面で出すときも使う
+    /// いつもの家事の保存先と`FrequentHouseworkStore`。iOSではタブの画面が持ち、管理画面を閉じても残る。
+    /// 購読は終わらないので、環境を手放すときに止める（`lifetime`）
     @MainActor
-    func makeFrequentHouseworkViewModel(
+    func makeFrequentHouseworkStorage(
         _ setup: FrequentHouseworkSetup,
         tasks: TaskTracker,
         lifetime: ScenarioLifetime
-    ) -> FrequentHouseworkManagementViewModel {
+    ) -> FrequentHouseworkStorage {
         let backend = FixtureFrequentHouseworkBackend(
             items: setup.items,
             categories: setup.categories,
@@ -121,16 +127,6 @@ extension Scenario {
             now: { Self.now },
             idGenerator: { ids.next() }
         )
-        let viewModel = FrequentHouseworkManagementViewModel(
-            context: .init(
-                cohabitantId: Self.cohabitantId,
-                isPremium: setup.isPremium,
-                templateDays: setup.templateDays
-            ),
-            store: store,
-            makeMemoItemId: { ids.next() },
-            tasks: tasks
-        )
         tasks.run {
             await store.startObserving(cohabitantId: Self.cohabitantId)
         }
@@ -138,7 +134,23 @@ extension Scenario {
         lifetime.onTearDown {
             await store.stopObserving()
         }
-        return viewModel
+        return FrequentHouseworkStorage(store: store, ids: ids)
+    }
+
+    /// いつもの家事の管理画面。設定画面から全画面で出すときは、開くたびに作り、`storage`は設定画面と同じ間使い続ける
+    @MainActor
+    func makeFrequentHouseworkViewModel(
+        storage: FrequentHouseworkStorage,
+        isPremium: Bool,
+        templateDays: [HouseworkTemplateDay],
+        tasks: TaskTracker
+    ) -> FrequentHouseworkManagementViewModel {
+        FrequentHouseworkManagementViewModel(
+            context: .init(cohabitantId: Self.cohabitantId, isPremium: isPremium, templateDays: templateDays),
+            store: storage.store,
+            makeMemoItemId: { storage.ids.next() },
+            tasks: tasks
+        )
     }
 
 }
@@ -191,7 +203,7 @@ private extension Scenario {
 /// 作るいつもの家事・カテゴリ・メモの項目に振るID。シナリオごとに`new-1`から順に振る
 ///
 /// Storeは`@Sendable`な同期のクロージャでIDを作るので、ロックで数える
-private final class FixtureSequentialId: @unchecked Sendable {
+final class FixtureSequentialId: @unchecked Sendable {
 
     private let lock = NSLock()
     private var count = 0
@@ -202,5 +214,14 @@ private final class FixtureSequentialId: @unchecked Sendable {
         count += 1
         return "new-\(count)"
     }
+
+}
+
+/// いつもの家事の`FrequentHouseworkStore`と、IDの採番
+@MainActor
+struct FrequentHouseworkStorage {
+
+    let store: FrequentHouseworkStore
+    let ids: FixtureSequentialId
 
 }

@@ -9,8 +9,10 @@ struct ScreenOverlay {
 
     let root: AgentSession.Root
     let presentation: ScreenLayer.Presentation
-    /// 下の画面へ戻るボタン。積んだ画面が自分で閉じる操作を持つなら`nil`
+    /// 下の画面へ戻るボタン。積んだ画面が自分で閉じる操作を持つ（全画面・シートの閉じるボタン）なら`nil`
     var back: (@MainActor () -> Void)?
+    /// シートを下へスワイプして閉じる。スワイプで閉じられないシート・シートでない画面は`nil`
+    var swipeToDismiss: (@MainActor () -> Void)?
 
 }
 
@@ -39,16 +41,29 @@ extension AgentSession.Root {
                 return snapshot
             },
             actions: { introspector in
-                guard let top = overlays().last else { return base.actions(introspector) }
-                let actions = top.root.actions(introspector)
-                // 一番上の画面がシート・アラート・確認を出している間などは、戻るボタンは押せない。
+                // 操作で開いた画面は、操作のすぐ後に作る（一番上の画面の名前を求めると、その中で積んだ画面も作る）。
+                // 開いた直後に始める読み込みを、操作の後の`settle()`で待てるようにする
+                let materialize: @MainActor () -> Void = {
+                    _ = (overlays().last?.root ?? base).screen(introspector)
+                }
+                guard let top = overlays().last else {
+                    return base.actions(introspector).map { $0.followed(by: materialize) }
+                }
+                var actions = top.root.actions(introspector).map { $0.followed(by: materialize) }
+                // 一番上の画面がシート・アラート・確認を出している間などは、戻るボタンは押せず、スワイプでも閉じない。
                 // 画面の名前はアラート中も変わらないので、押せるかは画面自身に答えさせる
-                guard let back = top.back, top.root.canGoBack?(introspector) == true else { return actions }
-                return actions + [
-                    AppIntrospector.AvailableAction("back", summary: "戻るボタンを押す（pushした画面を閉じる）") { _ in
+                guard top.root.canGoBack?(introspector) == true else { return actions }
+                if let back = top.back {
+                    actions.append(AppIntrospector.AvailableAction("back", summary: "戻るボタンを押す（pushした画面を閉じる）") { _ in
                         back()
-                    },
-                ]
+                    })
+                }
+                if let swipe = top.swipeToDismiss {
+                    actions.append(AppIntrospector.AvailableAction("dismiss", summary: "シートを下へスワイプして閉じる") { _ in
+                        swipe()
+                    })
+                }
+                return actions
             },
             didSettle: { introspector in
                 didSettle?(introspector)
@@ -56,6 +71,22 @@ extension AgentSession.Root {
             },
             canGoBack: base.canGoBack
         )
+    }
+
+}
+
+private extension AppIntrospector.AvailableAction {
+
+    /// 操作の後に`next`を続ける
+    func followed(by next: @escaping @MainActor () -> Void) -> Self {
+        Self(
+            descriptor.name,
+            summary: descriptor.summary,
+            arguments: descriptor.arguments
+        ) { arguments throws(IntrospectionError) in
+            try run(arguments)
+            next()
+        }
     }
 
 }

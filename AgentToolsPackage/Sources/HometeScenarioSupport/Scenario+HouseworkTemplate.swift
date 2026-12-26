@@ -87,15 +87,16 @@ extension Scenario {
     /// iOSと同じく、Storeの初期設定（アプリの起動時）が済んでから画面を出す
     @MainActor
     func makeHouseworkTemplateRoot(_ setup: HouseworkTemplateSetup, tasks: TaskTracker) -> AgentSession.Root {
-        .houseworkTemplate(makeHouseworkTemplateViewModel(setup, tasks: tasks))
+        .houseworkTemplate(makeHouseworkTemplateViewModel(
+            storage: makeHouseworkTemplateStorage(setup),
+            isPremium: false,
+            tasks: tasks
+        ))
     }
 
-    /// 設定画面から全画面で出すときも使う
+    /// テンプレートの保存先と`HouseworkTemplateListStore`。iOSではタブの画面が持ち、テンプレートの画面を閉じても残る
     @MainActor
-    func makeHouseworkTemplateViewModel(
-        _ setup: HouseworkTemplateSetup,
-        tasks: TaskTracker
-    ) -> HouseworkTemplateViewModel {
+    func makeHouseworkTemplateStorage(_ setup: HouseworkTemplateSetup) -> HouseworkTemplateStorage {
         let backend = FixtureHouseworkTemplateBackend(
             templates: setup.hasTemplate ? [.init(templateId: Self.templateId, name: "default")] : [],
             days: setup.days,
@@ -109,18 +110,28 @@ extension Scenario {
             calendar: Self.calendar,
             now: { Self.now }
         )
+        return HouseworkTemplateStorage(client: backend.client, listStore: listStore)
+    }
+
+    /// テンプレートの画面。設定画面から全画面で出すときは、開くたびに作り、`storage`は設定画面と同じ間使い続ける
+    @MainActor
+    func makeHouseworkTemplateViewModel(
+        storage: HouseworkTemplateStorage,
+        isPremium: Bool,
+        tasks: TaskTracker
+    ) -> HouseworkTemplateViewModel {
         let ids = FixtureIdGenerator()
         let viewModel = HouseworkTemplateViewModel(
-            context: .init(account: Self.account, members: Self.members, isPremium: false, isAdsEnabled: true),
-            houseworkTemplateListStore: listStore,
-            houseworkTemplateClient: backend.client,
+            context: .init(account: Self.account, members: Self.members, isPremium: isPremium, isAdsEnabled: true),
+            houseworkTemplateListStore: storage.listStore,
+            houseworkTemplateClient: storage.client,
             analyticsClient: .previewValue,
             now: { Self.now },
             makeId: { ids.next() },
             tasks: tasks
         )
         tasks.run {
-            try? await listStore.configure(cohabitantId: Self.account.cohabitantId ?? "")
+            await storage.configureIfNeeded(cohabitantId: Self.account.cohabitantId ?? "")
             viewModel.send(.appeared)
         }
         return viewModel
@@ -162,6 +173,28 @@ private final class FixtureIdGenerator {
     func next() -> String {
         count += 1
         return "new-\(count)"
+    }
+
+}
+
+/// テンプレートの保存先と、それを読む`HouseworkTemplateListStore`
+@MainActor
+final class HouseworkTemplateStorage {
+
+    let client: HouseworkTemplateClient
+    let listStore: HouseworkTemplateListStore
+    private var isConfigured = false
+
+    init(client: HouseworkTemplateClient, listStore: HouseworkTemplateListStore) {
+        self.client = client
+        self.listStore = listStore
+    }
+
+    /// iOSと同じく、Storeの初期設定（アプリの起動時）は1度だけ済ませる
+    func configureIfNeeded(cohabitantId: String) async {
+        guard !isConfigured else { return }
+        isConfigured = true
+        try? await listStore.configure(cohabitantId: cohabitantId)
     }
 
 }
