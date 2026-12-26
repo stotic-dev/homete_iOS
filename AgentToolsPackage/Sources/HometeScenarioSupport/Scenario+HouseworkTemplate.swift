@@ -120,14 +120,13 @@ extension Scenario {
         isPremium: Bool,
         tasks: TaskTracker
     ) -> HouseworkTemplateViewModel {
-        let ids = FixtureIdGenerator()
         let viewModel = HouseworkTemplateViewModel(
             context: .init(account: Self.account, members: Self.members, isPremium: isPremium, isAdsEnabled: true),
             houseworkTemplateListStore: storage.listStore,
             houseworkTemplateClient: storage.client,
             analyticsClient: .previewValue,
             now: { Self.now },
-            makeId: { ids.next() },
+            makeId: { storage.ids.next() },
             tasks: tasks
         )
         tasks.run {
@@ -164,9 +163,9 @@ private extension Scenario {
 
 }
 
-/// 作る家事・メモの項目に振るID。シナリオごとに`new-1`から順に振る
+/// 作る家事・メモの項目に振るID。保存先ごとに`new-1`から順に振る
 @MainActor
-private final class FixtureIdGenerator {
+final class FixtureIdGenerator {
 
     private var count = 0
 
@@ -183,6 +182,8 @@ final class HouseworkTemplateStorage {
 
     let client: HouseworkTemplateClient
     let listStore: HouseworkTemplateListStore
+    /// 作る家事・メモの項目に振るID。保存した家事とIDが重ならないよう、画面を開き直しても続きから振る
+    let ids = FixtureIdGenerator()
     private var isConfigured = false
 
     init(client: HouseworkTemplateClient, listStore: HouseworkTemplateListStore) {
