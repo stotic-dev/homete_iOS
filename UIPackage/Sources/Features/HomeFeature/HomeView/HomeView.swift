@@ -50,7 +50,7 @@ public struct HomeView: View {
     @State var resendingInvitation: CohabitantInvitation?
     /// パートナー登録の画面を開いたときに送ってあった招待。登録画面の中から招待を送ったかを見分けるために使う
     @State var sentInvitationTokenBeforeRegistration: String?
-    @State var registeredContentNavigationPath = AppNavigationPath<RegisteredContentRoute>()
+    @State var registeredContentNavigationPath = ScreenNavigationPath<RegisteredContentRoute>()
     let contributionStore: ContributionStore?
     let houseworkTemplateListStore: HouseworkTemplateListStore?
     let houseworkListStore: HouseworkListStore?
