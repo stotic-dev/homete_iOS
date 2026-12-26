@@ -31,6 +31,8 @@ public struct Scenario: Sendable {
         case contribution(isPremium: Bool)
         /// いつもの家事の管理画面。購読を始めて、読み込んだ状態から始める
         case frequentHousework(FrequentHouseworkSetup)
+        /// 家事の登録シートを開く元の画面。いつもの家事の購読を始めて、シートを閉じた状態から始める
+        case registerHousework(RegisterHouseworkSetup)
 
     }
 
@@ -74,11 +76,14 @@ public struct Scenario: Sendable {
         if case .houseworkTemplate = root {
             return true
         }
-        // いつもの家事のClientは、fixture（`FixtureFrequentHouseworkBackend`）にしか向けていない
-        if case .frequentHousework = root {
+        // いつもの家事のClientは、fixture（`FixtureFrequentHouseworkBackend`）にしか向けていない（家事の登録シートも使う）
+        switch root {
+        case .frequentHousework, .registerHousework:
             return true
+
+        default:
+            return false
         }
-        return false
     }
 
     /// サーバーに保存されている家事。fixtureの初期値とエミュレーターのシードに使う
@@ -271,7 +276,7 @@ public extension Scenario {
         .memoNewPremium, .templateNone, .templateWeekly, .templateOtherEditor, .templateConflict, .houseworkDetail,
         .houseworkDetailCompleted, .houseworkDetailPostponeSameTitle, .houseworkDetailImages, .contribution,
         .contributionPremium, .frequentNone, .frequentRegistered, .frequentLimit, .frequentSaveFailsOnce,
-        .frequentLoadFails,
+        .frequentLoadFails, .register, .registerFrequentLimit, .registerFailsOnce, .registerFrequentSaveFails,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -340,6 +345,9 @@ private extension Scenario {
 
         case let .frequentHousework(setup):
             return makeFrequentHouseworkRoot(setup, tasks: tasks, lifetime: lifetime)
+
+        case let .registerHousework(setup):
+            return makeRegisterHouseworkRoot(setup, store: houseworkListStore, tasks: tasks, lifetime: lifetime)
         }
     }
 
