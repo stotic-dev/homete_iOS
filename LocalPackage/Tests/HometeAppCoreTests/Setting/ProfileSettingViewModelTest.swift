@@ -61,7 +61,13 @@ struct ProfileSettingViewModelTest {
 
         // Assert
 
-        #expect(viewModel.state.canSave == expected)
+        let actual = Availability(viewModel.state)
+        #expect(actual == Availability(
+            state: .init(userName: .init(value: input), savedUserName: "たいち"),
+            canSave: expected,
+            canPickImage: true,
+            canClose: true
+        ))
     }
 
     // MARK: - 写真を選んで切り抜く
