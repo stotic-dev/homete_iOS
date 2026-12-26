@@ -77,6 +77,9 @@ public final class AppIntrospector {
 
         case let .subscriptionManagement(host):
             return subscriptionManagementSnapshot(host, actions: actions)
+
+        case let .auth(root):
+            return authSnapshot(root, actions: actions)
         }
     }
 
@@ -155,7 +158,7 @@ extension AppIntrospector {
         "cancelCrop",
         "showAnalytics", "selectPeriodType", "showPreviousPeriod", "showNextPeriod", "showLatestAchievedPeriod",
         "removeAds", "back",
-    ]).union(houseworkDetailActionNames)
+    ]).union(houseworkDetailActionNames).union(authActionNames)
 
     var currentScreen: ScreenName {
         switch session.root {
@@ -200,6 +203,9 @@ extension AppIntrospector {
 
         case let .subscriptionManagement(host):
             subscriptionManagementScreen(host)
+
+        case let .auth(root):
+            authScreen(root)
         }
     }
 
@@ -246,6 +252,9 @@ extension AppIntrospector {
 
         case let .subscriptionManagement(host):
             subscriptionManagementActions(host)
+
+        case let .auth(root):
+            authActions(root)
         }
     }
 
