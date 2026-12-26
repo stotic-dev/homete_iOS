@@ -241,6 +241,8 @@ public extension Scenario {
         .dashboardThanksReceived,
         .launchSignedOut, .launchLoggedIn, .launchNotRegistered, .launchAccountLinkRequired, .launchAccountLoadFails,
         .launchForceUpdate, .launchMaintenance,
+        .houseworkDetailFailsOnce, .houseworkDetailCompletedFailsOnce, .houseworkDetailImagesFailsOnce,
+        .incompleteHouseworkListFailsOnce,
         .p2pRegistration, .p2pRegistrationFollower, .p2pRegistrationPartnerCancels, .p2pRegistrationPartnerLeaves,
         .p2pRegistrationSendFails, .p2pRegistrationJoinFails,
     ]

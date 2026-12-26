@@ -357,6 +357,10 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `launch-account-load-fails` | Apple IDでサインイン済みだが、最初のアカウントの取得だけ失敗する状態で起動する。サインアウトして、失敗を添えた説明画面に戻る。ログインし直すとホームに入る |
 | `launch-force-update` | `launch-logged-in` と同じ。強制アップデートが必要で、ホームの代わりに案内を出す |
 | `launch-maintenance` | `launch-force-update` と同じ。メンテナンス中でもあり、強制アップデートより優先してメンテナンスの案内を出す |
+| `detail-fails-once` | `detail` と同じ。最初の書き込みだけ失敗する（「やらない」・メモのチェック・メモの保存などで、詳細にエラーを出す） |
+| `detail-completed-fails-once` | `detail-completed` と同じ。最初の書き込みだけ失敗する（手伝った人の保存で、シートにエラーを出す） |
+| `detail-images-fails-once` | `detail-images` と同じ。最初の書き込みだけ失敗する（画像を添える・消すときに、画像の欄・拡大表示にエラーを出す） |
+| `incomplete-list-fails-once` | `incomplete-list` と同じ。最初の書き込みだけ失敗する（行のメニューの操作で、一覧にエラーを出す） |
 | `p2p-registration` | 近くの相手とP2Pで登録する画面を開いた状態。相手の端末はfixture（`FixtureP2PBackend`）が状態機械をもう1つ動かして演じ、探し始めるとはなこさん（`はなこ_partner`）が見つかってつながる。登録を開始すると相手も開始し、自分がリーダーになる。`tick`で役割を送り合うと、招待の受け渡しと相手の参加を経て、自分のアカウントにグループのID `p2p-cohabitant` が入る |
 | `p2p-registration-follower` | `p2p-registration` と同じ。相手があいこさん（`あいこ_partner`）で、相手がリーダーになり、自分は相手の招待で参加する |
 | `p2p-registration-partner-cancels` | `p2p-registration` と同じ。登録を開始すると、相手は確認でキャンセルする |
