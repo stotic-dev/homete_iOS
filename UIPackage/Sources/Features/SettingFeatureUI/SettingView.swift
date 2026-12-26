@@ -10,7 +10,7 @@ import HometeUI
 import SwiftUI
 
 /// 設定画面
-/// - Note: メニューの操作・ログアウト・退会などの処理は`SettingMenuScreen`が受け持つ
+/// - Note: メニューの操作・ログアウト・退会などの処理は`SettingViewModel`が受け持つ
 public struct SettingView<ProfileIconContent: View>: View {
 
     let userName: String
