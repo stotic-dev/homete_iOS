@@ -38,6 +38,8 @@ public struct Scenario: Sendable {
         case frequentHousework(FrequentHouseworkSetup)
         /// 家事の登録シートを開く元の画面。いつもの家事の購読を始めて、シートを閉じた状態から始める
         case registerHousework(RegisterHouseworkSetup)
+        /// ありがとうを伝えられる家事の一覧。`isPast`なら過去のありがとう漏れの一覧
+        case thanksTargetList(isPast: Bool)
 
     }
 
@@ -306,6 +308,7 @@ public extension Scenario {
         .contributionPremium, .frequentNone, .frequentRegistered, .frequentLimit, .frequentSaveFailsOnce,
         .frequentLoadFails, .register, .registerFrequentLimit, .registerFailsOnce, .registerFrequentSaveFails,
         .profile, .profileWithImage, .profileSaveFails,
+        .thanksToday, .thanksPast, .thanksFailsOnce,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -404,6 +407,9 @@ private extension Scenario {
 
         case let .registerHousework(setup):
             return makeRegisterHouseworkRoot(setup, store: houseworkListStore, tasks: tasks, lifetime: lifetime)
+
+        case let .thanksTargetList(isPast):
+            return makeThanksTargetListRoot(isPast, store: houseworkListStore, manager: houseworkManager, tasks: tasks)
         }
     }
 
