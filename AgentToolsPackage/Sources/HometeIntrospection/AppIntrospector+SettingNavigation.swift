@@ -21,8 +21,7 @@ public extension AgentSession.Root {
             destination: { destination, _ in
                 SettingLicenseScreens.pushedScreen(destination, setting: setting)
                     ?? host.screens.pushedScreen(destination)
-            },
-            didPopToBase: nil
+            }
         )
         let presented = PresentedSettingScreen()
         return .layering(

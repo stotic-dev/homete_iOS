@@ -33,19 +33,16 @@ final class PushedScreens<Route: Hashable> {
     private let path: @MainActor () -> [Route]
     private let popLast: @MainActor () -> Void
     private let destination: PushDestination<Route>
-    private let didPopToBase: (@MainActor () -> Void)?
     private var screens: [(route: Route, screen: PushedScreen)] = []
 
     init(
         path: @escaping @MainActor () -> [Route],
         pop: @escaping @MainActor () -> Void,
-        destination: @escaping PushDestination<Route>,
-        didPopToBase: (@MainActor () -> Void)?
+        destination: @escaping PushDestination<Route>
     ) {
         self.path = path
         popLast = pop
         self.destination = destination
-        self.didPopToBase = didPopToBase
     }
 
     /// 今のpathに合わせた、積んだ画面（下から順）。pathの先頭から変わっていない画面は作り直さない
@@ -62,12 +59,9 @@ final class PushedScreens<Route: Hashable> {
         return screens.map(\.screen)
     }
 
-    /// 一番上の画面を外す。戻って一番下の画面が出たら`didPopToBase`を呼ぶ
+    /// 一番上の画面を外す
     func pop() {
         popLast()
-        if path().isEmpty {
-            didPopToBase?()
-        }
     }
 
     /// 積んだ画面を、戻るボタンを持つ層にする
@@ -81,20 +75,12 @@ final class PushedScreens<Route: Hashable> {
 extension AgentSession.Root {
 
     /// `base`の上に、`navigation`でpushした画面を重ねる
-    /// - Parameter didPopToBase: 戻って`base`が出たときの処理（iOSの`onAppear`にあたるもの）
     static func pushing<Route: Hashable>(
         onto base: Self,
         navigation: ScreenNavigationPath<Route>,
-        destination: @escaping PushDestination<Route>,
-        didPopToBase: @escaping @MainActor () -> Void
+        destination: @escaping PushDestination<Route>
     ) -> Self {
-        .pushing(
-            onto: base,
-            path: { navigation.path },
-            pop: { navigation.pop() },
-            destination: destination,
-            didPopToBase: didPopToBase
-        )
+        .pushing(onto: base, path: { navigation.path }, pop: { navigation.pop() }, destination: destination)
     }
 
     /// `base`の上に、`path`の値でpushした画面を重ねる。pathをViewModelの状態で持つ画面（家事ボードなど）に使う
@@ -103,15 +89,13 @@ extension AgentSession.Root {
     /// 積んだ画面が自分の戻る操作（`back`）を持っていれば（家事詳細）、そちらを使い、閉じたら`pop`を呼んでもらう
     /// - Parameters:
     ///   - pop: 一番上の画面を外す（iOSの戻るボタンで`NavigationStack`がpathを縮めるのにあたる）
-    ///   - didPopToBase: 戻って`base`が出たときの処理（iOSの`onAppear`にあたるもの）
     static func pushing<Route: Hashable>(
         onto base: Self,
         path: @escaping @MainActor () -> [Route],
         pop: @escaping @MainActor () -> Void,
-        destination: @escaping PushDestination<Route>,
-        didPopToBase: (@MainActor () -> Void)? = nil
+        destination: @escaping PushDestination<Route>
     ) -> Self {
-        let pushed = PushedScreens(path: path, pop: pop, destination: destination, didPopToBase: didPopToBase)
+        let pushed = PushedScreens(path: path, pop: pop, destination: destination)
         return layering(onto: base, overlays: { pushed.overlays() })
     }
 

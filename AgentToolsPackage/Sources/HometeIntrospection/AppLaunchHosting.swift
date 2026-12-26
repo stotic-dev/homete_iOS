@@ -20,5 +20,7 @@ public protocol AppLaunchHosting: AnyObject {
     var accountAuthStore: AccountAuthStore { get }
     /// オンボーディングを出しているときの流れ。出していなければnil
     var onboarding: OnboardingSession? { get }
+    /// ホームに入っているときの、タブの画面。入っていなければnil
+    var home: (any AppTabHosting)? { get }
 
 }

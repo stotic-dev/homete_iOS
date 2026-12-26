@@ -130,8 +130,7 @@ extension Scenario {
                 await Task.yield()
             }
             dashboard.send(.loadStateChanged)
-            // iOSでカードが出たときと同じく、ホームが出た回として数え、ねぎらいのコメントを決める
-            dashboard.encouragement.send(.appeared)
+            // ホームが出た回として数えるのは、画面が出たときに`AppIntrospector`が送る`.appeared`
             await dashboard.encouragement.updateComment()
         }
         return makeDashboardNavigationRoot(dashboard, setup, dependencies)

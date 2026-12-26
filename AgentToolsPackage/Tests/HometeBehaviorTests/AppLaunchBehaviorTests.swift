@@ -16,14 +16,8 @@ struct AppLaunchBehaviorTests {
 
     // MARK: - 起動して入る画面
 
-    @Test("ホーム・Apple連携・利用を止めている案内では、中身を動かさず入った画面だけを出す", arguments: [
-        (Scenario.launchLoggedIn, ScreenName.launchHome, AppLaunchSnapshot(
-            screen: "home",
-            accountId: "own",
-            isAnonymous: false,
-            cohabitantId: "fixture-cohabitant"
-        )),
-        (.launchAccountLinkRequired, .launchAccountLink, .init(
+    @Test("Apple連携・利用を止めている案内では、中身を動かさず入った画面だけを出す", arguments: [
+        (Scenario.launchAccountLinkRequired, ScreenName.launchAccountLink, AppLaunchSnapshot(
             screen: "accountLink",
             accountId: "anonymous",
             isAnonymous: true,
@@ -41,6 +35,17 @@ struct AppLaunchBehaviorTests {
         // Assert
 
         #expect(driver.snapshot == AppSnapshot(currentScreen: screen, availableActions: [], appLaunch: appLaunch))
+    }
+
+    @Test("グループに入ったアカウントでサインイン済みなら、ホームに入り、ダッシュボードのタブを出す")
+    func launchLoggedIn() async throws {
+        // Act
+
+        let driver = try await settledDriver(.launchLoggedIn)
+
+        // Assert
+
+        #expect(driver.snapshot == AppTabExpectations.homeDashboard(appLaunch: ownHome))
     }
 
     @Test("サインインしていなければ、説明画面に入り、説明画面の操作を並べる")
@@ -120,11 +125,7 @@ struct AppLaunchBehaviorTests {
 
         // Assert
 
-        #expect(driver.snapshot == AppSnapshot(
-            currentScreen: .launchHome,
-            availableActions: [],
-            appLaunch: .init(screen: "home", accountId: "own", isAnonymous: false, cohabitantId: "fixture-cohabitant")
-        ))
+        #expect(driver.snapshot == AppTabExpectations.homeDashboard(appLaunch: ownHome))
     }
 
     @Test("アカウントを取得できずにサインアウトしたあと、Apple IDでログインし直すとホームに入る")
@@ -141,11 +142,7 @@ struct AppLaunchBehaviorTests {
 
         // Assert
 
-        #expect(driver.snapshot == AppSnapshot(
-            currentScreen: .launchHome,
-            availableActions: [],
-            appLaunch: .init(screen: "home", accountId: "own", isAnonymous: false, cohabitantId: "fixture-cohabitant")
-        ))
+        #expect(driver.snapshot == AppTabExpectations.homeDashboard(appLaunch: ownHome))
     }
 
     @Test("オンボーディングの全ステップを終えると、登録したアカウントでホームに入る")
@@ -163,9 +160,7 @@ struct AppLaunchBehaviorTests {
 
         // Assert
 
-        #expect(driver.snapshot == AppSnapshot(
-            currentScreen: .launchHome,
-            availableActions: [],
+        #expect(driver.snapshot == AppTabExpectations.unregisteredHome(
             appLaunch: .init(screen: "home", accountId: "anonymous", isAnonymous: true)
         ))
     }
@@ -187,16 +182,12 @@ struct AppLaunchBehaviorTests {
 
         // Assert
 
-        #expect(driver.snapshot == AppSnapshot(
-            currentScreen: .launchHome,
-            availableActions: [],
-            appLaunch: .init(
-                screen: "home",
-                accountId: "anonymous",
-                isAnonymous: false,
-                cohabitantId: AppIntrospector.joinedCohabitantId
-            )
-        ))
+        #expect(driver.snapshot == AppTabExpectations.homeDashboard(appLaunch: .init(
+            screen: "home",
+            accountId: "anonymous",
+            isAnonymous: false,
+            cohabitantId: AppIntrospector.joinedCohabitantId
+        )))
     }
 
 }
@@ -204,6 +195,11 @@ struct AppLaunchBehaviorTests {
 private extension AppLaunchBehaviorTests {
 
     /// 起動して、最初の認証の反映を終えるまで待ったドライバー
+    /// Apple IDのアカウント`own`で入ったホーム
+    var ownHome: AppLaunchSnapshot {
+        .init(screen: "home", accountId: "own", isAnonymous: false, cohabitantId: "fixture-cohabitant")
+    }
+
     func settledDriver(_ scenario: Scenario) async throws -> BehaviorDriver {
         let driver = try await BehaviorDriver(scenario)
         await driver.introspector.settle()

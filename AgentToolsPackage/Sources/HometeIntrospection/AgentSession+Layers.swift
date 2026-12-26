@@ -69,8 +69,30 @@ extension AgentSession.Root {
                 didSettle?(introspector)
                 (overlays().last?.root ?? base).didSettle?(introspector)
             },
-            canGoBack: base.canGoBack
+            canGoBack: base.canGoBack,
+            // 重ねた画面が無ければ一番下の画面が、pushした画面なら一番上の画面が答える（pushした画面ではタブバーは出たまま）。
+            // 全画面・シートで出した画面はタブバーごと覆う
+            coversTabBar: { introspector in
+                guard let top = overlays().last else { return base.coversTabBar?(introspector) ?? true }
+                guard top.presentation == .push else { return true }
+                return top.root.coversTabBar?(introspector) ?? true
+            },
+            visibleLifecycles: { visibleLifecycles(base: base, overlays: overlays(), introspector: $0) }
         )
+    }
+
+    /// 上から順に見ていき、シートの下だけは見えたままにする（pushした画面・全画面の下は隠れる）
+    private static func visibleLifecycles(
+        base: Self,
+        overlays: [ScreenOverlay],
+        introspector: AppIntrospector
+    ) -> [ScreenLifecycle] {
+        var lifecycles: [ScreenLifecycle] = []
+        for layer in overlays.reversed() {
+            lifecycles += layer.root.visibleLifecycles?(introspector) ?? []
+            guard layer.presentation == .sheet else { return lifecycles }
+        }
+        return lifecycles + (base.visibleLifecycles?(introspector) ?? [])
     }
 
 }

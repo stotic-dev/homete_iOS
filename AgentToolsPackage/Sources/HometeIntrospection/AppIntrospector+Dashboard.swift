@@ -86,11 +86,7 @@ extension AppIntrospector {
                 },
             ]
         }
-        // pushするとダッシュボードが隠れるので、励ましのカードの`onDisappear`にあたる`.disappeared`を送る
-        let push: @MainActor (DashboardRoute) -> Void = { route in
-            navigation.push(route)
-            dashboard.encouragement.send(.disappeared)
-        }
+        let push: @MainActor (DashboardRoute) -> Void = { navigation.push($0) }
         return encouragementActions(dashboard.encouragement)
             + thanksPromptActions(dashboard.encouragement, push: push)
             + todaySectionActions(dashboard.today, push: push)
@@ -221,13 +217,46 @@ public extension AgentSession.Root {
             onto: Self(
                 screen: { $0.dashboardScreen(dashboard) },
                 snapshot: { $0.dashboardSnapshot(dashboard, calendar: calendar, actions: $1) },
-                actions: { $0.dashboardActions(dashboard, navigation: navigation) }
+                actions: { $0.dashboardActions(dashboard, navigation: navigation) },
+                coversTabBar: { _ in dashboard.coversTabBar },
+                // 励ましのカードの`onAppear`・`onDisappear`。pushした画面の下は重ねた層が隠し、
+                // 分析画面・全画面はダッシュボードの中で出しているので、ここで隠す（完了にするシートの下は見えたまま）
+                visibleLifecycles: { _ in
+                    guard dashboard.isEncouragementOnScreen else { return [] }
+                    let encouragement = dashboard.encouragement
+                    return [
+                        ScreenLifecycle(
+                            encouragement,
+                            appeared: { encouragement.send(.appeared) },
+                            disappeared: { encouragement.send(.disappeared) }
+                        ),
+                    ]
+                }
             ),
             navigation: navigation,
-            destination: destination,
-            // 戻ってダッシュボードが出たら、励ましのカードの`onAppear`にあたる`.appeared`を送る
-            didPopToBase: { dashboard.encouragement.send(.appeared) }
+            destination: destination
         )
+    }
+
+}
+
+extension DashboardViewModel {
+
+    /// 励ましのカードが画面に出ているか。分析画面（pushで開く）・ペイウォール・家事テンプレートの画面（全画面）の下では隠れる。
+    /// 完了にするシートはシートなので、下のカードは出たまま
+    @MainActor
+    var isEncouragementOnScreen: Bool {
+        contributionSummary.analytics == nil && !state.isShowingPaywall && !state.isShowingHouseworkTemplate
+    }
+
+    /// 完了にするシート・ペイウォール・家事テンプレートの画面（全画面）を出しているか。分析画面はpushなのでタブバーは出たまま
+    @MainActor
+    var coversTabBar: Bool {
+        if today.completion != nil || pastIncomplete.completion != nil
+            || state.isShowingPaywall || state.isShowingHouseworkTemplate {
+            return true
+        }
+        return contributionSummary.analytics?.state.isPresentedPaywall ?? false
     }
 
 }

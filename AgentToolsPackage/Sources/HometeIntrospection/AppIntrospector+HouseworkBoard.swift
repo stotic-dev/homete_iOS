@@ -356,7 +356,17 @@ public extension AgentSession.Root {
             onto: Self(
                 screen: { $0.houseworkBoardScreen(board) },
                 snapshot: { $0.houseworkBoardSnapshot(board, calendar: calendar, actions: $1) },
-                actions: { $0.houseworkBoardActions(board, calendar: calendar) }
+                actions: { $0.houseworkBoardActions(board, calendar: calendar) },
+                // 完了にするシート・ボードのシート・全画面・アラートを出している間はタブバーを押せない
+                coversTabBar: { introspector in
+                    board.completion != nil || board.state.sheet != nil || introspector.boardModalActions(board) != nil
+                },
+                // 家事ボードの`.task`の`.appeared`（購読中なら購読し直さない）。全画面の下では隠れる。
+                // iOSの`.task`は詳細をpushしたままでもやり直すが、購読中は何もしないので、詳細の下で隠れても変わらない
+                visibleLifecycles: { _ in
+                    guard board.state.fullScreen == nil else { return [] }
+                    return [ScreenLifecycle(board, appeared: { board.send(.appeared) })]
+                }
             ),
             path: { board.state.detailPath },
             // iOSでは戻るボタンで`NavigationStack`がpathを縮め、ViewModelへ伝える

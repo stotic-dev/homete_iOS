@@ -59,6 +59,18 @@ extension AppIntrospector {
         }
     }
 
+    /// 家事詳細の上に、タブバーまで覆うもの（シート・全画面・アラート・通信中の表示）を出しているか。
+    /// `houseworkDetailActions`が詳細画面の操作の代わりに並べるものと同じ
+    func houseworkDetailCoversTabBar(_ host: any HouseworkDetailHosting) -> Bool {
+        guard let detail = host.detail else { return false }
+        let state = detail.state
+        return detail.completion != nil || detail.memoEdit != nil || detail.addHelper != nil
+            || state.presentedSheet != nil || detail.image.state.isUploading
+            || houseworkDetailImageModalActions(detail.image, host: host) != nil
+            || state.isProcessing || state.postponeConfirmation != nil || state.isPresentedMemoNotEditableAlert
+            || state.error != nil
+    }
+
     func houseworkDetailActions(_ host: any HouseworkDetailHosting) -> [AvailableAction] {
         guard let detail = host.detail else {
             return [
@@ -256,7 +268,8 @@ public extension AgentSession.Root {
         Self(
             screen: { $0.houseworkDetailScreen(host) },
             snapshot: { $0.houseworkDetailSnapshot(host, availableActions: $1) },
-            actions: { $0.houseworkDetailActions(host) }
+            actions: { $0.houseworkDetailActions(host) },
+            coversTabBar: { $0.houseworkDetailCoversTabBar(host) }
         )
     }
 
