@@ -3,6 +3,7 @@
 //  AgentToolsPackage
 //
 
+import Foundation
 import HometeAppCore
 import HometeDomain
 import HometeIntrospection
@@ -17,7 +18,7 @@ final class FixtureAppLaunchHost: AppLaunchHosting {
 
     typealias MakeOnboarding = @MainActor (
         AccountAuthResult,
-        AccountAuthStore,
+        OnboardingSharedStores,
         _ onFinish: @escaping @MainActor (LoginContext) -> Void
     ) -> OnboardingSession
 
@@ -27,25 +28,34 @@ final class FixtureAppLaunchHost: AppLaunchHosting {
     private(set) var onboarding: OnboardingSession?
 
     private let accountStore: AccountStore
+    /// iOSでオンボーディングと共有しているStore
+    private let sharedStores: OnboardingSharedStores
     private let makeOnboarding: MakeOnboarding
     private let tasks: TaskTracker
     private var isStopped = false
 
+    /// - Parameters:
+    ///   - accountAuthClient: 認証のStoreと同じバックエンドのClient。iOSと同じく、アカウントを取得できなかったときのサインアウトが認証のStoreに届く
     init(
         setup: AppLaunchSetup,
         accountAuthStore: AccountAuthStore,
+        accountAuthClient: AccountAuthClient,
         makeOnboarding: @escaping MakeOnboarding,
         tasks: TaskTracker
     ) {
         let accountStore = AccountStore(accountInfoClient: Self.accountInfoClient(setup))
+        let sentInvitationStore = SentInvitationStore()
+        let authSubscriptionSyncUseCase = AuthSubscriptionSyncUseCase(
+            accountStore: accountStore,
+            cohabitantStore: CohabitantStore(),
+            subscriptionStore: SubscriptionStore(),
+            houseworkManager: HouseworkManager(houseworkClient: .previewValue),
+            sentInvitationStore: sentInvitationStore
+        )
         let launchStateStore = LaunchStateStore(
             accountStore: accountStore,
-            authSubscriptionSyncUseCase: AuthSubscriptionSyncUseCase(
-                accountStore: accountStore,
-                cohabitantStore: CohabitantStore(),
-                subscriptionStore: SubscriptionStore(),
-                houseworkManager: HouseworkManager(houseworkClient: .previewValue)
-            )
+            authSubscriptionSyncUseCase: authSubscriptionSyncUseCase,
+            accountAuthClient: accountAuthClient
         )
         launch = AppLaunchViewModel(
             launchStateStore: launchStateStore,
@@ -55,6 +65,12 @@ final class FixtureAppLaunchHost: AppLaunchHosting {
         )
         self.accountAuthStore = accountAuthStore
         self.accountStore = accountStore
+        sharedStores = .init(
+            accountAuthStore: accountAuthStore,
+            accountStore: accountStore,
+            sentInvitationStore: sentInvitationStore,
+            authSubscriptionSyncUseCase: authSubscriptionSyncUseCase
+        )
         self.makeOnboarding = makeOnboarding
         self.tasks = tasks
     }
@@ -89,8 +105,9 @@ private extension FixtureAppLaunchHost {
                 cohabitantId: ownAccount.cohabitantId
             )
             : nil
-        return AccountInfoClient(fetch: { [fails = setup.failsAccountLoad] id in
-            if fails {
+        let failures = RemainingFailures(setup.accountLoadFailures)
+        return AccountInfoClient(fetch: { id in
+            if failures.consume() {
                 throw DomainError.noNetwork
             }
             return [ownAccount, anonymousAccount].compactMap(\.self).first { $0.id == id }
@@ -129,7 +146,7 @@ private extension FixtureAppLaunchHost {
         }
         // Apple連携で匿名でなくなっても、同じユーザーのオンボーディングはそのまま続ける
         guard onboarding == nil else { return }
-        onboarding = makeOnboarding(auth, accountAuthStore) { context in
+        onboarding = makeOnboarding(auth, sharedStores) { context in
             self.launch.send(.launchStateRequested(.entered(context)))
         }
     }
@@ -150,6 +167,27 @@ private extension FixtureAppLaunchHost {
         guard let welcome, let failure = launch.accountLoadFailure else { return }
         welcome.send(.accountLoadFailed(failure))
         launch.send(.accountLoadFailureReceived)
+    }
+
+}
+
+/// 残りの失敗の回数。取得のたびに1回ずつ減らす
+private final class RemainingFailures: @unchecked Sendable {
+
+    private let lock = NSLock()
+    private var count: Int
+
+    init(_ count: Int) {
+        self.count = count
+    }
+
+    /// 残っていれば1回減らして`true`を返す
+    func consume() -> Bool {
+        lock.withLock {
+            guard count > 0 else { return false }
+            count -= 1
+            return true
+        }
     }
 
 }

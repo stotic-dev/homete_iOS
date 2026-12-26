@@ -38,8 +38,8 @@ public extension Scenario {
 
     static let launchAccountLoadFails = Scenario(
         name: "launch-account-load-fails",
-        summary: "サインイン済みだが、アカウントを取得できない状態で起動する。サインアウトして、失敗を添えた説明画面に戻る",
-        root: .appLaunch(.init(auth: .init(id: FixtureAuthBackend.appleAccountId), failsAccountLoad: true))
+        summary: "Apple IDでサインイン済みだが、最初のアカウントの取得だけ失敗する状態で起動する。サインアウトして、失敗を添えた説明画面に戻る。ログインし直すとホームに入る",
+        root: .appLaunch(.init(auth: .init(id: FixtureAuthBackend.appleAccountId), accountLoadFailures: 1))
     )
 
     static let launchForceUpdate = Scenario(
@@ -67,8 +67,8 @@ public struct AppLaunchSetup: Sendable {
     var auth: AccountAuthResult?
     /// 匿名のアカウント（`anonymous`）を、グループに参加した状態で登録しておくか。登録していなければオンボーディングに入る
     var joinsAnonymousAccount = false
-    /// アカウントの取得を失敗させるか
-    var failsAccountLoad = false
+    /// 最初から何回のアカウントの取得を失敗させるか
+    var accountLoadFailures = 0
     var isForceUpdateRequired = false
     var isUnderMaintenance = false
 
@@ -83,16 +83,15 @@ extension Scenario {
         tasks: TaskTracker,
         lifetime: ScenarioLifetime
     ) -> AgentSession.Root {
+        let auth = makeAccountAuth(.init(currentAuth: setup.auth), lifetime: lifetime)
         let host = FixtureAppLaunchHost(
             setup: setup,
-            accountAuthStore: makeAccountAuthStore(.init(currentAuth: setup.auth), lifetime: lifetime),
-            makeOnboarding: { auth, accountAuthStore, onFinish in
+            accountAuthStore: auth.store,
+            accountAuthClient: auth.backend.signOutTrackingClient(tasks),
+            makeOnboarding: { auth, stores, onFinish in
                 let session = OnboardingSession(
                     authInfo: auth,
-                    dependencies: makeOnboardingDependencies(
-                        .init(isAnonymous: auth.isAnonymous),
-                        accountAuthStore: accountAuthStore
-                    ),
+                    dependencies: makeOnboardingDependencies(.init(isAnonymous: auth.isAnonymous), stores: stores),
                     tasks: tasks,
                     onFinish: onFinish
                 )

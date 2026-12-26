@@ -98,17 +98,34 @@ extension Scenario {
     ) -> OnboardingDependencies {
         let accountStore = AccountStore()
         let sentInvitationStore = SentInvitationStore()
+        return makeOnboardingDependencies(
+            setup,
+            stores: .init(
+                accountAuthStore: accountAuthStore,
+                accountStore: accountStore,
+                sentInvitationStore: sentInvitationStore,
+                authSubscriptionSyncUseCase: AuthSubscriptionSyncUseCase(
+                    accountStore: accountStore,
+                    cohabitantStore: CohabitantStore(),
+                    subscriptionStore: SubscriptionStore(),
+                    houseworkManager: HouseworkManager(houseworkClient: .previewValue),
+                    sentInvitationStore: sentInvitationStore
+                )
+            )
+        )
+    }
+
+    /// - Parameter stores: iOSでアプリの一番下と共有しているStore。アプリの一番下のシナリオは、自分のものを渡す
+    @MainActor
+    func makeOnboardingDependencies(
+        _ setup: OnboardingSetup,
+        stores: OnboardingSharedStores
+    ) -> OnboardingDependencies {
         let pastedURL = setup.hasPasteboardInvitation
             ? CohabitantInvitationLink.url(token: Self.pastedInvitationToken)
             : nil
         return OnboardingDependencies(
-            authSubscriptionSyncUseCase: AuthSubscriptionSyncUseCase(
-                accountStore: accountStore,
-                cohabitantStore: CohabitantStore(),
-                subscriptionStore: SubscriptionStore(),
-                houseworkManager: HouseworkManager(houseworkClient: .previewValue),
-                sentInvitationStore: sentInvitationStore
-            ),
+            authSubscriptionSyncUseCase: stores.authSubscriptionSyncUseCase,
             notificationPermissionUseCase: NotificationPermissionUseCase(
                 notificationPermissionClient: .init(
                     requestAuthorization: { true },
@@ -137,11 +154,22 @@ extension Scenario {
                 readURL: { .init(url: pastedURL, changeCount: 1) }
             ),
             isInvitationAvailable: true,
-            accountStore: accountStore,
-            accountAuthStore: accountAuthStore,
+            accountStore: stores.accountStore,
+            accountAuthStore: stores.accountAuthStore,
             pendingInvitationStore: PendingInvitationStore(),
-            sentInvitationStore: sentInvitationStore
+            sentInvitationStore: stores.sentInvitationStore
         )
     }
+
+}
+
+/// iOSで、オンボーディングとアプリの一番下（RootView）が共有しているStore
+@MainActor
+struct OnboardingSharedStores {
+
+    let accountAuthStore: AccountAuthStore
+    let accountStore: AccountStore
+    let sentInvitationStore: SentInvitationStore
+    let authSubscriptionSyncUseCase: AuthSubscriptionSyncUseCase
 
 }

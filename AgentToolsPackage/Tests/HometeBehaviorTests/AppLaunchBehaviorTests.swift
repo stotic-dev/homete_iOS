@@ -54,7 +54,7 @@ struct AppLaunchBehaviorTests {
         #expect(driver.snapshot == welcomeScreen())
     }
 
-    @Test("アカウントを取得できなければ、説明画面に戻して失敗を出す")
+    @Test("アカウントを取得できなければ、サインアウトして説明画面に戻し、失敗を出す")
     func launchAccountLoadFails() async throws {
         // Act
 
@@ -62,10 +62,9 @@ struct AppLaunchBehaviorTests {
 
         // Assert
 
-        // fixtureでは、取得の失敗でサインアウトしても認証のStoreには届かない（サインインしたまま見える）
         #expect(driver.snapshot == welcomeScreen(
             actions: [AuthExpectations.dismissError],
-            auth: .init(accountId: "own", isAnonymous: false),
+            auth: .init(isAnonymous: false),
             welcome: .init(error: "noNetwork")
         ))
     }
@@ -113,6 +112,27 @@ struct AppLaunchBehaviorTests {
         // Arrange
 
         let driver = try await settledDriver(.launchSignedOut)
+        try driver.perform("openLogin")
+
+        // Act
+
+        try await driver.performAndSettle("signInWithApple", ["result": "success"])
+
+        // Assert
+
+        #expect(driver.snapshot == AppSnapshot(
+            currentScreen: .launchHome,
+            availableActions: [],
+            appLaunch: .init(screen: "home", accountId: "own", isAnonymous: false, cohabitantId: "fixture-cohabitant")
+        ))
+    }
+
+    @Test("アカウントを取得できずにサインアウトしたあと、Apple IDでログインし直すとホームに入る")
+    func signInAgainAfterAccountLoadFails() async throws {
+        // Arrange
+
+        let driver = try await settledDriver(.launchAccountLoadFails)
+        try driver.perform("dismissError")
         try driver.perform("openLogin")
 
         // Act
