@@ -76,6 +76,8 @@ extension HouseworkBoardViewModel {
         case let .datePickerDateSelected(date):
             selectDate(date)
             state.sheet = nil
+            // 同じ日を選ぶと日付の変化から開き直されないため、閉じたここで待っていた遷移を開く
+            openPendingRoute()
 
         case .datePickerStorageLimitTapped:
             state.hasPendingDatePickerPaywall = true
