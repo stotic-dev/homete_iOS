@@ -29,8 +29,17 @@ public struct Scenario: Sendable {
         /// ダッシュボードの貢献度のサマリーカード
         /// - Parameter isPremium: プレミアムプランを購読中か。閲覧できる期間と広告の表示が変わる
         case contribution(isPremium: Bool)
+        /// 設定画面から開くプロフィール設定
+        /// - Parameters:
+        ///   - profileImageStoragePath: 登録してあるプロフィール画像の保存先。未登録なら`nil`
+        ///   - failsWrites: アカウント・画像の書き込みを失敗させるか
+        case profileSetting(profileImageStoragePath: String?, failsWrites: Bool)
         /// いつもの家事の管理画面。購読を始めて、読み込んだ状態から始める
         case frequentHousework(FrequentHouseworkSetup)
+        /// 家事の登録シートを開く元の画面。いつもの家事の購読を始めて、シートを閉じた状態から始める
+        case registerHousework(RegisterHouseworkSetup)
+        /// ありがとうを伝えられる家事の一覧。`isPast`なら過去のありがとう漏れの一覧
+        case thanksTargetList(isPast: Bool)
 
     }
 
@@ -68,19 +77,19 @@ public struct Scenario: Sendable {
     ///
     /// 書き込みの失敗の注入はfixtureでしか作れない。家事テンプレートの画面は、テンプレートのClientを
     /// fixture（`FixtureHouseworkTemplateBackend`）にしか向けていないので、エミュレーターに向けても確かめられない
-    /// （テンプレートを最初に保存しようとしたときの競合`partnerSave`の注入も、fixtureでしか作れない）
+    /// （テンプレートを最初に保存しようとしたときの競合`partnerSave`の注入も、fixtureでしか作れない）。
+    /// プロフィール設定の画面はStorageを使うが、エミュレーターの向き先（`HometeEmulatorSupport`）はStorageを持たない
+    /// いつもの家事の画面と家事の登録シートも、いつもの家事のClientをfixture（`FixtureFrequentHouseworkBackend`）にしか向けていない
     var requiresFixture: Bool {
         if writeFailures > 0 {
             return true
         }
-        if case .houseworkTemplate = root {
+        switch root {
+        case .houseworkTemplate, .profileSetting, .frequentHousework, .registerHousework:
             return true
+        default:
+            return false
         }
-        // いつもの家事のClientは、fixture（`FixtureFrequentHouseworkBackend`）にしか向けていない
-        if case .frequentHousework = root {
-            return true
-        }
-        return false
     }
 
     /// サーバーに保存されている家事。fixtureの初期値とエミュレーターのシードに使う
@@ -146,14 +155,17 @@ public struct Scenario: Sendable {
             items: StoredAllHouseworkList.makeMultiDateList(items: fetchedItems).value
         )
         let tasks = TaskTracker()
+        let profileBackend = makeProfileBackend()
         let lifetime = ScenarioLifetime()
         return ScenarioEnvironment(
             server: server,
+            profileBackend: profileBackend,
             storage: storage,
             session: AgentSession(
                 root: makeRoot(
                     houseworkListStore: houseworkListStore,
                     houseworkManager: houseworkManager,
+                    profileBackend: profileBackend,
                     calendar: calendar,
                     tasks: tasks,
                     lifetime: lifetime
@@ -268,12 +280,35 @@ public extension Scenario {
         root: .memoEdit(memo: nil, isPremium: true)
     )
 
+    static let profile = Scenario(
+        name: "profile",
+        summary: "プロフィール設定。ユーザー名は「たいち」、プロフィール画像は未登録",
+        root: .profileSetting(profileImageStoragePath: nil, failsWrites: false)
+    )
+
+    static let profileWithImage = Scenario(
+        name: "profile-with-image",
+        summary: "profileと同じ。プロフィール画像を登録してある",
+        root: .profileSetting(profileImageStoragePath: registeredProfileImagePath, failsWrites: false)
+    )
+
+    static let profileSaveFails = Scenario(
+        name: "profile-save-fails",
+        summary: "profile-with-imageと同じ。アカウント・画像の書き込みがすべて失敗する",
+        root: .profileSetting(profileImageStoragePath: registeredProfileImagePath, failsWrites: true)
+    )
+
+    /// プロフィール画像を登録してあるシナリオの、画像の保存先
+    static let registeredProfileImagePath = ProfileImage.storagePath(userId: account.id, imageId: "registered")
+
     static let all: [Scenario] = [
         .empty, .today, .completeFailsOnce, .completedByPartner, .templateRegisteredByPartner, .memoNew, .memoEdit,
         .memoNewPremium, .templateNone, .templateWeekly, .templateOtherEditor, .templateConflict, .houseworkDetail,
         .houseworkDetailCompleted, .houseworkDetailPostponeSameTitle, .houseworkDetailImages, .contribution,
         .contributionPremium, .frequentNone, .frequentRegistered, .frequentLimit, .frequentSaveFailsOnce,
-        .frequentLoadFails,
+        .frequentLoadFails, .register, .registerFrequentLimit, .registerFailsOnce, .registerFrequentSaveFails,
+        .profile, .profileWithImage, .profileSaveFails,
+        .thanksToday, .thanksPast, .thanksFailsOnce,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -298,10 +333,22 @@ private extension Scenario {
         items: [.init(id: .init(id: "trash"), title: "ゴミ出し", point: 5, updatedAt: .distantPast)]
     )
 
+    /// 自分のアカウントの保存先。プロフィール設定のシナリオだけ、画像・書き込みの失敗を決める
+    func makeProfileBackend() -> FixtureProfileBackend {
+        guard case let .profileSetting(profileImageStoragePath, failsWrites) = root else {
+            return FixtureProfileBackend(account: Self.account)
+        }
+        return FixtureProfileBackend(
+            account: Self.account.replacingProfileImageStoragePath(profileImageStoragePath),
+            failsWrites: failsWrites
+        )
+    }
+
     @MainActor
     func makeRoot(
         houseworkListStore: HouseworkListStore,
         houseworkManager: HouseworkManager,
+        profileBackend: FixtureProfileBackend,
         calendar: Calendar,
         tasks: TaskTracker,
         lifetime: ScenarioLifetime
@@ -340,8 +387,29 @@ private extension Scenario {
                 tasks: tasks
             )
 
+        case let .profileSetting(profileImageStoragePath, _):
+            let accountStore = AccountStore(
+                accountInfoClient: profileBackend.accountInfoClient,
+                account: Self.account.replacingProfileImageStoragePath(profileImageStoragePath)
+            )
+            return .profileSetting(
+                ProfileSettingViewModel(
+                    accountStore: accountStore,
+                    useCase: profileBackend.profileImageUseCase,
+                    cropImage: profileBackend.cropImage,
+                    tasks: tasks
+                ),
+                accountStore
+            )
+
         case let .frequentHousework(setup):
             return makeFrequentHouseworkRoot(setup, tasks: tasks, lifetime: lifetime)
+
+        case let .registerHousework(setup):
+            return makeRegisterHouseworkRoot(setup, store: houseworkListStore, tasks: tasks, lifetime: lifetime)
+
+        case let .thanksTargetList(isPast):
+            return makeThanksTargetListRoot(isPast, store: houseworkListStore, manager: houseworkManager, tasks: tasks)
         }
     }
 

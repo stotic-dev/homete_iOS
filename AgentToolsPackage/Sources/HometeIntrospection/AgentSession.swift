@@ -32,8 +32,26 @@ public final class AgentSession {
         /// ダッシュボード全体はまだViewModelになっていないため、カードを一番下の画面にする（開く元の代役は置かない）
         /// - Parameter calendar: 分析画面の期間を日付で出すのに使う
         case contribution(ContributionSummaryViewModel, calendar: Calendar)
+        /// 設定画面から開くプロフィール設定。`AccountStore`はほかの画面が読む自分のアカウント
+        case profileSetting(ProfileSettingViewModel, AccountStore)
         /// いつもの家事の管理画面
         case frequentHousework(FrequentHouseworkManagementViewModel)
+        /// 家事の登録シートを開く元の画面
+        case registerHousework(any RegisterHouseworkHosting)
+        /// ありがとうを伝えられる家事の一覧（今日・過去）。開く元の代役は置かない
+        case thanksTargetList(ThanksTargetListRoot, calendar: Calendar)
+
+    }
+
+    /// 一番下に置く、ありがとうを伝えられる家事の一覧
+    ///
+    /// 今日と過去は、並べる家事の求め方だけが違う同じViewModel（型の引数が違う）
+    public enum ThanksTargetListRoot {
+
+        /// ありがとうを伝えられる今日の家事の一覧（ダッシュボードはまだViewModelになっていない）
+        case today(TodayThanksTargetListViewModel)
+        /// 過去のありがとう漏れの一覧
+        case past(PastThanksTargetListViewModel)
 
     }
 

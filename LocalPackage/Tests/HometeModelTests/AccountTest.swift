@@ -59,4 +59,32 @@ struct AccountTest {
         #expect(actual == expected)
     }
 
+    @Test(
+        "プロフィール画像の保存先は、無い・空ならnil、あればその値でデコードされる",
+        arguments: [
+            (#""profileImageStoragePath":"Account/id/ProfileImages/a.jpg","#, "Account/id/ProfileImages/a.jpg"),
+            (#""profileImageStoragePath":"","#, nil),
+            ("", nil),
+        ] as [(String, String?)]
+    )
+    func decodeProfileImageStoragePath(field: String, expectedPath: String?) throws {
+        // Arrange
+
+        let json = Data(#"{\#(field)"id":"id","userName":"userName","cohabitantId":"cohabitantId"}"#.utf8)
+        let expected = Account(
+            id: "id",
+            userName: "userName",
+            cohabitantId: "cohabitantId",
+            profileImageStoragePath: expectedPath
+        )
+
+        // Act
+
+        let actual = try JSONDecoder().decode(Account.self, from: json)
+
+        // Assert
+
+        #expect(actual == expected)
+    }
+
 }

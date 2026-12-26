@@ -123,6 +123,16 @@
         }
       }
     },
+    "10文字以内で入力してください" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter up to 10 characters"
+          }
+        }
+      }
+    },
     "1つ目の項目" : {
       "shouldTranslate" : false
     },
@@ -151,6 +161,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tap “Select” to choose several chores, then mark them all as done or say thanks at once."
+          }
+        }
+      }
+    },
+    "あと%lld文字" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld character left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld characters left"
+                }
+              }
+            }
           }
         }
       }
@@ -450,6 +482,16 @@
     },
     "今日はもうおしまい。おつかれさま" : {
       "shouldTranslate" : false
+    },
+    "例：たろう" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e.g. Alex"
+          }
+        }
+      }
     },
     "全%lldステップ中%lldステップ目" : {
       "comment" : "チュートリアルの何ステップ目か。1つめは全体のステップ数、2つめは今のステップ",

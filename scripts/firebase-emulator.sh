@@ -1,5 +1,5 @@
 #!/bin/bash
-# Firebase Emulator Suite（Auth・Firestore・Functions）を、エミュレーター版の行動テスト・CLIのために起動・停止する（ADR-0081）
+# Firebase Emulator Suite（Auth・Firestore・Functions・Storage）を、エミュレーター版の行動テスト・CLIのために起動・停止する（ADR-0081）
 #
 #   scripts/firebase-emulator.sh start   # バックグラウンドで起動し、使えるようになるまで待つ
 #   scripts/firebase-emulator.sh stop    # startで起動したものだけを止める
@@ -17,8 +17,8 @@ STATE_DIR="$REPO_ROOT/Build/firebase-emulator"
 PID_FILE="$STATE_DIR/emulator.pid"
 LOG_FILE="$STATE_DIR/emulator.log"
 PROJECT_ID="demo-homete"
-# homete_backendのfirebase.jsonのポート（Auth・Firestore・Functions）
-PORTS=(9099 8080 5001)
+# homete_backendのfirebase.jsonのポート（Auth・Firestore・Functions・Storage）
+PORTS=(9099 8080 5001 9199)
 READY_TIMEOUT_SECONDS=180
 
 running_pid() {
@@ -67,7 +67,7 @@ start() {
 
     mkdir -p "$STATE_DIR"
     : > "${LOG_FILE}"
-    # Googleの認証情報を見せずに起動する。見えると、Functionsがエミュレートしていないサービス（Storageなど）へ
+    # Googleの認証情報を見せずに起動する。見えると、Functionsがエミュレートしていないサービスへ
     # 本番のGoogle APIを叩きに行く（ADR-0081）。探しに行く場所はそれぞれ空にする:
     # - GOOGLE_APPLICATION_CREDENTIALS・FIREBASE_TOKEN は外す
     # - gcloudのADC（~/.config/gcloud/application_default_credentials.json）は、google-auth-libraryが CLOUDSDK_CONFIG を見ずに
@@ -91,7 +91,7 @@ start() {
             METADATA_SERVER_DETECTION=none \
             GCE_METADATA_IP=127.0.0.1:9 \
             GCE_METADATA_HOST=127.0.0.1:9 \
-            firebase emulators:start --only auth,firestore,functions --project "${PROJECT_ID}" --config "${config}" \
+            firebase emulators:start --only auth,firestore,functions,storage --project "${PROJECT_ID}" --config "${config}" \
             >> "${LOG_FILE}" 2>&1 &
         echo $! > "${PID_FILE}"
     )
@@ -118,7 +118,7 @@ start() {
         stop
         exit 1
     fi
-    echo "エミュレーターを使えるようになった（Auth 9099・Firestore 8080・Functions 5001、プロジェクト ${PROJECT_ID}）"
+    echo "エミュレーターを使えるようになった（Auth 9099・Firestore 8080・Functions 5001・Storage 9199、プロジェクト ${PROJECT_ID}）"
 }
 
 stop() {
