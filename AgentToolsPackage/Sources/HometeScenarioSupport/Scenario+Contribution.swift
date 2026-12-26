@@ -30,7 +30,7 @@ extension Scenario {
 
     /// 貢献度のサマリーカードを一番下の画面にする。iOSでカードが出たときと同じく、集計を始めた状態から始める
     @MainActor
-    static func makeContributionRoot(
+    func makeContributionRoot(
         isPremium: Bool,
         houseworkManager: HouseworkManager,
         calendar: Calendar,
@@ -38,9 +38,9 @@ extension Scenario {
     ) -> AgentSession.Root {
         let summary = ContributionSummaryViewModel(
             context: .init(
-                now: now,
-                members: members,
-                account: account,
+                now: Self.now,
+                members: Self.members,
+                account: ownAccount,
                 isPremium: isPremium,
                 isAdsEnabled: true
             ),
