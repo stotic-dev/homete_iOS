@@ -89,7 +89,7 @@ public struct HomeView: View {
             .environment(\.registeredContentNavigationPath, registeredContentNavigationPath)
         }
         .sheet(isPresented: $isShowAnnouncementList) {
-            AnnouncementListScreen()
+            AnnouncementListScreen.make()
         }
         .sheet(item: $presentedAnnouncementModal) {
             dismissedAnnouncementModal()

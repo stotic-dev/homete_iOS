@@ -3,85 +3,82 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
 import HomeFeatureUI
+import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import SwiftUI
 
 /// お知らせの一覧画面（ダッシュボードのベルから開くシート）
 ///
 /// ベルのバッジと同じ`AnnouncementStore`を使い、開いたら先頭のお知らせまでを既読にする。
+/// 未読のドット・開いている詳細・取り直しと既読は`AnnouncementListViewModel`が持ち（doc/adr/0072）、
+/// ここでは詳細へのpushとシートを閉じることを受け持つ。見た目は`AnnouncementListView`に任せる。
 struct AnnouncementListScreen: View {
 
     @Environment(AnnouncementStore.self) var announcementStore
-    @Environment(\.dismiss) var dismiss
 
-    @State var navigationPath = AppNavigationPath<AnnouncementRoute>()
-    /// 未読のドットを出すお知らせ
-    ///
-    /// 開いた瞬間に既読にするため、`isUnread`をそのまま使うと取り直したときにドットが消え、どれが新しいか分からなくなる。
-    /// 開いている間に見えた未読を覚えておき、詳細を開くか一覧を閉じるまでドットを出し続ける。
-    @State var unreadIds: Set<String> = []
+    @State var viewModel: AnnouncementListViewModel
+
+    static func make() -> some View {
+        AnnouncementListLoader()
+    }
 
     var body: some View {
-        NavigationStack(path: $navigationPath.path) {
+        NavigationStack(path: navigationPath) {
             AnnouncementListView(
-                state: announcementStore.state,
-                unreadIds: unreadIds,
-                onTapAnnouncement: { announcement in tappedAnnouncement(announcement) },
-                onRefresh: { await announcementStore.refresh() },
-                onTapRetry: { refresh() },
-                onTapClose: { dismiss() }
+                state: viewModel.announcementState,
+                unreadIds: viewModel.state.unreadIds,
+                onTapAnnouncement: { viewModel.send(.announcementTapped(id: $0.id)) },
+                onRefresh: { await viewModel.pullToRefresh() },
+                onTapRetry: { viewModel.send(.retryTapped) },
+                onTapClose: { viewModel.send(.closeTapped) }
             )
-            .navigationDestination(for: AnnouncementRoute.self) { route in
-                navigationHandler(route)
+            .navigationDestination(for: Announcement.self) { announcement in
+                AnnouncementDetailScreen(announcement: announcement)
             }
         }
-        // NavigationStackの外から渡し、pushした画面にも届ける
-        .environment(\.announcementNavigationPath, navigationPath)
         .task {
-            await announcementStore.refresh()
+            viewModel.send(.appeared)
         }
-        // 取得済みの内容でもすぐに既読にし、開いている間に新しいお知らせが届いたらそれも既読にする
-        .onChange(of: announcementStore.state.announcements, initial: true) { _, announcements in
-            changedAnnouncements(announcements)
+        // 開いている間に新しいお知らせが届いたら、それも既読にする
+        .onChange(of: announcementStore.state.announcements) {
+            viewModel.send(.announcementsChanged)
         }
         .trackScreenView(.announcementList)
     }
 
 }
 
-// MARK: - プレゼンテーションロジック
-
 private extension AnnouncementListScreen {
 
-    @ViewBuilder
-    func navigationHandler(_ route: AnnouncementRoute) -> some View {
-        switch route {
-        case let .detail(announcement):
-            AnnouncementDetailScreen(announcement: announcement)
-        }
+    /// 詳細へのpushの状態。戻る操作で閉じたこともViewModelへ伝える
+    var navigationPath: Binding<[Announcement]> {
+        .init(
+            get: { viewModel.state.detail.map { [$0] } ?? [] },
+            set: { path in
+                if path.isEmpty {
+                    viewModel.send(.detailDismissed)
+                }
+            }
+        )
     }
 
-    func tappedAnnouncement(_ announcement: Announcement) {
-        // 詳細で読んだので、一覧に戻ったときにはドットを出さない
-        unreadIds.remove(announcement.id)
-        navigationPath.push(.detail(announcement))
-    }
+}
 
-    func refresh() {
-        Task {
-            await announcementStore.refresh()
-        }
-    }
+/// 環境の値から`AnnouncementListViewModel`を作って、`AnnouncementListScreen`に渡す
+private struct AnnouncementListLoader: View {
 
-    func changedAnnouncements(_ announcements: [Announcement]) {
-        // 既読にすると判定が変わるため、既読にする前に見ておく
-        unreadIds.formUnion(announcements.filter(announcementStore.isUnread).map(\.id))
-        Task {
-            await announcementStore.markListRead()
-        }
+    @Environment(AnnouncementStore.self) var announcementStore
+    @Environment(\.dismiss) var dismiss
+
+    var body: some View {
+        AnnouncementListScreen(viewModel: .init(
+            announcementStore: announcementStore,
+            tasks: TaskTracker(),
+            onClose: { dismiss() }
+        ))
     }
 
 }
