@@ -203,8 +203,17 @@ printf '%s\n' \
 | `dashboard` | `closePaywall` / `closeHouseworkTemplate`（ペイウォール・家事テンプレートの画面を出している間だけ。ほかの操作は並ばない。テンプレートの画面の中は動かせない） | `.paywallDismissed` / `.houseworkTemplateDismissed` |
 | `dashboard` | `retry`（読み込みに失敗したときだけ。ほかの操作は並ばない。読み込み中は何も並ばない） | `.retryTapped` |
 | `dashboard` | `completePast`（`id`。やり残している家事があるときだけ。シートの操作は `houseworkComplete` と同じ） / `scrollToEnd`（同じ。プレミアムなら、さらに前の家事を読み込む） | `PastIncompleteHouseworkViewModel.Action.completeTapped` / `.endAppeared` |
+| `setting` | `tapMenu`（`item`: `setting.menuItems` のどれか） / `openProfile` / `linkAccount`（匿名のときだけ） / `logout` / `deleteAccount` / `close` | `SettingViewModel.Action.menuItemTapped` / `.profileTapped` / `.accountLinkTapped` / `.logoutTapped` / `.accountDeletionTapped` / `.closeTapped` |
+| `setting`（確認のアラート・エラー） | `confirmLogout` / `confirmDeleteAccount` / `manageSubscription`（自動更新中だけ） / `cancel`、`dismissError`（ほかの操作は並ばない） | `.logoutConfirmed` / `.accountDeletionConfirmed` / `.manageSubscriptionInDeletionTapped` / `.alertDismissed` / `.errorDismissed` |
+| `settingPushed` | `back` / `selectLicense`（`id`。ライセンスの一覧を開いているときだけ） | `.pathChanged` / `.licenseTapped` |
+| `settingFullScreen` | `close` | `.fullScreenDismissed` |
+| `settingSheet` | `completeShare` / `cancelShare`（招待の共有シート）、`dismiss`（Apple連携・プロフィール設定のシート） | `.shareDismissed`＋`.shareFinished` / `.accountLinkDismissed` / `.profileSettingDismissed` |
+| `settingNotificationGuide` | `enableNotification` / `skip` | `SettingNotificationViewModel.Action.enableNotificationTapped` / `.skipTapped` |
+| `settingNotification` | `setReminderEnabled`（`isEnabled`） / `setReminderTime`（`time`: `HH:mm`。オンのときだけ） / `setLiveActivityEnabled`（`isEnabled`。対応している端末だけ） / `openSystemSettings`（設定アプリでLive Activityが許可されていないときだけ） / `setAnnouncementEnabled`（`isEnabled`） | `DailyCompletionReminderSettingViewModel.Action.enabledChanged` / `.timeChanged` / `.liveActivityEnabledChanged` / `.openSystemSettingsTapped` / `.announcementNotificationEnabledChanged` |
 
 ペイウォールは全画面で出すので、下へのスワイプで閉じる操作は無い。購入・復元の途中は全画面の通信中の表示で、操作が並ばない。iOSでペイウォールの前に出す`PaywallGate`（匿名のときのApple連携、購入者をアカウントに結び付ける準備）はCLIには無く、準備が済んだ状態から始める。StoreKitとの境界の`PurchaseClient`はfixture（`FixturePurchaseBackend`）で、購入・復元の結果はシナリオで決める。
+
+設定画面からpushで開く画面（通知設定・問い合わせ・サブスクリプション管理など）と、全画面で出す画面（家事テンプレート・いつもの家事・ペイウォール）・プロフィール設定のシートの中身は、設定画面のViewModelが持たないので、戻る・閉じる操作だけが並ぶ。通知設定は `setting-notification` などのシナリオで、プロフィール設定は `profile` のシナリオで動かす。規約のページを開く・サインアウトする・退会する・設定アプリを開くといった画面の外で起きることは、代役が数えて `setting`・`settingNotification` に出す。
 
 家事の登録シートで画像を添える操作は、CLIにはまだ無い（`RegisterHouseworkViewModelTest`で確かめている）。登録・画像の読み込みの途中は、iOSの全画面の通信中の表示と同じく操作が並ばない。
 
@@ -268,6 +277,14 @@ printf '%s\n' \
 | `dashboard` | ダッシュボード。今日の未完了の洗濯 `laundry`（10pt）とパートナーが完了にした料理 `cooking`（30pt）、昨日のやり残しのゴミ出し `trash`（5pt）、4ヶ月前のやり残しの窓拭き `window`（15pt）。今日より前は3ヶ月分を読み込んだ状態から始めるので、窓拭きはまだ出ない（無料プラン・テンプレート無し） |
 | `dashboard-premium` | `dashboard` と同じ。プレミアムプランを購読中で、テンプレートを登録している。やり残しの末尾までスクロールすると窓拭きを読み込む |
 | `dashboard-load-fails-once` | `dashboard` と同じ。最初のグループの購読だけ失敗し、読み込みに失敗した画面から始まる |
+| `setting` | 設定画面。グループに参加している無料プランのアカウント（Apple連携済み）。問い合わせの未読が2件ある。招待のトークンは `invitation-token` |
+| `setting-anonymous` | `setting` と同じ。匿名のまま（Apple連携の行が出て、招待を送るとApple連携のシートを出す） |
+| `setting-premium` | `setting` と同じ。自動更新中のプレミアムプランを契約している（退会の確認に解約手続きへの導線が出る） |
+| `setting-invitation-fails` | `setting` と同じ。招待リンクの発行が失敗する |
+| `setting-notification` | 通知設定。通知が許可されていて、ふりかえり通知は21:00にオン。Live Activity・お知らせの通知もオン |
+| `setting-notification-live-activity-off` | `setting-notification` と同じ。設定アプリでLive Activityが許可されていない |
+| `setting-notification-not-determined` | 通知設定。通知の許可をまだ決めていない（案内からダイアログで許可する） |
+| `setting-notification-denied` | 通知設定。通知を許可しなかった（案内から設定アプリの通知の設定を開く） |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 
