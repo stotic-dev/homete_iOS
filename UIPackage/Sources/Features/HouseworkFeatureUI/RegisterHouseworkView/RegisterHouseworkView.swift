@@ -20,7 +20,10 @@ import Prefire
 ///         チュートリアルのスポットライトでナビゲーションバーまで覆うため、`NavigationStack`もここで持つ
 public struct RegisterHouseworkView<Thumbnail: View, TutorialCard: View>: View {
 
-    @Binding var draft: RegisterHouseworkDraft
+    /// 入力中の内容。変更は`input`・`actions`で呼び出し側へ伝える
+    let draft: RegisterHouseworkDraft
+    /// 「新しく入力」タブで入力中の家事
+    @Binding var input: RegisterHouseworkDraft.ManualEntry
     @Binding var selectedTab: RegisterSourceTab
     let frequentHouseworkContext: FrequentHouseworkContext
     /// いつもの家事の件数・画像の枚数の上限の判定に使う、操作している本人のプラン
@@ -39,7 +42,8 @@ public struct RegisterHouseworkView<Thumbnail: View, TutorialCard: View>: View {
     @ViewBuilder let tutorialCard: () -> TutorialCard
 
     public init(
-        draft: Binding<RegisterHouseworkDraft>,
+        draft: RegisterHouseworkDraft,
+        input: Binding<RegisterHouseworkDraft.ManualEntry>,
         selectedTab: Binding<RegisterSourceTab>,
         frequentHouseworkContext: FrequentHouseworkContext,
         isPremium: Bool,
@@ -51,7 +55,8 @@ public struct RegisterHouseworkView<Thumbnail: View, TutorialCard: View>: View {
         @ViewBuilder thumbnail: @escaping (HouseworkImageUpload) -> Thumbnail,
         @ViewBuilder tutorialCard: @escaping () -> TutorialCard
     ) {
-        _draft = draft
+        self.draft = draft
+        _input = input
         _selectedTab = selectedTab
         self.frequentHouseworkContext = frequentHouseworkContext
         self.isPremium = isPremium
@@ -123,6 +128,8 @@ public extension RegisterHouseworkView {
         let onTapQueue: () -> Void
         let onTapPendingEntries: () -> Void
         let onTapManageFrequent: () -> Void
+        /// 「いつもの家事」タブで家事を押した（選択を切り替える）
+        let onTapFrequentItem: (String) -> Void
         let onTapHistory: (HouseworkEntryHistoryItem) -> Void
         let onTapSaveAsFrequentWhenLimitReached: () -> Void
         let onTapMemo: () -> Void
@@ -136,6 +143,7 @@ public extension RegisterHouseworkView {
             onTapQueue: @escaping () -> Void = {},
             onTapPendingEntries: @escaping () -> Void = {},
             onTapManageFrequent: @escaping () -> Void = {},
+            onTapFrequentItem: @escaping (String) -> Void = { _ in },
             onTapHistory: @escaping (HouseworkEntryHistoryItem) -> Void = { _ in },
             onTapSaveAsFrequentWhenLimitReached: @escaping () -> Void = {},
             onTapMemo: @escaping () -> Void = {},
@@ -148,6 +156,7 @@ public extension RegisterHouseworkView {
             self.onTapQueue = onTapQueue
             self.onTapPendingEntries = onTapPendingEntries
             self.onTapManageFrequent = onTapManageFrequent
+            self.onTapFrequentItem = onTapFrequentItem
             self.onTapHistory = onTapHistory
             self.onTapSaveAsFrequentWhenLimitReached = onTapSaveAsFrequentWhenLimitReached
             self.onTapMemo = onTapMemo
@@ -196,7 +205,7 @@ private extension RegisterHouseworkView {
             sections: frequentHouseworkContext.sections,
             selectedIds: Set(draft.selectedFrequentItemIds),
             disabledIds: limitPolicy.unusableItemIds(in: frequentHouseworkContext),
-            onTapItem: { item in draft.toggleFrequentItem(item.id) },
+            onTapItem: { item in actions.onTapFrequentItem(item.id) },
             onTapManage: actions.onTapManageFrequent
         )
     }
@@ -265,7 +274,7 @@ private extension RegisterHouseworkView {
 
     func manualTab() -> some View {
         ManualHouseworkForm(
-            entry: $draft.input,
+            entry: $input,
             categories: frequentHouseworkContext.categories,
             saveAsFrequentState: saveAsFrequentState,
             canSetRecurrence: canSetRecurrence,
@@ -316,7 +325,8 @@ enum RegisterHouseworkPreviewData {
 
 #Preview("RegisterHouseworkView_いつもの家事あり") {
     RegisterHouseworkView(
-        draft: .constant(.init(selectedFrequentItemIds: ["1", "3"])),
+        draft: .init(selectedFrequentItemIds: ["1", "3"]),
+        input: .constant(.initial),
         selectedTab: .constant(.frequent),
         frequentHouseworkContext: RegisterHouseworkPreviewData.frequentHouseworkContext,
         isPremium: false,
@@ -335,7 +345,8 @@ enum RegisterHouseworkPreviewData {
 
 #Preview("RegisterHouseworkView_いつもの家事なし") {
     RegisterHouseworkView(
-        draft: .constant(.init()),
+        draft: .init(),
+        input: .constant(.initial),
         selectedTab: .constant(.manual),
         frequentHouseworkContext: .init(),
         isPremium: false,
@@ -355,7 +366,7 @@ enum RegisterHouseworkPreviewData {
 // - Note: 「続けて入力する」と「登録予定」の2つのフローティングボタンが重ならないかを見るためのPreview
 #Preview("RegisterHouseworkView_新しく入力_登録予定あり") {
     RegisterHouseworkView(
-        draft: .constant(.init(queuedEntries: [
+        draft: .init(queuedEntries: [
             .init(
                 id: "1",
                 title: "ゴミ出し",
@@ -364,7 +375,8 @@ enum RegisterHouseworkPreviewData {
                 savesAsFrequent: false,
                 recurrenceInput: .init(kind: .none)
             ),
-        ])),
+        ]),
+        input: .constant(.initial),
         selectedTab: .constant(.manual),
         frequentHouseworkContext: .init(),
         isPremium: false,
@@ -384,7 +396,8 @@ enum RegisterHouseworkPreviewData {
 // - Note: チュートリアルのスポットライトは、切り抜くUIが位置を伝えてから描き直されるため、少し待ってから撮る
 #Preview("RegisterHouseworkView_チュートリアル_入力方法") {
     RegisterHouseworkView(
-        draft: .constant(.init()),
+        draft: .init(),
+        input: .constant(.initial),
         selectedTab: .constant(.frequent),
         frequentHouseworkContext: RegisterHouseworkPreviewData.frequentHouseworkContext,
         isPremium: false,
@@ -404,7 +417,8 @@ enum RegisterHouseworkPreviewData {
 
 #Preview("RegisterHouseworkView_チュートリアル_まとめて登録") {
     RegisterHouseworkView(
-        draft: .constant(.init()),
+        draft: .init(),
+        input: .constant(.initial),
         selectedTab: .constant(.manual),
         frequentHouseworkContext: .init(),
         isPremium: false,
@@ -423,7 +437,8 @@ enum RegisterHouseworkPreviewData {
 
 #Preview("RegisterHouseworkView_チュートリアル_上限でまとめて登録") {
     RegisterHouseworkView(
-        draft: .constant(.init()),
+        draft: .init(),
+        input: .constant(.initial),
         selectedTab: .constant(.manual),
         frequentHouseworkContext: .init(),
         isPremium: false,
@@ -448,7 +463,8 @@ enum RegisterHouseworkPreviewData {
 
 #Preview("RegisterHouseworkView_チュートリアル_いつもの家事に保存") {
     RegisterHouseworkView(
-        draft: .constant(.init()),
+        draft: .init(),
+        input: .constant(.initial),
         selectedTab: .constant(.manual),
         frequentHouseworkContext: .init(),
         isPremium: false,

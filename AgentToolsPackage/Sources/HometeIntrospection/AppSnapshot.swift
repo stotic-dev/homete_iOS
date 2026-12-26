@@ -29,7 +29,7 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case houseworkDetail
     /// 家事詳細から開く、ありがとうを伝えるシート（中身はCLIでは動かせない）
     case houseworkThanks
-    /// 家事詳細から開く、手伝った人を足すシート（中身はCLIでは動かせない）
+    /// 家事詳細から開く、手伝った人を足すシート
     case houseworkAddHelper
     /// 家事詳細から開く、まわす日を選ぶカレンダー
     case houseworkPostponeDatePicker
@@ -87,6 +87,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var houseworkTemplateItemEdit: HouseworkTemplateItemEditSnapshot?
     /// 一番下がいつもの家事の管理画面でなければ`nil`
     public var frequentHousework: FrequentHouseworkManagementSnapshot?
+    /// 手伝った人を足すシートを出していなければ`nil`
+    public var houseworkAddHelper: HouseworkAddHelperSnapshot?
 
     public init(
         currentScreen: ScreenName,
@@ -102,7 +104,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         contributionSummary: ContributionSummarySnapshot? = nil,
         contributionAnalytics: ContributionAnalyticsSnapshot? = nil,
         profileSetting: ProfileSettingSnapshot? = nil,
-        frequentHousework: FrequentHouseworkManagementSnapshot? = nil
+        frequentHousework: FrequentHouseworkManagementSnapshot? = nil,
+        houseworkAddHelper: HouseworkAddHelperSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -118,6 +121,7 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.houseworkTemplate = houseworkTemplate
         self.houseworkTemplateItemEdit = houseworkTemplateItemEdit
         self.frequentHousework = frequentHousework
+        self.houseworkAddHelper = houseworkAddHelper
     }
 
 }

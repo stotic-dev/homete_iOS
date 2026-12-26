@@ -31,7 +31,8 @@ extension AppIntrospector {
             houseworkComplete: detail?.completion.map(HouseworkCompleteSnapshot.init),
             houseworkMemoEdit: detail?.memoEdit.map(HouseworkMemoEditSnapshot.init),
             houseworkDetailHost: HouseworkDetailHostSnapshot(host),
-            houseworkDetail: detail.map { HouseworkDetailSnapshot($0, host: host) }
+            houseworkDetail: detail.map { HouseworkDetailSnapshot($0, host: host) },
+            houseworkAddHelper: detail?.addHelper.map(HouseworkAddHelperSnapshot.init)
         )
     }
 
@@ -72,12 +73,8 @@ extension AppIntrospector {
         if let memoEdit = detail.memoEdit {
             return memoEditActions(memoEdit) { detail.send(.memoEditDismissed) }
         }
-        if detail.addHelper != nil {
-            return [
-                AvailableAction("dismiss", summary: "シートを下へスワイプして閉じる") { _ in
-                    detail.send(.addHelperDismissed)
-                },
-            ]
+        if let addHelper = detail.addHelper {
+            return addHelperActions(addHelper) { detail.send(.addHelperDismissed) }
         }
         if let sheet = detail.state.presentedSheet {
             return detailSheetActions(sheet, detail: detail, host: host)
