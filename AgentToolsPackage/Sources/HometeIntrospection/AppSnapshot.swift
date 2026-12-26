@@ -60,6 +60,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var dashboard: DashboardSnapshot?
     /// 一番下がダッシュボードでなければ`nil`
     public var pastIncompleteHousework: PastIncompleteHouseworkSnapshot?
+    /// 一番下がダッシュボードでなければ`nil`
+    public var encouragement: EncouragementSnapshot?
     /// 一番下がお知らせの一覧を開く元の画面でなければ`nil`
     public var announcementListHost: AnnouncementListHostSnapshot?
     /// お知らせの一覧を出していなければ`nil`
@@ -107,6 +109,7 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         incompleteHouseworkList: IncompleteHouseworkListSnapshot? = nil,
         dashboard: DashboardSnapshot? = nil,
         pastIncompleteHousework: PastIncompleteHouseworkSnapshot? = nil,
+        encouragement: EncouragementSnapshot? = nil,
         announcementListHost: AnnouncementListHostSnapshot? = nil,
         announcementList: AnnouncementListSnapshot? = nil,
         announcementDetail: AnnouncementDetailSnapshot? = nil,
@@ -143,6 +146,7 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.incompleteHouseworkList = incompleteHouseworkList
         self.dashboard = dashboard
         self.pastIncompleteHousework = pastIncompleteHousework
+        self.encouragement = encouragement
         self.announcementListHost = announcementListHost
         self.announcementList = announcementList
         self.announcementDetail = announcementDetail

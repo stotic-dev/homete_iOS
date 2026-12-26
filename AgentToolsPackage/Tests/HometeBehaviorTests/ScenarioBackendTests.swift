@@ -89,6 +89,7 @@ struct ScenarioBackendTests {
         "setting-notification-live-activity-off": [.fixture],
         "setting-notification-not-determined": [.fixture],
         "setting-notification-denied": [.fixture],
+        "dashboard-thanks-received": [.fixture, .emulator],
     ]
 
 }
