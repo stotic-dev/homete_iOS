@@ -49,12 +49,12 @@ extension Scenario {
         let calendar = Self.calendar
         guard isPast else {
             return .thanksTargetList(
-                .init(
+                .today(.init(
                     context: .init(now: Self.now, members: Self.members, account: ownAccount),
                     houseworkListStore: houseworkListStore,
                     calendar: calendar,
                     tasks: tasks
-                ),
+                )),
                 calendar: calendar
             )
         }
@@ -66,13 +66,13 @@ extension Scenario {
                 calendar: calendar
             )
         }
-        return .pastThanksTargetList(
-            .init(
+        return .thanksTargetList(
+            .past(.init(
                 context: .init(now: Self.now, members: Self.members, account: ownAccount),
                 houseworkListStore: houseworkListStore,
                 calendar: calendar,
                 tasks: tasks
-            ),
+            )),
             calendar: calendar
         )
     }

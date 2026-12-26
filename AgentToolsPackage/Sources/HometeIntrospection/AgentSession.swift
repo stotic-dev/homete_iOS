@@ -38,10 +38,20 @@ public final class AgentSession {
         case frequentHousework(FrequentHouseworkManagementViewModel)
         /// 家事の登録シートを開く元の画面
         case registerHousework(any RegisterHouseworkHosting)
-        /// ありがとうを伝えられる今日の家事の一覧（ダッシュボードはまだViewModelになっていないため、開く元の代役は置かない）
-        case thanksTargetList(TodayThanksTargetListViewModel, calendar: Calendar)
-        /// 過去のありがとう漏れの一覧（開く元の代役は置かない）
-        case pastThanksTargetList(PastThanksTargetListViewModel, calendar: Calendar)
+        /// ありがとうを伝えられる家事の一覧（今日・過去）。開く元の代役は置かない
+        case thanksTargetList(ThanksTargetListRoot, calendar: Calendar)
+
+    }
+
+    /// 一番下に置く、ありがとうを伝えられる家事の一覧
+    ///
+    /// 今日と過去は、並べる家事の求め方だけが違う同じViewModel（型の引数が違う）
+    public enum ThanksTargetListRoot {
+
+        /// ありがとうを伝えられる今日の家事の一覧（ダッシュボードはまだViewModelになっていない）
+        case today(TodayThanksTargetListViewModel)
+        /// 過去のありがとう漏れの一覧
+        case past(PastThanksTargetListViewModel)
 
     }
 

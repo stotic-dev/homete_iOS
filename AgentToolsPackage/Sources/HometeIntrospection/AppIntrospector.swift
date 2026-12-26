@@ -64,10 +64,8 @@ public final class AppIntrospector {
 
         case let .registerHousework(host):
             return registerHouseworkSnapshot(host, actions: actions)
-        case let .thanksTargetList(list, calendar):
-            return thanksTargetListSnapshot(list, calendar: calendar)
 
-        case let .pastThanksTargetList(list, calendar):
+        case let .thanksTargetList(list, calendar):
             return thanksTargetListSnapshot(list, calendar: calendar)
         }
     }
@@ -105,9 +103,6 @@ public final class AppIntrospector {
         // シートの中で送って閉じたときは、送り終わってから閉じきる（iOSの`onDismiss`）
         switch session.root {
         case let .thanksTargetList(list, _):
-            thanksSheetDisappearedIfNeeded(list)
-
-        case let .pastThanksTargetList(list, _):
             thanksSheetDisappearedIfNeeded(list)
 
         default:
@@ -172,11 +167,9 @@ extension AppIntrospector {
 
         case let .registerHousework(host):
             registerHouseworkScreen(host)
-        case let .thanksTargetList(list, _):
-            thanksTargetListScreen(list, screen: .thanksTargetList)
 
-        case let .pastThanksTargetList(list, _):
-            thanksTargetListScreen(list, screen: .pastThanksTargetList)
+        case let .thanksTargetList(list, _):
+            thanksTargetListScreen(list)
         }
     }
 
@@ -189,14 +182,7 @@ extension AppIntrospector {
             return completionActions(completion) { today.send(.completionDismissed) }
 
         case let .memoEdit(host):
-            guard let memoEdit = host.memoEdit else {
-                return [
-                    AvailableAction("openMemo", summary: "「メモ」を押す（メモの編集シートを出す）") { _ in
-                        host.openMemoEdit()
-                    },
-                ]
-            }
-            return memoEditActions(memoEdit) { host.dismissMemoEdit() }
+            return memoEditHostActions(host)
 
         case let .houseworkDetail(host):
             return houseworkDetailActions(host)
@@ -218,10 +204,19 @@ extension AppIntrospector {
 
         case let .thanksTargetList(list, _):
             return thanksTargetListActions(list)
-
-        case let .pastThanksTargetList(list, _):
-            return thanksTargetListActions(list)
         }
+    }
+
+    /// メモの編集シートを開く元の代役と、シートの操作
+    func memoEditHostActions(_ host: any MemoEditHosting) -> [AvailableAction] {
+        guard let memoEdit = host.memoEdit else {
+            return [
+                AvailableAction("openMemo", summary: "「メモ」を押す（メモの編集シートを出す）") { _ in
+                    host.openMemoEdit()
+                },
+            ]
+        }
+        return memoEditActions(memoEdit) { host.dismissMemoEdit() }
     }
 
     func todayActions(_ today: TodayHouseworkViewModel) -> [AvailableAction] {

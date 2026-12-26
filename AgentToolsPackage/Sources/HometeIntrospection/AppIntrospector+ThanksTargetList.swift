@@ -13,7 +13,47 @@ extension AppIntrospector {
         "inputMessage", "send",
     ]
 
-    func thanksTargetListSnapshot(
+    func thanksTargetListSnapshot(_ root: AgentSession.ThanksTargetListRoot, calendar: Calendar) -> AppSnapshot {
+        switch root {
+        case let .today(list):
+            thanksTargetListSnapshot(list, calendar: calendar)
+
+        case let .past(list):
+            thanksTargetListSnapshot(list, calendar: calendar)
+        }
+    }
+
+    func thanksTargetListScreen(_ root: AgentSession.ThanksTargetListRoot) -> ScreenName {
+        switch root {
+        case let .today(list):
+            list.thanks == nil ? .thanksTargetList : .houseworkThanks
+
+        case let .past(list):
+            list.thanks == nil ? .pastThanksTargetList : .houseworkThanks
+        }
+    }
+
+    func thanksTargetListActions(_ root: AgentSession.ThanksTargetListRoot) -> [AvailableAction] {
+        switch root {
+        case let .today(list):
+            thanksTargetListActions(list)
+
+        case let .past(list):
+            thanksTargetListActions(list)
+        }
+    }
+
+    func thanksSheetDisappearedIfNeeded(_ root: AgentSession.ThanksTargetListRoot) {
+        switch root {
+        case let .today(list):
+            thanksSheetDisappearedIfNeeded(list)
+
+        case let .past(list):
+            thanksSheetDisappearedIfNeeded(list)
+        }
+    }
+
+    private func thanksTargetListSnapshot(
         _ list: ThanksTargetListViewModel<some Any>,
         calendar: Calendar
     ) -> AppSnapshot {
@@ -25,12 +65,8 @@ extension AppIntrospector {
         )
     }
 
-    func thanksTargetListScreen(_ list: ThanksTargetListViewModel<some Any>, screen: ScreenName) -> ScreenName {
-        list.thanks == nil ? screen : .houseworkThanks
-    }
-
     /// ありがとうの一覧（今日・過去）の操作。メッセージを添えるシートを出していれば、シートの操作
-    func thanksTargetListActions(_ list: ThanksTargetListViewModel<some Any>) -> [AvailableAction] {
+    private func thanksTargetListActions(_ list: ThanksTargetListViewModel<some Any>) -> [AvailableAction] {
         if let thanks = list.thanks {
             return thanksActions(thanks) {
                 // iOSでは閉じ始めた後、閉じきると`onDismiss`が届くので、続けて送る
@@ -146,7 +182,7 @@ extension AppIntrospector {
     ///
     /// iOSではシートが閉じきると`onDismiss`が届く。シートの中で送って閉じたときは、送り終わるまで閉じないので、
     /// 非同期の処理を待った後に、閉じきったことにする
-    func thanksSheetDisappearedIfNeeded(_ list: ThanksTargetListViewModel<some Any>) {
+    private func thanksSheetDisappearedIfNeeded(_ list: ThanksTargetListViewModel<some Any>) {
         guard list.thanks == nil, list.state.hasPendingThanksFeedback else { return }
         list.send(.thanksDisappeared)
     }
