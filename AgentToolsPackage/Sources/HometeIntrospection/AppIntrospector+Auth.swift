@@ -30,6 +30,9 @@ extension AppIntrospector {
 
         case let .accountLink(host):
             accountLinkSnapshot(host, actions: actions)
+
+        case let .onboarding(session):
+            onboardingSnapshot(session, actions: actions)
         }
     }
 
@@ -40,6 +43,9 @@ extension AppIntrospector {
 
         case let .accountLink(host):
             host.accountLink == nil ? .accountLinkHost : .accountLink
+
+        case let .onboarding(session):
+            onboardingScreen(session)
         }
     }
 
@@ -50,6 +56,9 @@ extension AppIntrospector {
 
         case let .accountLink(host):
             accountLinkHostActions(host)
+
+        case let .onboarding(session):
+            onboardingActions(session)
         }
     }
 
@@ -143,6 +152,11 @@ private extension AppIntrospector {
             },
         ]
     }
+
+}
+
+/// オンボーディングのApple連携のステップでも使う
+extension AppIntrospector {
 
     /// 閉じるボタンは、閉じられる画面のときだけ出る。全画面で出すので、下へのスワイプでは閉じられない
     func accountLinkActions(_ accountLink: AccountLinkViewModel) -> [AvailableAction] {

@@ -74,12 +74,22 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var login: LoginSnapshot?
     /// 一番下がアカウント連携の画面を開く元の画面でなければ`nil`
     public var accountLinkHost: AccountLinkHostSnapshot?
-    /// アカウント連携の画面を出していなければ`nil`
+    /// アカウント連携の画面を出していなければ`nil`（オンボーディングのApple連携のステップでも使う）
     public var accountLink: AccountLinkSnapshot?
     /// 一番下が設定画面（メニュー）でなければ`nil`
     public var setting: SettingSnapshot?
     /// 一番下が通知設定でなければ`nil`
     public var settingNotification: SettingNotificationSnapshot?
+    /// 一番下がオンボーディングでなければ`nil`
+    public var onboarding: OnboardingSnapshot?
+    /// オンボーディングのニックネームの登録でなければ`nil`
+    public var onboardingRegistration: OnboardingRegistrationSnapshot?
+    /// オンボーディングのパートナー登録でなければ`nil`
+    public var partnerRegistration: PartnerRegistrationSnapshot?
+    /// オンボーディングのプレミアムプランの特典の説明でなければ`nil`
+    public var premiumIntroduction: PremiumIntroductionSnapshot?
+    /// オンボーディングのプッシュ通知の案内でなければ`nil`
+    public var onboardingNotification: OnboardingNotificationSnapshot?
 
     public init(
         currentScreen: ScreenName,
@@ -116,7 +126,12 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         accountLinkHost: AccountLinkHostSnapshot? = nil,
         accountLink: AccountLinkSnapshot? = nil,
         setting: SettingSnapshot? = nil,
-        settingNotification: SettingNotificationSnapshot? = nil
+        settingNotification: SettingNotificationSnapshot? = nil,
+        onboarding: OnboardingSnapshot? = nil,
+        onboardingRegistration: OnboardingRegistrationSnapshot? = nil,
+        partnerRegistration: PartnerRegistrationSnapshot? = nil,
+        premiumIntroduction: PremiumIntroductionSnapshot? = nil,
+        onboardingNotification: OnboardingNotificationSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -153,6 +168,11 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.accountLink = accountLink
         self.setting = setting
         self.settingNotification = settingNotification
+        self.onboarding = onboarding
+        self.onboardingRegistration = onboardingRegistration
+        self.partnerRegistration = partnerRegistration
+        self.premiumIntroduction = premiumIntroduction
+        self.onboardingNotification = onboardingNotification
     }
 
 }

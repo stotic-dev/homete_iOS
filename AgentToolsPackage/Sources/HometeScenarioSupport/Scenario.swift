@@ -261,6 +261,7 @@ public extension Scenario {
         .setting, .settingAnonymous, .settingPremium, .settingInvitationFails,
         .settingNotification, .settingNotificationLiveActivityOff, .settingNotificationNotDetermined,
         .settingNotificationDenied,
+        .onboarding, .onboardingApple, .onboardingFails,
     ]
 
     static func named(_ name: String) -> Scenario? {
