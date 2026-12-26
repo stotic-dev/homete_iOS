@@ -117,6 +117,10 @@ struct ScenarioBackendTests {
         "detail-completed-fails-once": [.fixture],
         "detail-images-fails-once": [.fixture],
         "incomplete-list-fails-once": [.fixture],
+        "board-empty": [.fixture, .emulator],
+        "incomplete-list-empty": [.fixture, .emulator],
+        "thanks-today-empty": [.fixture, .emulator],
+        "thanks-past-empty": [.fixture, .emulator],
     ]
 
 }

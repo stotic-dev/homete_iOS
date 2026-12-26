@@ -241,6 +241,7 @@ public extension Scenario {
         .launchForceUpdate, .launchMaintenance,
         .houseworkDetailFailsOnce, .houseworkDetailCompletedFailsOnce, .houseworkDetailImagesFailsOnce,
         .incompleteHouseworkListFailsOnce,
+        .houseworkBoardEmpty, .incompleteHouseworkListEmpty, .thanksTodayEmpty, .thanksPastEmpty,
     ]
 
     static func named(_ name: String) -> Scenario? {
