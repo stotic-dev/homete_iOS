@@ -48,6 +48,8 @@ public final class AgentSession {
         case incompleteHouseworkList(IncompleteHouseworkListViewModel, calendar: Calendar)
         /// お知らせの一覧を開く元の画面（ダッシュボードのベル）
         case announcementList(any AnnouncementListHosting)
+        /// ログイン前の説明画面と、アカウント連携の画面
+        case auth(AuthRoot)
 
     }
 
@@ -60,6 +62,16 @@ public final class AgentSession {
         case today(TodayThanksTargetListViewModel)
         /// 過去のありがとう漏れの一覧
         case past(PastThanksTargetListViewModel)
+
+    }
+
+    /// 一番下に置く、認証まわりの画面
+    public enum AuthRoot {
+
+        /// ログイン前の説明画面。`AccountAuthStore`はサインインした結果を見せるのに使う
+        case welcome(WelcomeViewModel, AccountAuthStore)
+        /// アカウント連携の画面を開く元の画面
+        case accountLink(any AccountLinkHosting)
 
     }
 

@@ -47,6 +47,8 @@ public struct Scenario: Sendable {
         case dashboard(DashboardSetup)
         /// お知らせの一覧を開く元の画面（ベル）。起動時の取得を終えた状態から始める
         case announcementList(AnnouncementSetup)
+        /// ログイン前の説明画面か、アカウント連携の画面
+        case auth(AuthScenarioRoot)
 
     }
 
@@ -97,6 +99,10 @@ public struct Scenario: Sendable {
 
         // StoreKitとの境界（`PurchaseClient`）は、どちらの向き先でもfixtureにしか向けていない
         case .paywall:
+            return true
+
+        // 認証の境界（`AccountAuthClient`）は、どちらの向き先でもfixtureにしか向けていない
+        case .auth:
             return true
 
         // グループの購読はどの向き先でもfixture（`FixtureCohabitantBackend`）なので、失敗の注入もfixtureでしか確かめない
@@ -247,6 +253,8 @@ public extension Scenario {
         .incompleteHouseworkList,
         .dashboard, .dashboardPremium, .dashboardLoadFailsOnce,
         .announcements, .announcementsEmpty, .announcementsLoadFails,
+        .welcome, .welcomeInvited, .welcomeFails,
+        .accountLink, .accountLinkRequired, .accountLinkInUse, .accountLinkFails,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -346,6 +354,9 @@ private extension Scenario {
 
         case let .announcementList(setup):
             return makeAnnouncementRoot(setup, tasks: tasks)
+
+        case let .auth(root):
+            return makeAuthRoot(root, tasks: tasks, lifetime: lifetime)
         }
     }
 
