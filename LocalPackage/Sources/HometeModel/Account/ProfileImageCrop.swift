@@ -43,6 +43,15 @@ public struct ProfileImageCrop: Equatable, Sendable {
         self.centerY = min(max(centerY, halfSide), imageHeight - halfSide)
     }
 
+    /// 丸めずに、渡した値のまま作る。範囲の中に収まっているとわかっている値（テストの期待値など）に使う
+    init(storedImageWidth imageWidth: Double, imageHeight: Double, zoom: Double, centerX: Double, centerY: Double) {
+        self.imageWidth = imageWidth
+        self.imageHeight = imageHeight
+        self.zoom = zoom
+        self.centerX = centerX
+        self.centerY = centerY
+    }
+
     /// 枠の一辺
     public var side: Double {
         min(imageWidth, imageHeight) / zoom

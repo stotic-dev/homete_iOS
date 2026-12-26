@@ -3,7 +3,7 @@
 //  LocalPackage
 //
 
-import HometeModel
+@testable import HometeModel
 import Testing
 
 struct ProfileImageCropTest {
@@ -17,7 +17,7 @@ struct ProfileImageCropTest {
         // Assert
 
         #expect(CropOutcome(actual) == CropOutcome(
-            crop: ProfileImageCrop(imageWidth: 400, imageHeight: 300, zoom: 1, centerX: 200, centerY: 150),
+            crop: ProfileImageCrop(storedImageWidth: 400, imageHeight: 300, zoom: 1, centerX: 200, centerY: 150),
             side: 300,
             originX: 50,
             originY: 0
@@ -33,7 +33,7 @@ struct ProfileImageCropTest {
         // Assert
 
         #expect(CropOutcome(actual) == CropOutcome(
-            crop: ProfileImageCrop(imageWidth: 400, imageHeight: 300, zoom: 2, centerX: 200, centerY: 150),
+            crop: ProfileImageCrop(storedImageWidth: 400, imageHeight: 300, zoom: 2, centerX: 200, centerY: 150),
             side: 150,
             originX: 125,
             originY: 75
@@ -52,7 +52,7 @@ struct ProfileImageCropTest {
         // Assert
 
         #expect(actual == ProfileImageCrop(
-            imageWidth: 400,
+            storedImageWidth: 400,
             imageHeight: 300,
             zoom: expectedZoom,
             centerX: 200,
@@ -72,7 +72,7 @@ struct ProfileImageCropTest {
 
         // Assert
 
-        #expect(actual == ProfileImageCrop(imageWidth: 400, imageHeight: 300, zoom: 2, centerX: 325, centerY: 75))
+        #expect(actual == ProfileImageCrop(storedImageWidth: 400, imageHeight: 300, zoom: 2, centerX: 325, centerY: 75))
     }
 
     @Test("縮小して枠が大きくなっても、画像からはみ出さないよう中心を寄せる")
@@ -87,7 +87,13 @@ struct ProfileImageCropTest {
 
         // Assert
 
-        #expect(actual == ProfileImageCrop(imageWidth: 400, imageHeight: 300, zoom: 1, centerX: 250, centerY: 150))
+        #expect(actual == ProfileImageCrop(
+            storedImageWidth: 400,
+            imageHeight: 300,
+            zoom: 1,
+            centerX: 250,
+            centerY: 150
+        ))
     }
 
 }

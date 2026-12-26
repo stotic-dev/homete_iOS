@@ -14,9 +14,9 @@ import Testing
 struct ProfileSettingBehaviorTests {
 
     private let account = Scenario.account
-    private let registeredPath = Scenario.registeredProfileImagePath
+    private let registeredPath = "Account/own/ProfileImages/registered.jpg"
     /// 最初に上げた画像の保存先
-    private let firstUploadedPath = ProfileImage.storagePath(userId: Scenario.account.id, imageId: "image-1")
+    private let firstUploadedPath = "Account/own/ProfileImages/image-1.jpg"
 
     // MARK: - ユーザー名
 
@@ -98,7 +98,7 @@ struct ProfileSettingBehaviorTests {
                 remainingCharacters: 7,
                 savedUserName: "たいち",
                 accountUserName: "たいち",
-                crop: .init(.init(imageWidth: 400, imageHeight: 300))
+                crop: .init(imageWidth: 400, imageHeight: 300, zoom: 1, originX: 50, originY: 0, side: 300)
             )
         ))
     }
@@ -126,7 +126,7 @@ struct ProfileSettingBehaviorTests {
                 remainingCharacters: 7,
                 savedUserName: "たいち",
                 accountUserName: "たいち",
-                crop: .init(.init(imageWidth: 400, imageHeight: 300, zoom: 2, centerX: 325, centerY: 130))
+                crop: .init(imageWidth: 400, imageHeight: 300, zoom: 2, originX: 250, originY: 55, side: 150)
             )
         ))
     }

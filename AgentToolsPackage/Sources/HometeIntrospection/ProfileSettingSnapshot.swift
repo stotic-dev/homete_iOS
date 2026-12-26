@@ -97,6 +97,15 @@ public struct ProfileImageCropSnapshot: Codable, Equatable, Sendable {
     /// 枠の一辺
     public var side: Double
 
+    public init(imageWidth: Double, imageHeight: Double, zoom: Double, originX: Double, originY: Double, side: Double) {
+        self.imageWidth = imageWidth
+        self.imageHeight = imageHeight
+        self.zoom = zoom
+        self.originX = originX
+        self.originY = originY
+        self.side = side
+    }
+
     public init(_ crop: ProfileImageCrop) {
         imageWidth = crop.imageWidth
         imageHeight = crop.imageHeight

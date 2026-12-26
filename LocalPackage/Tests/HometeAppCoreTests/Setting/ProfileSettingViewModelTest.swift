@@ -6,6 +6,7 @@
 import Foundation
 @testable import HometeAppCore
 import HometeDomain
+@testable import HometeModel
 import Testing
 
 @MainActor
@@ -98,7 +99,10 @@ struct ProfileSettingViewModelTest {
                 state: .init(
                     userName: .init(value: "たいち"),
                     savedUserName: "たいち",
-                    cropping: .init(source: source, crop: .init(imageWidth: 400, imageHeight: 300))
+                    cropping: .init(
+                        source: source,
+                        crop: .init(storedImageWidth: 400, imageHeight: 300, zoom: 1, centerX: 200, centerY: 150)
+                    )
                 ),
                 canSave: false,
                 canPickImage: true,
