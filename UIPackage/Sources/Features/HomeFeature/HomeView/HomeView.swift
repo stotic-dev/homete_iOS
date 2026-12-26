@@ -147,7 +147,7 @@ private extension HomeView {
         houseworkListStore: HouseworkListStore,
         encouragementCommentStore: EncouragementCommentStore
     ) -> some View {
-        RegisteredContent(onRetry: {
+        RegisteredContent.make(onRetry: {
             await didAppearRegisteredContent()
         })
         // プランが変わったら、そのプランで閲覧できる期間で家事を取り直す。
