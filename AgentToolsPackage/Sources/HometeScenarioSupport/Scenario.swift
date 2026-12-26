@@ -170,7 +170,9 @@ public struct Scenario: Sendable {
                     profileBackend: profileBackend,
                     calendar: calendar,
                     tasks: tasks,
-                    lifetime: lifetime
+                    lifetime: lifetime,
+                    memoItemIds: ScenarioIdSequence(prefix: "item"),
+                    imageIds: ScenarioIdSequence(prefix: "image")
                 )),
                 houseworkListStore: houseworkListStore,
                 tasks: tasks,
@@ -310,7 +312,10 @@ private extension Scenario {
             return makeHouseworkBoardRoot(setup, dependencies)
 
         case .incompleteHouseworkList:
-            return makeIncompleteHouseworkListRoot(dependencies)
+            return makeIncompleteHouseworkListRoot(
+                templateContext: .init(metadata: nil, houseworkTemplate: []),
+                dependencies
+            )
 
         case let .dashboard(setup):
             return makeDashboardRoot(setup, dependencies)
