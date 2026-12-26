@@ -49,6 +49,10 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case frequentHouseworkEdit
     /// テンプレートの家事をいつもの家事に取り込むシート
     case frequentHouseworkImport
+    /// 家事の登録シートを開く元の画面（代役）
+    case registerHouseworkHost
+    /// 家事の登録シート
+    case registerHousework
 
 }
 
@@ -83,6 +87,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var frequentHousework: FrequentHouseworkManagementSnapshot?
     /// 手伝った人を足すシートを出していなければ`nil`
     public var houseworkAddHelper: HouseworkAddHelperSnapshot?
+    /// 一番下が家事の登録シートを開く元の画面でなければ`nil`
+    public var registerHouseworkHost: RegisterHouseworkHostSnapshot?
+    /// 家事の登録シートを出していなければ`nil`
+    public var registerHousework: RegisterHouseworkSnapshot?
 
     public init(
         currentScreen: ScreenName,
@@ -98,7 +106,9 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         contributionSummary: ContributionSummarySnapshot? = nil,
         contributionAnalytics: ContributionAnalyticsSnapshot? = nil,
         frequentHousework: FrequentHouseworkManagementSnapshot? = nil,
-        houseworkAddHelper: HouseworkAddHelperSnapshot? = nil
+        houseworkAddHelper: HouseworkAddHelperSnapshot? = nil,
+        registerHouseworkHost: RegisterHouseworkHostSnapshot? = nil,
+        registerHousework: RegisterHouseworkSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -114,6 +124,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.houseworkTemplateItemEdit = houseworkTemplateItemEdit
         self.frequentHousework = frequentHousework
         self.houseworkAddHelper = houseworkAddHelper
+        self.registerHouseworkHost = registerHouseworkHost
+        self.registerHousework = registerHousework
     }
 
 }

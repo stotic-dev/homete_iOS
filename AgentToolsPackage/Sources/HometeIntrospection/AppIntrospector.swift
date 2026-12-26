@@ -53,6 +53,9 @@ public final class AppIntrospector {
 
         case let .frequentHousework(management):
             return frequentHouseworkSnapshot(management, actions: actions)
+
+        case let .registerHousework(host):
+            return registerHouseworkSnapshot(host, actions: actions)
         }
     }
 
@@ -62,6 +65,7 @@ public final class AppIntrospector {
             let knownNames = Self.allActionNames
                 .union(Self.houseworkTemplateActionNames)
                 .union(Self.frequentHouseworkActionNames)
+                .union(Self.registerHouseworkActionNames)
             if knownNames.contains(request.action) {
                 throw IntrospectionError(
                     code: .actionNotAvailable,
@@ -135,6 +139,9 @@ extension AppIntrospector {
 
         case let .frequentHousework(management):
             frequentHouseworkScreen(management)
+
+        case let .registerHousework(host):
+            registerHouseworkScreen(host)
         }
     }
 
@@ -167,6 +174,9 @@ extension AppIntrospector {
 
         case let .frequentHousework(management):
             return frequentHouseworkActions(management)
+
+        case let .registerHousework(host):
+            return registerHouseworkActions(host)
         }
     }
 
