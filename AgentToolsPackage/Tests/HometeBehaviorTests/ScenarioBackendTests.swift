@@ -85,6 +85,23 @@ struct ScenarioBackendTests {
         "inquiries-empty": [.fixture],
         "inquiries-send-fails": [.fixture],
         "inquiries-load-fails-once": [.fixture],
+        "setting": [.fixture],
+        "setting-anonymous": [.fixture],
+        "setting-premium": [.fixture],
+        "setting-invitation-fails": [.fixture],
+        "setting-notification": [.fixture],
+        "setting-notification-live-activity-off": [.fixture],
+        "setting-notification-not-determined": [.fixture],
+        "setting-notification-denied": [.fixture],
+        "debug-menu": [.fixture],
+        "debug-menu-fails": [.fixture],
+        "onboarding": [.fixture],
+        "onboarding-apple": [.fixture],
+        "onboarding-fails": [.fixture],
+        "join": [.fixture],
+        "join-already-member": [.fixture],
+        "join-expired": [.fixture],
+        "join-fails": [.fixture],
     ]
 
 }

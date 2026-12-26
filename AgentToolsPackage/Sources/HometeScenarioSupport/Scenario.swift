@@ -45,12 +45,16 @@ public struct Scenario: Sendable {
         case incompleteHouseworkList
         /// ダッシュボード。グループを購読し、読み込みを終えた状態から始める
         case dashboard(DashboardSetup)
+        /// 設定画面（メニュー）・通知設定。開いた状態から始める
+        case setting(SettingScenarioRoot)
         /// お知らせの一覧を開く元の画面（ベル）。起動時の取得を終えた状態から始める
         case announcementList(AnnouncementSetup)
         /// ログイン前の説明画面か、アカウント連携の画面
         case auth(AuthScenarioRoot)
         /// 問い合わせの一覧。最初の取得を終えた状態から始める
         case inquiry(InquirySetup)
+        /// 招待リンクからグループに参加する画面を開く元の画面。参加の画面を開いた状態から始める
+        case cohabitantJoin(CohabitantJoinSetup)
 
     }
 
@@ -100,7 +104,8 @@ public struct Scenario: Sendable {
             return true
 
         // StoreKitとの境界（`PurchaseClient`）は、どちらの向き先でもfixtureにしか向けていない
-        case .paywall:
+        // 設定画面も、招待・サインアウト・通知の許可などの境界をfixtureにしか向けていない
+        case .paywall, .setting:
             return true
 
         // 認証の境界（`AccountAuthClient`）は、どちらの向き先でもfixtureにしか向けていない
@@ -117,6 +122,10 @@ public struct Scenario: Sendable {
 
         case .inquiry:
             // 問い合わせのClient（Functions）はfixture（`FixtureInquiryBackend`）にしか向けていない
+            return true
+
+        // 招待のClient（Functions）はfixture（`FixtureCohabitantInvitationBackend`）にしか向けていない
+        case .cohabitantJoin:
             return true
 
         default:
@@ -262,6 +271,11 @@ public extension Scenario {
         .welcome, .welcomeInvited, .welcomeFails,
         .accountLink, .accountLinkRequired, .accountLinkInUse, .accountLinkFails,
         .inquiries, .inquiriesEmpty, .inquiriesSendFails, .inquiriesLoadFailsOnce,
+        .setting, .settingAnonymous, .settingPremium, .settingInvitationFails,
+        .settingNotification, .settingNotificationLiveActivityOff, .settingNotificationNotDetermined,
+        .settingNotificationDenied, .debugMenu, .debugMenuFails,
+        .onboarding, .onboardingApple, .onboardingFails,
+        .cohabitantJoin, .cohabitantJoinAlreadyMember, .cohabitantJoinExpired, .cohabitantJoinFails,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -359,6 +373,9 @@ private extension Scenario {
                 lifetime: lifetime
             )
 
+        case let .setting(root):
+            return makeSettingRoot(root, profileBackend: profileBackend, tasks: tasks)
+
         case let .announcementList(setup):
             return makeAnnouncementRoot(setup, tasks: tasks)
 
@@ -367,37 +384,10 @@ private extension Scenario {
 
         case let .inquiry(setup):
             return makeInquiryRoot(setup, tasks: tasks)
+
+        case let .cohabitantJoin(setup):
+            return makeCohabitantJoinRoot(setup, tasks: tasks)
         }
-    }
-
-}
-
-extension Scenario {
-
-    /// シナリオの家事。`today`の日の家事として、登録した順（`createdOrder`）に並べる
-    static func item(
-        id: String,
-        title: String,
-        point: Int,
-        today: Date,
-        createdOrder: Int,
-        state: HouseworkState = .incomplete,
-        executors: [HouseworkExecutor] = [],
-        templateHouseworkItemId: HouseworkTemplateItem.ItemId? = nil
-    ) -> HouseworkItem {
-        HouseworkItem(
-            id: id,
-            indexedDate: .init(value: today),
-            title: title,
-            point: point,
-            state: state,
-            executors: executors,
-            effort: .normal,
-            executedAt: state == .completed ? today : nil,
-            templateHouseworkItemId: templateHouseworkItemId,
-            // 登録した順に並ぶよう、作った日時をずらす
-            createdAt: today.addingTimeInterval(TimeInterval(createdOrder))
-        )
     }
 
 }

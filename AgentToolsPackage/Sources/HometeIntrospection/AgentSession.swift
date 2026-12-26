@@ -46,12 +46,16 @@ public final class AgentSession {
         case houseworkBoard(HouseworkBoardViewModel, calendar: Calendar)
         /// 今日の未完了の家事の一覧（ダッシュボードの「もっと見る」からpushで開く）
         case incompleteHouseworkList(IncompleteHouseworkListViewModel, calendar: Calendar)
+        /// 設定画面（メニュー）・通知設定。開く元の代役は置かない
+        case setting(SettingRoot)
         /// お知らせの一覧を開く元の画面（ダッシュボードのベル）
         case announcementList(any AnnouncementListHosting)
         /// ログイン前の説明画面と、アカウント連携の画面
         case auth(AuthRoot)
         /// 問い合わせの一覧（設定からpushで開いた状態）と、そこから積んだ詳細
         case inquiry(any InquiryHosting)
+        /// 招待リンクからグループに参加する画面を開く元の画面
+        case cohabitantJoin(any CohabitantJoinHosting)
 
     }
 
@@ -67,6 +71,18 @@ public final class AgentSession {
 
     }
 
+    /// 一番下に置く、設定画面のどれか
+    public enum SettingRoot {
+
+        /// 設定画面（メニュー）
+        case menu(any SettingHosting)
+        /// 設定画面の「通知設定」
+        case notification(any SettingNotificationHosting)
+        /// 設定画面のデバッグメニュー（DEBUGビルドでだけ設定画面に並ぶ）
+        case debugMenu(any DebugMenuHosting)
+
+    }
+
     /// 一番下に置く、認証まわりの画面
     public enum AuthRoot {
 
@@ -74,6 +90,8 @@ public final class AgentSession {
         case welcome(WelcomeViewModel, AccountAuthStore)
         /// アカウント連携の画面を開く元の画面
         case accountLink(any AccountLinkHosting)
+        /// アカウント登録直後のオンボーディング
+        case onboarding(OnboardingSession)
 
     }
 

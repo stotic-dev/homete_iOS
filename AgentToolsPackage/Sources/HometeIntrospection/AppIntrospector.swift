@@ -72,6 +72,9 @@ public final class AppIntrospector {
         case let .dashboard(dashboard, calendar):
             return dashboardSnapshot(dashboard, calendar: calendar, actions: actions)
 
+        case let .setting(root):
+            return settingSnapshot(root, actions: actions)
+
         case let .announcementList(host):
             return announcementSnapshot(host, actions: actions)
 
@@ -80,6 +83,9 @@ public final class AppIntrospector {
 
         case let .inquiry(host):
             return inquirySnapshot(host, actions: actions)
+
+        case let .cohabitantJoin(host):
+            return cohabitantJoinSnapshot(host, actions: actions)
         }
     }
 
@@ -94,8 +100,11 @@ public final class AppIntrospector {
                 .union(Self.paywallActionNames)
                 .union(Self.houseworkBoardActionNames)
                 .union(Self.dashboardActionNames)
+                .union(Self.settingActionNames)
+                .union(Self.debugMenuActionNames)
                 .union(Self.announcementActionNames)
                 .union(Self.inquiryActionNames)
+                .union(Self.cohabitantJoinActionNames)
             if knownNames.contains(request.action) {
                 throw IntrospectionError(
                     code: .actionNotAvailable,
@@ -158,7 +167,7 @@ extension AppIntrospector {
         "cancelCrop",
         "showAnalytics", "selectPeriodType", "showPreviousPeriod", "showNextPeriod", "showLatestAchievedPeriod",
         "removeAds", "back",
-    ]).union(houseworkDetailActionNames).union(authActionNames)
+    ]).union(houseworkDetailActionNames).union(authActionNames).union(onboardingActionNames)
 
     var currentScreen: ScreenName {
         switch session.root {
@@ -198,6 +207,9 @@ extension AppIntrospector {
         case let .dashboard(dashboard, _):
             dashboardScreen(dashboard)
 
+        case let .setting(root):
+            settingScreen(root)
+
         case let .announcementList(host):
             announcementScreen(host)
 
@@ -206,6 +218,9 @@ extension AppIntrospector {
 
         case let .inquiry(host):
             inquiryScreen(host)
+
+        case let .cohabitantJoin(host):
+            cohabitantJoinScreen(host)
         }
     }
 
@@ -247,6 +262,9 @@ extension AppIntrospector {
         case let .dashboard(dashboard, _):
             dashboardActions(dashboard)
 
+        case let .setting(root):
+            settingActions(root)
+
         case let .announcementList(host):
             announcementActions(host)
 
@@ -255,6 +273,9 @@ extension AppIntrospector {
 
         case let .inquiry(host):
             inquiryActions(host)
+
+        case let .cohabitantJoin(host):
+            cohabitantJoinActions(host)
         }
     }
 

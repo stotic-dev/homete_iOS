@@ -74,7 +74,7 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var login: LoginSnapshot?
     /// 一番下がアカウント連携の画面を開く元の画面でなければ`nil`
     public var accountLinkHost: AccountLinkHostSnapshot?
-    /// アカウント連携の画面を出していなければ`nil`
+    /// アカウント連携の画面を出していなければ`nil`（オンボーディングのApple連携のステップでも使う）
     public var accountLink: AccountLinkSnapshot?
     /// 一番下が問い合わせの一覧でなければ`nil`
     public var inquiryList: InquiryListSnapshot?
@@ -82,6 +82,26 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var inquiryCreation: InquiryCreationSnapshot?
     /// 問い合わせの詳細を積んでいなければ`nil`
     public var inquiryDetail: InquiryDetailSnapshot?
+    /// 一番下が設定画面（メニュー）でなければ`nil`
+    public var setting: SettingSnapshot?
+    /// 一番下が通知設定でなければ`nil`
+    public var settingNotification: SettingNotificationSnapshot?
+    /// 一番下がデバッグメニューでなければ`nil`
+    public var debugMenu: DebugMenuSnapshot?
+    /// 一番下がオンボーディングでなければ`nil`
+    public var onboarding: OnboardingSnapshot?
+    /// オンボーディングのニックネームの登録でなければ`nil`
+    public var onboardingRegistration: OnboardingRegistrationSnapshot?
+    /// オンボーディングのパートナー登録でなければ`nil`
+    public var partnerRegistration: PartnerRegistrationSnapshot?
+    /// オンボーディングのプレミアムプランの特典の説明でなければ`nil`
+    public var premiumIntroduction: PremiumIntroductionSnapshot?
+    /// オンボーディングのプッシュ通知の案内でなければ`nil`
+    public var onboardingNotification: OnboardingNotificationSnapshot?
+    /// 一番下が参加の画面を開く元の画面でなければ`nil`
+    public var cohabitantJoinHost: CohabitantJoinHostSnapshot?
+    /// 参加の画面を出していなければ`nil`
+    public var cohabitantJoin: CohabitantJoinSnapshot?
 
     public init(
         currentScreen: ScreenName,
@@ -119,7 +139,17 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         accountLink: AccountLinkSnapshot? = nil,
         inquiryList: InquiryListSnapshot? = nil,
         inquiryCreation: InquiryCreationSnapshot? = nil,
-        inquiryDetail: InquiryDetailSnapshot? = nil
+        inquiryDetail: InquiryDetailSnapshot? = nil,
+        setting: SettingSnapshot? = nil,
+        settingNotification: SettingNotificationSnapshot? = nil,
+        debugMenu: DebugMenuSnapshot? = nil,
+        onboarding: OnboardingSnapshot? = nil,
+        onboardingRegistration: OnboardingRegistrationSnapshot? = nil,
+        partnerRegistration: PartnerRegistrationSnapshot? = nil,
+        premiumIntroduction: PremiumIntroductionSnapshot? = nil,
+        onboardingNotification: OnboardingNotificationSnapshot? = nil,
+        cohabitantJoinHost: CohabitantJoinHostSnapshot? = nil,
+        cohabitantJoin: CohabitantJoinSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -157,6 +187,16 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.inquiryList = inquiryList
         self.inquiryCreation = inquiryCreation
         self.inquiryDetail = inquiryDetail
+        self.setting = setting
+        self.settingNotification = settingNotification
+        self.debugMenu = debugMenu
+        self.onboarding = onboarding
+        self.onboardingRegistration = onboardingRegistration
+        self.partnerRegistration = partnerRegistration
+        self.premiumIntroduction = premiumIntroduction
+        self.onboardingNotification = onboardingNotification
+        self.cohabitantJoinHost = cohabitantJoinHost
+        self.cohabitantJoin = cohabitantJoin
     }
 
 }
