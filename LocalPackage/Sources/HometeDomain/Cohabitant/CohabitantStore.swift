@@ -117,6 +117,28 @@ public final class CohabitantStore {
         }
     }
 
+    /// 取得済みのメンバー（自分以外）のユーザー名・プロフィール画像を取り直す
+    /// - Note: グループの購読はメンバーの増減しか伝えないので、取得済みのメンバーが名前や画像を変えても
+    ///         手元に届かない。画像を差し替えると前の画像は消されるため、古い保存先のままだと読み込めなくなる。
+    ///         メンバーを表示する画面を開いたときに呼ぶ
+    public func refreshMemberProfiles() async {
+        let generation = listenerGeneration
+        for member in members.others {
+            do {
+                guard let account = try await accountInfoClient.fetch(member.id) else { continue }
+                // 取り直している間にグループを抜けた・切り替えた場合は、前のグループのメンバーを戻さない
+                guard generation == listenerGeneration else { return }
+                members.insert(.init(
+                    id: member.id,
+                    userName: account.userName,
+                    profileImageStoragePath: account.profileImageStoragePath
+                ))
+            } catch {
+                print("Failed refreshing cohabitant member(userId: \(member.id)): \(error)")
+            }
+        }
+    }
+
     public func removeSnapshotListener() async {
         // 準備中の購読があれば、再開しても張られないよう世代を進める
         listenerGeneration += 1

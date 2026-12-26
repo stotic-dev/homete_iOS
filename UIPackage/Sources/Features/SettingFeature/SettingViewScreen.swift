@@ -18,6 +18,7 @@ public struct SettingViewScreen: View {
     @Environment(\.scenePhase) var scenePhase
     @Environment(PendingRouteStore.self) var pendingRouteStore
     @Environment(AccountStore.self) var accountStore
+    @Environment(CohabitantStore.self) var cohabitantStore
     @Environment(\.appDependencies.profileImageUseCase) var profileImageUseCase
 
     @State var navigationPath = AppNavigationPath<SettingRoute>()
@@ -56,6 +57,10 @@ public struct SettingViewScreen: View {
         .task {
             // 導線に未読のバッジを出すため、設定画面を開いたら取得する
             await inquiryListStore.refresh()
+        }
+        .task {
+            // 同居人が変えた名前・プロフィール画像を出すため、設定画面を開いたら取り直す
+            await cohabitantStore.refreshMemberProfiles()
         }
         .onChange(of: scenePhase) { _, newPhase in
             guard newPhase == .active else { return }
