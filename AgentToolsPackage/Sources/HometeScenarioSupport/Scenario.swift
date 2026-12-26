@@ -330,6 +330,7 @@ private extension Scenario {
 
         case let .appLaunch(setup):
             return makeAppLaunchRoot(setup, tasks: tasks, lifetime: lifetime)
+
         case let .cohabitantRegistration(setup):
             return makeCohabitantRegistrationRoot(setup, tasks: tasks)
         }

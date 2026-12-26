@@ -113,6 +113,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     /// P2Pで登録する画面を出していなければ`nil`
     public var cohabitantRegistration: CohabitantRegistrationSnapshot?
 
+    // 画面ごとの状態を代入するだけなので、画面が増えるほど長くなる（関数の長さの警告は、この初期化では止める）
+    // swiftlint:disable:next function_body_length
     public init(
         currentScreen: ScreenName,
         availableActions: [ActionDescriptor],
