@@ -60,7 +60,7 @@ private extension FixtureAccountLinkHost {
     }
 
     func finish(_ finish: AccountLinkFinish) {
-        // iOSでは画面が消えたときに`close()`を呼ぶ
+        // iOSでは画面を破棄したときにViewModelごと手放す。代役は閉じて、途中だった処理の結果を反映しないようにする
         accountLink?.close()
         accountLink = nil
         lastFinish = finish
