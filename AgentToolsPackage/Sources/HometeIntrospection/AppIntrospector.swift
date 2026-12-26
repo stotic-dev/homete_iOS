@@ -44,14 +44,6 @@ public final class AppIntrospector {
         case let .houseworkDetail(host):
             return houseworkDetailSnapshot(host, availableActions: actions)
 
-        case let .contribution(summary, calendar):
-            return AppSnapshot(
-                currentScreen: currentScreen,
-                availableActions: actions,
-                contributionSummary: ContributionSummarySnapshot(summary),
-                contributionAnalytics: summary.analytics.map { ContributionAnalyticsSnapshot($0, calendar: calendar) }
-            )
-
         case let .profileSetting(profileSetting, accountStore):
             return AppSnapshot(
                 currentScreen: currentScreen,
@@ -68,6 +60,18 @@ public final class AppIntrospector {
         case let .thanksTargetList(list, calendar):
             return thanksTargetListSnapshot(list, calendar: calendar)
 
+        case let .paywall(host):
+            return paywallSnapshot(host, actions: actions)
+
+        case let .houseworkBoard(board, calendar):
+            return houseworkBoardSnapshot(board, calendar: calendar, actions: actions)
+
+        case let .incompleteHouseworkList(list, calendar):
+            return incompleteHouseworkListSnapshot(list, calendar: calendar, actions: actions)
+
+        case let .dashboard(dashboard, calendar):
+            return dashboardSnapshot(dashboard, calendar: calendar, actions: actions)
+
         case let .auth(root):
             return authSnapshot(root, actions: actions)
         }
@@ -81,6 +85,9 @@ public final class AppIntrospector {
                 .union(Self.frequentHouseworkActionNames)
                 .union(Self.registerHouseworkActionNames)
                 .union(Self.thanksTargetListActionNames)
+                .union(Self.paywallActionNames)
+                .union(Self.houseworkBoardActionNames)
+                .union(Self.dashboardActionNames)
             if knownNames.contains(request.action) {
                 throw IntrospectionError(
                     code: .actionNotAvailable,
@@ -159,9 +166,6 @@ extension AppIntrospector {
         case let .houseworkDetail(host):
             houseworkDetailScreen(host)
 
-        case let .contribution(summary, _):
-            summary.analytics == nil ? .contributionSummary : .contributionAnalytics
-
         case let .profileSetting(profileSetting, _):
             profileSetting.state.cropping == nil ? .profileSetting : .profileImageCrop
 
@@ -173,6 +177,18 @@ extension AppIntrospector {
 
         case let .thanksTargetList(list, _):
             thanksTargetListScreen(list)
+
+        case let .paywall(host):
+            paywallScreen(host)
+
+        case let .houseworkBoard(board, _):
+            houseworkBoardScreen(board)
+
+        case let .incompleteHouseworkList(list, _):
+            list.completion == nil ? .incompleteHouseworkList : .houseworkComplete
+
+        case let .dashboard(dashboard, _):
+            dashboardScreen(dashboard)
 
         case let .auth(root):
             authScreen(root)
@@ -193,9 +209,6 @@ extension AppIntrospector {
         case let .houseworkTemplate(template):
             houseworkTemplateActions(template)
 
-        case let .contribution(summary, _):
-            contributionActions(summary)
-
         case let .profileSetting(profileSetting, _):
             profileSettingActions(profileSetting)
 
@@ -207,6 +220,18 @@ extension AppIntrospector {
 
         case let .thanksTargetList(list, _):
             thanksTargetListActions(list)
+
+        case let .paywall(host):
+            paywallHostActions(host)
+
+        case let .houseworkBoard(board, calendar):
+            houseworkBoardActions(board, calendar: calendar)
+
+        case let .incompleteHouseworkList(list, _):
+            incompleteHouseworkListActions(list)
+
+        case let .dashboard(dashboard, _):
+            dashboardActions(dashboard)
 
         case let .auth(root):
             authActions(root)

@@ -35,6 +35,11 @@ public struct HouseworkDetailScreen: View {
         HouseworkDetailView(
             item: viewModel.state.item,
             cohabitantMemberList: viewModel.context.members,
+            profileIcon: { storagePath, diameter in
+                ProfileImageLoader(storagePath: storagePath, diameter: diameter) { image in
+                    ProfileIcon(image: image, diameter: diameter)
+                }
+            },
             primaryAction: viewModel.primaryAction,
             menuActions: viewModel.menuActions,
             isSavingMemoCheck: viewModel.state.isSavingMemoCheck,
