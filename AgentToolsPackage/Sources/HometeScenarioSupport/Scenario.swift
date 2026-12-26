@@ -321,7 +321,7 @@ private extension Scenario {
             return makeDashboardRoot(setup, dependencies)
 
         case let .setting(root):
-            return makeSettingRoot(root, profileBackend: dependencies.profileBackend, tasks: tasks)
+            return makeSettingRoot(root, profileBackend: dependencies.profileBackend, tasks: tasks, lifetime: lifetime)
 
         case let .announcementList(setup):
             return makeAnnouncementRoot(setup, tasks: tasks)
