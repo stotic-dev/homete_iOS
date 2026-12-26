@@ -21,6 +21,13 @@ public extension Scenario {
         root: .appLaunch(.init(auth: .init(id: FixtureAuthBackend.appleAccountId)))
     )
 
+    static let launchThanksReceived = Scenario(
+        name: "launch-thanks-received",
+        summary: "launch-logged-inと同じ。今日の家事が2件とも完了済みで、ダッシュボードの励ましのカードに届いたありがとうが出る（1日3回まで）",
+        root: .appLaunch(.init(auth: .init(id: FixtureAuthBackend.appleAccountId))),
+        items: thanksReceivedItems
+    )
+
     static let launchNotRegistered = Scenario(
         name: "launch-not-registered",
         summary: "匿名でサインイン済みで、アカウントをまだ登録していない状態で起動し、オンボーディングに入る。全ステップを終えるとホームに入る",

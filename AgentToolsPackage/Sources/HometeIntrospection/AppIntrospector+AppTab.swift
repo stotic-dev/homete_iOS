@@ -71,9 +71,17 @@ private extension AppIntrospector {
             guard name == other.snapshotName else {
                 throw IntrospectionError(code: .invalidArguments, message: "tab には選んでいないタブ \(other.snapshotName) を指定する")
             }
+            let leaving = host.tabRoot(tab.state.selectedTab)
+            let returning = host.madeTabRoot(other)
             tab.send(.tabSelected(other))
-            // 初めて選んだタブの中身は、ここで作って読み込みを始める（操作の後の`settle()`で待てるように）
-            _ = host.tabRoot(other)
+            leaving.tabVisibilityChanged?(false)
+            if let returning {
+                returning.tabVisibilityChanged?(true)
+            } else {
+                // 初めて選んだタブの中身は、ここで作って読み込みを始める（操作の後の`settle()`で待てるように）。
+                // 作るときに、出たときと同じ処理を始める
+                _ = host.tabRoot(other)
+            }
         }
     }
 

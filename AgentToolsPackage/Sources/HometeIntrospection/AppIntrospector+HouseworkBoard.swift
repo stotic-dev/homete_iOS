@@ -360,6 +360,11 @@ public extension AgentSession.Root {
                 // 完了にするシート・ボードのシート・全画面・アラートを出している間はタブバーを押せない
                 coversTabBar: { introspector in
                     board.completion != nil || board.state.sheet != nil || introspector.boardModalActions(board) != nil
+                },
+                // iOSは家事のタブに戻るたびに`.task`で`.appeared`を送る（購読中なら購読し直さない）
+                tabVisibilityChanged: { isVisible in
+                    guard isVisible else { return }
+                    board.send(.appeared)
                 }
             ),
             path: { board.state.detailPath },

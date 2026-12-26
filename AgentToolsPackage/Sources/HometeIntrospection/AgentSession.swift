@@ -42,6 +42,11 @@ public final class AgentSession {
         /// iOSでは、タブの中身が全画面・シート・アラートを出している間はタブバーを押せない。画面の名前はアラート中も変わらないので、
         /// 覆っているかは画面自身が答える。`nil`なら答えていない（タブの中身にしない画面）ので、覆っているとみなす
         let coversTabBar: (@MainActor (AppIntrospector) -> Bool)?
+        /// タブの中身にしたとき、タブを切り替えて出た（`true`）・隠れた（`false`）ときの処理（doc/adr/0086）
+        ///
+        /// iOSの`TabView`は、タブを切り替えると隠れるタブの中身に`onDisappear`を、出るタブの中身に`onAppear`を送り、`.task`をやり直す。
+        /// pushした画面があるかで送る相手が変わる（pushした画面の下の`onAppear`は呼ばれない）ので、受け取った画面が決める
+        let tabVisibilityChanged: (@MainActor (_ isVisible: Bool) -> Void)?
 
         init(
             screen: @escaping @MainActor (AppIntrospector) -> ScreenName,
@@ -49,7 +54,8 @@ public final class AgentSession {
             actions: @escaping @MainActor (AppIntrospector) -> [AppIntrospector.AvailableAction],
             didSettle: (@MainActor (AppIntrospector) -> Void)? = nil,
             canGoBack: (@MainActor (AppIntrospector) -> Bool)? = nil,
-            coversTabBar: (@MainActor (AppIntrospector) -> Bool)? = nil
+            coversTabBar: (@MainActor (AppIntrospector) -> Bool)? = nil,
+            tabVisibilityChanged: (@MainActor (_ isVisible: Bool) -> Void)? = nil
         ) {
             self.screen = screen
             self.snapshot = snapshot
@@ -57,6 +63,7 @@ public final class AgentSession {
             self.didSettle = didSettle
             self.canGoBack = canGoBack
             self.coversTabBar = coversTabBar
+            self.tabVisibilityChanged = tabVisibilityChanged
         }
 
     }

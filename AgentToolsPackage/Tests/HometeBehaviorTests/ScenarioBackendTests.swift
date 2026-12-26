@@ -132,6 +132,7 @@ struct ScenarioBackendTests {
         "template-load-fails-once": [.fixture],
         "template-save-fails-once": [.fixture],
         "launch-not-joined": [.fixture],
+        "launch-thanks-received": [.fixture],
     ]
 
 }

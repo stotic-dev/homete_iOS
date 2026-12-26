@@ -222,7 +222,13 @@ public extension AgentSession.Root {
                 screen: { $0.dashboardScreen(dashboard) },
                 snapshot: { $0.dashboardSnapshot(dashboard, calendar: calendar, actions: $1) },
                 actions: { $0.dashboardActions(dashboard, navigation: navigation) },
-                coversTabBar: { _ in dashboard.coversTabBar }
+                coversTabBar: { _ in dashboard.coversTabBar },
+                // 励ましのカードはダッシュボードの中にあるので、pushした画面を出したまま切り替えたときは出入りしない
+                // （pushしたときに`.disappeared`、戻ったときに`.appeared`を送っている）
+                tabVisibilityChanged: { isVisible in
+                    guard navigation.path.isEmpty else { return }
+                    dashboard.encouragement.send(isVisible ? .appeared : .disappeared)
+                }
             ),
             navigation: navigation,
             destination: destination,

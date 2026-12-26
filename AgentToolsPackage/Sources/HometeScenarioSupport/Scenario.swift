@@ -251,6 +251,7 @@ public extension Scenario {
         .houseworkBoardEmpty, .incompleteHouseworkListEmpty, .thanksTodayEmpty, .thanksPastEmpty,
         .templateLoadFailsOnce, .templateSaveFailsOnce,
         .launchNotJoined,
+        .launchThanksReceived,
     ]
 
     static func named(_ name: String) -> Scenario? {
