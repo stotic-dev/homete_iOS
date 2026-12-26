@@ -165,4 +165,22 @@ struct HouseworkBoardModalBehaviorTests {
         #expect(driver.snapshot == expected)
     }
 
+    @Test("未完了の家事の一覧に無い家事は、「完了にする」を受け付けない")
+    func incompleteListCompleteCompletedItemRejected() async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver(.incompleteHouseworkList)
+
+        // Act
+
+        let error = #expect(throws: IntrospectionError.self) {
+            try driver.perform("complete", ["id": "cooking"])
+        }
+
+        // Assert
+
+        let expected = IntrospectionError(code: .invalidArguments, message: "id cooking の家事は一覧にありません")
+        #expect(error == expected)
+    }
+
 }

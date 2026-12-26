@@ -199,4 +199,25 @@ struct HouseworkBoardBehaviorTests {
         #expect(driver.snapshot == expected)
     }
 
+    @Test("完了にした家事は未完了のタブに並ばないので、「完了にする」を受け付けない")
+    func completeCompletedItemRejected() async throws {
+        // Arrange
+
+        let driver = try await settledBoardDriver(.houseworkBoard)
+
+        // Act
+
+        let error = #expect(throws: IntrospectionError.self) {
+            try driver.perform("complete", ["id": "cooking"])
+        }
+
+        // Assert
+
+        let expected = IntrospectionError(
+            code: .invalidArguments,
+            message: "id cooking の家事には「完了にする」が出ていません"
+        )
+        #expect(error == expected)
+    }
+
 }

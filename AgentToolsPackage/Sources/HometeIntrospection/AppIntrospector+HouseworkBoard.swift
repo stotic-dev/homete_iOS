@@ -7,9 +7,9 @@ import Foundation
 import HometeAppCore
 import HometeDomain
 
-/// 家事ボード・今日の未完了の家事の一覧と、そこから開くシートの状態・操作
+/// 家事ボードと、そこから開くシートの状態・操作（今日の未完了の家事の一覧と共通の行の操作は`AppIntrospector+IncompleteHouseworkList.swift`）
 ///
-/// ここではActionへ渡すだけにし、判断は`HouseworkBoardViewModel`・`IncompleteHouseworkListViewModel`に任せる。
+/// ここではActionへ渡すだけにし、判断は`HouseworkBoardViewModel`に任せる。
 /// 家事の登録・ありがとう・手伝った人の追加のシートと、家事テンプレート・ペイウォールの全画面の画面は、
 /// 中身をこのViewModelが持たないので閉じる操作だけを並べる。家事詳細のpushは並べない（家事詳細は`detail`のシナリオで動かす）。
 extension AppIntrospector {
@@ -76,40 +76,6 @@ extension AppIntrospector {
             return boardSelectingActions(board)
         }
         return boardDefaultActions(board, calendar: calendar) + boardRowActions(board)
-    }
-
-    // MARK: - 今日の未完了の家事の一覧
-
-    func incompleteHouseworkListSnapshot(
-        _ list: IncompleteHouseworkListViewModel,
-        calendar: Calendar,
-        actions: [ActionDescriptor]
-    ) -> AppSnapshot {
-        AppSnapshot(
-            currentScreen: list.completion == nil ? .incompleteHouseworkList : .houseworkComplete,
-            availableActions: actions,
-            houseworkComplete: list.completion.map(HouseworkCompleteSnapshot.init),
-            incompleteHouseworkList: IncompleteHouseworkListSnapshot(list, calendar: calendar)
-        )
-    }
-
-    func incompleteHouseworkListActions(_ list: IncompleteHouseworkListViewModel) -> [AvailableAction] {
-        if let completion = list.completion {
-            return completionActions(completion) { list.send(.completionDismissed) }
-        }
-        if let actions = quickActionModalActions(list.quickActions) {
-            return actions
-        }
-        let items = list.summary.incompleteItems
-        guard !items.isEmpty else { return [] }
-        return [
-            AvailableAction("complete", summary: "家事の「完了にする」を押す（完了にするシートを出す）", arguments: ["id"]) { arguments in
-                list.send(.completeTapped(id: arguments["id", default: ""]))
-            },
-            menuAction(items: items, menuActions: list.menuActions(for:)) { action, id in
-                list.send(.menuActionSelected(action, id: id))
-            },
-        ]
     }
 
 }
@@ -183,28 +149,6 @@ private extension AppIntrospector {
         return quickActionModalActions(board.quickActions)
     }
 
-    /// 行のクイックアクションの、まわす前の確認・エラーのアラートを出している間の操作。出していなければ`nil`
-    func quickActionModalActions(_ quickActions: HouseworkQuickActionViewModel) -> [AvailableAction]? {
-        if let confirmation = quickActions.state.postponeConfirmation {
-            return [
-                AvailableAction("confirmPostpone", summary: "確認のアラートで「まわす」「まとめる」を押す") { _ in
-                    quickActions.send(.postponeConfirmed(confirmation))
-                },
-                AvailableAction("cancelPostpone", summary: "確認のアラートで「キャンセル」を押す") { _ in
-                    quickActions.send(.postponeConfirmationDismissed)
-                },
-            ]
-        }
-        if quickActions.state.error != nil {
-            return [
-                AvailableAction("dismissError", summary: "エラーのアラートを閉じる") { _ in
-                    quickActions.send(.errorDismissed)
-                },
-            ]
-        }
-        return nil
-    }
-
     // swiftlint:enable discouraged_optional_collection
 
     /// 選択モードでないときの、日付の一覧・タブ・ナビゲーションバー・追加ボタン
@@ -260,13 +204,19 @@ private extension AppIntrospector {
         let items = board.boardList.items(matching: board.state.selectedState)
         let ownUserId = board.context.account.id
         var actions: [AvailableAction] = []
-        if items.contains(where: { $0.state == .incomplete }) {
+        // 「完了にする」は、表示中のタブの未完了の家事にだけ出る
+        let completableIds = Set(items.filter { $0.state == .incomplete }.map(\.id))
+        if !completableIds.isEmpty {
             actions.append(AvailableAction(
                 "complete",
                 summary: "未完了の家事の「完了にする」を押す（完了にするシートを出す）",
                 arguments: ["id"]
-            ) { arguments in
-                board.send(.completeTapped(id: arguments["id", default: ""]))
+            ) { arguments throws(IntrospectionError) in
+                let id = arguments["id", default: ""]
+                guard completableIds.contains(id) else {
+                    throw IntrospectionError(code: .invalidArguments, message: "id \(id) の家事には「完了にする」が出ていません")
+                }
+                board.send(.completeTapped(id: id))
             })
         }
         // ハートは、完了の家事でまだありがとうを伝えていないものに出す
@@ -340,33 +290,6 @@ private extension AppIntrospector {
             board.send(.addTapped)
         })
         return actions
-    }
-
-    /// 行のメニュー（長押し・その他ボタン）で操作を選ぶ
-    func menuAction(
-        items: [HouseworkBoardItem],
-        menuActions: @escaping @MainActor (HouseworkBoardItem) -> [HouseworkQuickAction],
-        send: @escaping @MainActor (HouseworkQuickAction, String) -> Void
-    ) -> AvailableAction {
-        AvailableAction(
-            "menu",
-            summary: "家事の行のメニューで操作を選ぶ（action はその行の menuActions のどれか）",
-            arguments: ["id", "action"]
-        ) { arguments throws(IntrospectionError) in
-            let id = arguments["id", default: ""]
-            let name = arguments["action", default: ""]
-            guard let item = items.first(where: { $0.id == id }) else {
-                throw IntrospectionError(code: .invalidArguments, message: "id \(id) の家事は一覧にありません")
-            }
-            let available = menuActions(item)
-            guard let action = SnapshotName.quickAction(named: name), available.contains(action) else {
-                throw IntrospectionError(
-                    code: .invalidArguments,
-                    message: "action は \(available.map(SnapshotName.quickAction)) のどれかです"
-                )
-            }
-            send(action, id)
-        }
     }
 
     /// `yyyy-MM-dd`の日付を読み、iOSで選べる日だけを受け付ける
