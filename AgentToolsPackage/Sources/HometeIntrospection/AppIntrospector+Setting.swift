@@ -38,21 +38,14 @@ extension AppIntrospector {
     func settingScreen(_ root: AgentSession.SettingRoot) -> ScreenName {
         switch root {
         case let .menu(host):
-            let setting = host.setting
-            let state = setting.state
-            if state.sharingInvitation != nil || state.isPresentedAccountLink || setting.profileSetting != nil {
-                return .settingSheet
-            }
-            if state.fullScreen != nil {
-                return .settingFullScreen
-            }
-            return state.path.isEmpty ? .setting : .settingPushed
+            // 開いた画面（push・全画面・Apple連携とプロフィール設定のシート）は、`setting(navigating:)`が上に重ねる
+            host.setting.state.sharingInvitation == nil ? .setting : .settingInvitationShare
 
         case let .notification(host):
-            return host.notification.state.isAuthorized == false ? .settingNotificationGuide : .settingNotification
+            host.notification.state.isAuthorized == false ? .settingNotificationGuide : .settingNotification
 
         case let .debugMenu(host):
-            return debugMenuScreen(host)
+            debugMenuScreen(host)
         }
     }
 
@@ -81,14 +74,8 @@ private extension AppIntrospector {
         if state.isProcessing || state.isDismissed {
             return []
         }
-        if let sheetActions = settingSheetActions(setting) {
-            return sheetActions
-        }
-        if state.fullScreen != nil {
-            return [AvailableAction("close", summary: "全画面で出した画面を閉じる") { _ in setting.send(.fullScreenDismissed) }]
-        }
-        if !state.path.isEmpty {
-            return settingPushedActions(setting)
+        if let invitation = state.sharingInvitation {
+            return shareActions(invitation, setting: setting)
         }
         if state.error != nil {
             return [AvailableAction("dismissError", summary: "エラーのアラートを閉じる") { _ in setting.send(.errorDismissed) }]
@@ -166,57 +153,19 @@ private extension AppIntrospector {
         }
     }
 
-    /// pushで開いた画面の操作。中身は設定画面のViewModelが持たないので、戻ることと、ライセンスの一覧から詳細を開くことだけ
-    func settingPushedActions(_ setting: SettingViewModel) -> [AvailableAction] {
-        let path = setting.state.path
-        var actions = [
-            AvailableAction("back", summary: "戻るボタンを押す（一番上の画面を閉じる）") { _ in
-                setting.send(.pathChanged(Array(path.dropLast())))
+    /// 招待の共有シート。閉じた後に共有の結果が届く
+    func shareActions(_ invitation: CohabitantInvitation, setting: SettingViewModel) -> [AvailableAction] {
+        [
+            AvailableAction("completeShare", summary: "共有シートで招待を送る") { _ in
+                setting.send(.shareDismissed)
+                setting.send(.shareFinished(invitation, isCompleted: true))
+            },
+            AvailableAction("cancelShare", summary: "共有シートを閉じる（送らない）") { _ in
+                setting.send(.shareDismissed)
+                setting.send(.shareFinished(invitation, isCompleted: false))
             },
         ]
-        if path.last == .licenseList {
-            actions.append(AvailableAction(
-                "selectLicense",
-                summary: "ライセンスの一覧で項目を押す（id はライセンスのID）",
-                arguments: ["id"]
-            ) { arguments in
-                setting.send(.licenseTapped(id: arguments["id", default: ""]))
-            })
-        }
-        return actions
     }
-
-    // swiftlint:disable discouraged_optional_collection
-    /// 共有・Apple連携・プロフィール設定のシートを出している間の操作。出していなければ`nil`
-    func settingSheetActions(_ setting: SettingViewModel) -> [AvailableAction]? {
-        let state = setting.state
-        if let invitation = state.sharingInvitation {
-            // 共有シートは、閉じた後に共有の結果が届く
-            return [
-                AvailableAction("completeShare", summary: "共有シートで招待を送る") { _ in
-                    setting.send(.shareDismissed)
-                    setting.send(.shareFinished(invitation, isCompleted: true))
-                },
-                AvailableAction("cancelShare", summary: "共有シートを閉じる（送らない）") { _ in
-                    setting.send(.shareDismissed)
-                    setting.send(.shareFinished(invitation, isCompleted: false))
-                },
-            ]
-        }
-        if state.isPresentedAccountLink {
-            return [AvailableAction("dismiss", summary: "Apple連携のシートを閉じる") { _ in
-                setting.send(.accountLinkDismissed)
-            }]
-        }
-        if setting.profileSetting != nil {
-            // シートの中身はプロフィール設定のシナリオ（profile）で動かす。開いた直後は変更が無いので、スワイプで閉じられる
-            return [AvailableAction("dismiss", summary: "プロフィール設定のシートを下へスワイプして閉じる") { _ in
-                setting.send(.profileSettingDismissed)
-            }]
-        }
-        return nil
-    }
-    // swiftlint:enable discouraged_optional_collection
 
 }
 

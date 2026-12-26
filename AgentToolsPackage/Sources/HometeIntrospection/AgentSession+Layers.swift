@@ -19,6 +19,8 @@ struct ScreenOverlay {
     let root: AgentSession.Root
     let presentation: ScreenLayer.Presentation
     let back: Back?
+    /// シートを下へスワイプして閉じる。スワイプで閉じられないシート・シートでない画面は`nil`
+    var swipeToDismiss: Back?
 
 }
 
@@ -47,21 +49,50 @@ extension AgentSession.Root {
                 return snapshot
             },
             actions: { introspector in
-                guard let top = overlays().last else { return base.actions(introspector) }
-                let actions = top.root.actions(introspector)
-                // 一番上の画面がシート・アラートを出している間は、戻るボタンは押せない
-                guard let back = top.back, back.screens.contains(top.root.screen(introspector)) else { return actions }
-                return actions + [
-                    AppIntrospector.AvailableAction("back", summary: "戻るボタンを押す（pushした画面を閉じる）") { _ in
+                // 操作で開いた画面は、操作のすぐ後に作る（一番上の画面の名前を求めると、その中で積んだ画面も作る）。
+                // 開いた直後に始める読み込みを、操作の後の`settle()`で待てるようにする
+                let materialize: @MainActor () -> Void = {
+                    _ = (overlays().last?.root ?? base).screen(introspector)
+                }
+                guard let top = overlays().last else {
+                    return base.actions(introspector).map { $0.followed(by: materialize) }
+                }
+                var actions = top.root.actions(introspector).map { $0.followed(by: materialize) }
+                let screen = top.root.screen(introspector)
+                // 一番上の画面がシート・アラートを出している間は、戻るボタンは押せず、スワイプでも閉じない
+                if let back = top.back, back.screens.contains(screen) {
+                    actions.append(AppIntrospector.AvailableAction("back", summary: "戻るボタンを押す（pushした画面を閉じる）") { _ in
                         back.perform()
-                    },
-                ]
+                    })
+                }
+                if let swipe = top.swipeToDismiss, swipe.screens.contains(screen) {
+                    actions.append(AppIntrospector.AvailableAction("dismiss", summary: "シートを下へスワイプして閉じる") { _ in
+                        swipe.perform()
+                    })
+                }
+                return actions
             },
             didSettle: { introspector in
                 didSettle?(introspector)
                 (overlays().last?.root ?? base).didSettle?(introspector)
             }
         )
+    }
+
+}
+
+private extension AppIntrospector.AvailableAction {
+
+    /// 操作の後に`next`を続ける
+    func followed(by next: @escaping @MainActor () -> Void) -> Self {
+        Self(
+            descriptor.name,
+            summary: descriptor.summary,
+            arguments: descriptor.arguments
+        ) { arguments throws(IntrospectionError) in
+            try run(arguments)
+            next()
+        }
     }
 
 }
