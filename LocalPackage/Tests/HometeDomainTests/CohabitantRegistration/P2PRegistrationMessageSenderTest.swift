@@ -58,7 +58,6 @@ private struct SentMessage: Equatable {
 private final class RecordingP2PSessionConnection: P2PSessionConnection {
 
     let myPeerID = CohabitantRegistrationPeerID(displayName: "たろう_me")
-    let events = AsyncStream<P2PSessionEvent> { $0.finish() }
     private(set) var sent: [(data: Data, peers: Set<CohabitantRegistrationPeerID>)] = []
     private let sendError: (any Error)?
 

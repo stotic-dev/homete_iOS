@@ -9,7 +9,8 @@ import MultipeerConnectivity
 
 /// MultipeerConnectivityで張るP2Pセッション（`P2PSessionClient`の実体）
 ///
-/// 探している間は自分を広告しながら近くの端末を検索し、見つけた端末を招待する。相手からの招待はすべて受け入れる
+/// 探している間は自分を広告しながら近くの端末を検索し、見つけた端末を招待する。相手からの招待はすべて受け入れる。
+/// `MCSession`のデリゲートは別のスレッドで呼ばれるため、出来事をいったん`AsyncStream`に積み、メインアクターで届いた順にハンドラへ渡す
 @MainActor
 public final class MultipeerP2PSessionConnection: P2PSessionConnection {
 
@@ -17,16 +18,21 @@ public final class MultipeerP2PSessionConnection: P2PSessionConnection {
     public static let registrationServiceType = "register"
 
     public let myPeerID: CohabitantRegistrationPeerID
-    public let events: AsyncStream<P2PSessionEvent>
 
     private let session: MCSession
     private let sessionDelegate: P2PSessionDelegate
     private let scanner: P2PScannerController
+    private var eventTask: Task<Void, Never>?
 
     /// - Parameters:
     ///   - userName: 相手の一覧に出す自分の名前
     ///   - userDefaults: 自分のピアIDを保存しておく先。名前が変わらなければ同じピアIDを使い回す
-    public init(userName: String, userDefaults: UserDefaults) {
+    ///   - onEvent: つながった・切れた・受け取ったの出来事を届ける先
+    public init(
+        userName: String,
+        userDefaults: UserDefaults,
+        onEvent: @escaping P2PSessionClient.EventHandler
+    ) {
         let myPeerData = MyPeerData.make(
             archivedData: userDefaults.data(forKey: MyPeerData.archivedDataKey),
             displayName: userName
@@ -43,7 +49,11 @@ public final class MultipeerP2PSessionConnection: P2PSessionConnection {
             serviceType: Self.registrationServiceType
         )
         myPeerID = CohabitantRegistrationPeerID(displayName: myPeerData.id.displayName)
-        events = sessionDelegate.eventStream
+        eventTask = Task { [eventStream = sessionDelegate.eventStream] in
+            for await event in eventStream {
+                onEvent(event)
+            }
+        }
     }
 
     public func startScan() {
@@ -74,6 +84,8 @@ public final class MultipeerP2PSessionConnection: P2PSessionConnection {
         scanner.finishScan()
         session.disconnect()
         sessionDelegate.finish()
+        eventTask?.cancel()
+        eventTask = nil
     }
 
 }

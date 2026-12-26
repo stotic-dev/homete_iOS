@@ -34,26 +34,30 @@ struct P2PSession<Content: View>: View {
         }
         .environment(\.connectedPeers, connectedPeers)
         .environment(\.p2pSessionReceiveData, receivedData)
-        .task {
-            let connection = p2pSessionClient.makeSession(displayName)
-            self.connection = connection
-            for await event in connection.events {
-                switch event {
-                case let .connected(peerID):
-                    connectedPeers.insert(peerID)
-
-                case let .disconnected(peerID):
-                    connectedPeers.remove(peerID)
-
-                case let .received(data, sender):
-                    receivedData = .init(id: UUID(), sender: sender, body: data)
-                }
-                print("\(#file) event: \(event), connectedPeers: \(connectedPeers)")
+        .onAppear {
+            guard connection == nil else { return }
+            connection = p2pSessionClient.makeSession(displayName) { event in
+                receive(event)
             }
         }
         .onDisappear {
             connection?.stop()
+            connection = nil
         }
+    }
+
+    private func receive(_ event: P2PSessionEvent) {
+        switch event {
+        case let .connected(peerID):
+            connectedPeers.insert(peerID)
+
+        case let .disconnected(peerID):
+            connectedPeers.remove(peerID)
+
+        case let .received(data, sender):
+            receivedData = .init(id: UUID(), sender: sender, body: data)
+        }
+        print("\(#file) event: \(event), connectedPeers: \(connectedPeers)")
     }
 
 }
