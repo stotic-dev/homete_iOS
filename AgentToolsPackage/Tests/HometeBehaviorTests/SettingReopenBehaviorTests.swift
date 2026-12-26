@@ -47,6 +47,66 @@ struct SettingReopenBehaviorTests {
         ))
     }
 
+    @Test("問い合わせにメッセージを送って戻り、開き直すと、送ったメッセージも出す")
+    func inquiry() async throws {
+        // Arrange
+
+        let driver = try await settledSettingDriver(.setting)
+        try await driver.performAndSettle("tapMenu", ["item": "inquiry"])
+        try await driver.performAndSettle("openInquiry", ["id": "usage"])
+        try driver.perform("inputBody", ["body": "追加です"])
+        try await driver.performAndSettle("submit")
+        try await driver.performAndSettle("back")
+        try await driver.performAndSettle("back")
+        try await driver.performAndSettle("tapMenu", ["item": "inquiry"])
+
+        // Act
+
+        try await driver.performAndSettle("openInquiry", ["id": "usage"])
+
+        // Assert
+
+        #expect(driver.snapshot == Expected.layered(
+            Inquiry.detailScreen(
+                .init(
+                    inquiryId: "usage",
+                    messages: [
+                        Inquiry.message("usage-1", "user", "テンプレートの使い方を教えてください"),
+                        Inquiry.message("sent-1", "user", "追加です"),
+                    ]
+                ),
+                actions: [Inquiry.inputMessage, Inquiry.refreshDetail, Inquiry.back],
+                list: .init(inquiries: [Inquiry.usage, Inquiry.bugReport], unreadCount: 1)
+            ),
+            (.inquiryDetail, .push)
+        ))
+    }
+
+    @Test("ペイウォールで購入して閉じ、プレミアムプランを開き直すと、購入したプランのサブスクリプション管理を出す")
+    func subscription() async throws {
+        // Arrange
+
+        let driver = try await settledSettingDriver(.setting)
+        try await driver.performAndSettle("tapMenu", ["item": "premiumPlan"])
+        try await driver.performAndSettle("purchase")
+        try await driver.performAndSettle("close")
+
+        // Act
+
+        try await driver.performAndSettle("tapMenu", ["item": "premiumPlan"])
+
+        // Assert
+
+        #expect(driver.snapshot == Expected.layered(
+            AppSnapshot(
+                currentScreen: .subscriptionManagement,
+                availableActions: SubscriptionManagementBehaviorTests.actions + [Expected.back],
+                subscriptionManagement: .init(plan: "yearly", willRenew: true, isPlanChange: true)
+            ),
+            (.subscriptionManagement, .push)
+        ))
+    }
+
     @Test("テンプレートに家事を足して保存し、閉じて開き直して足すと、前に足した家事と違うIDを振る")
     func houseworkTemplate() async throws {
         // Arrange
@@ -96,6 +156,70 @@ struct SettingReopenBehaviorTests {
                 )
             ),
             (.houseworkTemplate, .fullScreen)
+        ))
+    }
+
+    @Test("いつもの家事を追加して閉じ、開き直すと、追加した家事を出す")
+    func frequentHousework() async throws {
+        // Arrange
+
+        let driver = try await settledSettingDriver(.setting)
+        try await driver.performAndSettle("tapMenu", ["item": "frequentHousework"])
+        try driver.perform("add")
+        try driver.perform("inputTitle", ["title": "洗濯"])
+        try await driver.performAndSettle("confirm")
+        try await driver.performAndSettle("close")
+
+        // Act
+
+        try await driver.performAndSettle("tapMenu", ["item": "frequentHousework"])
+
+        // Assert
+
+        #expect(driver.snapshot == Expected.layered(
+            AppSnapshot(
+                currentScreen: .frequentHouseworkManagement,
+                availableActions: frequentManagementActions().filter { $0.name != "import" },
+                frequentHousework: .init(
+                    loadState: "loaded",
+                    sections: [.init(
+                        category: .init(id: "uncategorized"),
+                        items: [.init(id: "new-1", title: "洗濯", point: 10)]
+                    )],
+                    limit: .init(count: 1, limit: 10, isReached: false)
+                )
+            ),
+            (.frequentHouseworkManagement, .fullScreen)
+        ))
+    }
+
+    @Test("プロフィール設定でユーザー名を保存し、開き直すと、保存した名前を出す")
+    func profileSetting() async throws {
+        // Arrange
+
+        let driver = try await settledSettingDriver(.setting)
+        try await driver.performAndSettle("openProfile")
+        try driver.perform("inputUserName", ["name": "はなこ"])
+        try await driver.performAndSettle("save")
+
+        // Act
+
+        try await driver.performAndSettle("openProfile")
+
+        // Assert
+
+        #expect(driver.snapshot == Expected.layered(
+            AppSnapshot(
+                currentScreen: .profileSetting,
+                availableActions: profileSettingActions(),
+                profileSetting: .init(
+                    userName: "はなこ",
+                    remainingCharacters: 7,
+                    savedUserName: "はなこ",
+                    accountUserName: "はなこ"
+                )
+            ),
+            (.profileSetting, .sheet)
         ))
     }
 
