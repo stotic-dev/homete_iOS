@@ -29,7 +29,7 @@ struct SettingNotificationViewModelTest {
         // Assert
 
         #expect(viewModel.state == .init(isAuthorized: true))
-        #expect(viewModel.reminder != nil)
+        #expect(viewModel.reminder?.state == .init())
     }
 
     @Test("開いたときに通知が許可されていなければ、権限の案内を出す")
@@ -69,7 +69,7 @@ struct SettingNotificationViewModelTest {
         // Assert
 
         #expect(viewModel.state == .init(isAuthorized: true))
-        #expect(viewModel.reminder != nil)
+        #expect(viewModel.reminder?.state == .init())
         #expect(events.value == [.notificationPermission(.permissionRequested(step: .setting, isGranted: true))])
     }
 

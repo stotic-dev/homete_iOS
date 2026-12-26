@@ -54,7 +54,7 @@ struct ReminderSettingViewModelTest {
 
         // Assert
 
-        #expect(viewModel.state.setting == .init(isEnabled: false, hour: 20, minute: 15))
+        #expect(viewModel.state == .init(setting: .init(isEnabled: false, hour: 20, minute: 15)))
         #expect(saved.value == [
             .init(isEnabled: false, hour: 21, minute: 0),
             .init(isEnabled: false, hour: 20, minute: 15),
@@ -77,7 +77,7 @@ struct ReminderSettingViewModelTest {
 
         // Assert
 
-        #expect(viewModel.state.isAnnouncementNotificationEnabled == false)
+        #expect(viewModel.state == .init(isAnnouncementNotificationEnabled: false))
         #expect(saved.value == [false, true, false])
     }
 
@@ -92,14 +92,16 @@ struct ReminderSettingViewModelTest {
         // Act
 
         viewModel.send(.liveActivityEnabledChanged(false))
-        let changed = viewModel.state.liveActivityState
+        let changed = viewModel.state
         await tasks.waitUntilIdle()
 
         // Assert
 
-        let expected = ThanksLiveActivitySettingState(isAvailable: true, isEnabled: false, areActivitiesEnabled: true)
+        let expected = DailyCompletionReminderSettingViewModel.State(
+            liveActivityState: .init(isAvailable: true, isEnabled: false, areActivitiesEnabled: true)
+        )
         #expect(changed == expected)
-        #expect(viewModel.state.liveActivityState == expected)
+        #expect(viewModel.state == expected)
         #expect(isLiveActivityEnabled.value == false)
     }
 
@@ -116,6 +118,7 @@ struct ReminderSettingViewModelTest {
 
         // Assert
 
+        #expect(viewModel.state == .init())
         #expect(openedCount.value == 1)
     }
 

@@ -302,9 +302,16 @@ struct SettingViewModelTest {
 
         // Assert
 
-        #expect(!actual.contains(.memberInvitation))
-        #expect(!actual.contains(.taskTemplate))
-        #expect(!actual.contains(.frequentHousework))
+        #if DEBUG
+        let expected: [SettingMenuItem] = [
+            .notificationPermission, .premiumPlan, .inquiry, .termsOfService, .privacyPolicy, .license, .debugMenu,
+        ]
+        #else
+        let expected: [SettingMenuItem] = [
+            .notificationPermission, .premiumPlan, .inquiry, .termsOfService, .privacyPolicy, .license,
+        ]
+        #endif
+        #expect(actual == expected)
     }
 
 }
