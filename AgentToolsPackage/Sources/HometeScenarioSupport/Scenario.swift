@@ -45,6 +45,8 @@ public struct Scenario: Sendable {
         case incompleteHouseworkList
         /// ダッシュボード。グループを購読し、読み込みを終えた状態から始める
         case dashboard(DashboardSetup)
+        /// お知らせの一覧を開く元の画面（ベル）。起動時の取得を終えた状態から始める
+        case announcementList(AnnouncementSetup)
         /// ログイン前の説明画面か、アカウント連携の画面
         case auth(AuthScenarioRoot)
 
@@ -105,6 +107,10 @@ public struct Scenario: Sendable {
 
         // グループの購読はどの向き先でもfixture（`FixtureCohabitantBackend`）なので、失敗の注入もfixtureでしか確かめない
         case let .dashboard(setup) where setup.cohabitantLoadFailures > 0:
+            return true
+
+        case .announcementList:
+            // お知らせのClientはfixture（`FixtureAnnouncementBackend`）にしか向けていない
             return true
 
         default:
@@ -246,6 +252,7 @@ public extension Scenario {
         .houseworkBoard, .houseworkBoardPostponeSameTitle, .houseworkBoardWriteFailsOnce, .houseworkBoardTemplate,
         .incompleteHouseworkList,
         .dashboard, .dashboardPremium, .dashboardLoadFailsOnce,
+        .announcements, .announcementsEmpty, .announcementsLoadFails,
         .welcome, .welcomeInvited, .welcomeFails,
         .accountLink, .accountLinkRequired, .accountLinkInUse, .accountLinkFails,
     ]
@@ -344,6 +351,9 @@ private extension Scenario {
                 tasks: tasks,
                 lifetime: lifetime
             )
+
+        case let .announcementList(setup):
+            return makeAnnouncementRoot(setup, tasks: tasks)
 
         case let .auth(root):
             return makeAuthRoot(root, tasks: tasks, lifetime: lifetime)

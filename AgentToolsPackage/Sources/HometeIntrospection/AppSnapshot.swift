@@ -73,6 +73,12 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case incompleteHouseworkList
     /// ダッシュボード（グループに所属しているとき）
     case dashboard
+    /// お知らせの一覧を開く元の画面（ベル）の代役
+    case announcementListHost
+    /// お知らせの一覧
+    case announcementList
+    /// お知らせの詳細
+    case announcementDetail
     /// ログイン前の説明画面
     case welcome
     /// 説明画面からシートで出す、Apple IDでのログイン
@@ -137,6 +143,12 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var dashboard: DashboardSnapshot?
     /// 一番下がダッシュボードでなければ`nil`
     public var pastIncompleteHousework: PastIncompleteHouseworkSnapshot?
+    /// 一番下がお知らせの一覧を開く元の画面でなければ`nil`
+    public var announcementListHost: AnnouncementListHostSnapshot?
+    /// お知らせの一覧を出していなければ`nil`
+    public var announcementList: AnnouncementListSnapshot?
+    /// お知らせの詳細を開いていなければ`nil`
+    public var announcementDetail: AnnouncementDetailSnapshot?
     /// 一番下が説明画面かアカウント連携の画面を開く元の画面でなければ`nil`
     public var auth: AuthSnapshot?
     /// 一番下が説明画面でなければ`nil`
@@ -174,6 +186,9 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         incompleteHouseworkList: IncompleteHouseworkListSnapshot? = nil,
         dashboard: DashboardSnapshot? = nil,
         pastIncompleteHousework: PastIncompleteHouseworkSnapshot? = nil,
+        announcementListHost: AnnouncementListHostSnapshot? = nil,
+        announcementList: AnnouncementListSnapshot? = nil,
+        announcementDetail: AnnouncementDetailSnapshot? = nil,
         auth: AuthSnapshot? = nil,
         welcome: WelcomeSnapshot? = nil,
         login: LoginSnapshot? = nil,
@@ -205,6 +220,9 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.incompleteHouseworkList = incompleteHouseworkList
         self.dashboard = dashboard
         self.pastIncompleteHousework = pastIncompleteHousework
+        self.announcementListHost = announcementListHost
+        self.announcementList = announcementList
+        self.announcementDetail = announcementDetail
         self.auth = auth
         self.welcome = welcome
         self.login = login
