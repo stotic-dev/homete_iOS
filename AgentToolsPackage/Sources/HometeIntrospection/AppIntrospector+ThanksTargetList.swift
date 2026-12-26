@@ -198,8 +198,26 @@ public extension AgentSession.Root {
             screen: { $0.thanksTargetListScreen(list) },
             snapshot: { introspector, _ in introspector.thanksTargetListSnapshot(list, calendar: calendar) },
             actions: { $0.thanksTargetListActions(list) },
-            didSettle: { $0.thanksSheetDisappearedIfNeeded(list) }
+            didSettle: { $0.thanksSheetDisappearedIfNeeded(list) },
+            canGoBack: { _ in list.canGoBack }
         )
+    }
+
+}
+
+extension AgentSession.ThanksTargetListRoot {
+
+    /// pushで開いたとき、戻るボタンを押せるか。メッセージを添えるシート・エラーのアラートを出している間と、
+    /// 複数選択モードの間（iOSは戻るボタンを隠す）は押せない
+    @MainActor
+    var canGoBack: Bool {
+        switch self {
+        case let .today(list):
+            list.thanks == nil && list.state.error == nil && !list.state.isSelecting
+
+        case let .past(list):
+            list.thanks == nil && list.state.error == nil && !list.state.isSelecting
+        }
     }
 
 }

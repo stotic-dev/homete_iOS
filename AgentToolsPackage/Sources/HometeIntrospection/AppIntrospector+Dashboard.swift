@@ -12,6 +12,7 @@ extension AppIntrospector {
 
     static let dashboardActionNames: Set<String> = [
         "retry", "openHouseworkTemplate", "closeHouseworkTemplate", "completePast", "scrollToEnd",
+        "openThanksPrompt", "openPastThanksPrompt", "showMoreIncomplete",
     ]
 
     func dashboardSnapshot(
@@ -44,7 +45,11 @@ extension AppIntrospector {
         return .dashboard
     }
 
-    func dashboardActions(_ dashboard: DashboardViewModel) -> [AvailableAction] {
+    /// - Parameter navigation: ダッシュボードからpushで開く画面の並び。iOSでは各コンポーネントが積む
+    func dashboardActions(
+        _ dashboard: DashboardViewModel,
+        navigation: ScreenNavigationPath<DashboardRoute>
+    ) -> [AvailableAction] {
         if let completion = dashboard.today.completion {
             return completionActions(completion) { dashboard.today.send(.completionDismissed) }
         }
@@ -80,8 +85,15 @@ extension AppIntrospector {
                 },
             ]
         }
+        // pushするとダッシュボードが隠れるので、励ましのカードの`onDisappear`にあたる`.disappeared`を送る
+        let push: @MainActor (DashboardRoute) -> Void = { route in
+            navigation.push(route)
+            dashboard.encouragement.send(.disappeared)
+        }
         return encouragementActions(dashboard.encouragement)
+            + thanksPromptActions(dashboard.encouragement, push: push)
             + todayActions(dashboard.today)
+            + showMoreIncompleteActions(dashboard.today, push: push)
             + dashboardContentActions(dashboard)
             + contributionActions(dashboard.contributionSummary)
             + pastIncompleteActions(dashboard.pastIncomplete)
@@ -110,6 +122,46 @@ private extension AppIntrospector {
         return actions
     }
 
+    /// 励ましのカードのありがとうの促し。先頭のメッセージがありがとうの促しのときだけ、ボタンが出る
+    func thanksPromptActions(
+        _ encouragement: EncouragementCommentViewModel,
+        push: @escaping @MainActor (DashboardRoute) -> Void
+    ) -> [AvailableAction] {
+        switch encouragement.leadMessage {
+        case .thanksPrompt:
+            [
+                AvailableAction("openThanksPrompt", summary: "ありがとうの促しを押す（ありがとうを伝えられる今日の家事の一覧を開く）") { _ in
+                    encouragement.send(.thanksTapped)
+                    push(.thanksTargetList)
+                },
+            ]
+
+        case .pastThanksPrompt:
+            [
+                AvailableAction("openPastThanksPrompt", summary: "過去のありがとうの促しを押す（過去のありがとう漏れの一覧を開く）") { _ in
+                    encouragement.send(.pastThanksTapped)
+                    push(.pastThanksTargetList)
+                },
+            ]
+
+        case .encouragement:
+            []
+        }
+    }
+
+    /// 今日の家事の「もっと表示する」。並べきれない未完了の家事があるときだけ出る
+    func showMoreIncompleteActions(
+        _ today: TodayHouseworkViewModel,
+        push: @escaping @MainActor (DashboardRoute) -> Void
+    ) -> [AvailableAction] {
+        guard today.summary.hasMoreIncomplete else { return [] }
+        return [
+            AvailableAction("showMoreIncomplete", summary: "今日の家事の「もっと表示する」を押す（今日の未完了の家事の一覧を開く）") { _ in
+                push(.incompleteHouseworkList)
+            },
+        ]
+    }
+
     func pastIncompleteActions(_ pastIncomplete: PastIncompleteHouseworkViewModel) -> [AvailableAction] {
         // 一覧が空なら、家事の行も一覧の末尾も出ない
         guard !pastIncomplete.list.sections.isEmpty else { return [] }
@@ -136,12 +188,26 @@ private extension AppIntrospector {
 public extension AgentSession.Root {
 
     /// ダッシュボード。今日の家事・貢献度のサマリーカード・やり残している家事を子に持ち、分析画面はカードから出す
-    /// - Parameter calendar: やり残している家事の日付・分析画面の期間を日付で出すのに使う
-    static func dashboard(_ dashboard: DashboardViewModel, calendar: Calendar) -> Self {
-        Self(
-            screen: { $0.dashboardScreen(dashboard) },
-            snapshot: { $0.dashboardSnapshot(dashboard, calendar: calendar, actions: $1) },
-            actions: { $0.dashboardActions(dashboard) }
+    /// - Parameters:
+    ///   - calendar: やり残している家事の日付・分析画面の期間を日付で出すのに使う
+    ///   - navigation: ダッシュボードからpushで開く画面の並び（iOSでは`HomeView`が持つ）
+    ///   - destination: pushした値から開く画面を作る（iOSの`navigationDestination`）
+    static func dashboard(
+        _ dashboard: DashboardViewModel,
+        calendar: Calendar,
+        navigation: ScreenNavigationPath<DashboardRoute>,
+        destination: @escaping @MainActor (DashboardRoute) -> PushedScreen
+    ) -> Self {
+        .pushing(
+            onto: Self(
+                screen: { $0.dashboardScreen(dashboard) },
+                snapshot: { $0.dashboardSnapshot(dashboard, calendar: calendar, actions: $1) },
+                actions: { $0.dashboardActions(dashboard, navigation: navigation) }
+            ),
+            navigation: navigation,
+            destination: destination,
+            // 戻ってダッシュボードが出たら、励ましのカードの`onAppear`にあたる`.appeared`を送る
+            didPopToBase: { dashboard.encouragement.send(.appeared) }
         )
     }
 
