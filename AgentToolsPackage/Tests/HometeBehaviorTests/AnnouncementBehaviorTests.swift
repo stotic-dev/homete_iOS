@@ -102,6 +102,35 @@ struct AnnouncementBehaviorTests {
         #expect(driver.snapshot == expected)
     }
 
+    @Test("詳細から戻ったあとも、別のお知らせを押すとその詳細を開ける")
+    func openAnotherAnnouncementAfterBack() async throws {
+        // Arrange
+
+        let driver = try await settledAnnouncementDriver(.announcements)
+        try await driver.performAndSettle("openAnnouncements")
+        try await driver.performAndSettle("openAnnouncement", ["id": "maintenance"])
+        try await driver.performAndSettle("back")
+
+        // Act
+
+        try await driver.performAndSettle("openAnnouncement", ["id": "release"])
+
+        // Assert
+
+        let expected = AppSnapshot(
+            currentScreen: .announcementDetail,
+            availableActions: [ActionDescriptor(name: "back", summary: "お知らせの詳細から一覧へ戻る")],
+            announcementListHost: .init(unreadCount: 0),
+            announcementList: .init(announcements: [maintenanceRow(isUnread: false), releaseRow]),
+            announcementDetail: .init(
+                id: "release",
+                title: "アップデートのお知らせ",
+                body: "家事の記録に画像を添えられるようになりました。"
+            )
+        )
+        #expect(driver.snapshot == expected)
+    }
+
     @Test("閉じるボタンを押すと一覧を閉じ、バッジは消えたまま")
     func close() async throws {
         // Arrange

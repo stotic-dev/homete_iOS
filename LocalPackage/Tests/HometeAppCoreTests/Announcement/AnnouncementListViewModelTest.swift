@@ -149,6 +149,50 @@ struct AnnouncementListViewModelTest {
         #expect(viewModel.state == .init(unreadIds: ["newer"]))
     }
 
+    @Test("詳細から戻ったあとも、別のお知らせを押すとその詳細を開く")
+    func announcementTappedAfterBackFromDetail() async {
+        // Arrange
+
+        let store = makeStore(announcements: [newer, older])
+        let viewModel = makeViewModel(store: store)
+        viewModel.send(.appeared)
+        await tasks.waitUntilIdle()
+        viewModel.send(.announcementTapped(id: "older"))
+        viewModel.send(.detailDismissed)
+
+        // Act
+
+        viewModel.send(.announcementTapped(id: "newer"))
+
+        // Assert
+
+        #expect(viewModel.state == .init(unreadIds: [], detail: newer))
+    }
+
+    @Test("詳細から戻ったあとも、閉じるボタンで一覧を出している親へ伝える")
+    func closeTappedAfterBackFromDetail() async {
+        // Arrange
+
+        let closeCount = TestBox(value: 0)
+        let viewModel = AnnouncementListViewModel(
+            announcementStore: makeStore(announcements: [newer, older]),
+            tasks: tasks,
+            onClose: { closeCount.value += 1 }
+        )
+        viewModel.send(.appeared)
+        await tasks.waitUntilIdle()
+        viewModel.send(.announcementTapped(id: "older"))
+        viewModel.send(.detailDismissed)
+
+        // Act
+
+        viewModel.send(.closeTapped)
+
+        // Assert
+
+        #expect(closeCount.value == 1)
+    }
+
     @Test("一覧の外で新しいお知らせが届くと、それにもドットを出して既読にする")
     func announcementsChangedMarksNewOnesRead() async {
         // Arrange
@@ -196,8 +240,8 @@ struct AnnouncementListViewModelTest {
         #expect(viewModel.state == .init())
     }
 
-    @Test("取得中に一覧が消える（スワイプで閉じる）と、閉じたあとに届いたお知らせは既読にせず、親へも伝えない")
-    func disappearedWhileRefreshingDoesNotMarkRead() async {
+    @Test("取得中に一覧を閉じる（スワイプで閉じる）と、閉じたあとに届いたお知らせは既読にせず、親へも伝えない")
+    func dismissedWhileRefreshingDoesNotMarkRead() async {
         // Arrange
 
         let readIds = TestBox<[String]>(value: [])
@@ -211,7 +255,7 @@ struct AnnouncementListViewModelTest {
 
         // Act
 
-        viewModel.send(.disappeared)
+        viewModel.send(.dismissed)
         await tasks.waitUntilIdle()
 
         // Assert

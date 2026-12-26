@@ -211,7 +211,7 @@ printf '%s\n' \
 | `settingNotificationGuide` | `enableNotification` / `skip` | `SettingNotificationViewModel.Action.enableNotificationTapped` / `.skipTapped` |
 | `settingNotification` | `setReminderEnabled`（`isEnabled`） / `setReminderTime`（`time`: `HH:mm`。オンのときだけ） / `setLiveActivityEnabled`（`isEnabled`。対応している端末だけ） / `openSystemSettings`（設定アプリでLive Activityが許可されていないときだけ） / `setAnnouncementEnabled`（`isEnabled`） | `DailyCompletionReminderSettingViewModel.Action.enabledChanged` / `.timeChanged` / `.liveActivityEnabledChanged` / `.openSystemSettingsTapped` / `.announcementNotificationEnabledChanged` |
 | `announcementListHost` | `openAnnouncements` | 代役が`AnnouncementListViewModel`を作り、`.appeared`を送る（ベルを押す） |
-| `announcementList` | `openAnnouncement`（`id`。お知らせがあるときだけ） / `refresh`（お知らせがあるか、取得済みで空のとき） / `retry`（取得に失敗し、まだ取得できていないときだけ） / `close` / `dismiss` | `AnnouncementListViewModel.Action.announcementTapped` / `.refreshPulled` / `.retryTapped` / `.closeTapped`、代役が`.disappeared`を送ってシートを閉じる |
+| `announcementList` | `openAnnouncement`（`id`。お知らせがあるときだけ） / `refresh`（お知らせがあるか、取得済みで空のとき） / `retry`（取得に失敗し、まだ取得できていないときだけ） / `close` / `dismiss` | `AnnouncementListViewModel.Action.announcementTapped` / `.refreshPulled` / `.retryTapped` / `.closeTapped`、代役が`.dismissed`を送ってシートを閉じる |
 | `announcementDetail` | `back`（リンクを開く操作はブラウザに任せるので並べない） | `.detailDismissed` |
 | `welcome` | `start` / `openLogin` | `WelcomeViewModel.Action.startTapped` / `.existingAccountTapped` |
 | `login` | `signInWithApple`（`result`: `success`・`canceled`・`failed`） / `dismiss` | `LoginViewModel.Action.signInWithAppleFinished` / `WelcomeViewModel.Action.loginDismissed` |
