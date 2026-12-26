@@ -38,8 +38,8 @@ struct ReminderSettingViewModelTest {
         ))
     }
 
-    @Test("ふりかえり通知のオン・オフと時刻を変えると、その場で表示を変えて保存する")
-    func settingChanged() async {
+    @Test("ふりかえり通知をオフにすると、その場で表示を変えて保存する")
+    func enabledChanged() async {
         // Arrange
 
         let saved = TestBox<[DailyCompletionReminderSetting]>(value: [])
@@ -49,16 +49,29 @@ struct ReminderSettingViewModelTest {
 
         viewModel.send(.enabledChanged(false))
         await tasks.waitUntilIdle()
+
+        // Assert
+
+        #expect(viewModel.state == .init(setting: .init(isEnabled: false, hour: 21, minute: 0)))
+        #expect(saved.value == [.init(isEnabled: false, hour: 21, minute: 0)])
+    }
+
+    @Test("ふりかえり通知の時刻を変えると、その場で表示を変えて保存する")
+    func timeChanged() async {
+        // Arrange
+
+        let saved = TestBox<[DailyCompletionReminderSetting]>(value: [])
+        let viewModel = makeViewModel(reminderClient: .init(saveSetting: { saved.value.append($0) }))
+
+        // Act
+
         viewModel.send(.timeChanged(hour: 20, minute: 15))
         await tasks.waitUntilIdle()
 
         // Assert
 
-        #expect(viewModel.state == .init(setting: .init(isEnabled: false, hour: 20, minute: 15)))
-        #expect(saved.value == [
-            .init(isEnabled: false, hour: 21, minute: 0),
-            .init(isEnabled: false, hour: 20, minute: 15),
-        ])
+        #expect(viewModel.state == .init(setting: .init(isEnabled: true, hour: 20, minute: 15)))
+        #expect(saved.value == [.init(isEnabled: true, hour: 20, minute: 15)])
     }
 
     @Test("お知らせの通知を素早く切り替えても、切り替えた順に保存する")
