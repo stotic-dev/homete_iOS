@@ -209,6 +209,9 @@ printf '%s\n' \
 | `dashboard` | `completePast`（`id`。やり残している家事があるときだけ。シートの操作は `houseworkComplete` と同じ） / `scrollToEnd`（同じ。プレミアムなら、さらに前の家事を読み込む） | `PastIncompleteHouseworkViewModel.Action.completeTapped` / `.endAppeared` |
 | `dashboard` | `dismissReceivedThanks`（励ましのカードに届いたありがとうを出しているときだけ。スナップショットの `encouragement` にカードの中身が出る。AIのコメントの評価は、評価したかをViewが覚えているポップアップの中にあるので並べない） | `EncouragementCommentViewModel.Action.receivedThanksDismissed` |
 | `dashboard` | `openThanksPrompt` / `openPastThanksPrompt`（励ましのカードの先頭が、ありがとうの促し・過去のありがとうの促しのときだけ） / `showMoreIncomplete`（今日の家事に並べきれない未完了の家事があるときだけ）。押すと、ダッシュボードの上にありがとうの一覧（今日・過去）・今日の未完了の家事の一覧を重ねる（下の「画面をまたぐpush」） | `EncouragementCommentViewModel.Action.thanksTapped` / `.pastThanksTapped` のあと、`ScreenNavigationPath.push` |
+| `dashboard` | `openHouseworkDetail`（`id`。今日の家事に並んでいる未完了の家事） / `openPastHouseworkDetail`（`id`。やり残している家事）。押すと、ダッシュボードの上に家事詳細を重ねる | `ScreenNavigationPath.push(.houseworkDetail)` |
+| `incompleteHouseworkList`（ダッシュボードから開いたとき） | `openHouseworkDetail`（`id`）。押すと、さらに家事詳細を重ねる | `ScreenNavigationPath.push(.houseworkDetail)` |
+| `houseworkBoard` | `openDetail`（`id`。表示中のタブに家事が並んでいるときだけ）。押すと、家事ボードの上に家事詳細を重ねる | `HouseworkBoardViewModel.Action.itemTapped` |
 | pushで重ねた画面（`screenStack` があるとき） | 重ねた画面の操作に加えて `back`（その画面がシート・アラートを出していないときだけ） | `ScreenNavigationPath.pop` |
 | `setting` | `tapMenu`（`item`: `setting.menuItems` のどれか） / `openProfile` / `linkAccount`（匿名のときだけ） / `logout` / `deleteAccount` / `close` | `SettingViewModel.Action.menuItemTapped` / `.profileTapped` / `.accountLinkTapped` / `.logoutTapped` / `.accountDeletionTapped` / `.closeTapped` |
 | `setting`（確認のアラート・エラー） | `confirmLogout` / `confirmDeleteAccount` / `manageSubscription`（自動更新中だけ） / `cancel`、`dismissError`（ほかの操作は並ばない） | `.logoutConfirmed` / `.accountDeletionConfirmed` / `.manageSubscriptionInDeletionTapped` / `.alertDismissed` / `.errorDismissed` |
@@ -485,7 +488,10 @@ CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift
 ```
 
 `screenStack` は画面をまたいで2つ以上重ねているときだけ出る。画面の中のシート（完了にするシートなど）は、今までどおり `currentScreen` だけで表す。
-ダッシュボードから家事詳細へのpush、家事ボード・設定からのpushは、まだ重ねられない（家事詳細は代役から、設定から開く画面は戻る・閉じる操作だけ）。
+家事詳細も、ダッシュボード（今日の家事・やり残している家事の行）・今日の未完了の家事の一覧・家事ボードの行から、開く元の画面の上に重ねて開ける。
+詳細は代役（`FixtureHouseworkDetailHost`）と同じ作り方で作り、詳細の戻るボタン（`back`）や、やらないにした後に閉じると、開く元の画面の並びから外す。
+家事ボードはpushの並びをViewModelの状態（`detailPath`）で持つので、`AgentSession.Root.pushing(onto:path:pop:destination:)` に、pathを読む処理と戻る処理を渡している。
+設定からのpushは、まだ重ねられない（設定から開く画面は戻る・閉じる操作だけ）。
 
 ## 画面・操作・シナリオを足す
 
