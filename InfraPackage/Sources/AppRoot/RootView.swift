@@ -55,7 +55,7 @@ public struct RootView: View {
                     ))
 
             case let .home(context):
-                AppTabView.make()
+                AppTabView.make(pendingInvitationStore: pendingInvitationStore, pendingRouteStore: pendingRouteStore)
                     .environment(\.loginContext, context)
                     .transition(.scale)
 

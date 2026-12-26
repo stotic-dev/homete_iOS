@@ -22,7 +22,6 @@ struct AppTabView: View {
     @Environment(\.now) var now
     @Environment(\.scenePhase) var scenePhase
     @Environment(SubscriptionStore.self) var subscriptionStore
-    @Environment(PendingInvitationStore.self) var pendingInvitationStore
     @Environment(PendingRouteStore.self) var pendingRouteStore
     @Environment(CohabitantStore.self) var cohabitantStore
     @Environment(RegistrationTutorialStore.self) var registrationTutorialStore
@@ -34,44 +33,50 @@ struct AppTabView: View {
     @State var houseworkTemplateListStore: HouseworkTemplateListStore?
     @State var frequentHouseworkStore: FrequentHouseworkStore?
     @State var encouragementCommentStore: EncouragementCommentStore?
-    @State var type: TabType = .dashboard
+    @State var viewModel: AppTabViewModel
     /// ダッシュボードのベルのバッジ・起動時のシート・お知らせの一覧で同じ状態を使う
     @State var announcementStore: AnnouncementStore
 
-    static func make() -> some View {
+    static func make(
+        pendingInvitationStore: PendingInvitationStore,
+        pendingRouteStore: PendingRouteStore
+    ) -> some View {
         DependenciesInjectLayer {
-            AppTabView(announcementStore: .init(announcementClient: $0.announcementClient))
+            AppTabView(
+                announcementStore: .init(announcementClient: $0.announcementClient),
+                viewModel: .init(pendingInvitationStore: pendingInvitationStore, pendingRouteStore: pendingRouteStore)
+            )
         }
     }
 
-    init(announcementStore: AnnouncementStore) {
+    init(announcementStore: AnnouncementStore, viewModel: AppTabViewModel) {
         _announcementStore = State(initialValue: announcementStore)
+        _viewModel = State(initialValue: viewModel)
     }
 
     var handler: Binding<TabType> {
         Binding(
-            get: { type },
+            get: { viewModel.state.selectedTab },
             set: {
-                if $0 == type {
+                if $0 == viewModel.state.selectedTab {
                     NotificationCenter.default.post(
                         name: .onTapAppAlreadySelectedTabItem,
                         object: nil,
                         userInfo: OnTapAppAlreadySelectedTabItemContext.makeUserInfo(from: $0)
                     )
                 }
-                type = $0
+                viewModel.send(.tabSelected($0))
             }
         )
     }
 
     /// 招待リンクの参加画面を表示するかどうか
-    /// - Note: 閉じられたら未処理のトークンを破棄して、同じ招待で再表示されないようにする
     var isPresentingCohabitantJoin: Binding<Bool> {
         Binding(
-            get: { pendingInvitationStore.pendingToken != nil },
+            get: { viewModel.state.cohabitantJoinToken != nil },
             set: { isPresenting in
                 if !isPresenting {
-                    pendingInvitationStore.clear()
+                    viewModel.send(.cohabitantJoinDismissed)
                 }
             }
         )
@@ -91,10 +96,10 @@ struct AppTabView: View {
             .animation(.default, value: registrationTutorialStore.currentStep)
             // ログアウトをまたいでこの画面が作り直されたときも、表示中のステップにタブを合わせる
             .onChange(of: registrationTutorialStore.currentStep, initial: true) { oldValue, newValue in
-                switchTabForTutorial(from: oldValue, to: newValue)
+                viewModel.send(.tutorialStepChanged(from: oldValue, to: newValue))
             }
             .fullScreenCoverOnIOS(isPresented: isPresentingCohabitantJoin) {
-                if let token = pendingInvitationStore.pendingToken {
+                if let token = viewModel.state.cohabitantJoinToken {
                     router.resolve(.cohabitantJoin(token: token))
                 }
             }
@@ -112,7 +117,7 @@ struct AppTabView: View {
                 }
             }
             .onChange(of: pendingRouteStore.pendingRoute, initial: true) {
-                onChangePendingRoute()
+                viewModel.send(.pendingRouteChanged(hasCohabitant: loginContext.hasCohabitant))
             }
             .refreshAnnouncements(announcementStore)
             .environment(announcementStore)
@@ -332,19 +337,6 @@ private extension AppTabView {
 
 private extension AppTabView {
 
-    /// チュートリアルの説明に合わせてタブを切り替え、終わったらダッシュボードに戻す
-    /// - Note: チュートリアルを出していないときは触らない。通知から開いて家事タブに切り替えたのを、
-    ///         画面を出したときの呼び出しでダッシュボードに戻さないため
-    func switchTabForTutorial(from oldStep: RegistrationTutorialStep?, to newStep: RegistrationTutorialStep?) {
-        guard let newStep else {
-            if oldStep != nil {
-                type = .dashboard
-            }
-            return
-        }
-        type = tutorialHouseworkPage(newStep) == nil ? .dashboard : .homework
-    }
-
     /// 所属グループが決まった/変わったときに、そのグループ用のストアを組み直す
     func onChangeCohabitant() async {
         // 作り直す前に、前のグループのリスナーを解除しておく
@@ -352,31 +344,6 @@ private extension AppTabView {
         setupStore()
         await startObserveFrequentHouseworkIfNeeded()
         await startObserveTemplateIfNeeded()
-    }
-
-    /// 通知やApp Intentから開く画面があれば、その画面を持つタブに切り替える
-    /// - Note: 画面は家事の読み込みを待って切り替え先のタブが開く。家事やがんばりの画面はグループ未所属なら開けないので破棄する。
-    ///         問い合わせとお知らせはグループに関係なく使えるため、未所属でもダッシュボードから開く
-    func onChangePendingRoute() {
-        guard let route = pendingRouteStore.pendingRoute else { return }
-        switch route {
-        case .houseworkDetail, .houseworkComplete:
-            guard loginContext.hasCohabitant else {
-                pendingRouteStore.clear()
-                return
-            }
-            type = .homework
-
-        case .contributionAnalytics, .thanksTargetList:
-            guard loginContext.hasCohabitant else {
-                pendingRouteStore.clear()
-                return
-            }
-            type = .dashboard
-
-        case .inquiryDetail, .announcementList:
-            type = .dashboard
-        }
     }
 
 }
@@ -443,13 +410,16 @@ private extension AppTabView {
 }
 
 #Preview {
-    AppTabView(announcementStore: AnnouncementStore())
-        .environment(AccountStore())
-        .environment(AccountAuthStore())
-        .environment(CohabitantStore())
-        .environment(PendingInvitationStore())
-        .environment(RegistrationTutorialStore())
-        .environment(PendingRouteStore())
+    AppTabView(
+        announcementStore: AnnouncementStore(),
+        viewModel: .init(pendingInvitationStore: PendingInvitationStore(), pendingRouteStore: PendingRouteStore())
+    )
+    .environment(AccountStore())
+    .environment(AccountAuthStore())
+    .environment(CohabitantStore())
+    .environment(PendingInvitationStore())
+    .environment(RegistrationTutorialStore())
+    .environment(PendingRouteStore())
     #if canImport(Prefire)
         .prefireIgnored()
     #endif
