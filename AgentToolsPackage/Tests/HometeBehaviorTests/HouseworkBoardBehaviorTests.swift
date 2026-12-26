@@ -92,6 +92,27 @@ struct HouseworkBoardBehaviorTests {
         #expect(driver.snapshot == expected)
     }
 
+    @Test("ほかの家事の書き込みで一覧を組み立て直しても、未登録のテンプレートの家事をメニューで「やらない」にできる")
+    func removeTemplateItemAfterListRebuilt() async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver(.houseworkBoardTemplate)
+        try await driver.performAndSettle("menu", ["id": "laundry", "action": "remove"])
+
+        // Act
+
+        try await driver.performAndSettle("menu", ["id": "template-bath-20260101", "action": "remove"])
+
+        // Assert
+
+        let expected = AppSnapshot(
+            currentScreen: .houseworkBoard,
+            availableActions: boardDefaultActions(),
+            houseworkBoard: freePlanBoard(items: [boardCleaning])
+        )
+        #expect(driver.snapshot == expected)
+    }
+
     @Test("明日に同じ名前の家事があると、明日にまわす前に確認のアラートを出す")
     func postponeNeedsConfirmation() async throws {
         // Arrange

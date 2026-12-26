@@ -40,8 +40,8 @@ public struct Scenario: Sendable {
         case registerHousework(RegisterHouseworkSetup)
         /// ありがとうを伝えられる家事の一覧。`isPast`なら過去のありがとう漏れの一覧
         case thanksTargetList(isPast: Bool)
-        /// 家事ボード。`isPremium`で保存期間（遡って選べる日数）が変わる
-        case houseworkBoard(isPremium: Bool)
+        /// 家事ボード
+        case houseworkBoard(HouseworkBoardSetup)
         /// 今日の未完了の家事の一覧
         case incompleteHouseworkList
 
@@ -313,7 +313,8 @@ public extension Scenario {
         .frequentLoadFails, .register, .registerFrequentLimit, .registerFailsOnce, .registerFrequentSaveFails,
         .profile, .profileWithImage, .profileSaveFails,
         .thanksToday, .thanksPast, .thanksFailsOnce,
-        .houseworkBoard, .houseworkBoardPostponeSameTitle, .houseworkBoardWriteFailsOnce, .incompleteHouseworkList,
+        .houseworkBoard, .houseworkBoardPostponeSameTitle, .houseworkBoardWriteFailsOnce, .houseworkBoardTemplate,
+        .incompleteHouseworkList,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -416,9 +417,9 @@ private extension Scenario {
         case let .thanksTargetList(isPast):
             return makeThanksTargetListRoot(isPast, store: houseworkListStore, manager: houseworkManager, tasks: tasks)
 
-        case let .houseworkBoard(isPremium):
+        case let .houseworkBoard(setup):
             return makeHouseworkBoardRoot(
-                isPremium: isPremium,
+                setup,
                 houseworkListStore: houseworkListStore,
                 houseworkManager: houseworkManager,
                 calendar: calendar,

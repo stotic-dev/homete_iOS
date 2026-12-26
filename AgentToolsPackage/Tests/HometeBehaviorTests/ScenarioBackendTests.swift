@@ -54,6 +54,7 @@ struct ScenarioBackendTests {
             "board": [.fixture, .emulator],
             "board-postpone-same-title": [.fixture, .emulator],
             "board-write-fails-once": [.fixture],
+            "board-template": [.fixture, .emulator],
             "incomplete-list": [.fixture, .emulator],
         ]
         #expect(actual == expected)

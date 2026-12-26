@@ -13,14 +13,14 @@ public extension Scenario {
     static let houseworkBoard = Scenario(
         name: "board",
         summary: "家事ボード。今日の家事3件（洗濯・掃除が未完了、料理はパートナーが完了）と、昨日の未完了のゴミ出し（無料プラン）",
-        root: .houseworkBoard(isPremium: false),
+        root: .houseworkBoard(.init()),
         items: houseworkBoardItems
     )
 
     static let houseworkBoardPostponeSameTitle = Scenario(
         name: "board-postpone-same-title",
         summary: "boardと同じ。明日にも洗濯があり、今日の洗濯を明日へまわすと確認のアラートを出す",
-        root: .houseworkBoard(isPremium: false),
+        root: .houseworkBoard(.init()),
         items: { today in
             houseworkBoardItems(today: today) + [
                 item(
@@ -37,8 +37,15 @@ public extension Scenario {
     static let houseworkBoardWriteFailsOnce = Scenario(
         name: "board-write-fails-once",
         summary: "boardと同じ。最初の書き込みだけ失敗する",
-        root: .houseworkBoard(isPremium: false),
+        root: .houseworkBoard(.init()),
         writeFailures: 1,
+        items: houseworkBoardItems
+    )
+
+    static let houseworkBoardTemplate = Scenario(
+        name: "board-template",
+        summary: "boardと同じ。今日の曜日の家事テンプレートに、まだ登録していない風呂掃除がある",
+        root: .houseworkBoard(.init(hasTemplate: true)),
         items: houseworkBoardItems
     )
 
@@ -48,6 +55,21 @@ public extension Scenario {
         root: .incompleteHouseworkList,
         items: todayItems
     )
+
+}
+
+/// 家事ボードのシナリオの前提
+public struct HouseworkBoardSetup: Sendable {
+
+    /// 有料プランか。保存期間（遡って選べる日数）が変わる
+    let isPremium: Bool
+    /// 今日の曜日に家事テンプレートを置くか
+    let hasTemplate: Bool
+
+    init(isPremium: Bool = false, hasTemplate: Bool = false) {
+        self.isPremium = isPremium
+        self.hasTemplate = hasTemplate
+    }
 
 }
 
@@ -61,7 +83,7 @@ extension Scenario {
     /// 選んだ日の家事を取るだけにする。リスナーは張らないので、サーバー側だけで起きた変化は届かない（ほかのシナリオと同じ）
     @MainActor
     func makeHouseworkBoardRoot(
-        isPremium: Bool,
+        _ setup: HouseworkBoardSetup,
         houseworkListStore: HouseworkListStore,
         houseworkManager: HouseworkManager,
         calendar: Calendar,
@@ -77,8 +99,11 @@ extension Scenario {
                 now: Self.now,
                 account: ownAccount,
                 members: Self.members,
-                templateContext: .init(metadata: nil, houseworkTemplate: []),
-                storagePolicy: .init(isPremium: isPremium),
+                templateContext: setup.hasTemplate ? Self.boardTemplateContext(calendar: calendar) : .init(
+                    metadata: nil,
+                    houseworkTemplate: []
+                ),
+                storagePolicy: .init(isPremium: setup.isPremium),
                 isTemplateLoading: false
             ),
             houseworkListStore: houseworkListStore,
@@ -89,7 +114,6 @@ extension Scenario {
                 focus: fetch
             ),
             calendar: calendar,
-            makeUUID: { Self.boardUUID },
             tasks: tasks
         )
         board.send(.appeared)
@@ -125,8 +149,14 @@ private extension Scenario {
     /// 家事ボードを開いたときに、今日から遡って取る日数
     static let initialFetchDays = 7
 
-    /// 未登録のテンプレートの家事に振るID。シナリオにはテンプレートが無いので使われないが、毎回同じ値にする
-    static let boardUUID = UUID(uuidString: "00000000-0000-0000-0000-000000000001") ?? UUID()
+    /// 今日の曜日に、まだ登録していない風呂掃除（`bath`）を置いた家事テンプレート
+    static func boardTemplateContext(calendar: Calendar) -> HouseworkTemplateContext {
+        guard let dayOfWeek = DayOfWeek.of(date: startOfToday, calendar: calendar) else {
+            return .init(metadata: nil, houseworkTemplate: [])
+        }
+        let bath = HouseworkTemplateItem(id: .init(id: "bath"), title: "風呂掃除", point: 15, updatedAt: startOfToday)
+        return .init(metadata: nil, houseworkTemplate: [.init(dayOfWeek: dayOfWeek, items: [bath])])
+    }
 
     static func day(after days: Int, from date: Date) -> Date {
         calendar.date(byAdding: .day, value: days, to: date) ?? date
