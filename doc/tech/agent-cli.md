@@ -16,7 +16,7 @@
 
 見た目（レイアウト・文言）は確かめられない。それはVRTとシミュレーターで確かめる（`swift-code-verification`・`simulator-e2e-check` スキル）。
 
-いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・手伝った人を足すシート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、ダッシュボード（今日の家事・貢献度のサマリーカード・やり残している家事と、そこから開く完了にするシート・貢献度の分析画面）、家事の登録シート（と、そこから開くメモの編集シート）、設定画面から開くプロフィール設定のシート（と、写真を選ぶと出る範囲を決める画面）、ありがとうを伝えられる家事の一覧（今日・過去）と、そこから開くメッセージを添えるシート、ペイウォール、お知らせの一覧（と、そこから開く詳細）、ログイン前の説明画面と、そこからシートで出すApple IDでのログイン、アカウント連携の画面、アカウント登録直後のオンボーディング（ニックネームの登録・パートナー登録・Apple連携・通知の案内・プレミアムプランの特典の説明）。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
+いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・手伝った人を足すシート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、ダッシュボード（今日の家事・貢献度のサマリーカード・励ましのカード・やり残している家事と、そこから開く完了にするシート・貢献度の分析画面）、家事の登録シート（と、そこから開くメモの編集シート）、設定画面から開くプロフィール設定のシート（と、写真を選ぶと出る範囲を決める画面）、ありがとうを伝えられる家事の一覧（今日・過去）と、そこから開くメッセージを添えるシート、ペイウォール、お知らせの一覧（と、そこから開く詳細）、ログイン前の説明画面と、そこからシートで出すApple IDでのログイン、アカウント連携の画面、アカウント登録直後のオンボーディング（ニックネームの登録・パートナー登録・Apple連携・通知の案内・プレミアムプランの特典の説明）、招待リンクからグループに参加する画面。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
 
 一番下の画面はシナリオで決まる。メモの編集シートは家事・テンプレート・いつもの家事のどこからでも開く共通のシートなので、開く元の画面は代役（`FixtureMemoEditHost`。画面名 `memoEditHost`）にしている。代役は、保存されたメモを自分のメモにして `memoEditHost.memo` に出すことと、シートを開き直すことだけをする。
 
@@ -188,6 +188,8 @@ printf '%s\n' \
 | `paywallHost` | `openPaywall` | 代役が`PaywallViewModel`を作り、`.appeared`を送る |
 | `paywall` | `selectPackage`（`id`。契約中のプランは選べない） / `purchase`（プランを選んでいるときだけ） / `restore`（プランの一覧を出しているときだけ） / `close` | `PaywallViewModel.Action.packageSelected` / `.purchaseTapped` / `.restoreTapped` / `.closeTapped` |
 | `paywall` | `retry`（取得に失敗したときだけ） / `closeAlert`（アラートが出ているときだけ。ほかの操作は並ばない） | `.retryTapped` / `.alertDismissed` |
+| `subscriptionManagement` | `changePlan` / `restorePurchases` / `manageSubscription`、`closeAlert`（復元の結果のアラートが出ているときだけ。ほかの操作は並ばない） | `SubscriptionManagementViewModel.Action.changePlanTapped` / `.restorePurchasesTapped` / `.manageSubscriptionTapped` / `.restoreResultDismissed` |
+| `subscriptionManagementPaywall` | `closePaywall`（プランの一覧の中身は `paywall-plan-change` で動かす） | `.paywallDismissed` |
 | `houseworkBoard` | `selectDate`（`date`: `yyyy-MM-dd`。`houseworkBoard.dates` のどれか） / `selectTab`（`tab`: `incomplete`・`completed`） | `HouseworkBoardViewModel.Action.dateSelected` / `.stateSelected` |
 | `houseworkBoard` | `openCalendar` / `showPremium`（保存期間の案内を出しているときだけ） / `openTemplate` / `add` / `startSelecting` | `.yearMonthTapped` / `.storageLimitTapped` / `.houseworkTemplateTapped` / `.addTapped` / `.selectingChanged(true)` |
 | `houseworkBoard` | `complete`（`id`。未完了の家事があるときだけ） / `sendThanks`（`id`。ハートが出ている完了の家事だけ） / `menu`（`id`・`action`: その行の `menuActions` のどれか） | `.completeTapped` / `.thanksTapped` / `.menuActionSelected` |
@@ -203,6 +205,7 @@ printf '%s\n' \
 | `dashboard` | `closePaywall` / `closeHouseworkTemplate`（ペイウォール・家事テンプレートの画面を出している間だけ。ほかの操作は並ばない。テンプレートの画面の中は動かせない） | `.paywallDismissed` / `.houseworkTemplateDismissed` |
 | `dashboard` | `retry`（読み込みに失敗したときだけ。ほかの操作は並ばない。読み込み中は何も並ばない） | `.retryTapped` |
 | `dashboard` | `completePast`（`id`。やり残している家事があるときだけ。シートの操作は `houseworkComplete` と同じ） / `scrollToEnd`（同じ。プレミアムなら、さらに前の家事を読み込む） | `PastIncompleteHouseworkViewModel.Action.completeTapped` / `.endAppeared` |
+| `dashboard` | `dismissReceivedThanks`（励ましのカードに届いたありがとうを出しているときだけ。スナップショットの `encouragement` にカードの中身が出る。ありがとうの促しのボタンは、pushした先をまだ追えないので並べない。AIのコメントの評価は、評価したかをViewが覚えているポップアップの中にあるので並べない） | `EncouragementCommentViewModel.Action.receivedThanksDismissed` |
 | `setting` | `tapMenu`（`item`: `setting.menuItems` のどれか） / `openProfile` / `linkAccount`（匿名のときだけ） / `logout` / `deleteAccount` / `close` | `SettingViewModel.Action.menuItemTapped` / `.profileTapped` / `.accountLinkTapped` / `.logoutTapped` / `.accountDeletionTapped` / `.closeTapped` |
 | `setting`（確認のアラート・エラー） | `confirmLogout` / `confirmDeleteAccount` / `manageSubscription`（自動更新中だけ） / `cancel`、`dismissError`（ほかの操作は並ばない） | `.logoutConfirmed` / `.accountDeletionConfirmed` / `.manageSubscriptionInDeletionTapped` / `.alertDismissed` / `.errorDismissed` |
 | `settingPushed` | `back` / `selectLicense`（`id`。ライセンスの一覧を開いているときだけ） | `.pathChanged` / `.licenseTapped` |
@@ -210,15 +213,23 @@ printf '%s\n' \
 | `settingSheet` | `completeShare` / `cancelShare`（招待の共有シート）、`dismiss`（Apple連携・プロフィール設定のシート） | `.shareDismissed`＋`.shareFinished` / `.accountLinkDismissed` / `.profileSettingDismissed` |
 | `settingNotificationGuide` | `enableNotification` / `skip` | `SettingNotificationViewModel.Action.enableNotificationTapped` / `.skipTapped` |
 | `settingNotification` | `setReminderEnabled`（`isEnabled`） / `setReminderTime`（`time`: `HH:mm`。オンのときだけ） / `setLiveActivityEnabled`（`isEnabled`。対応している端末だけ） / `openSystemSettings`（設定アプリでLive Activityが許可されていないときだけ） / `setAnnouncementEnabled`（`isEnabled`） | `DailyCompletionReminderSettingViewModel.Action.enabledChanged` / `.timeChanged` / `.liveActivityEnabledChanged` / `.openSystemSettingsTapped` / `.announcementNotificationEnabledChanged` |
+| `debugMenu` | `openOnboarding` / `openCohabitantRegistration` / `openPaywall` / `startRegistrationTutorial` / `resetScreenTutorials` / `startLiveActivity` / `endLiveActivity` / `prepareAppReview`（`trigger`: `purchase`・`thanks_count`・`thanks_after_two_weeks`） / `resetAppReview` / `revoke` / `revokeAndRefresh` / `resetAllData`、`confirmReset` / `cancel`（退会の確認を出しているときだけ）、`closeAlert`（ほかのアラートを出しているときだけ）（アラートを出しているときは、ほかの操作は並ばない。退会してデータを消している途中は何も並ばない） | `DebugMenuViewModel.Action.coverTapped` / `.registrationTutorialTapped` / `.resetScreenTutorialsTapped` / `.startLiveActivityTapped` / `.endLiveActivityTapped` / `.prepareAppReviewTapped` / `.resetAppReviewTapped` / `.revokeTapped` / `.revokeAndRefreshTapped` / `.resetAllDataTapped` / `.resetConfirmed` / `.alertDismissed` |
+| `debugMenuFullScreen` | `closeCover` | `DebugMenuViewModel.Action.coverDismissed` |
 | `announcementListHost` | `openAnnouncements` | 代役が`AnnouncementListViewModel`を作り、`.appeared`を送る（ベルを押す） |
 | `announcementList` | `openAnnouncement`（`id`。お知らせがあるときだけ） / `refresh`（お知らせがあるか、取得済みで空のとき） / `retry`（取得に失敗し、まだ取得できていないときだけ） / `close` / `dismiss` | `AnnouncementListViewModel.Action.announcementTapped` / `.refreshPulled` / `.retryTapped` / `.closeTapped`、代役が`.dismissed`を送ってシートを閉じる |
 | `announcementDetail` | `back`（リンクを開く操作はブラウザに任せるので並べない） | `.detailDismissed` |
+| `cohabitantJoinHost` | `openJoin` | 代役が`CohabitantJoinViewModel`を作り、招待の概要を取得する（`appear()`） |
+| `cohabitantJoin` | `join`（参加の確認を出しているときだけ） / `close`（どの状態でも。閉じるボタン・「あとで」・参加を終えたあとのボタン）（全画面で出すので、下へスワイプして閉じる `dismiss` は無い） | `CohabitantJoinViewModel.Action.joinTapped` / `.closeTapped` |
 | `welcome` | `start` / `openLogin` | `WelcomeViewModel.Action.startTapped` / `.existingAccountTapped` |
 | `login` | `signInWithApple`（`result`: `success`・`canceled`・`failed`） / `dismiss` | `LoginViewModel.Action.signInWithAppleFinished` / `WelcomeViewModel.Action.loginDismissed` |
 | `accountLinkHost` | `openAccountLink`（匿名のときだけ） | 代役が`AccountLinkViewModel`を作る |
 | `accountLink` | `signInWithApple`（`result`は`login`と同じ） / `close`（閉じられる画面のときだけ） | `AccountLinkViewModel.Action.signInWithAppleFinished` / `.closeTapped` |
 | `accountLink` | `switchAccount` / `cancelSwitch`（すでに使われているAppleアカウントの確認を出しているときだけ。ほかの操作は並ばない） | `.switchToExistingAccountTapped` / `.cancelSwitchingTapped` |
 | `welcome`・`login`・`accountLink` | `dismissError`（エラーを出しているときだけ。ほかの操作は並ばない） | `.errorDismissed` |
+| `inquiryList` | `create`（どの状態でも） / `openInquiry`（`id`。問い合わせがあるときだけ） / `loadMore`（次のページがあるときだけ） / `refresh`（一覧か空の画面を出しているときだけ）、`retry`（一度も取得できていないうちに失敗したときだけ） | `InquiryListViewModel.Action.createTapped` / `.inquiryTapped` / `.endReached` / `.retryTapped` |
+| `inquiryCreation` | `selectCategory`（`category`: `bug`・`feature`・`usage`・`account`・`other`） / `inputBody`（`body`） / `submit`（種類と本文がそろったときだけ） / `close`（送信中は `submit`・`close` が並ばない） | `InquiryCreationViewModel.Action.categorySelected` / `.bodyChanged` / `.submitTapped` / `.closeTapped` |
+| `inquiryCreation` | `discard` / `cancelDiscard`（破棄の確認を出しているときだけ）、`closeAlert`（送れなかったときだけ）（ほかの操作は並ばない） | `.discardConfirmed` / `.discardConfirmDismissed` / `.failureDismissed` |
+| `inquiryDetail` | `inputBody`（`body`） / `submit`（本文があり、送信中でないときだけ） / `loadOlder`（古いメッセージがあり、読み込み中でないときだけ） / `refresh` / `back`。問い合わせをまだ出せていないときは `retry`（取得に失敗したときだけ。見つからないときは並ばない） / `back`、`closeAlert`（送れなかったときだけ。ほかの操作は並ばない） | `InquiryDetailViewModel.Action.messageChanged` / `.submitTapped` / `.loadOlderTapped` / `.retryTapped` / 代役が詳細を外して一覧に `.appeared` を送る / `.failureDismissed` |
 | `onboardingRegistration` | `register`（`name`。登録できないニックネームは受け付けない） | `RegistrationAccountViewModel.Action.registerTapped` |
 | `partnerRegistration` | `invite` / `sentInvitation`（送れたかを尋ねているときだけ） / `nextAfterShare`（共有を完了した後だけ） / `nearby` / `invited` / `later` / `dismissError`（エラーのときだけ。ほかの操作は並ばない） | `PartnerRegistrationViewModel.Action.inviteTapped` / `.sentInvitationTapped` / `.nextAfterShareTapped` / `.nearbyTapped` / `.invitedTapped` / `.laterTapped` / `.errorDismissed` |
 | `onboardingShareSheet` | `finishShare`（`result`: `completed`・`canceled`） | `.shareSheetClosed` → `.shareSheetFinished` |
@@ -291,6 +302,9 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `paywall-restorable` | `paywall` と同じ。年額の購入を復元できる |
 | `paywall-load-fails-once` | `paywall` と同じ。最初のプランの取得だけ失敗する |
 | `paywall-plan-change` | `paywall` と同じ。年額を契約中で、プランを変えるために開く（年額は選べない） |
+| `subscription-management` | サブスクリプション管理を設定からpushで開いた状態。年額を自動更新で契約中。年額の購入を復元できる。OSのサブスクリプション管理の画面を開くと、代役が数えて `openedManageSubscriptionsCount` に出す |
+| `subscription-management-restore-not-found` | `subscription-management` と同じ。復元できる購入が無い（復元すると無料プランになる） |
+| `subscription-management-restore-fails` | `subscription-management` と同じ。購入の復元が失敗する |
 | `board` | 家事ボード。`today` と同じ今日の家事3件と、昨日の未完了のゴミ出し `trash-yesterday`（無料プラン。日付の一覧の先頭に保存期間の案内を出す） |
 | `board-postpone-same-title` | `board` と同じ。明日にも洗濯 `laundry-tomorrow` があり、今日の洗濯を明日へまわすと確認のアラートを出す |
 | `board-write-fails-once` | `board` と同じ。最初の書き込みだけ失敗する |
@@ -299,6 +313,7 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `dashboard` | ダッシュボード。今日の未完了の洗濯 `laundry`（10pt）とパートナーが完了にした料理 `cooking`（30pt）、昨日のやり残しのゴミ出し `trash`（5pt）、4ヶ月前のやり残しの窓拭き `window`（15pt）。今日より前は3ヶ月分を読み込んだ状態から始めるので、窓拭きはまだ出ない（無料プラン・テンプレート無し） |
 | `dashboard-premium` | `dashboard` と同じ。プレミアムプランを購読中で、テンプレートを登録している。やり残しの末尾までスクロールすると窓拭きを読み込む |
 | `dashboard-load-fails-once` | `dashboard` と同じ。最初のグループの購読だけ失敗し、読み込みに失敗した画面から始まる |
+| `dashboard-thanks-received` | ダッシュボード。今日の家事が2件とも完了済みで、自分の洗濯 `laundry` にはなこさんからありがとうが届いていて、パートナーの料理 `cooking` には自分がありがとうを伝えた。励ましのカードに、ねぎらいのコメント（AIが作った決まった文）と届いたありがとうが出る |
 | `setting` | 設定画面。グループに参加している無料プランのアカウント（Apple連携済み）。問い合わせの未読が2件ある。招待のトークンは `invitation-token` |
 | `setting-anonymous` | `setting` と同じ。匿名のまま（Apple連携の行が出て、招待を送るとApple連携のシートを出す） |
 | `setting-premium` | `setting` と同じ。自動更新中のプレミアムプランを契約している（退会の確認に解約手続きへの導線が出る） |
@@ -307,6 +322,8 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `setting-notification-live-activity-off` | `setting-notification` と同じ。設定アプリでLive Activityが許可されていない |
 | `setting-notification-not-determined` | 通知設定。通知の許可をまだ決めていない（案内からダイアログで許可する） |
 | `setting-notification-denied` | 通知設定。通知を許可しなかった（案内から設定アプリの通知の設定を開く） |
+| `debug-menu` | 設定画面のデバッグメニュー（設定からpushで開いた状態）。アプリの評価の記録があり、ありがとうを3回受け取って課金のきっかけを使い済み。ログイン情報を失効させると、トークンの取り直しは失敗する。退会・Live Activityの開始などの画面の外で起きることは、代役が数えて `debugMenu.effects` に出す。全画面で出す画面（オンボーディング・P2P登録・Paywall）の中身は動かさない |
+| `debug-menu-fails` | `debug-menu` と同じ。Live Activityの開始・ログイン情報の失効・退会が失敗する |
 | `announcements` | お知らせの一覧を開く元の画面（ベル）。未読のメンテナンスのお知らせ `maintenance`（リンクあり）と、既読のアップデートのお知らせ `release` がある。起動時の取得を終えた状態から始まり、バッジは1 |
 | `announcements-empty` | `announcements` と同じ画面。お知らせがまだ1件も無い |
 | `announcements-load-fails` | `announcements` と同じ。最初の2回の取得（起動時のベルのバッジと、一覧を開いたとき）が失敗する |
@@ -317,9 +334,17 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `account-link-required` | 匿名のままグループに参加していて、全画面で連携を求められる（閉じられない） |
 | `account-link-in-use` | `account-link` と同じ。Appleアカウントがすでに別のアカウント（`existing`）で使われていて、切り替えるかを確認する |
 | `account-link-fails` | `account-link` と同じ。連携に失敗する |
+| `inquiries` | 問い合わせの一覧（設定からpushで開いた状態）。運営の返信が未読の不具合の報告 `bug-report`（メッセージ4件。最新の2件を出し、残りは `loadOlder`）と、返信の無い使い方の質問 `usage` がある。詳細を開くと、iOSの設定画面のナビゲーションの代わりに代役が積む |
+| `inquiries-empty` | 問い合わせの一覧。問い合わせがまだ1件も無い |
+| `inquiries-send-fails` | `inquiries` と同じ。問い合わせの作成とメッセージの送信が、送信頻度の上限（`rateLimited`）で失敗する |
+| `inquiries-load-fails-once` | `inquiries` と同じ。最初の一覧の取得だけ失敗し、読み込みに失敗した画面から始まる |
 | `onboarding` | 匿名（`anonymous`）で始めたオンボーディング。ニックネームの登録から始まる。通知の権限は未決定で、クリップボードに招待リンク（`fixture-pasted-token`）がある。パートナー登録で行動すると、Apple連携を求める |
 | `onboarding-apple` | Apple IDでログインして（`own`）始めたオンボーディング。通知の権限は決定済みで、Apple連携と通知の案内のステップが出ない |
 | `onboarding-fails` | `onboarding` と同じ。招待の発行に失敗し、クリップボードに招待リンクが無い |
+| `join` | 招待リンクからグループに参加する画面を開いた状態。はなこさんの招待で、参加するとグループ `invited-cohabitant` の新しいメンバーになる（本人はまだどのグループにも入っていない） |
+| `join-already-member` | `join` と同じ画面。開いたのは自分のグループの招待リンクで、参加してもすでにメンバーになっている |
+| `join-expired` | 招待リンクの有効期限が切れていて、招待の概要を取得できない（参加ボタンを押す前に失敗を出す） |
+| `join-fails` | `join` と同じ画面。参加しようとすると、すでに別のグループに入っていて参加できない |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 

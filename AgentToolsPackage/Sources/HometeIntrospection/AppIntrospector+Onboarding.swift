@@ -20,7 +20,7 @@ extension AppIntrospector {
     ]
 
     /// 参加確認・P2Pでの登録の代役で、参加した（登録した）ときに入るグループのID
-    nonisolated public static let joinedCohabitantId = "fixture-cohabitant-id"
+    public nonisolated static let joinedCohabitantId = "fixture-cohabitant-id"
 
     func onboardingSnapshot(_ session: OnboardingSession, actions: [ActionDescriptor]) -> AppSnapshot {
         var snapshot = AppSnapshot(

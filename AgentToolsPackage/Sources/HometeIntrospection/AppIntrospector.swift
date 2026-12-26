@@ -78,8 +78,17 @@ public final class AppIntrospector {
         case let .announcementList(host):
             return announcementSnapshot(host, actions: actions)
 
+        case let .subscriptionManagement(host):
+            return subscriptionManagementSnapshot(host, actions: actions)
+
         case let .auth(root):
             return authSnapshot(root, actions: actions)
+
+        case let .inquiry(host):
+            return inquirySnapshot(host, actions: actions)
+
+        case let .cohabitantJoin(host):
+            return cohabitantJoinSnapshot(host, actions: actions)
         }
     }
 
@@ -94,8 +103,13 @@ public final class AppIntrospector {
                 .union(Self.paywallActionNames)
                 .union(Self.houseworkBoardActionNames)
                 .union(Self.dashboardActionNames)
+                .union(Self.encouragementActionNames)
                 .union(Self.settingActionNames)
+                .union(Self.debugMenuActionNames)
                 .union(Self.announcementActionNames)
+                .union(Self.inquiryActionNames)
+                .union(Self.subscriptionManagementActionNames)
+                .union(Self.cohabitantJoinActionNames)
             if knownNames.contains(request.action) {
                 throw IntrospectionError(
                     code: .actionNotAvailable,
@@ -204,8 +218,17 @@ extension AppIntrospector {
         case let .announcementList(host):
             announcementScreen(host)
 
+        case let .subscriptionManagement(host):
+            subscriptionManagementScreen(host)
+
         case let .auth(root):
             authScreen(root)
+
+        case let .inquiry(host):
+            inquiryScreen(host)
+
+        case let .cohabitantJoin(host):
+            cohabitantJoinScreen(host)
         }
     }
 
@@ -253,8 +276,17 @@ extension AppIntrospector {
         case let .announcementList(host):
             announcementActions(host)
 
+        case let .subscriptionManagement(host):
+            subscriptionManagementActions(host)
+
         case let .auth(root):
             authActions(root)
+
+        case let .inquiry(host):
+            inquiryActions(host)
+
+        case let .cohabitantJoin(host):
+            cohabitantJoinActions(host)
         }
     }
 

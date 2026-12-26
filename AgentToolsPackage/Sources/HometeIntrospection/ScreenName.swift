@@ -84,6 +84,16 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case accountLinkHost
     /// 匿名のアカウントをAppleアカウントと連携する画面
     case accountLink
+    /// 問い合わせの一覧
+    case inquiryList
+    /// 問い合わせの一覧から出す、問い合わせを作るシート
+    case inquiryCreation
+    /// 問い合わせの詳細（一覧からpushで開く）
+    case inquiryDetail
+    /// サブスクリプション管理
+    case subscriptionManagement
+    /// サブスクリプション管理から全画面で出したプランの一覧（中身はペイウォールのシナリオで動かす）
+    case subscriptionManagementPaywall
     /// 設定画面（メニュー）。確認のアラートもここで出す
     case setting
     /// 設定画面からpushで開いた画面（中身は設定画面のViewModelが持たない）
@@ -96,6 +106,10 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case settingNotification
     /// 通知設定の、通知の許可の案内
     case settingNotificationGuide
+    /// 設定画面のデバッグメニュー
+    case debugMenu
+    /// デバッグメニューから全画面で出した画面（オンボーディング・P2P登録・Paywall）
+    case debugMenuFullScreen
     /// オンボーディングのニックネームの登録
     case onboardingRegistration
     /// オンボーディングのパートナー登録
@@ -112,5 +126,9 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case onboardingPaywall
     /// オンボーディングのプッシュ通知の案内
     case onboardingNotificationPermission
+    /// 招待リンクからグループに参加する画面を開く元の画面の代役
+    case cohabitantJoinHost
+    /// 招待リンクからグループに参加する画面
+    case cohabitantJoin
 
 }

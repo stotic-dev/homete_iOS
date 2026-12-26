@@ -33,6 +33,8 @@ public enum SettingScenarioRoot: Sendable {
     case menu(SettingSetup)
     /// 設定画面の「通知設定」
     case notification(SettingNotificationSetup)
+    /// 設定画面のデバッグメニュー
+    case debugMenu(DebugMenuSetup)
 
 }
 
@@ -128,6 +130,9 @@ extension Scenario {
 
         case let .notification(setup):
             makeSettingNotificationRoot(setup, tasks: tasks)
+
+        case let .debugMenu(setup):
+            makeDebugMenuRoot(setup, tasks: tasks)
         }
     }
 
