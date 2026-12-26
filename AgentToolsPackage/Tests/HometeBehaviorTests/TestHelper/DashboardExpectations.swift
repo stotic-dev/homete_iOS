@@ -65,6 +65,13 @@ enum DashboardExpectations {
         // 励ましのカードの先頭がありがとうの促し（始めたときの`encouragementAtStart`）なら、促しのボタンが出る
         var actions = leadsThanksPrompt ? [openThanksAction] : []
         actions += todayActions(hasIncomplete: hasTodayIncomplete)
+        if hasTodayIncomplete {
+            actions.append(ActionDescriptor(
+                name: "openHouseworkDetail",
+                summary: "今日の家事の行を押す（家事詳細を開く）",
+                arguments: ["id"]
+            ))
+        }
         if !isPremium {
             actions += [
                 ActionDescriptor(name: "removeAds", summary: "広告の下の「広告を消す」を押す（ペイウォールを出す）"),
@@ -85,6 +92,11 @@ enum DashboardExpectations {
                 ActionDescriptor(
                     name: "scrollToEnd",
                     summary: "やり残している家事の一覧の末尾までスクロールする（プレミアムなら、さらに前の家事を読み込む）"
+                ),
+                ActionDescriptor(
+                    name: "openPastHouseworkDetail",
+                    summary: "やり残している家事の行を押す（家事詳細を開く）",
+                    arguments: ["id"]
                 ),
             ]
         }

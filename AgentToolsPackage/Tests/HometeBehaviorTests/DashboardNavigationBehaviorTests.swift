@@ -68,4 +68,82 @@ struct DashboardNavigationBehaviorTests {
         #expect(driver.snapshot == expected)
     }
 
+    @Test("今日の家事の行を押すと、ダッシュボードの上に家事詳細を重ね、詳細の戻るボタンだけを並べる")
+    func openHouseworkDetailPushesDetail() async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver(.dashboard)
+        await driver.introspector.settle()
+
+        // Act
+
+        try await driver.performAndSettle("openHouseworkDetail", ["id": "laundry"])
+
+        // Assert
+
+        let laundry = HouseworkDetailItemSnapshot(id: "laundry", title: "洗濯", point: 10, state: "incomplete")
+        var expected = AppSnapshot(
+            currentScreen: .houseworkDetail,
+            availableActions: [
+                ActionDescriptor(name: "complete", summary: "「完了にする」を押す（完了にするシートを出す）"),
+                ActionDescriptor(name: "postpone", summary: "「別の日にまわす…」を押す（まわす日を選ぶカレンダーを出す）"),
+                ActionDescriptor(name: "remove", summary: "「やらない」を押す"),
+                ActionDescriptor(name: "editMemo", summary: "メモの「編集」を押す（メモの編集シートを出す）"),
+                ActionDescriptor(name: "showPremium", summary: "画像の欄の追加ボタンを押す（ペイウォールを出す）"),
+                ActionDescriptor(name: "back", summary: "戻るボタンを押す（家事詳細を閉じる）"),
+            ],
+            houseworkDetailHost: .init(housework: laundry),
+            houseworkDetail: .init(
+                housework: laundry,
+                image: HouseworkDetailImageSnapshot(addState: "premiumRequired"),
+                primaryAction: "complete",
+                menuActions: ["postpone", "remove"]
+            )
+        )
+        expected.screenStack = [
+            ScreenLayer(screen: .dashboard, presentation: .root),
+            ScreenLayer(screen: .houseworkDetail, presentation: .push),
+        ]
+        #expect(driver.snapshot == expected)
+    }
+
+    @Test("pushした家事詳細の戻るボタンを押すと、詳細を閉じてダッシュボードに戻る")
+    func backFromHouseworkDetailReturnsToDashboard() async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver(.dashboard)
+        await driver.introspector.settle()
+        try await driver.performAndSettle("openHouseworkDetail", ["id": "laundry"])
+
+        // Act
+
+        try await driver.performAndSettle("back")
+
+        // Assert
+
+        let expected = Expected.dashboard(availableActions: Expected.dashboardActions(isPremium: false))
+        #expect(driver.snapshot == expected)
+    }
+
+    @Test("家事ボードで家事の行を押してから戻ると、詳細を閉じて家事ボードに戻る")
+    func backFromBoardDetailReturnsToBoard() async throws {
+        // Arrange
+
+        let driver = try await settledBoardDriver(.houseworkBoard)
+        try await driver.performAndSettle("openDetail", ["id": "laundry"])
+
+        // Act
+
+        try await driver.performAndSettle("back")
+
+        // Assert
+
+        let expected = AppSnapshot(
+            currentScreen: .houseworkBoard,
+            availableActions: boardDefaultActions(),
+            houseworkBoard: freePlanBoard()
+        )
+        #expect(driver.snapshot == expected)
+    }
+
 }

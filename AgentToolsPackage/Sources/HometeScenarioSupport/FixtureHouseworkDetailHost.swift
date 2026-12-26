@@ -20,6 +20,8 @@ public final class FixtureHouseworkDetailHost: HouseworkDetailHosting {
     public let calendar: Calendar
     public private(set) var detail: HouseworkDetailViewModel?
     public private(set) var lastOutcome: HouseworkDetailViewModel.Outcome?
+    /// 詳細を閉じたとき（戻るボタン・結果を返した後）に1回だけ呼ぶ。pushで開いた詳細なら、開く元の画面の並びから外す
+    public var didClose: (@MainActor () -> Void)?
 
     private let context: HouseworkDetailViewModel.Context
     private let houseworkListStore: HouseworkListStore
@@ -82,6 +84,7 @@ public final class FixtureHouseworkDetailHost: HouseworkDetailHosting {
     public func closeDetail() {
         detail?.close()
         detail = nil
+        notifyClosed()
     }
 
 }
@@ -102,6 +105,13 @@ private extension FixtureHouseworkDetailHost {
         // 詳細のViewModelは結果を返したときに自分で閉じている
         detail = nil
         lastOutcome = outcome
+        notifyClosed()
+    }
+
+    func notifyClosed() {
+        let didClose = didClose
+        self.didClose = nil
+        didClose?()
     }
 
 }

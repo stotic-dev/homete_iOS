@@ -134,30 +134,52 @@ extension Scenario {
             dashboard.encouragement.send(.appeared)
             await dashboard.encouragement.updateComment()
         }
-        return makeDashboardNavigationRoot(dashboard, dependencies)
+        return makeDashboardNavigationRoot(dashboard, isPremium: setup.isPremium, dependencies)
     }
 
     /// ダッシュボードを一番下に出し、pushで開く画面をその上に重ねられるようにする
     @MainActor
     func makeDashboardNavigationRoot(
         _ dashboard: DashboardViewModel,
+        isPremium: Bool,
         _ dependencies: ScenarioRootDependencies
     ) -> AgentSession.Root {
-        .dashboard(
+        let navigation = ScreenNavigationPath<DashboardRoute>()
+        return .dashboard(
             dashboard,
             calendar: dependencies.calendar,
-            navigation: ScreenNavigationPath(),
-            destination: { route in makeDashboardDestination(route, dependencies) }
+            navigation: navigation,
+            destination: { route, pop in
+                makeDashboardDestination(
+                    route,
+                    isPremium: isPremium,
+                    dependencies,
+                    push: { navigation.push($0) },
+                    pop: pop
+                )
+            }
         )
     }
 
     /// ダッシュボードからpushで開く画面。iOSの`RegisteredContent`の`navigationDestination`と同じ画面を、
     /// その画面を一番下に出すシナリオと同じ作り方で作る
+    /// - Parameters:
+    ///   - push: 開いた画面からさらにpushする（今日の未完了の家事の一覧から家事詳細を開く）
+    ///   - pop: 開いた画面が自分で閉じたときに、画面の並びから外す（家事詳細）
     @MainActor
-    func makeDashboardDestination(_ route: DashboardRoute, _ dependencies: ScenarioRootDependencies) -> PushedScreen {
+    func makeDashboardDestination(
+        _ route: DashboardRoute,
+        isPremium: Bool,
+        _ dependencies: ScenarioRootDependencies,
+        push: @escaping @MainActor (DashboardRoute) -> Void,
+        pop: @escaping @MainActor () -> Void
+    ) -> PushedScreen {
         switch route {
         case .incompleteHouseworkList:
-            PushedScreen(root: makeIncompleteHouseworkListRoot(dependencies), screen: .incompleteHouseworkList)
+            PushedScreen(
+                root: makeIncompleteHouseworkListRoot(dependencies) { push(.houseworkDetail($0)) },
+                screen: .incompleteHouseworkList
+            )
 
         case .thanksTargetList, .pastThanksTargetList:
             PushedScreen(
@@ -170,9 +192,8 @@ extension Scenario {
                 screen: route == .pastThanksTargetList ? .pastThanksTargetList : .thanksTargetList
             )
 
-        case .houseworkDetail:
-            // 家事の行から詳細へのpushは、まだCLIの操作に並べていない（家事詳細は代役から開く）
-            preconditionFailure("ダッシュボードから家事詳細へのpushは、CLIの操作に並べていない")
+        case let .houseworkDetail(item):
+            makePushedHouseworkDetail(houseworkId: item.id, isPremium: isPremium, dependencies, pop: pop)
         }
     }
 

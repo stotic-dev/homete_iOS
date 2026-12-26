@@ -118,11 +118,17 @@ extension Scenario {
             tasks: tasks
         )
         board.send(.appeared)
-        return .houseworkBoard(board, calendar: calendar)
+        return .houseworkBoard(board, calendar: calendar) { item, pop in
+            makePushedHouseworkDetail(houseworkId: item.id, isPremium: setup.isPremium, dependencies, pop: pop)
+        }
     }
 
+    /// - Parameter openDetail: 家事の行を押して家事詳細をpushする処理。一覧を一番下に出すシナリオでは`nil`
     @MainActor
-    func makeIncompleteHouseworkListRoot(_ dependencies: ScenarioRootDependencies) -> AgentSession.Root {
+    func makeIncompleteHouseworkListRoot(
+        _ dependencies: ScenarioRootDependencies,
+        openDetail: (@MainActor (HouseworkBoardItem) -> Void)? = nil
+    ) -> AgentSession.Root {
         let houseworkListStore = dependencies.houseworkListStore
         let calendar = dependencies.calendar
         let tasks = dependencies.tasks
@@ -138,7 +144,8 @@ extension Scenario {
                 calendar: calendar,
                 tasks: tasks
             ),
-            calendar: calendar
+            calendar: calendar,
+            openDetail: openDetail
         )
     }
 
