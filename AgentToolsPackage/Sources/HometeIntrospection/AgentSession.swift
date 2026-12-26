@@ -34,6 +34,8 @@ public final class AgentSession {
         case contribution(ContributionSummaryViewModel, calendar: Calendar)
         /// いつもの家事の管理画面
         case frequentHousework(FrequentHouseworkManagementViewModel)
+        /// 家事の登録シートを開く元の画面
+        case registerHousework(any RegisterHouseworkHosting)
 
     }
 
