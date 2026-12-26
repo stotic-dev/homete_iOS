@@ -252,25 +252,35 @@ struct RegisterHouseworkViewModelTest {
         #expect(viewModel.memoEdit == nil)
     }
 
-    @Test("プレミアムプランで画像を選ぶと、縮小した画像に順にIDを振って入力中の家事に添える")
-    func imagesPicked() async throws {
+    @Test("プレミアムプランで画像を選ぶと、読み込めた画像を縮小して順にIDを振り、入力中の家事に添える")
+    func imagesPicked() async {
         // Arrange
 
-        let viewModel = fixture.makeViewModel(isPremium: true)
+        let resized = Data("resized".utf8)
+        let viewModel = fixture.makeViewModel(
+            isPremium: true,
+            // 読み込めた画像だけを縮小した結果として返す
+            loadImages: { originals in
+                var uploads: [HouseworkImageUpload] = []
+                for load in originals {
+                    guard await load() != nil else { continue }
+                    uploads.append(.init(id: "", data: resized))
+                }
+                return uploads
+            }
+        )
         viewModel.send(.addImageTapped(.library))
-        let image = TestImageData.png()
-        // 縮小・圧縮した後のデータは、縮小の処理（HometeDomain）で作る
-        let processed = try await HouseworkImageUpload.make(loading: [{ image }])
 
         // Act
 
-        viewModel.send(.imagesPicked([{ image }]))
+        viewModel.send(.imagesPicked([{ nil }, { Data("original".utf8) }]))
         await fixture.tasks.waitUntilIdle()
 
         // Assert
 
+        // 先に作ったIDは、読み込めた画像に順に振る（読み込めなかった1枚目は飛ばす）
         var input = fixture.initialInput
-        input.images = processed.map { .init(id: "id-1", data: $0.data) }
+        input.images = [.init(id: "id-1", data: resized)]
         let expected = RegisterHouseworkViewModel.State(draft: .init(input: input), selectedTab: .manual)
         #expect(viewModel.state == expected)
     }

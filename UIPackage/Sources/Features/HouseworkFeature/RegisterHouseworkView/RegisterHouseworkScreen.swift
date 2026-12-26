@@ -49,7 +49,8 @@ public struct RegisterHouseworkScreen: View {
                 houseworkListStore: houseworkListStore,
                 houseworkTemplateListStore: houseworkTemplateListStore,
                 frequentHouseworkStore: frequentHouseworkStore,
-                houseworkEntryHistoryClient: houseworkEntryHistoryClient
+                houseworkEntryHistoryClient: houseworkEntryHistoryClient,
+                loadImages: { try await HouseworkImageUpload.loadForUpload($0) }
             ),
             calendar: calendar,
             makeId: { UUID().uuidString },
