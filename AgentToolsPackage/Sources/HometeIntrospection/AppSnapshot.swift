@@ -79,6 +79,10 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case announcementList
     /// お知らせの詳細
     case announcementDetail
+    /// サブスクリプション管理
+    case subscriptionManagement
+    /// サブスクリプション管理から全画面で出したプランの一覧（中身はペイウォールのシナリオで動かす）
+    case subscriptionManagementPaywall
 
 }
 
@@ -141,6 +145,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var announcementList: AnnouncementListSnapshot?
     /// お知らせの詳細を開いていなければ`nil`
     public var announcementDetail: AnnouncementDetailSnapshot?
+    /// 一番下がサブスクリプション管理でなければ`nil`
+    public var subscriptionManagement: SubscriptionManagementSnapshot?
 
     public init(
         currentScreen: ScreenName,
@@ -170,7 +176,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         pastIncompleteHousework: PastIncompleteHouseworkSnapshot? = nil,
         announcementListHost: AnnouncementListHostSnapshot? = nil,
         announcementList: AnnouncementListSnapshot? = nil,
-        announcementDetail: AnnouncementDetailSnapshot? = nil
+        announcementDetail: AnnouncementDetailSnapshot? = nil,
+        subscriptionManagement: SubscriptionManagementSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -200,6 +207,7 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.announcementListHost = announcementListHost
         self.announcementList = announcementList
         self.announcementDetail = announcementDetail
+        self.subscriptionManagement = subscriptionManagement
     }
 
 }

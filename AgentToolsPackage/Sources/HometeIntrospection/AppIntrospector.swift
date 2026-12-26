@@ -74,6 +74,9 @@ public final class AppIntrospector {
 
         case let .announcementList(host):
             return announcementSnapshot(host, actions: actions)
+
+        case let .subscriptionManagement(host):
+            return subscriptionManagementSnapshot(host, actions: actions)
         }
     }
 
@@ -89,6 +92,7 @@ public final class AppIntrospector {
                 .union(Self.houseworkBoardActionNames)
                 .union(Self.dashboardActionNames)
                 .union(Self.announcementActionNames)
+                .union(Self.subscriptionManagementActionNames)
             if knownNames.contains(request.action) {
                 throw IntrospectionError(
                     code: .actionNotAvailable,
@@ -193,6 +197,9 @@ extension AppIntrospector {
 
         case let .announcementList(host):
             announcementScreen(host)
+
+        case let .subscriptionManagement(host):
+            subscriptionManagementScreen(host)
         }
     }
 
@@ -236,6 +243,9 @@ extension AppIntrospector {
 
         case let .announcementList(host):
             announcementActions(host)
+
+        case let .subscriptionManagement(host):
+            subscriptionManagementActions(host)
         }
     }
 
