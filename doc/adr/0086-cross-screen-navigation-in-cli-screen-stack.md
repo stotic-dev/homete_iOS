@@ -49,6 +49,24 @@ pushの並びは`HometeUI`の`AppNavigationPath`と、Featureの中のRoute（`R
 * 画面の中のシートと、画面をまたぐpushで表し方が違う（前者は`currentScreen`だけ、後者は`screenStack`も）。そろえるときに、既存の期待値を変える
 * `HometeUI`の`AppNavigationPath`と`HometeAppCore`の`ScreenNavigationPath`が並ぶ。ほかの画面のpushを載せるときに、順に`ScreenNavigationPath`へ移す
 
+## 追記: ログイン後のタブの画面（2026-12-27）
+
+起動してホームに入った後のタブの画面（iOSの`AppTabView`）を載せるにあたり、次のことを決めた。
+設定画面の追記（#666）で足す`sheet`・`fullScreen`の層と同じ考え方に合わせている。
+
+### タブは`screenStack`の層にしない
+
+* タブは重ねる画面ではなく、並んでいる画面のどれを出すかなので、層にしない。選んでいるタブはスナップショットの`appTab`（`selectedTab`）に出す
+* 選んでいるタブの画面が`screenStack`の一番下（`root`）になる。タブの中でpushした画面は、今までどおりその上に重ねる
+* タブの中身（ダッシュボード・家事ボード）は、iOSの`TabView`と同じく初めて選んだときに作って持ち続ける。タブを切り替えても、pushした画面やシートはそのまま残る
+* 選んでいるタブをもう一度押したとき、iOSはそのタブの画面を一番上まで戻す。CLIではまだ再現しないので、選んでいないタブだけを受け付ける（`selectAppTab`）
+
+### 招待リンクの参加画面は`fullScreen`の層にする
+
+* 招待リンクの参加画面は、iOSでは`fullScreenCover`でタブの画面ごと覆う。タブの画面（とその中でpushした画面）の上に`fullScreen`の層として重ねる
+* 参加の画面は自分の閉じるボタンを持つので、戻る操作（`back`）・スワイプで閉じる操作（`dismiss`）は足さない
+* 招待リンクを開くのはアプリの外（ユニバーサルリンク）からなので、ボタンではなく外から届くできごととして`openJoin`で表す（参加の画面だけのシナリオの`openJoin`と同じ名前）
+
 ## 参考
 
 * [doc/tech/agent-cli.md](../tech/agent-cli.md)
