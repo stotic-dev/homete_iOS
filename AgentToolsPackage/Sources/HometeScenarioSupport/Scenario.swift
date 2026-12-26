@@ -40,6 +40,12 @@ public struct Scenario: Sendable {
         case registerHousework(RegisterHouseworkSetup)
         /// ありがとうを伝えられる家事の一覧。`isPast`なら過去のありがとう漏れの一覧
         case thanksTargetList(isPast: Bool)
+        /// ペイウォールを開く元の画面。ペイウォールを開いた状態から始める
+        case paywall(PaywallSetup)
+        /// 家事ボード
+        case houseworkBoard(HouseworkBoardSetup)
+        /// 今日の未完了の家事の一覧
+        case incompleteHouseworkList
         /// お知らせの一覧を開く元の画面（ベル）。起動時の取得を終えた状態から始める
         case announcementList(AnnouncementSetup)
 
@@ -88,6 +94,10 @@ public struct Scenario: Sendable {
         }
         switch root {
         case .houseworkTemplate, .profileSetting, .frequentHousework, .registerHousework:
+            return true
+
+        // StoreKitとの境界（`PurchaseClient`）は、どちらの向き先でもfixtureにしか向けていない
+        case .paywall:
             return true
 
         case .announcementList:
@@ -225,6 +235,10 @@ public extension Scenario {
         .frequentLoadFails, .register, .registerFrequentLimit, .registerFailsOnce, .registerFrequentSaveFails,
         .profile, .profileWithImage, .profileSaveFails,
         .thanksToday, .thanksPast, .thanksFailsOnce,
+        .paywall, .paywallCancel, .paywallPending, .paywallFails, .paywallRestorable, .paywallLoadFailsOnce,
+        .paywallPlanChange,
+        .houseworkBoard, .houseworkBoardPostponeSameTitle, .houseworkBoardWriteFailsOnce, .houseworkBoardTemplate,
+        .incompleteHouseworkList,
         .announcements, .announcementsEmpty, .announcementsLoadFails,
     ]
 
@@ -301,6 +315,25 @@ private extension Scenario {
 
         case let .thanksTargetList(isPast):
             return makeThanksTargetListRoot(isPast, store: houseworkListStore, manager: houseworkManager, tasks: tasks)
+
+        case let .paywall(setup):
+            return makePaywallRoot(setup, tasks: tasks)
+
+        case let .houseworkBoard(setup):
+            return makeHouseworkBoardRoot(
+                setup,
+                houseworkListStore: houseworkListStore,
+                houseworkManager: houseworkManager,
+                calendar: calendar,
+                tasks: tasks
+            )
+
+        case .incompleteHouseworkList:
+            return makeIncompleteHouseworkListRoot(
+                houseworkListStore: houseworkListStore,
+                calendar: calendar,
+                tasks: tasks
+            )
 
         case let .announcementList(setup):
             return makeAnnouncementRoot(setup, tasks: tasks)
