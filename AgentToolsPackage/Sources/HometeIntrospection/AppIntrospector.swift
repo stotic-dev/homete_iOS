@@ -70,6 +70,12 @@ public final class AppIntrospector {
 
         case let .paywall(host):
             return paywallSnapshot(host, actions: actions)
+
+        case let .houseworkBoard(board, calendar):
+            return houseworkBoardSnapshot(board, calendar: calendar, actions: actions)
+
+        case let .incompleteHouseworkList(list, calendar):
+            return incompleteHouseworkListSnapshot(list, calendar: calendar, actions: actions)
         }
     }
 
@@ -82,6 +88,7 @@ public final class AppIntrospector {
                 .union(Self.registerHouseworkActionNames)
                 .union(Self.thanksTargetListActionNames)
                 .union(Self.paywallActionNames)
+                .union(Self.houseworkBoardActionNames)
             if knownNames.contains(request.action) {
                 throw IntrospectionError(
                     code: .actionNotAvailable,
@@ -177,6 +184,12 @@ extension AppIntrospector {
 
         case let .paywall(host):
             paywallScreen(host)
+
+        case let .houseworkBoard(board, _):
+            houseworkBoardScreen(board)
+
+        case let .incompleteHouseworkList(list, _):
+            list.completion == nil ? .incompleteHouseworkList : .houseworkComplete
         }
     }
 
@@ -211,6 +224,12 @@ extension AppIntrospector {
 
         case let .paywall(host):
             paywallHostActions(host)
+
+        case let .houseworkBoard(board, calendar):
+            houseworkBoardActions(board, calendar: calendar)
+
+        case let .incompleteHouseworkList(list, _):
+            incompleteHouseworkListActions(list)
         }
     }
 

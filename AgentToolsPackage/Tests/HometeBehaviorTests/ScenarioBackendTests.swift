@@ -58,6 +58,11 @@ struct ScenarioBackendTests {
             "paywall-restorable": [.fixture],
             "paywall-load-fails-once": [.fixture],
             "paywall-plan-change": [.fixture],
+            "board": [.fixture, .emulator],
+            "board-postpone-same-title": [.fixture, .emulator],
+            "board-write-fails-once": [.fixture],
+            "board-template": [.fixture, .emulator],
+            "incomplete-list": [.fixture, .emulator],
         ]
         #expect(actual == expected)
     }

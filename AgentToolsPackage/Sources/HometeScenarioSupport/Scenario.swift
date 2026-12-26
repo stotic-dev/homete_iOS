@@ -42,6 +42,10 @@ public struct Scenario: Sendable {
         case thanksTargetList(isPast: Bool)
         /// ペイウォールを開く元の画面。ペイウォールを開いた状態から始める
         case paywall(PaywallSetup)
+        /// 家事ボード
+        case houseworkBoard(HouseworkBoardSetup)
+        /// 今日の未完了の家事の一覧
+        case incompleteHouseworkList
 
     }
 
@@ -227,6 +231,8 @@ public extension Scenario {
         .thanksToday, .thanksPast, .thanksFailsOnce,
         .paywall, .paywallCancel, .paywallPending, .paywallFails, .paywallRestorable, .paywallLoadFailsOnce,
         .paywallPlanChange,
+        .houseworkBoard, .houseworkBoardPostponeSameTitle, .houseworkBoardWriteFailsOnce, .houseworkBoardTemplate,
+        .incompleteHouseworkList,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -305,6 +311,22 @@ private extension Scenario {
 
         case let .paywall(setup):
             return makePaywallRoot(setup, tasks: tasks)
+
+        case let .houseworkBoard(setup):
+            return makeHouseworkBoardRoot(
+                setup,
+                houseworkListStore: houseworkListStore,
+                houseworkManager: houseworkManager,
+                calendar: calendar,
+                tasks: tasks
+            )
+
+        case .incompleteHouseworkList:
+            return makeIncompleteHouseworkListRoot(
+                houseworkListStore: houseworkListStore,
+                calendar: calendar,
+                tasks: tasks
+            )
         }
     }
 
