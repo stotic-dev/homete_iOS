@@ -18,44 +18,32 @@ import HometeDomain
 public final class AgentSession {
 
     /// 一番下に出している画面
-    public enum Root {
+    ///
+    /// 画面ごとに、今の画面の名前・状態・実行できる操作の求め方を持つ。画面ごとの作り方（`.today(_:)`など）は、
+    /// その画面の操作と同じファイル（`AppIntrospector+Xxx.swift`）に置く。
+    /// 画面を足しても、`AppIntrospector`の分岐を足さずに済むようにしている
+    public struct Root {
 
-        /// ダッシュボードの「今日の家事」
-        case today(TodayHouseworkViewModel)
-        /// 家事メモの編集シートを開く元の画面
-        case memoEdit(any MemoEditHosting)
-        /// 家事テンプレートの画面
-        case houseworkTemplate(HouseworkTemplateViewModel)
-        /// 家事詳細を開く元の画面
-        case houseworkDetail(any HouseworkDetailHosting)
-        /// 設定画面から開くプロフィール設定。`AccountStore`はほかの画面が読む自分のアカウント
-        case profileSetting(ProfileSettingViewModel, AccountStore)
-        /// いつもの家事の管理画面
-        case frequentHousework(FrequentHouseworkManagementViewModel)
-        /// 家事の登録シートを開く元の画面
-        case registerHousework(any RegisterHouseworkHosting)
-        /// ダッシュボード。今日の家事・貢献度のサマリーカード・やり残している家事を子に持ち、分析画面はカードから出す
-        /// - Parameter calendar: やり残している家事の日付・分析画面の期間を日付で出すのに使う
-        case dashboard(DashboardViewModel, calendar: Calendar)
-        /// ありがとうを伝えられる家事の一覧（今日・過去）。開く元の代役は置かない
-        case thanksTargetList(ThanksTargetListRoot, calendar: Calendar)
-        /// ペイウォールを開く元の画面
-        case paywall(any PaywallHosting)
-        /// 家事ボード
-        /// - Parameter calendar: 日付を`yyyy-MM-dd`で読み書きするのに使う
-        case houseworkBoard(HouseworkBoardViewModel, calendar: Calendar)
-        /// 今日の未完了の家事の一覧（ダッシュボードの「もっと見る」からpushで開く）
-        case incompleteHouseworkList(IncompleteHouseworkListViewModel, calendar: Calendar)
-        /// 設定画面（メニュー）・通知設定。開く元の代役は置かない
-        case setting(SettingRoot)
-        /// お知らせの一覧を開く元の画面（ダッシュボードのベル）
-        case announcementList(any AnnouncementListHosting)
-        /// ログイン前の説明画面と、アカウント連携の画面
-        case auth(AuthRoot)
-        /// 招待リンクからグループに参加する画面を開く元の画面
-        case cohabitantJoin(any CohabitantJoinHosting)
-        /// アプリの一番下（RootView）。起動の状態から、どの画面に入るかを決める
-        case appLaunch(any AppLaunchHosting)
+        /// 一番上の画面の名前
+        let screen: @MainActor (AppIntrospector) -> ScreenName
+        /// 今の画面・状態。2つ目の引数は、一番上の画面で実行できる操作
+        let snapshot: @MainActor (AppIntrospector, [ActionDescriptor]) -> AppSnapshot
+        /// 一番上の画面（と、それを出している親）で実行できる操作
+        let actions: @MainActor (AppIntrospector) -> [AppIntrospector.AvailableAction]
+        /// ViewModelの処理が終わった後に進める、iOSの`onDismiss`にあたる処理。無ければ`nil`
+        let didSettle: (@MainActor (AppIntrospector) -> Void)?
+
+        init(
+            screen: @escaping @MainActor (AppIntrospector) -> ScreenName,
+            snapshot: @escaping @MainActor (AppIntrospector, [ActionDescriptor]) -> AppSnapshot,
+            actions: @escaping @MainActor (AppIntrospector) -> [AppIntrospector.AvailableAction],
+            didSettle: (@MainActor (AppIntrospector) -> Void)? = nil
+        ) {
+            self.screen = screen
+            self.snapshot = snapshot
+            self.actions = actions
+            self.didSettle = didSettle
+        }
 
     }
 

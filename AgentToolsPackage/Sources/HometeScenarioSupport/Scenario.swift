@@ -49,8 +49,12 @@ public struct Scenario: Sendable {
         case setting(SettingScenarioRoot)
         /// お知らせの一覧を開く元の画面（ベル）。起動時の取得を終えた状態から始める
         case announcementList(AnnouncementSetup)
+        /// サブスクリプション管理。購入の復元の結果と、契約中のプランを前提で決める
+        case subscriptionManagement(PaywallSetup)
         /// ログイン前の説明画面か、アカウント連携の画面
         case auth(AuthScenarioRoot)
+        /// 問い合わせの一覧。最初の取得を終えた状態から始める
+        case inquiry(InquirySetup)
         /// 招待リンクからグループに参加する画面を開く元の画面。参加の画面を開いた状態から始める
         case cohabitantJoin(CohabitantJoinSetup)
         /// アプリの一番下（RootView）。起動の状態から、どの画面に入るかを決める
@@ -105,7 +109,7 @@ public struct Scenario: Sendable {
 
         // StoreKitとの境界（`PurchaseClient`）は、どちらの向き先でもfixtureにしか向けていない
         // 設定画面も、招待・サインアウト・通知の許可などの境界をfixtureにしか向けていない
-        case .paywall, .setting:
+        case .paywall, .subscriptionManagement, .setting:
             return true
 
         // 認証の境界（`AccountAuthClient`）は、どちらの向き先でもfixtureにしか向けていない
@@ -118,6 +122,10 @@ public struct Scenario: Sendable {
 
         case .announcementList:
             // お知らせのClientはfixture（`FixtureAnnouncementBackend`）にしか向けていない
+            return true
+
+        case .inquiry:
+            // 問い合わせのClient（Functions）はfixture（`FixtureInquiryBackend`）にしか向けていない
             return true
 
         // 招待のClient（Functions）はfixture（`FixtureCohabitantInvitationBackend`）にしか向けていない
@@ -203,14 +211,14 @@ public struct Scenario: Sendable {
             profileBackend: profileBackend,
             storage: storage,
             session: AgentSession(
-                root: makeRoot(
+                root: makeRoot(ScenarioRootDependencies(
                     houseworkListStore: houseworkListStore,
                     houseworkManager: houseworkManager,
                     profileBackend: profileBackend,
                     calendar: calendar,
                     tasks: tasks,
                     lifetime: lifetime
-                ),
+                )),
                 houseworkListStore: houseworkListStore,
                 tasks: tasks,
                 waitForBackend: { [refresher = ScenarioStoreRefresher(
@@ -264,17 +272,20 @@ public extension Scenario {
         .thanksToday, .thanksPast, .thanksFailsOnce,
         .paywall, .paywallCancel, .paywallPending, .paywallFails, .paywallRestorable, .paywallLoadFailsOnce,
         .paywallPlanChange,
+        .subscriptionManagement, .subscriptionManagementRestoreNotFound, .subscriptionManagementRestoreFails,
         .houseworkBoard, .houseworkBoardPostponeSameTitle, .houseworkBoardWriteFailsOnce, .houseworkBoardTemplate,
         .incompleteHouseworkList,
         .dashboard, .dashboardPremium, .dashboardLoadFailsOnce,
         .announcements, .announcementsEmpty, .announcementsLoadFails,
         .welcome, .welcomeInvited, .welcomeFails,
         .accountLink, .accountLinkRequired, .accountLinkInUse, .accountLinkFails,
+        .inquiries, .inquiriesEmpty, .inquiriesSendFails, .inquiriesLoadFailsOnce,
         .setting, .settingAnonymous, .settingPremium, .settingInvitationFails,
         .settingNotification, .settingNotificationLiveActivityOff, .settingNotificationNotDetermined,
         .settingNotificationDenied, .debugMenu, .debugMenuFails,
         .onboarding, .onboardingApple, .onboardingFails,
         .cohabitantJoin, .cohabitantJoinAlreadyMember, .cohabitantJoinExpired, .cohabitantJoinFails,
+        .dashboardThanksReceived,
         .launchSignedOut, .launchLoggedIn, .launchNotRegistered, .launchAccountLinkRequired, .launchAccountLoadFails,
         .launchForceUpdate, .launchMaintenance,
     ]
@@ -298,90 +309,66 @@ private extension Scenario {
         )
     }
 
+    // swiftlint:disable cyclomatic_complexity
+    /// シナリオの一番下の画面を作る。画面ごとの作り方は、その画面のシナリオのファイル（`Scenario+Xxx.swift`）に置く
+    ///
+    /// 画面ごとの作り方へ振り分けるだけなので、画面が増えるほど分岐が増える（循環的複雑度の警告は、この振り分けでは止める）
     @MainActor
-    func makeRoot(
-        houseworkListStore: HouseworkListStore,
-        houseworkManager: HouseworkManager,
-        profileBackend: FixtureProfileBackend,
-        calendar: Calendar,
-        tasks: TaskTracker,
-        lifetime: ScenarioLifetime
-    ) -> AgentSession.Root {
+    func makeRoot(_ dependencies: ScenarioRootDependencies) -> AgentSession.Root {
+        let store = dependencies.houseworkListStore
+        let tasks = dependencies.tasks
+        let lifetime = dependencies.lifetime
         switch root {
         case .today:
-            return .today(TodayHouseworkViewModel(
-                context: .init(now: Self.now, template: template, members: Self.members, account: ownAccount),
-                houseworkListStore: houseworkListStore,
-                calendar: calendar,
-                tasks: tasks
-            ))
+            return makeTodayRoot(dependencies)
 
         case let .memoEdit(memo, isPremium):
-            let host = FixtureMemoEditHost(memo: memo, isPremium: isPremium)
-            host.openMemoEdit()
-            return .memoEdit(host)
+            return makeMemoEditRoot(memo: memo, isPremium: isPremium)
 
         case let .houseworkTemplate(setup):
             return makeHouseworkTemplateRoot(setup, tasks: tasks)
 
         case let .houseworkDetail(houseworkId, isPremium):
-            return makeHouseworkDetailRoot(
-                houseworkId: houseworkId,
-                isPremium: isPremium,
-                houseworkListStore: houseworkListStore,
-                calendar: calendar,
-                tasks: tasks
-            )
+            return makeHouseworkDetailRoot(houseworkId: houseworkId, isPremium: isPremium, dependencies)
 
         case let .profileSetting(profileImageStoragePath, _):
-            return makeProfileSettingRoot(profileImageStoragePath, backend: profileBackend, tasks: tasks)
+            return makeProfileSettingRoot(profileImageStoragePath, backend: dependencies.profileBackend, tasks: tasks)
 
         case let .frequentHousework(setup):
             return makeFrequentHouseworkRoot(setup, tasks: tasks, lifetime: lifetime)
 
         case let .registerHousework(setup):
-            return makeRegisterHouseworkRoot(setup, store: houseworkListStore, tasks: tasks, lifetime: lifetime)
+            return makeRegisterHouseworkRoot(setup, store: store, tasks: tasks, lifetime: lifetime)
 
         case let .thanksTargetList(isPast):
-            return makeThanksTargetListRoot(isPast, store: houseworkListStore, manager: houseworkManager, tasks: tasks)
+            return makeThanksTargetListRoot(isPast, store: store, manager: dependencies.houseworkManager, tasks: tasks)
 
         case let .paywall(setup):
             return makePaywallRoot(setup, tasks: tasks)
 
         case let .houseworkBoard(setup):
-            return makeHouseworkBoardRoot(
-                setup,
-                houseworkListStore: houseworkListStore,
-                houseworkManager: houseworkManager,
-                calendar: calendar,
-                tasks: tasks
-            )
+            return makeHouseworkBoardRoot(setup, dependencies)
 
         case .incompleteHouseworkList:
-            return makeIncompleteHouseworkListRoot(
-                houseworkListStore: houseworkListStore,
-                calendar: calendar,
-                tasks: tasks
-            )
+            return makeIncompleteHouseworkListRoot(dependencies)
 
         case let .dashboard(setup):
-            return makeDashboardRoot(
-                setup,
-                houseworkListStore: houseworkListStore,
-                houseworkManager: houseworkManager,
-                calendar: calendar,
-                tasks: tasks,
-                lifetime: lifetime
-            )
+            return makeDashboardRoot(setup, dependencies)
 
         case let .setting(root):
-            return makeSettingRoot(root, profileBackend: profileBackend, tasks: tasks)
+            return makeSettingRoot(root, profileBackend: dependencies.profileBackend, tasks: tasks)
 
         case let .announcementList(setup):
             return makeAnnouncementRoot(setup, tasks: tasks)
 
+        case let .subscriptionManagement(setup):
+            return makeSubscriptionManagementRoot(setup, tasks: tasks)
+
         case let .auth(root):
             return makeAuthRoot(root, tasks: tasks, lifetime: lifetime)
+
+        case let .inquiry(setup):
+            return makeInquiryRoot(setup, tasks: tasks)
 
         case let .cohabitantJoin(setup):
             return makeCohabitantJoinRoot(setup, tasks: tasks)
@@ -389,6 +376,25 @@ private extension Scenario {
         case let .appLaunch(setup):
             return makeAppLaunchRoot(setup, tasks: tasks, lifetime: lifetime)
         }
+    }
+
+    // swiftlint:enable cyclomatic_complexity
+
+    @MainActor
+    func makeTodayRoot(_ dependencies: ScenarioRootDependencies) -> AgentSession.Root {
+        .today(TodayHouseworkViewModel(
+            context: .init(now: Self.now, template: template, members: Self.members, account: ownAccount),
+            houseworkListStore: dependencies.houseworkListStore,
+            calendar: dependencies.calendar,
+            tasks: dependencies.tasks
+        ))
+    }
+
+    @MainActor
+    func makeMemoEditRoot(memo: HouseworkMemo?, isPremium: Bool) -> AgentSession.Root {
+        let host = FixtureMemoEditHost(memo: memo, isPremium: isPremium)
+        host.openMemoEdit()
+        return .memoEdit(host)
     }
 
 }

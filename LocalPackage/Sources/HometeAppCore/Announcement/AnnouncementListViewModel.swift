@@ -50,8 +50,8 @@ public final class AnnouncementListViewModel {
         case detailDismissed
         /// 閉じるボタンを押した
         case closeTapped
-        /// 一覧が消えた（下へスワイプして閉じたときも含む）
-        case disappeared
+        /// 一覧を閉じた（下へスワイプして閉じたときも含む）。詳細をpushしたときなど、一時的に覆われただけでは送らない
+        case dismissed
 
     }
 
@@ -146,7 +146,7 @@ private extension AnnouncementListViewModel {
             self.onClose = nil
             onClose?()
 
-        case .disappeared:
+        case .dismissed:
             isClosed = true
             onClose = nil
         }

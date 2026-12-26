@@ -29,7 +29,8 @@ extension AppIntrospector {
             contributionSummary: ContributionSummarySnapshot(summary),
             contributionAnalytics: summary.analytics.map { ContributionAnalyticsSnapshot($0, calendar: calendar) },
             dashboard: DashboardSnapshot(dashboard),
-            pastIncompleteHousework: PastIncompleteHouseworkSnapshot(dashboard.pastIncomplete, calendar: calendar)
+            pastIncompleteHousework: PastIncompleteHouseworkSnapshot(dashboard.pastIncomplete, calendar: calendar),
+            encouragement: EncouragementSnapshot(dashboard.encouragement)
         )
     }
 
@@ -79,7 +80,8 @@ extension AppIntrospector {
                 },
             ]
         }
-        return todayActions(dashboard.today)
+        return encouragementActions(dashboard.encouragement)
+            + todayActions(dashboard.today)
             + dashboardContentActions(dashboard)
             + contributionActions(dashboard.contributionSummary)
             + pastIncompleteActions(dashboard.pastIncomplete)
@@ -126,6 +128,21 @@ private extension AppIntrospector {
                 pastIncomplete.send(.endAppeared)
             },
         ]
+    }
+
+}
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// ダッシュボード。今日の家事・貢献度のサマリーカード・やり残している家事を子に持ち、分析画面はカードから出す
+    /// - Parameter calendar: やり残している家事の日付・分析画面の期間を日付で出すのに使う
+    static func dashboard(_ dashboard: DashboardViewModel, calendar: Calendar) -> Self {
+        Self(
+            screen: { $0.dashboardScreen(dashboard) },
+            snapshot: { $0.dashboardSnapshot(dashboard, calendar: calendar, actions: $1) },
+            actions: { $0.dashboardActions(dashboard) }
+        )
     }
 
 }

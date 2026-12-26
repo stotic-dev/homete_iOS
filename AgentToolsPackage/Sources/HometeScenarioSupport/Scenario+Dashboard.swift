@@ -54,6 +54,13 @@ public extension Scenario {
         items: dashboardItems
     )
 
+    static let dashboardThanksReceived = Scenario(
+        name: "dashboard-thanks-received",
+        summary: "ダッシュボード。今日の家事が2件とも完了済み（自分の洗濯にパートナーからありがとうが届いていて、パートナーの料理には自分がありがとうを伝えた）。励ましのカードにねぎらいと、届いたありがとうが出る",
+        root: .dashboard(.init()),
+        items: thanksReceivedItems
+    )
+
     static let dashboardLoadFailsOnce = Scenario(
         name: "dashboard-load-fails-once",
         summary: "dashboardと同じ。最初のグループの購読だけ失敗する",
@@ -70,15 +77,15 @@ extension Scenario {
     /// iOSでダッシュボードが出たときと同じく、グループを購読し、購読の結果を受けて読み込み中・失敗を組み立てた状態から始める。
     /// 貢献度のサマリーカードは、出たときと同じく集計を始める
     @MainActor
-    // swiftlint:disable:next function_parameter_count
     func makeDashboardRoot(
         _ setup: DashboardSetup,
-        houseworkListStore: HouseworkListStore,
-        houseworkManager: HouseworkManager,
-        calendar: Calendar,
-        tasks: TaskTracker,
-        lifetime: ScenarioLifetime
+        _ dependencies: ScenarioRootDependencies
     ) -> AgentSession.Root {
+        let houseworkListStore = dependencies.houseworkListStore
+        let houseworkManager = dependencies.houseworkManager
+        let calendar = dependencies.calendar
+        let tasks = dependencies.tasks
+        let lifetime = dependencies.lifetime
         let cohabitantId = ownCohabitantId
         let ownId = Self.account.id
         let cohabitantStore = makeDashboardCohabitantStore(setup)
@@ -91,18 +98,13 @@ extension Scenario {
             }
         }
         let dashboard = DashboardViewModel(
-            context: .init(
-                now: Self.now,
-                template: nil,
-                hasTemplate: setup.hasTemplate,
-                members: Self.members,
-                account: ownAccount,
-                isPremium: setup.isPremium,
-                isAdsEnabled: true
-            ),
+            context: dashboardContext(setup),
             houseworkListStore: houseworkListStore,
             contributionStore: contributionStore,
             cohabitantStore: cohabitantStore,
+            encouragementCommentStore: Self.makeEncouragementCommentStore(houseworkManager: houseworkManager),
+            // 出した記録は残さず、シナリオを始めるたびにまだ出していない状態から始める
+            encouragementDisplayRecordClient: .previewValue,
             analyticsClient: .init(),
             intentDonationClient: .init(),
             calendar: calendar,
@@ -117,6 +119,7 @@ extension Scenario {
         lifetime.onSettle {
             await contributionStore.waitUntilUpToDate()
         }
+        Self.refreshEncouragementOnSettle(dashboard.encouragement, lifetime: lifetime)
         tasks.run {
             await resubscribe()
             if setup.loadsPastHousework {
@@ -127,8 +130,24 @@ extension Scenario {
                 await Task.yield()
             }
             dashboard.send(.loadStateChanged)
+            // iOSでカードが出たときと同じく、ホームが出た回として数え、ねぎらいのコメントを決める
+            dashboard.encouragement.send(.appeared)
+            await dashboard.encouragement.updateComment()
         }
         return .dashboard(dashboard, calendar: calendar)
+    }
+
+    /// ダッシュボードの表示に使う、画面の外から決まる値。シナリオの日付・アカウントで、広告はアプリ全体で出す設定にする
+    private func dashboardContext(_ setup: DashboardSetup) -> DashboardViewModel.Context {
+        .init(
+            now: Self.now,
+            template: nil,
+            hasTemplate: setup.hasTemplate,
+            members: Self.members,
+            account: ownAccount,
+            isPremium: setup.isPremium,
+            isAdsEnabled: true
+        )
     }
 
     /// 決まったグループを届けるfixtureで購読する`CohabitantStore`
@@ -193,6 +212,88 @@ private extension Scenario {
             item(id: "trash", title: "ゴミ出し", point: 5, today: yesterday, createdOrder: 0),
             item(id: "window", title: "窓拭き", point: 15, today: fourMonthsAgo, createdOrder: 0),
         ]
+    }
+
+    /// 今日の家事が2件とも完了済み。自分の洗濯にパートナーからありがとうが届いていて、パートナーの料理には自分がありがとうを伝えた
+    static func thanksReceivedItems(today: Date) -> [HouseworkItem] {
+        let thanksSentAt = today.addingTimeInterval(60 * 60 * 9)
+        return [
+            completedItem(
+                id: "laundry",
+                title: "洗濯",
+                point: 10,
+                today: today,
+                createdOrder: 0,
+                executorId: "own",
+                thanks: ["partner": .init(comment: nil, sentAt: thanksSentAt)]
+            ),
+            completedItem(
+                id: "cooking",
+                title: "料理",
+                point: 30,
+                today: today,
+                createdOrder: 1,
+                executorId: "partner",
+                thanks: ["own": .init(comment: nil, sentAt: thanksSentAt)]
+            ),
+        ]
+    }
+
+    /// 1人で終えた、ありがとうのやりとりがある家事。`today`の日の家事として、登録した順（`createdOrder`）に並べる
+    static func completedItem( // swiftlint:disable:this function_parameter_count
+        id: String,
+        title: String,
+        point: Int,
+        today: Date,
+        createdOrder: Int,
+        executorId: String,
+        thanks: [String: HouseworkThanks]
+    ) -> HouseworkItem {
+        HouseworkItem(
+            id: id,
+            indexedDate: .init(value: today),
+            title: title,
+            point: point,
+            state: .completed,
+            executors: [.init(userId: executorId, percentage: 100, point: point)],
+            effort: .normal,
+            executedAt: today,
+            templateHouseworkItemId: nil,
+            thanks: thanks,
+            // 登録した順に並ぶよう、作った日時をずらす
+            createdAt: today.addingTimeInterval(TimeInterval(createdOrder))
+        )
+    }
+
+    /// ねぎらいのコメントを決めるStore。生成は決まった文を返し、保存はしない
+    @MainActor
+    static func makeEncouragementCommentStore(houseworkManager: HouseworkManager) -> EncouragementCommentStore {
+        EncouragementCommentStore(
+            houseworkManager: houseworkManager,
+            encouragementCommentClient: .init { _ in
+                "今日も洗濯、おつかれさまです。こつこつ続けていて、すてきですね"
+            },
+            cacheClient: .previewValue
+        )
+    }
+
+    /// 操作のあとの`settle()`で、iOSのカードと同じく、家事が変わっていればねぎらいのコメントを決め直し、出した回を数える
+    ///
+    /// iOSでは家事・メンバー・日付が変わるとカードの`.task(id:)`が決め直し、出すものが変わると`onChange`が数える
+    @MainActor
+    static func refreshEncouragementOnSettle(
+        _ encouragement: EncouragementCommentViewModel,
+        lifetime: ScenarioLifetime
+    ) {
+        var lastTrigger = encouragement.commentUpdateTrigger
+        lifetime.onSettle {
+            let trigger = encouragement.commentUpdateTrigger
+            if trigger != lastTrigger {
+                lastTrigger = trigger
+                await encouragement.updateComment()
+            }
+            encouragement.send(.displayChanged)
+        }
     }
 
 }

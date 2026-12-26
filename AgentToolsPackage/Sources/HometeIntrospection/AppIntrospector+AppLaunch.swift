@@ -55,3 +55,17 @@ private extension AppIntrospector {
     }
 
 }
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// アプリの一番下（RootView）。起動の状態から、どの画面に入るかを決める
+    static func appLaunch(_ host: any AppLaunchHosting) -> Self {
+        Self(
+            screen: { $0.appLaunchScreen(host) },
+            snapshot: { $0.appLaunchSnapshot(host, actions: $1) },
+            actions: { $0.appLaunchActions(host) }
+        )
+    }
+
+}

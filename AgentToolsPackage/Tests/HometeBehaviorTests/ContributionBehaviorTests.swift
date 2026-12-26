@@ -323,7 +323,8 @@ private func contributionDashboard(
         contributionSummary: contributionSummary,
         contributionAnalytics: contributionAnalytics,
         dashboard: .init(showsAdvertisement: !isPremium, showsTemplateBanner: true),
-        pastIncompleteHousework: .init(sections: [])
+        pastIncompleteHousework: .init(sections: []),
+        encouragement: DashboardExpectations.encouragementAtStart
     )
 }
 

@@ -32,6 +32,8 @@ public struct AppDependencies: Sendable {
     public let appReviewStateClient: AppReviewStateClient
     public let registrationTutorialStateClient: RegistrationTutorialStateClient
     public let screenTutorialStateClient: ScreenTutorialStateClient
+    /// ダッシュボードの励ましのカードに、届いたありがとう・過去の促しを出した記録
+    public let encouragementDisplayRecordClient: EncouragementDisplayRecordClient
     public let pasteboardClient: PasteboardClient
     public let dailyCompletionReminderClient: DailyCompletionReminderClient
     public let remoteConfigClient: RemoteConfigClient
@@ -45,6 +47,7 @@ public struct AppDependencies: Sendable {
     public let thanksLiveActivityClient: ThanksLiveActivityClient
     public let liveActivityTokenClient: LiveActivityTokenClient
     public let thanksLiveActivityPreferenceClient: ThanksLiveActivityPreferenceClient
+    public let p2pSessionClient: P2PSessionClient
     /// デバッグメニュー専用。リリースビルドでは何もしない実装が入る
     public let debugAuthClient: DebugAuthClient
     /// デバッグメニュー専用。リリースビルドでは何もしない実装が入る
@@ -91,6 +94,7 @@ public struct AppDependencies: Sendable {
         appReviewStateClient: AppReviewStateClient = .previewValue,
         registrationTutorialStateClient: RegistrationTutorialStateClient = .previewValue,
         screenTutorialStateClient: ScreenTutorialStateClient = .previewValue,
+        encouragementDisplayRecordClient: EncouragementDisplayRecordClient = .previewValue,
         pasteboardClient: PasteboardClient = .previewValue,
         dailyCompletionReminderClient: DailyCompletionReminderClient = .previewValue,
         remoteConfigClient: RemoteConfigClient = .previewValue,
@@ -104,6 +108,7 @@ public struct AppDependencies: Sendable {
         thanksLiveActivityClient: ThanksLiveActivityClient = .previewValue,
         liveActivityTokenClient: LiveActivityTokenClient = .previewValue,
         thanksLiveActivityPreferenceClient: ThanksLiveActivityPreferenceClient = .previewValue,
+        p2pSessionClient: P2PSessionClient = .previewValue,
         debugAuthClient: DebugAuthClient = .previewValue,
         debugLocalDataClient: DebugLocalDataClient = .previewValue,
         debugLiveActivityClient: DebugLiveActivityClient = .previewValue
@@ -131,6 +136,7 @@ public struct AppDependencies: Sendable {
         self.appReviewStateClient = appReviewStateClient
         self.registrationTutorialStateClient = registrationTutorialStateClient
         self.screenTutorialStateClient = screenTutorialStateClient
+        self.encouragementDisplayRecordClient = encouragementDisplayRecordClient
         self.pasteboardClient = pasteboardClient
         self.dailyCompletionReminderClient = dailyCompletionReminderClient
         self.remoteConfigClient = remoteConfigClient
@@ -144,6 +150,7 @@ public struct AppDependencies: Sendable {
         self.thanksLiveActivityClient = thanksLiveActivityClient
         self.liveActivityTokenClient = liveActivityTokenClient
         self.thanksLiveActivityPreferenceClient = thanksLiveActivityPreferenceClient
+        self.p2pSessionClient = p2pSessionClient
         self.debugAuthClient = debugAuthClient
         self.debugLocalDataClient = debugLocalDataClient
         self.debugLiveActivityClient = debugLiveActivityClient

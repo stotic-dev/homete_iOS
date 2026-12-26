@@ -5,10 +5,9 @@
 //  Created by 佐藤汰一 on 2025/08/11.
 //
 
-import HometeDomainUI
 import HometeDomain
+import HometeDomainUI
 import HometeUI
-import MultipeerConnectivity
 import SwiftUI
 
 public struct CohabitantRegistrationView: View {
@@ -33,8 +32,8 @@ public struct CohabitantRegistrationView: View {
         NavigationStack {
             ZStack {
                 if isVerifiedAccount {
-                    P2PSession(displayName: account.userName) { session in
-                        CohabitantRegistrationSessionLoader(session: session)
+                    P2PSession(displayName: account.userName) { connection in
+                        CohabitantRegistrationSessionLoader(connection: connection)
                     }
                 }
             }

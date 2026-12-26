@@ -49,3 +49,17 @@ extension AppIntrospector {
     }
 
 }
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// 招待リンクからグループに参加する画面を開く元の画面
+    static func cohabitantJoin(_ host: any CohabitantJoinHosting) -> Self {
+        Self(
+            screen: { $0.cohabitantJoinScreen(host) },
+            snapshot: { $0.cohabitantJoinSnapshot(host, actions: $1) },
+            actions: { $0.cohabitantJoinActions(host) }
+        )
+    }
+
+}

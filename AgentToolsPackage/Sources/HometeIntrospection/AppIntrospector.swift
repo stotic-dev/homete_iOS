@@ -20,73 +20,7 @@ public final class AppIntrospector {
     }
 
     public func snapshot() -> AppSnapshot {
-        let actions = availableActions().map(\.descriptor)
-        switch session.root {
-        case let .today(today):
-            return AppSnapshot(
-                currentScreen: currentScreen,
-                availableActions: actions,
-                todayHousework: TodayHouseworkSnapshot(today.summary),
-                houseworkComplete: today.completion.map(HouseworkCompleteSnapshot.init)
-            )
-
-        case let .memoEdit(host):
-            return AppSnapshot(
-                currentScreen: currentScreen,
-                availableActions: actions,
-                memoEditHost: MemoEditHostSnapshot(host),
-                houseworkMemoEdit: host.memoEdit.map(HouseworkMemoEditSnapshot.init)
-            )
-
-        case let .houseworkTemplate(template):
-            return houseworkTemplateSnapshot(template, actions: actions)
-
-        case let .houseworkDetail(host):
-            return houseworkDetailSnapshot(host, availableActions: actions)
-
-        case let .profileSetting(profileSetting, accountStore):
-            return AppSnapshot(
-                currentScreen: currentScreen,
-                availableActions: actions,
-                profileSetting: ProfileSettingSnapshot(profileSetting, accountStore: accountStore)
-            )
-
-        case let .frequentHousework(management):
-            return frequentHouseworkSnapshot(management, actions: actions)
-
-        case let .registerHousework(host):
-            return registerHouseworkSnapshot(host, actions: actions)
-
-        case let .thanksTargetList(list, calendar):
-            return thanksTargetListSnapshot(list, calendar: calendar)
-
-        case let .paywall(host):
-            return paywallSnapshot(host, actions: actions)
-
-        case let .houseworkBoard(board, calendar):
-            return houseworkBoardSnapshot(board, calendar: calendar, actions: actions)
-
-        case let .incompleteHouseworkList(list, calendar):
-            return incompleteHouseworkListSnapshot(list, calendar: calendar, actions: actions)
-
-        case let .dashboard(dashboard, calendar):
-            return dashboardSnapshot(dashboard, calendar: calendar, actions: actions)
-
-        case let .setting(root):
-            return settingSnapshot(root, actions: actions)
-
-        case let .announcementList(host):
-            return announcementSnapshot(host, actions: actions)
-
-        case let .auth(root):
-            return authSnapshot(root, actions: actions)
-
-        case let .cohabitantJoin(host):
-            return cohabitantJoinSnapshot(host, actions: actions)
-
-        case let .appLaunch(host):
-            return appLaunchSnapshot(host, actions: actions)
-        }
+        session.root.snapshot(self, availableActions().map(\.descriptor))
     }
 
     /// 操作を実行する。非同期の処理の完了は待たないので、結果を見るときは`settle()`を待つ
@@ -100,9 +34,12 @@ public final class AppIntrospector {
                 .union(Self.paywallActionNames)
                 .union(Self.houseworkBoardActionNames)
                 .union(Self.dashboardActionNames)
+                .union(Self.encouragementActionNames)
                 .union(Self.settingActionNames)
                 .union(Self.debugMenuActionNames)
                 .union(Self.announcementActionNames)
+                .union(Self.inquiryActionNames)
+                .union(Self.subscriptionManagementActionNames)
                 .union(Self.cohabitantJoinActionNames)
             if knownNames.contains(request.action) {
                 throw IntrospectionError(
@@ -127,13 +64,7 @@ public final class AppIntrospector {
     public func settle() async {
         await session.settle()
         // シートの中で送って閉じたときは、送り終わってから閉じきる（iOSの`onDismiss`）
-        switch session.root {
-        case let .thanksTargetList(list, _):
-            thanksSheetDisappearedIfNeeded(list)
-
-        default:
-            break
-        }
+        session.root.didSettle?(self)
     }
 
 }
@@ -169,113 +100,11 @@ extension AppIntrospector {
     ]).union(houseworkDetailActionNames).union(authActionNames).union(onboardingActionNames)
 
     var currentScreen: ScreenName {
-        switch session.root {
-        case let .today(today):
-            today.completion == nil ? .todayHousework : .houseworkComplete
-
-        case let .memoEdit(host):
-            host.memoEdit == nil ? .memoEditHost : .houseworkMemoEdit
-
-        case let .houseworkTemplate(template):
-            houseworkTemplateScreen(template)
-
-        case let .houseworkDetail(host):
-            houseworkDetailScreen(host)
-
-        case let .profileSetting(profileSetting, _):
-            profileSetting.state.cropping == nil ? .profileSetting : .profileImageCrop
-
-        case let .frequentHousework(management):
-            frequentHouseworkScreen(management)
-
-        case let .registerHousework(host):
-            registerHouseworkScreen(host)
-
-        case let .thanksTargetList(list, _):
-            thanksTargetListScreen(list)
-
-        case let .paywall(host):
-            paywallScreen(host)
-
-        case let .houseworkBoard(board, _):
-            houseworkBoardScreen(board)
-
-        case let .incompleteHouseworkList(list, _):
-            list.completion == nil ? .incompleteHouseworkList : .houseworkComplete
-
-        case let .dashboard(dashboard, _):
-            dashboardScreen(dashboard)
-
-        case let .setting(root):
-            settingScreen(root)
-
-        case let .announcementList(host):
-            announcementScreen(host)
-
-        case let .auth(root):
-            authScreen(root)
-
-        case let .cohabitantJoin(host):
-            cohabitantJoinScreen(host)
-
-        case let .appLaunch(host):
-            appLaunchScreen(host)
-        }
+        session.root.screen(self)
     }
 
     func availableActions() -> [AvailableAction] {
-        switch session.root {
-        case let .today(today):
-            todayRootActions(today)
-
-        case let .memoEdit(host):
-            memoEditHostActions(host)
-
-        case let .houseworkDetail(host):
-            houseworkDetailActions(host)
-
-        case let .houseworkTemplate(template):
-            houseworkTemplateActions(template)
-
-        case let .profileSetting(profileSetting, _):
-            profileSettingActions(profileSetting)
-
-        case let .frequentHousework(management):
-            frequentHouseworkActions(management)
-
-        case let .registerHousework(host):
-            registerHouseworkActions(host)
-
-        case let .thanksTargetList(list, _):
-            thanksTargetListActions(list)
-
-        case let .paywall(host):
-            paywallHostActions(host)
-
-        case let .houseworkBoard(board, calendar):
-            houseworkBoardActions(board, calendar: calendar)
-
-        case let .incompleteHouseworkList(list, _):
-            incompleteHouseworkListActions(list)
-
-        case let .dashboard(dashboard, _):
-            dashboardActions(dashboard)
-
-        case let .setting(root):
-            settingActions(root)
-
-        case let .announcementList(host):
-            announcementActions(host)
-
-        case let .auth(root):
-            authActions(root)
-
-        case let .cohabitantJoin(host):
-            cohabitantJoinActions(host)
-
-        case let .appLaunch(host):
-            appLaunchActions(host)
-        }
+        session.root.actions(self)
     }
 
     /// 今日の家事と、そこから出す完了にするシートの操作
@@ -366,6 +195,27 @@ extension AppIntrospector {
             )
         }
         return id
+    }
+
+}
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// ダッシュボードの「今日の家事」
+    static func today(_ today: TodayHouseworkViewModel) -> Self {
+        Self(
+            screen: { _ in today.completion == nil ? .todayHousework : .houseworkComplete },
+            snapshot: { introspector, actions in
+                AppSnapshot(
+                    currentScreen: introspector.currentScreen,
+                    availableActions: actions,
+                    todayHousework: TodayHouseworkSnapshot(today.summary),
+                    houseworkComplete: today.completion.map(HouseworkCompleteSnapshot.init)
+                )
+            },
+            actions: { $0.todayRootActions(today) }
+        )
     }
 
 }

@@ -39,6 +39,7 @@ public extension AppDependencies {
         appReviewStateClient: .liveValue,
         registrationTutorialStateClient: .liveValue,
         screenTutorialStateClient: .liveValue,
+        encouragementDisplayRecordClient: .liveValue,
         pasteboardClient: livePasteboardClient,
         dailyCompletionReminderClient: .liveValue,
         remoteConfigClient: .liveValue,
@@ -52,6 +53,7 @@ public extension AppDependencies {
         thanksLiveActivityClient: liveThanksLiveActivityClient,
         liveActivityTokenClient: .liveValue,
         thanksLiveActivityPreferenceClient: .liveValue,
+        p2pSessionClient: .liveValue,
         debugAuthClient: liveDebugAuthClient,
         debugLocalDataClient: liveDebugLocalDataClient,
         debugLiveActivityClient: liveDebugLiveActivityClient

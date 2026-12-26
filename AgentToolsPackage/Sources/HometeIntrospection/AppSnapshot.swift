@@ -60,6 +60,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var dashboard: DashboardSnapshot?
     /// 一番下がダッシュボードでなければ`nil`
     public var pastIncompleteHousework: PastIncompleteHouseworkSnapshot?
+    /// 一番下がダッシュボードでなければ`nil`
+    public var encouragement: EncouragementSnapshot?
     /// 一番下がお知らせの一覧を開く元の画面でなければ`nil`
     public var announcementListHost: AnnouncementListHostSnapshot?
     /// お知らせの一覧を出していなければ`nil`
@@ -76,6 +78,14 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var accountLinkHost: AccountLinkHostSnapshot?
     /// アカウント連携の画面を出していなければ`nil`（オンボーディングのApple連携のステップでも使う）
     public var accountLink: AccountLinkSnapshot?
+    /// 一番下が問い合わせの一覧でなければ`nil`
+    public var inquiryList: InquiryListSnapshot?
+    /// 問い合わせを作るシートを出していなければ`nil`
+    public var inquiryCreation: InquiryCreationSnapshot?
+    /// 問い合わせの詳細を積んでいなければ`nil`
+    public var inquiryDetail: InquiryDetailSnapshot?
+    /// 一番下がサブスクリプション管理でなければ`nil`
+    public var subscriptionManagement: SubscriptionManagementSnapshot?
     /// 一番下が設定画面（メニュー）でなければ`nil`
     public var setting: SettingSnapshot?
     /// 一番下が通知設定でなければ`nil`
@@ -125,6 +135,7 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         incompleteHouseworkList: IncompleteHouseworkListSnapshot? = nil,
         dashboard: DashboardSnapshot? = nil,
         pastIncompleteHousework: PastIncompleteHouseworkSnapshot? = nil,
+        encouragement: EncouragementSnapshot? = nil,
         announcementListHost: AnnouncementListHostSnapshot? = nil,
         announcementList: AnnouncementListSnapshot? = nil,
         announcementDetail: AnnouncementDetailSnapshot? = nil,
@@ -133,6 +144,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         login: LoginSnapshot? = nil,
         accountLinkHost: AccountLinkHostSnapshot? = nil,
         accountLink: AccountLinkSnapshot? = nil,
+        inquiryList: InquiryListSnapshot? = nil,
+        inquiryCreation: InquiryCreationSnapshot? = nil,
+        inquiryDetail: InquiryDetailSnapshot? = nil,
+        subscriptionManagement: SubscriptionManagementSnapshot? = nil,
         setting: SettingSnapshot? = nil,
         settingNotification: SettingNotificationSnapshot? = nil,
         debugMenu: DebugMenuSnapshot? = nil,
@@ -170,6 +185,7 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.incompleteHouseworkList = incompleteHouseworkList
         self.dashboard = dashboard
         self.pastIncompleteHousework = pastIncompleteHousework
+        self.encouragement = encouragement
         self.announcementListHost = announcementListHost
         self.announcementList = announcementList
         self.announcementDetail = announcementDetail
@@ -178,6 +194,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.login = login
         self.accountLinkHost = accountLinkHost
         self.accountLink = accountLink
+        self.inquiryList = inquiryList
+        self.inquiryCreation = inquiryCreation
+        self.inquiryDetail = inquiryDetail
+        self.subscriptionManagement = subscriptionManagement
         self.setting = setting
         self.settingNotification = settingNotification
         self.debugMenu = debugMenu

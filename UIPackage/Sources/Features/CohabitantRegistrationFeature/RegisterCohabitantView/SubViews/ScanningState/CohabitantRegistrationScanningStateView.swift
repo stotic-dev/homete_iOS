@@ -5,11 +5,10 @@
 //  Created by 佐藤汰一 on 2025/08/17.
 //
 
-import HometeDomainUI
 import CohabitantRegistrationFeatureUI
 import HometeDomain
+import HometeDomainUI
 import HometeUI
-import MultipeerConnectivity
 import SwiftUI
 
 struct CohabitantRegistrationScanningStateView: View {
@@ -29,7 +28,8 @@ struct CohabitantRegistrationScanningStateView: View {
     let scanning: CohabitantRegistrationState.Scanning
     let store: CohabitantRegistrationStore
 
-    let scannerController: any P2PScannerClient
+    /// 張ったセッション。この画面を出している間だけ相手を探す
+    let connection: any P2PSessionConnection
 
     /// 招待リンクの共有アクション
     /// - Note: 招待リンクを利用できない環境では導線ごと出さないためnilにする
@@ -45,8 +45,7 @@ struct CohabitantRegistrationScanningStateView: View {
                     .transition(.opacity)
             } else {
                 CohabitantRegistrationPeersListView(
-                    connectedPeers: Set(connectedPeers
-                        .map { CohabitantRegistrationPeerID(displayName: $0.displayName) }),
+                    connectedPeers: connectedPeers,
                     confirmedPeers: scanning.confirmedPeers,
                     isConfirmed: scanning.isConfirmed
                 ) { isOK in
@@ -66,10 +65,10 @@ struct CohabitantRegistrationScanningStateView: View {
         }
         .commonError(content: $errorContent)
         .onAppear {
-            scannerController.startScan()
+            connection.startScan()
         }
         .onDisappear {
-            scannerController.finishScan()
+            connection.finishScan()
         }
     }
 
