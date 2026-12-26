@@ -106,8 +106,8 @@ public final class LaunchStateStore {
     }
 
     /// 積まれた反映処理がすべて終わるのを待つ
-    /// - Note: 世代の直列化を検証するためにテストから使う
-    func waitForSync() async {
+    /// - Note: 世代の直列化を検証するテストと、CLI・行動テストが反映の完了を待つ（`AppLaunchViewModel`）のに使う
+    public func waitForSync() async {
         await drainTask?.value
     }
 
