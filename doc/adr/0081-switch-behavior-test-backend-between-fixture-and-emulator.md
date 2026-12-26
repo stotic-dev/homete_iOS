@@ -69,7 +69,9 @@ fixtureでは、クエリ・データの変換・セキュリティルール・C
 * App Checkは、ダミーのトークンを返す`AppCheckProviderFactory`をクライアントに設定する。homete_backendの`enforceAppCheck: true`は変えない
   * Functionsのエミュレーターはトークンを検証せずに読むだけで、ヘッダーが無いときだけ拒否する
 * エミュレーターのプロジェクトIDは`demo-homete`にする。`demo-`で始まるIDは本物のプロジェクトにつながらない
-* エミュレーターはGoogleの認証情報（ADC・firebase-toolsのログイン情報）が見えない環境で起動する（`scripts/firebase-emulator.sh`）。`demo-`のプロジェクトでも、認証情報が見えるとFunctionsはエミュレートしていないStorageへ本番のGoogle APIを叩きに行く。見えなければ、Storageを使うトリガー（`deleteuserdata`・`deletehouseworkimages`）は本番に行かずに失敗して終わる
+* エミュレーターはGoogleの認証情報（ADC・firebase-toolsのログイン情報）が見えない環境で起動する（`scripts/firebase-emulator.sh`）。`demo-`のプロジェクトでも、認証情報が見えるとFunctionsはエミュレートしていないStorageへ本番のGoogle APIを叩きに行く。見えなければ、本番には行かない
+* Storageのエミュレーターも起動する。アプリからは使わないが、Storageを使うトリガー（`deleteuserdata`・`deletehouseworkimages`）が無いと1件ずつ数秒かけて失敗し、Functionsのエミュレーターが詰まってほかのトリガー（`sethouseworkexpiredat`など）が遅れるため
+* エミュレーター版の行動テストは、シードした家事に保持期限（`expiredAt`）が付くまで待ってからシナリオを始める。保持期限を付けるトリガーのトランザクションが、次のシナリオのシード（同じメンバーのAccountに書く）とぶつからないようにするため
 * エミュレーターの起動・停止はhomete_iOSのmakeのターゲットにする。設定（`firebase.json`・ルール・Functions）はhomete_backendのものを使う（チェックアウトの場所は`HOMETE_BACKEND_DIR`、既定は`../homete_backend`）
 
 ### 購読の反映の待ち方
