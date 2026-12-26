@@ -29,6 +29,8 @@ public struct Scenario: Sendable {
         /// ダッシュボードの貢献度のサマリーカード
         /// - Parameter isPremium: プレミアムプランを購読中か。閲覧できる期間と広告の表示が変わる
         case contribution(isPremium: Bool)
+        /// いつもの家事の管理画面。購読を始めて、読み込んだ状態から始める
+        case frequentHousework(FrequentHouseworkSetup)
 
     }
 
@@ -70,6 +72,10 @@ public struct Scenario: Sendable {
             return true
         }
         if case .houseworkTemplate = root {
+            return true
+        }
+        // いつもの家事のClientは、fixture（`FixtureFrequentHouseworkBackend`）にしか向けていない
+        if case .frequentHousework = root {
             return true
         }
         return false
@@ -261,7 +267,8 @@ public extension Scenario {
         .empty, .today, .completeFailsOnce, .completedByPartner, .templateRegisteredByPartner, .memoNew, .memoEdit,
         .memoNewPremium, .templateNone, .templateWeekly, .templateOtherEditor, .templateConflict, .houseworkDetail,
         .houseworkDetailCompleted, .houseworkDetailPostponeSameTitle, .houseworkDetailImages, .contribution,
-        .contributionPremium,
+        .contributionPremium, .frequentNone, .frequentRegistered, .frequentLimit, .frequentSaveFailsOnce,
+        .frequentLoadFails,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -326,6 +333,9 @@ private extension Scenario {
                 calendar: calendar,
                 tasks: tasks
             )
+
+        case let .frequentHousework(setup):
+            return makeFrequentHouseworkRoot(setup, tasks: tasks)
         }
     }
 
