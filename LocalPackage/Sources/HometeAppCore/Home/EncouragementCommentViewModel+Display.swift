@@ -60,6 +60,7 @@ extension EncouragementCommentViewModel {
 
     /// 出していれば、ホームが出た回ごとに1回だけ数え、出しているコメントの種類が変わっていれば分析イベントを送る
     func applyDisplay() {
+        guard isVisible else { return }
         let receivedThanks = receivedThanks
         if isReceivedThanksShown(receivedThanks), receivedThanksCountedAppearance != appearance {
             var record = receivedThanksRecord.reconciled(with: receivedThanks, now: context.now, calendar: calendar)
