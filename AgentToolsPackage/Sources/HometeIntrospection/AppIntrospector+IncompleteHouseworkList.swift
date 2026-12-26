@@ -119,7 +119,9 @@ public extension AgentSession.Root {
         Self(
             screen: { _ in list.completion == nil ? .incompleteHouseworkList : .houseworkComplete },
             snapshot: { $0.incompleteHouseworkListSnapshot(list, calendar: calendar, actions: $1) },
-            actions: { $0.incompleteHouseworkListActions(list) }
+            actions: { $0.incompleteHouseworkListActions(list) },
+            // 完了にするシート・まわす確認・エラーのアラートを出している間は戻れない
+            canGoBack: { list.completion == nil && $0.quickActionModalActions(list.quickActions) == nil }
         )
     }
 

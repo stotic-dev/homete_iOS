@@ -157,7 +157,7 @@ extension Scenario {
     func makeDashboardDestination(_ route: DashboardRoute, _ dependencies: ScenarioRootDependencies) -> PushedScreen {
         switch route {
         case .incompleteHouseworkList:
-            PushedScreen(root: makeIncompleteHouseworkListRoot(dependencies), screen: .incompleteHouseworkList)
+            PushedScreen(root: makeIncompleteHouseworkListRoot(dependencies))
 
         case .thanksTargetList, .pastThanksTargetList:
             PushedScreen(
@@ -166,8 +166,7 @@ extension Scenario {
                     store: dependencies.houseworkListStore,
                     manager: dependencies.houseworkManager,
                     tasks: dependencies.tasks
-                ),
-                screen: route == .pastThanksTargetList ? .pastThanksTargetList : .thanksTargetList
+                )
             )
 
         case .houseworkDetail:
@@ -204,7 +203,7 @@ extension Scenario {
 
 }
 
-private extension Scenario {
+extension Scenario {
 
     /// 貢献度が変わるたびに、サマリーカードへ伝える
     ///
