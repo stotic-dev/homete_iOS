@@ -113,6 +113,8 @@ public final class DashboardViewModel {
     public let contributionSummary: ContributionSummaryViewModel
     /// ダッシュボードの「やり残している家事」
     public let pastIncomplete: PastIncompleteHouseworkViewModel
+    /// ダッシュボードの励ましのカード
+    public let encouragement: EncouragementCommentViewModel
 
     @ObservationIgnored private let houseworkListStore: HouseworkListStore
     @ObservationIgnored private let contributionStore: ContributionStore
@@ -129,6 +131,8 @@ public final class DashboardViewModel {
         houseworkListStore: HouseworkListStore,
         contributionStore: ContributionStore,
         cohabitantStore: CohabitantStore,
+        encouragementCommentStore: EncouragementCommentStore,
+        encouragementDisplayRecordClient: EncouragementDisplayRecordClient,
         analyticsClient: AnalyticsClient,
         intentDonationClient: IntentDonationClient,
         calendar: Calendar,
@@ -161,6 +165,14 @@ public final class DashboardViewModel {
             houseworkListStore: houseworkListStore,
             calendar: calendar,
             tasks: tasks
+        )
+        encouragement = .init(
+            context: Self.encouragementContext(context),
+            houseworkListStore: houseworkListStore,
+            encouragementCommentStore: encouragementCommentStore,
+            displayRecordClient: encouragementDisplayRecordClient,
+            analyticsClient: analyticsClient,
+            calendar: calendar
         )
     }
 
@@ -201,6 +213,7 @@ private extension DashboardViewModel {
             today.send(.contextChanged(Self.todayContext(context)))
             contributionSummary.send(.contextChanged(Self.contributionContext(context)))
             pastIncomplete.send(.contextChanged(Self.pastIncompleteContext(context)))
+            encouragement.send(.contextChanged(Self.encouragementContext(context)))
 
         case .loadStateChanged:
             applyLoadStates()
@@ -259,6 +272,10 @@ private extension DashboardViewModel {
             isPremium: context.isPremium,
             isAdsEnabled: context.isAdsEnabled
         )
+    }
+
+    static func encouragementContext(_ context: Context) -> EncouragementCommentViewModel.Context {
+        .init(now: context.now, template: context.template, members: context.members, account: context.account)
     }
 
     static func pastIncompleteContext(_ context: Context) -> PastIncompleteHouseworkViewModel.Context {

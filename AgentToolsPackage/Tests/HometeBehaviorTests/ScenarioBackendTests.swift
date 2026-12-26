@@ -63,6 +63,9 @@ struct ScenarioBackendTests {
         "paywall-restorable": [.fixture],
         "paywall-load-fails-once": [.fixture],
         "paywall-plan-change": [.fixture],
+        "subscription-management": [.fixture],
+        "subscription-management-restore-not-found": [.fixture],
+        "subscription-management-restore-fails": [.fixture],
         "board": [.fixture, .emulator],
         "board-postpone-same-title": [.fixture, .emulator],
         "board-write-fails-once": [.fixture],
@@ -89,9 +92,16 @@ struct ScenarioBackendTests {
         "setting-notification-live-activity-off": [.fixture],
         "setting-notification-not-determined": [.fixture],
         "setting-notification-denied": [.fixture],
+        "debug-menu": [.fixture],
+        "debug-menu-fails": [.fixture],
         "onboarding": [.fixture],
         "onboarding-apple": [.fixture],
         "onboarding-fails": [.fixture],
+        "join": [.fixture],
+        "join-already-member": [.fixture],
+        "join-expired": [.fixture],
+        "join-fails": [.fixture],
+        "dashboard-thanks-received": [.fixture, .emulator],
     ]
 
 }

@@ -60,6 +60,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var dashboard: DashboardSnapshot?
     /// 一番下がダッシュボードでなければ`nil`
     public var pastIncompleteHousework: PastIncompleteHouseworkSnapshot?
+    /// 一番下がダッシュボードでなければ`nil`
+    public var encouragement: EncouragementSnapshot?
     /// 一番下がお知らせの一覧を開く元の画面でなければ`nil`
     public var announcementListHost: AnnouncementListHostSnapshot?
     /// お知らせの一覧を出していなければ`nil`
@@ -76,10 +78,14 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var accountLinkHost: AccountLinkHostSnapshot?
     /// アカウント連携の画面を出していなければ`nil`（オンボーディングのApple連携のステップでも使う）
     public var accountLink: AccountLinkSnapshot?
+    /// 一番下がサブスクリプション管理でなければ`nil`
+    public var subscriptionManagement: SubscriptionManagementSnapshot?
     /// 一番下が設定画面（メニュー）でなければ`nil`
     public var setting: SettingSnapshot?
     /// 一番下が通知設定でなければ`nil`
     public var settingNotification: SettingNotificationSnapshot?
+    /// 一番下がデバッグメニューでなければ`nil`
+    public var debugMenu: DebugMenuSnapshot?
     /// 一番下がオンボーディングでなければ`nil`
     public var onboarding: OnboardingSnapshot?
     /// オンボーディングのニックネームの登録でなければ`nil`
@@ -90,6 +96,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var premiumIntroduction: PremiumIntroductionSnapshot?
     /// オンボーディングのプッシュ通知の案内でなければ`nil`
     public var onboardingNotification: OnboardingNotificationSnapshot?
+    /// 一番下が参加の画面を開く元の画面でなければ`nil`
+    public var cohabitantJoinHost: CohabitantJoinHostSnapshot?
+    /// 参加の画面を出していなければ`nil`
+    public var cohabitantJoin: CohabitantJoinSnapshot?
 
     public init(
         currentScreen: ScreenName,
@@ -117,6 +127,7 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         incompleteHouseworkList: IncompleteHouseworkListSnapshot? = nil,
         dashboard: DashboardSnapshot? = nil,
         pastIncompleteHousework: PastIncompleteHouseworkSnapshot? = nil,
+        encouragement: EncouragementSnapshot? = nil,
         announcementListHost: AnnouncementListHostSnapshot? = nil,
         announcementList: AnnouncementListSnapshot? = nil,
         announcementDetail: AnnouncementDetailSnapshot? = nil,
@@ -125,13 +136,17 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         login: LoginSnapshot? = nil,
         accountLinkHost: AccountLinkHostSnapshot? = nil,
         accountLink: AccountLinkSnapshot? = nil,
+        subscriptionManagement: SubscriptionManagementSnapshot? = nil,
         setting: SettingSnapshot? = nil,
         settingNotification: SettingNotificationSnapshot? = nil,
+        debugMenu: DebugMenuSnapshot? = nil,
         onboarding: OnboardingSnapshot? = nil,
         onboardingRegistration: OnboardingRegistrationSnapshot? = nil,
         partnerRegistration: PartnerRegistrationSnapshot? = nil,
         premiumIntroduction: PremiumIntroductionSnapshot? = nil,
-        onboardingNotification: OnboardingNotificationSnapshot? = nil
+        onboardingNotification: OnboardingNotificationSnapshot? = nil,
+        cohabitantJoinHost: CohabitantJoinHostSnapshot? = nil,
+        cohabitantJoin: CohabitantJoinSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -158,6 +173,7 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.incompleteHouseworkList = incompleteHouseworkList
         self.dashboard = dashboard
         self.pastIncompleteHousework = pastIncompleteHousework
+        self.encouragement = encouragement
         self.announcementListHost = announcementListHost
         self.announcementList = announcementList
         self.announcementDetail = announcementDetail
@@ -166,13 +182,17 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.login = login
         self.accountLinkHost = accountLinkHost
         self.accountLink = accountLink
+        self.subscriptionManagement = subscriptionManagement
         self.setting = setting
         self.settingNotification = settingNotification
+        self.debugMenu = debugMenu
         self.onboarding = onboarding
         self.onboardingRegistration = onboardingRegistration
         self.partnerRegistration = partnerRegistration
         self.premiumIntroduction = premiumIntroduction
         self.onboardingNotification = onboardingNotification
+        self.cohabitantJoinHost = cohabitantJoinHost
+        self.cohabitantJoin = cohabitantJoin
     }
 
 }

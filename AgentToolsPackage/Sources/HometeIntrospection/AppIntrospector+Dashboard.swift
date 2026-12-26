@@ -29,7 +29,8 @@ extension AppIntrospector {
             contributionSummary: ContributionSummarySnapshot(summary),
             contributionAnalytics: summary.analytics.map { ContributionAnalyticsSnapshot($0, calendar: calendar) },
             dashboard: DashboardSnapshot(dashboard),
-            pastIncompleteHousework: PastIncompleteHouseworkSnapshot(dashboard.pastIncomplete, calendar: calendar)
+            pastIncompleteHousework: PastIncompleteHouseworkSnapshot(dashboard.pastIncomplete, calendar: calendar),
+            encouragement: EncouragementSnapshot(dashboard.encouragement)
         )
     }
 
@@ -79,7 +80,8 @@ extension AppIntrospector {
                 },
             ]
         }
-        return todayActions(dashboard.today)
+        return encouragementActions(dashboard.encouragement)
+            + todayActions(dashboard.today)
             + dashboardContentActions(dashboard)
             + contributionActions(dashboard.contributionSummary)
             + pastIncompleteActions(dashboard.pastIncomplete)
