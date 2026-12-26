@@ -57,6 +57,8 @@ public struct Scenario: Sendable {
         case inquiry(InquirySetup)
         /// 招待リンクからグループに参加する画面を開く元の画面。参加の画面を開いた状態から始める
         case cohabitantJoin(CohabitantJoinSetup)
+        /// アプリの一番下（RootView）。起動の状態から、どの画面に入るかを決める
+        case appLaunch(AppLaunchSetup)
 
     }
 
@@ -128,6 +130,10 @@ public struct Scenario: Sendable {
 
         // 招待のClient（Functions）はfixture（`FixtureCohabitantInvitationBackend`）にしか向けていない
         case .cohabitantJoin:
+            return true
+
+        // 認証（`AccountAuthClient`）とアカウントの取得は、fixtureにしか向けていない
+        case .appLaunch:
             return true
 
         default:
@@ -280,6 +286,8 @@ public extension Scenario {
         .onboarding, .onboardingApple, .onboardingFails,
         .cohabitantJoin, .cohabitantJoinAlreadyMember, .cohabitantJoinExpired, .cohabitantJoinFails,
         .dashboardThanksReceived,
+        .launchSignedOut, .launchLoggedIn, .launchNotRegistered, .launchAccountLinkRequired, .launchAccountLoadFails,
+        .launchForceUpdate, .launchMaintenance,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -364,6 +372,9 @@ private extension Scenario {
 
         case let .cohabitantJoin(setup):
             return makeCohabitantJoinRoot(setup, tasks: tasks)
+
+        case let .appLaunch(setup):
+            return makeAppLaunchRoot(setup, tasks: tasks, lifetime: lifetime)
         }
     }
 
