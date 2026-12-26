@@ -349,7 +349,7 @@ private extension Scenario {
             return makeFrequentHouseworkRoot(setup, tasks: tasks, lifetime: lifetime)
 
         case let .houseworkBoard(isPremium):
-            return Self.makeHouseworkBoardRoot(
+            return makeHouseworkBoardRoot(
                 isPremium: isPremium,
                 houseworkListStore: houseworkListStore,
                 houseworkManager: houseworkManager,
@@ -358,7 +358,7 @@ private extension Scenario {
             )
 
         case .incompleteHouseworkList:
-            return Self.makeIncompleteHouseworkListRoot(
+            return makeIncompleteHouseworkListRoot(
                 houseworkListStore: houseworkListStore,
                 calendar: calendar,
                 tasks: tasks

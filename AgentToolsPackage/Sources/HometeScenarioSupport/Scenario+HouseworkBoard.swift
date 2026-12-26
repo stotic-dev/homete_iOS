@@ -55,25 +55,28 @@ extension Scenario {
 
     /// 家事ボードを開いた直後の状態で作る
     ///
+    /// エミュレーターでは実行ごとにグループが変わるため、本人とグループはこのシナリオの`ownAccount`・`ownCohabitantId`を使う
+    ///
     /// iOSの購読（`HouseworkManager.setupObserver`）の代わりに、起動時に遡って取る家事（`initialFetchDays`日前まで）と、
     /// 選んだ日の家事を取るだけにする。リスナーは張らないので、サーバー側だけで起きた変化は届かない（ほかのシナリオと同じ）
     @MainActor
-    static func makeHouseworkBoardRoot(
+    func makeHouseworkBoardRoot(
         isPremium: Bool,
         houseworkListStore: HouseworkListStore,
         houseworkManager: HouseworkManager,
         calendar: Calendar,
         tasks: TaskTracker
     ) -> AgentSession.Root {
+        let cohabitantId = ownCohabitantId
         let fetch: @MainActor @Sendable (Date) async -> Void = { date in
             await houseworkManager.fetchIfNeeded(until: date, cohabitantId: cohabitantId, calendar: calendar)
         }
-        let initialFetchDate = day(after: -initialFetchDays, from: startOfToday)
+        let initialFetchDate = Self.day(after: -Self.initialFetchDays, from: Self.startOfToday)
         let board = HouseworkBoardViewModel(
             context: .init(
-                now: now,
-                account: account,
-                members: members,
+                now: Self.now,
+                account: ownAccount,
+                members: Self.members,
                 templateContext: .init(metadata: nil, houseworkTemplate: []),
                 storagePolicy: .init(isPremium: isPremium),
                 isTemplateLoading: false
@@ -86,7 +89,7 @@ extension Scenario {
                 focus: fetch
             ),
             calendar: calendar,
-            makeUUID: { boardUUID },
+            makeUUID: { Self.boardUUID },
             tasks: tasks
         )
         board.send(.appeared)
@@ -94,7 +97,7 @@ extension Scenario {
     }
 
     @MainActor
-    static func makeIncompleteHouseworkListRoot(
+    func makeIncompleteHouseworkListRoot(
         houseworkListStore: HouseworkListStore,
         calendar: Calendar,
         tasks: TaskTracker
@@ -102,9 +105,9 @@ extension Scenario {
         .incompleteHouseworkList(
             IncompleteHouseworkListViewModel(
                 context: .init(
-                    now: now,
-                    account: account,
-                    members: members,
+                    now: Self.now,
+                    account: ownAccount,
+                    members: Self.members,
                     templateContext: .init(metadata: nil, houseworkTemplate: [])
                 ),
                 houseworkListStore: houseworkListStore,
