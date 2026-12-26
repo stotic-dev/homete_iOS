@@ -55,7 +55,12 @@ private extension EncouragementBehaviorTests {
 
     /// 励ましのカードのほかの操作。今日の家事は2件とも完了済みで、やり残しも無い
     var otherActions: [ActionDescriptor] {
-        DashboardExpectations.dashboardActions(isPremium: false, hasTodayIncomplete: false, hasPastIncomplete: false)
+        DashboardExpectations.dashboardActions(
+            isPremium: false,
+            hasTodayIncomplete: false,
+            hasPastIncomplete: false,
+            leadsThanksPrompt: false
+        )
     }
 
     /// 今日の家事が2件とも完了済みのダッシュボード

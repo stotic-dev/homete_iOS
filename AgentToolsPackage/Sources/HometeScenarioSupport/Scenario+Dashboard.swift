@@ -134,7 +134,46 @@ extension Scenario {
             dashboard.encouragement.send(.appeared)
             await dashboard.encouragement.updateComment()
         }
-        return .dashboard(dashboard, calendar: calendar)
+        return makeDashboardNavigationRoot(dashboard, dependencies)
+    }
+
+    /// ダッシュボードを一番下に出し、pushで開く画面をその上に重ねられるようにする
+    @MainActor
+    func makeDashboardNavigationRoot(
+        _ dashboard: DashboardViewModel,
+        _ dependencies: ScenarioRootDependencies
+    ) -> AgentSession.Root {
+        .dashboard(
+            dashboard,
+            calendar: dependencies.calendar,
+            navigation: ScreenNavigationPath(),
+            destination: { route in makeDashboardDestination(route, dependencies) }
+        )
+    }
+
+    /// ダッシュボードからpushで開く画面。iOSの`RegisteredContent`の`navigationDestination`と同じ画面を、
+    /// その画面を一番下に出すシナリオと同じ作り方で作る
+    @MainActor
+    func makeDashboardDestination(_ route: DashboardRoute, _ dependencies: ScenarioRootDependencies) -> PushedScreen {
+        switch route {
+        case .incompleteHouseworkList:
+            PushedScreen(root: makeIncompleteHouseworkListRoot(dependencies), screen: .incompleteHouseworkList)
+
+        case .thanksTargetList, .pastThanksTargetList:
+            PushedScreen(
+                root: makeThanksTargetListRoot(
+                    route == .pastThanksTargetList,
+                    store: dependencies.houseworkListStore,
+                    manager: dependencies.houseworkManager,
+                    tasks: dependencies.tasks
+                ),
+                screen: route == .pastThanksTargetList ? .pastThanksTargetList : .thanksTargetList
+            )
+
+        case .houseworkDetail:
+            // 家事の行から詳細へのpushは、まだCLIの操作に並べていない（家事詳細は代役から開く）
+            preconditionFailure("ダッシュボードから家事詳細へのpushは、CLIの操作に並べていない")
+        }
     }
 
     /// ダッシュボードの表示に使う、画面の外から決まる値。シナリオの日付・アカウントで、広告はアプリ全体で出す設定にする

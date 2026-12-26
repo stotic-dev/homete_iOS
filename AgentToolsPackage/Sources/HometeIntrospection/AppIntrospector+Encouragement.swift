@@ -14,7 +14,7 @@ extension AppIntrospector {
 
     /// 励ましのカードの操作
     ///
-    /// ありがとうの促しのボタンは、ありがとうの一覧をpushする。pushした先はまだCLIで追えないので並べない。
+    /// ありがとうの促しのボタン（ありがとうの一覧をpushする）は、pushする画面の並びを持つダッシュボードの操作に置く（`thanksPromptActions`）。
     /// AIのコメントの評価は、Viewが持つポップアップの中にあり、評価したかもViewが覚えているので並べない
     func encouragementActions(_ encouragement: EncouragementCommentViewModel) -> [AvailableAction] {
         guard encouragement.shownReceivedThanks != nil else { return [] }
