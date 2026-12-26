@@ -71,6 +71,9 @@ public final class AppIntrospector {
 
         case let .dashboard(dashboard, calendar):
             return dashboardSnapshot(dashboard, calendar: calendar, actions: actions)
+
+        case let .announcementList(host):
+            return announcementSnapshot(host, actions: actions)
         }
     }
 
@@ -85,6 +88,7 @@ public final class AppIntrospector {
                 .union(Self.paywallActionNames)
                 .union(Self.houseworkBoardActionNames)
                 .union(Self.dashboardActionNames)
+                .union(Self.announcementActionNames)
             if knownNames.contains(request.action) {
                 throw IntrospectionError(
                     code: .actionNotAvailable,
@@ -186,6 +190,9 @@ extension AppIntrospector {
 
         case let .dashboard(dashboard, _):
             dashboardScreen(dashboard)
+
+        case let .announcementList(host):
+            announcementScreen(host)
         }
     }
 
@@ -226,6 +233,9 @@ extension AppIntrospector {
 
         case let .dashboard(dashboard, _):
             dashboardActions(dashboard)
+
+        case let .announcementList(host):
+            announcementActions(host)
         }
     }
 

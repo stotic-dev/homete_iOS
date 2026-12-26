@@ -73,6 +73,12 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case incompleteHouseworkList
     /// ダッシュボード（グループに所属しているとき）
     case dashboard
+    /// お知らせの一覧を開く元の画面（ベル）の代役
+    case announcementListHost
+    /// お知らせの一覧
+    case announcementList
+    /// お知らせの詳細
+    case announcementDetail
 
 }
 
@@ -129,6 +135,12 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var dashboard: DashboardSnapshot?
     /// 一番下がダッシュボードでなければ`nil`
     public var pastIncompleteHousework: PastIncompleteHouseworkSnapshot?
+    /// 一番下がお知らせの一覧を開く元の画面でなければ`nil`
+    public var announcementListHost: AnnouncementListHostSnapshot?
+    /// お知らせの一覧を出していなければ`nil`
+    public var announcementList: AnnouncementListSnapshot?
+    /// お知らせの詳細を開いていなければ`nil`
+    public var announcementDetail: AnnouncementDetailSnapshot?
 
     public init(
         currentScreen: ScreenName,
@@ -155,7 +167,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         houseworkBoard: HouseworkBoardSnapshot? = nil,
         incompleteHouseworkList: IncompleteHouseworkListSnapshot? = nil,
         dashboard: DashboardSnapshot? = nil,
-        pastIncompleteHousework: PastIncompleteHouseworkSnapshot? = nil
+        pastIncompleteHousework: PastIncompleteHouseworkSnapshot? = nil,
+        announcementListHost: AnnouncementListHostSnapshot? = nil,
+        announcementList: AnnouncementListSnapshot? = nil,
+        announcementDetail: AnnouncementDetailSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -182,6 +197,9 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.incompleteHouseworkList = incompleteHouseworkList
         self.dashboard = dashboard
         self.pastIncompleteHousework = pastIncompleteHousework
+        self.announcementListHost = announcementListHost
+        self.announcementList = announcementList
+        self.announcementDetail = announcementDetail
     }
 
 }
