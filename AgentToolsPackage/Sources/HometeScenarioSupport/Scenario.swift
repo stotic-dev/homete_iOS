@@ -57,6 +57,8 @@ public struct Scenario: Sendable {
         case inquiry(InquirySetup)
         /// 招待リンクからグループに参加する画面を開く元の画面。参加の画面を開いた状態から始める
         case cohabitantJoin(CohabitantJoinSetup)
+        /// アプリの一番下（RootView）。起動の状態から、どの画面に入るかを決める
+        case appLaunch(AppLaunchSetup)
         /// 近くの相手とP2Pで登録する画面を開く元の画面。登録の画面を開いた状態から始める
         case cohabitantRegistration(P2PRegistrationSetup)
 
@@ -131,6 +133,10 @@ public struct Scenario: Sendable {
         // 招待のClient（Functions）はfixture（`FixtureCohabitantInvitationBackend`）にしか向けていない。
         // P2P登録の近くの相手の端末も、fixture（`FixtureP2PBackend`）が演じる
         case .cohabitantJoin, .cohabitantRegistration:
+            return true
+
+        // 認証（`AccountAuthClient`）とアカウントの取得は、fixtureにしか向けていない
+        case .appLaunch:
             return true
 
         default:
@@ -283,6 +289,8 @@ public extension Scenario {
         .onboarding, .onboardingApple, .onboardingFails,
         .cohabitantJoin, .cohabitantJoinAlreadyMember, .cohabitantJoinExpired, .cohabitantJoinFails,
         .dashboardThanksReceived,
+        .launchSignedOut, .launchLoggedIn, .launchNotRegistered, .launchAccountLinkRequired, .launchAccountLoadFails,
+        .launchForceUpdate, .launchMaintenance,
         .p2pRegistration, .p2pRegistrationFollower, .p2pRegistrationPartnerCancels, .p2pRegistrationPartnerLeaves,
         .p2pRegistrationSendFails, .p2pRegistrationJoinFails,
     ]
@@ -370,6 +378,8 @@ private extension Scenario {
         case let .cohabitantJoin(setup):
             return makeCohabitantJoinRoot(setup, tasks: tasks)
 
+        case let .appLaunch(setup):
+            return makeAppLaunchRoot(setup, tasks: tasks, lifetime: lifetime)
         case let .cohabitantRegistration(setup):
             return makeCohabitantRegistrationRoot(setup, tasks: tasks)
         }

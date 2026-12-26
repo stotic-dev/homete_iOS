@@ -20,7 +20,18 @@ public final class OnboardingSession {
 
     private let recorder: FinishRecorder
 
-    public init(authInfo: AccountAuthResult, dependencies: OnboardingDependencies, tasks: TaskTracker) {
+    public convenience init(authInfo: AccountAuthResult, dependencies: OnboardingDependencies, tasks: TaskTracker) {
+        self.init(authInfo: authInfo, dependencies: dependencies, tasks: tasks, onFinish: { _ in })
+    }
+
+    /// - Parameter onFinish: 全ステップを終えたときに、入るログイン状態を渡す。
+    ///   アプリの一番下の代役は、iOSの`LaunchStateProxy`と同じく起動の状態を差し替える
+    public init(
+        authInfo: AccountAuthResult,
+        dependencies: OnboardingDependencies,
+        tasks: TaskTracker,
+        onFinish: @escaping @MainActor (LoginContext) -> Void
+    ) {
         let recorder = FinishRecorder()
         self.recorder = recorder
         accountStore = dependencies.accountStore
@@ -29,7 +40,10 @@ public final class OnboardingSession {
             authInfo: authInfo,
             dependencies: dependencies,
             tasks: tasks,
-            onFinish: { recorder.context = $0 }
+            onFinish: { context in
+                recorder.context = context
+                onFinish(context)
+            }
         )
     }
 
