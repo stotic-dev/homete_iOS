@@ -250,6 +250,8 @@ public extension Scenario {
         .p2pRegistrationSendFails, .p2pRegistrationJoinFails,
         .houseworkBoardEmpty, .incompleteHouseworkListEmpty, .thanksTodayEmpty, .thanksPastEmpty,
         .templateLoadFailsOnce, .templateSaveFailsOnce,
+        .launchNotJoined,
+        .launchThanksReceived,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -339,7 +341,7 @@ private extension Scenario {
             return makeCohabitantJoinRoot(setup, tasks: tasks)
 
         case let .appLaunch(setup):
-            return makeAppLaunchRoot(setup, tasks: tasks, lifetime: lifetime)
+            return makeAppLaunchRoot(setup, dependencies)
 
         case let .cohabitantRegistration(setup):
             return makeCohabitantRegistrationRoot(setup, tasks: tasks)

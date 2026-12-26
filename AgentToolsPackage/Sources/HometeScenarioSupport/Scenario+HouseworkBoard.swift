@@ -115,7 +115,7 @@ extension Scenario {
             calendar: calendar,
             tasks: tasks
         )
-        board.send(.appeared)
+        // 購読を始める`.appeared`は、画面が出たときに`AppIntrospector`が送る
         return .houseworkBoard(board, calendar: calendar) { item, pop in
             makePushedHouseworkDetail(
                 item,

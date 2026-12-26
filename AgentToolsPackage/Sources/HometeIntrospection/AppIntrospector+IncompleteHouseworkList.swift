@@ -137,7 +137,8 @@ public extension AgentSession.Root {
                 )
             },
             // 完了にするシート・まわす確認・エラーのアラートを出している間は戻れない
-            canGoBack: { list.completion == nil && $0.quickActionModalActions(list.quickActions) == nil }
+            canGoBack: { list.completion == nil && $0.quickActionModalActions(list.quickActions) == nil },
+            coversTabBar: { list.completion != nil || $0.quickActionModalActions(list.quickActions) != nil }
         )
     }
 

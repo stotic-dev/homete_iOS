@@ -76,6 +76,27 @@ pushの並びは`HometeUI`の`AppNavigationPath`と、Featureの中のRoute（`R
 * 招待の共有シートはOSのシートで、中身を持たない。層にせず、設定画面の操作（`completeShare`・`cancelShare`）のまま、`currentScreen`を`settingInvitationShare`にする
 * 画面の中のシート（完了にするシートなど）を層にするかは、今までどおり決めない。設定画面から出す画面は、それぞれが一番下に出すシナリオを持つ別の画面なので、画面をまたぐものとして扱う
 
+## 追記: ログイン後のタブの画面（2026-12-27）
+
+起動してホームに入った後のタブの画面（iOSの`AppTabView`）を載せるにあたり、次のことを決めた。
+設定画面の追記で足した`sheet`・`fullScreen`の層と同じ考え方に合わせている。
+
+### タブは`screenStack`の層にしない
+
+* タブは重ねる画面ではなく、並んでいる画面のどれを出すかなので、層にしない。選んでいるタブはスナップショットの`appTab`（`selectedTab`）に出す
+* 選んでいるタブの画面が`screenStack`の一番下（`root`）になる。タブの中でpushした画面は、今までどおりその上に重ねる
+* タブの中身（ダッシュボード・家事ボード）は、iOSの`TabView`と同じく初めて選んだときに作って持ち続ける。タブを切り替えても、pushした画面やシートはそのまま残る
+* 選んでいるタブをもう一度押したとき、iOSはそのタブの画面を一番上まで戻す。CLIではまだ再現しないので、選んでいないタブだけを受け付ける（`selectAppTab`）
+* タブの中身が全画面・シート・アラート・確認を出している間は、iOSではタブバーを押せないので、タブの操作（`selectAppTab`・`openJoin`）を並べない。
+  覆っているかは、戻れるか（`canGoBack`）と同じく画面自身が答える（`AgentSession.Root.coversTabBar`）。pushした画面があれば一番上の画面が答え、答えない画面は覆っているとみなす
+* 見えている画面の変化で表示のライフサイクルを伝える。各画面が今見えている出入りを受け取るViewModel（`AgentSession.Root.visibleLifecycles`）を答え、`AppIntrospector`が操作の後と処理を待ち終えた後に前と比べて、見えなくなったものに`disappeared`、見えるようになったものに`appeared`を1か所で送る。タブ・push・全画面・分析画面のどれでも同じで、pushした画面・全画面の下は隠れ、シートの下は見えたまま（iOSの`onDisappear`と同じ）
+
+### 招待リンクの参加画面は`fullScreen`の層にする
+
+* 招待リンクの参加画面は、iOSでは`fullScreenCover`でタブの画面ごと覆う。タブの画面（とその中でpushした画面）の上に`fullScreen`の層として重ねる
+* 参加の画面は自分の閉じるボタンを持つので、戻る操作（`back`）・スワイプで閉じる操作（`dismiss`）は足さない
+* 招待リンクを開くのはアプリの外（ユニバーサルリンク）からなので、ボタンではなく外から届くできごととして`openJoin`で表す（参加の画面だけのシナリオの`openJoin`と同じ名前）
+
 ## 参考
 
 * [doc/tech/agent-cli.md](../tech/agent-cli.md)

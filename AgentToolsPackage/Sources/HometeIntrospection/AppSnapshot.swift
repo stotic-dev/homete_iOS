@@ -112,6 +112,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var cohabitantJoin: CohabitantJoinSnapshot?
     /// 一番下がアプリの一番下（RootView）でなければ`nil`
     public var appLaunch: AppLaunchSnapshot?
+    /// ログイン後のタブの画面。ホームに入っているときだけ出す
+    public var appTab: AppTabSnapshot?
     /// 一番下がP2Pで登録する画面を開く元の画面でなければ`nil`
     public var cohabitantRegistrationHost: CohabitantRegistrationHostSnapshot?
     /// P2Pで登録する画面を出していなければ`nil`

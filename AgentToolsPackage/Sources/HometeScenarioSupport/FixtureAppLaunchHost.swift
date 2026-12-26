@@ -21,11 +21,21 @@ final class FixtureAppLaunchHost: AppLaunchHosting {
         OnboardingSharedStores,
         _ onFinish: @escaping @MainActor (LoginContext) -> Void
     ) -> OnboardingSession
+    /// ホームに入ったときのタブの画面を作る。招待リンクのStoreとアカウントのStoreは、iOSと同じくオンボーディングと共有するものを渡す
+    typealias MakeHome = @MainActor (
+        LoginContext,
+        _ pendingInvitationStore: PendingInvitationStore,
+        _ accountStore: AccountStore
+    ) -> FixtureAppTabHost
 
     let launch: AppLaunchViewModel
     private(set) var welcome: WelcomeViewModel?
     let accountAuthStore: AccountAuthStore
     private(set) var onboarding: OnboardingSession?
+    private var appTab: FixtureAppTabHost?
+    var home: (any AppTabHosting)? {
+        appTab
+    }
 
     private let accountStore: AccountStore
     /// アカウントの保存先。起動の状態の取得と、オンボーディングの登録で同じものを使う
@@ -33,6 +43,7 @@ final class FixtureAppLaunchHost: AppLaunchHosting {
     /// iOSでオンボーディングと共有しているStore
     private let sharedStores: OnboardingSharedStores
     private let makeOnboarding: MakeOnboarding
+    private let makeHome: MakeHome
     private let tasks: TaskTracker
     private var isStopped = false
 
@@ -43,6 +54,7 @@ final class FixtureAppLaunchHost: AppLaunchHosting {
         accountAuthStore: AccountAuthStore,
         accountAuthClient: AccountAuthClient,
         makeOnboarding: @escaping MakeOnboarding,
+        makeHome: @escaping MakeHome,
         tasks: TaskTracker
     ) {
         let accountBackend = Self.makeAccountBackend(setup)
@@ -77,6 +89,7 @@ final class FixtureAppLaunchHost: AppLaunchHosting {
             authSubscriptionSyncUseCase: authSubscriptionSyncUseCase
         )
         self.makeOnboarding = makeOnboarding
+        self.makeHome = makeHome
         self.tasks = tasks
     }
 
@@ -112,8 +125,11 @@ private extension FixtureAppLaunchHost {
                 cohabitantId: Scenario.account.cohabitantId
             )
             : nil
+        let ownAccount = setup.ownAccountHasCohabitant
+            ? Scenario.account
+            : Account(id: Scenario.account.id, userName: Scenario.account.userName, cohabitantId: nil)
         return FixtureAccountBackend(
-            accounts: [Scenario.account, anonymousAccount].compactMap(\.self),
+            accounts: [ownAccount, anonymousAccount].compactMap(\.self),
             fetchFailures: setup.accountLoadFailures
         )
     }
@@ -141,8 +157,9 @@ private extension FixtureAppLaunchHost {
         }
     }
 
-    /// 説明画面・オンボーディングに入ったら作り、出なくなったら手放す
+    /// 説明画面・オンボーディング・ホームに入ったら作り、出なくなったら手放す
     func syncScreens() {
+        syncHome()
         if launch.launchState == .notLoggedIn {
             if welcome == nil {
                 welcome = makeWelcome()
@@ -159,6 +176,19 @@ private extension FixtureAppLaunchHost {
         guard onboarding == nil else { return }
         onboarding = makeOnboarding(auth, sharedStores) { context in
             self.launch.send(.launchStateRequested(.entered(context)))
+        }
+    }
+
+    /// iOSのRootViewは、ログイン状態が変わってもホームのタブの画面を作り直さず、新しいログイン状態を渡す
+    func syncHome() {
+        guard case let .home(context) = launch.screen else {
+            appTab = nil
+            return
+        }
+        if let appTab {
+            appTab.update(context)
+        } else {
+            appTab = makeHome(context, sharedStores.pendingInvitationStore, accountStore)
         }
     }
 

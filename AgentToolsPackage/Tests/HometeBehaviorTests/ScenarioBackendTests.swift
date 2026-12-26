@@ -131,6 +131,8 @@ struct ScenarioBackendTests {
         "thanks-past-empty": [.fixture, .emulator],
         "template-load-fails-once": [.fixture],
         "template-save-fails-once": [.fixture],
+        "launch-not-joined": [.fixture],
+        "launch-thanks-received": [.fixture],
     ]
 
 }
