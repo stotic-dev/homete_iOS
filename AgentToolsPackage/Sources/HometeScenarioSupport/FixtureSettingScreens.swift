@@ -42,6 +42,8 @@ final class FixtureSettingScreens: SettingScreensProviding {
 
     /// 通知の許可と設定（OS・UserDefaults）
     private let notificationStorage = SettingNotificationStorage(.init(permission: .authorized))
+    /// アプリの評価の記録と、デバッグメニューから起こしたこと
+    private let debugMenuStorage = DebugMenuStorage(now: Scenario.now)
     /// テンプレート・いつもの家事の保存先とStore。iOSではタブの画面が持つ
     private lazy var houseworkTemplateStorage = scenario.makeHouseworkTemplateStorage(.init(hasTemplate: false))
     private lazy var frequentHouseworkStorage = scenario.makeFrequentHouseworkStorage(
@@ -95,7 +97,7 @@ final class FixtureSettingScreens: SettingScreensProviding {
 
         #if DEBUG
         case .debugMenu:
-            let host = FixtureDebugMenuHost(setup: .init(), now: Scenario.now, tasks: tasks)
+            let host = FixtureDebugMenuHost(setup: .init(), storage: debugMenuStorage, now: Scenario.now, tasks: tasks)
             host.debugMenu.send(.appeared)
             return PushedScreen(root: .setting(.debugMenu(host)))
         #endif

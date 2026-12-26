@@ -99,6 +99,39 @@ struct SettingReopenBehaviorTests {
         ))
     }
 
+    @Test("デバッグメニューでアプリの評価の記録を書き換えて戻り、開き直すと、書き換えた記録と起こしたことを出す")
+    func debugMenu() async throws {
+        // Arrange
+
+        let driver = try await settledSettingDriver(.setting)
+        try await driver.performAndSettle("tapMenu", ["item": "debugMenu"])
+        try await driver.performAndSettle("prepareAppReview", ["trigger": "thanks_count"])
+        try await driver.performAndSettle("startLiveActivity")
+        try await driver.performAndSettle("back")
+
+        // Act
+
+        try await driver.performAndSettle("tapMenu", ["item": "debugMenu"])
+
+        // Assert
+
+        #expect(driver.snapshot == Expected.layered(
+            DebugMenuExpectations.menuScreen(
+                .init(
+                    appReview: .init(
+                        receivedThanksCount: 9,
+                        usedDays: 5,
+                        requestedTriggers: ["purchase"],
+                        hasRequested: false
+                    ),
+                    effects: .init(startedLiveActivityCount: 1)
+                ),
+                actions: DebugMenuExpectations.menuActions + [Expected.back]
+            ),
+            (.debugMenu, .push)
+        ))
+    }
+
 }
 
 private extension SettingReopenBehaviorTests {
