@@ -249,6 +249,7 @@ public extension Scenario {
         .p2pRegistration, .p2pRegistrationFollower, .p2pRegistrationPartnerCancels, .p2pRegistrationPartnerLeaves,
         .p2pRegistrationSendFails, .p2pRegistrationJoinFails,
         .houseworkBoardEmpty, .incompleteHouseworkListEmpty, .thanksTodayEmpty, .thanksPastEmpty,
+        .templateLoadFailsOnce, .templateSaveFailsOnce,
         .launchNotJoined,
     ]
 
@@ -321,7 +322,7 @@ private extension Scenario {
             return makeDashboardRoot(setup, dependencies)
 
         case let .setting(root):
-            return makeSettingRoot(root, profileBackend: dependencies.profileBackend, tasks: tasks)
+            return makeSettingRoot(root, profileBackend: dependencies.profileBackend, tasks: tasks, lifetime: lifetime)
 
         case let .announcementList(setup):
             return makeAnnouncementRoot(setup, tasks: tasks)

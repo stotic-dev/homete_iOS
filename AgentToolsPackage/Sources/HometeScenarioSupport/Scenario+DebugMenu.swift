@@ -36,7 +36,12 @@ extension Scenario {
 
     @MainActor
     func makeDebugMenuRoot(_ setup: DebugMenuSetup, tasks: TaskTracker) -> AgentSession.Root {
-        let host = FixtureDebugMenuHost(setup: setup, now: Self.now, tasks: tasks)
+        let host = FixtureDebugMenuHost(
+            setup: setup,
+            storage: DebugMenuStorage(now: Self.now),
+            now: Self.now,
+            tasks: tasks
+        )
         host.debugMenu.send(.appeared)
         return .setting(.debugMenu(host))
     }
@@ -53,13 +58,15 @@ final class FixtureDebugMenuHost: DebugMenuHosting {
         recorder.effects
     }
 
-    private let recorder = DebugMenuEffectRecorder()
+    private let recorder: DebugMenuEffectRecorder
 
-    init(setup: DebugMenuSetup, now: Date, tasks: TaskTracker) {
+    /// - Parameter storage: 端末に残るアプリの評価の記録と、メニューから起こしたこと。設定画面から開くときは、開き直しても同じものを使う
+    init(setup: DebugMenuSetup, storage: DebugMenuStorage, now: Date, tasks: TaskTracker) {
         self.now = now
-        let recorder = recorder
+        let recorder = storage.recorder
+        self.recorder = recorder
         let fails = setup.fails
-        let appReviewState = AppReviewStateBox(Self.appReviewState(now: now))
+        let appReviewState = storage.appReviewState
         let appDependencies = AppDependencies(
             houseworkEntryHistoryClient: .init(save: { _ in }),
             appReviewStateClient: .init(load: { appReviewState.value }, save: { appReviewState.value = $0 }),
@@ -123,6 +130,20 @@ private final class DebugMenuEffectRecorder: @unchecked Sendable {
 
     func update(_ body: (inout DebugMenuSnapshot.Effects) -> Void) {
         lock.withLock { body(&storage) }
+    }
+
+}
+
+/// 端末に残る、アプリの評価の記録と、デバッグメニューから起こしたこと（チュートリアルのリセット・Live Activityなど）
+///
+/// iOSではUserDefaultsや端末の状態として残り、デバッグメニューを閉じても消えない
+final class DebugMenuStorage: @unchecked Sendable {
+
+    fileprivate let appReviewState: AppReviewStateBox
+    fileprivate let recorder = DebugMenuEffectRecorder()
+
+    init(now: Date) {
+        appReviewState = AppReviewStateBox(FixtureDebugMenuHost.appReviewState(now: now))
     }
 
 }

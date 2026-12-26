@@ -68,7 +68,7 @@ public extension Scenario {
 
     static let setting = Scenario(
         name: "setting",
-        summary: "設定画面。グループに参加している無料プランのアカウント（Apple連携済み）。問い合わせの未読が2件ある",
+        summary: "設定画面。グループに参加している無料プランのアカウント（Apple連携済み）。問い合わせは inquiries と同じで、未読が1件ある。開いた画面（push・全画面・シート）を上に重ねて動かせる",
         root: .setting(.menu(.init()))
     )
 
@@ -122,11 +122,12 @@ extension Scenario {
     func makeSettingRoot(
         _ root: SettingScenarioRoot,
         profileBackend: FixtureProfileBackend,
-        tasks: TaskTracker
+        tasks: TaskTracker,
+        lifetime: ScenarioLifetime
     ) -> AgentSession.Root {
         switch root {
         case let .menu(setup):
-            makeSettingMenuRoot(setup, profileBackend: profileBackend, tasks: tasks)
+            makeSettingMenuRoot(setup, profileBackend: profileBackend, tasks: tasks, lifetime: lifetime)
 
         case let .notification(setup):
             makeSettingNotificationRoot(setup, tasks: tasks)
@@ -136,25 +137,33 @@ extension Scenario {
         }
     }
 
+    /// 設定画面を一番下に出し、そこから開く画面（push・全画面・シート）を上に重ねられるようにする（doc/adr/0086）
     @MainActor
     func makeSettingMenuRoot(
         _ setup: SettingSetup,
         profileBackend: FixtureProfileBackend,
-        tasks: TaskTracker
+        tasks: TaskTracker,
+        lifetime: ScenarioLifetime
     ) -> AgentSession.Root {
         let host = FixtureSettingHost(
             setup: setup,
-            account: ownAccount,
+            scenario: self,
             profileBackend: profileBackend,
-            tasks: tasks
+            tasks: tasks,
+            lifetime: lifetime
         )
         host.setting.send(.appeared)
-        return .setting(.menu(host))
+        return .setting(navigating: host)
     }
 
     @MainActor
     func makeSettingNotificationRoot(_ setup: SettingNotificationSetup, tasks: TaskTracker) -> AgentSession.Root {
-        let host = FixtureSettingNotificationHost(setup: setup, calendar: Self.calendar, now: Self.now, tasks: tasks)
+        let host = FixtureSettingNotificationHost(
+            storage: SettingNotificationStorage(setup),
+            calendar: Self.calendar,
+            now: Self.now,
+            tasks: tasks
+        )
         host.notification.send(.appeared)
         return .setting(.notification(host))
     }

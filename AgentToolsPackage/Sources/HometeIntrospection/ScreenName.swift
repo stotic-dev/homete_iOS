@@ -96,12 +96,8 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case subscriptionManagementPaywall
     /// 設定画面（メニュー）。確認のアラートもここで出す
     case setting
-    /// 設定画面からpushで開いた画面（中身は設定画面のViewModelが持たない）
-    case settingPushed
-    /// 設定画面から全画面で出した画面（家事テンプレート・いつもの家事・ペイウォール）
-    case settingFullScreen
-    /// 設定画面から出したシート（招待の共有・Apple連携・プロフィール設定）
-    case settingSheet
+    /// 設定画面から出した、招待の共有シート（OSのシート）
+    case settingInvitationShare
     /// 通知設定（通知が許可されているときの設定）
     case settingNotification
     /// 通知設定の、通知の許可の案内
@@ -147,5 +143,10 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case launchHome
     /// 匿名のままグループに参加していて、全画面でApple連携を求める画面（中身は`account-link-required`のシナリオで動かす）
     case launchAccountLink
+
+    /// 設定画面からpushで開く、ライセンスの一覧
+    case licenseList
+    /// ライセンスの一覧からpushで開く、ライセンスの詳細
+    case licenseDetail
 
 }

@@ -115,8 +115,8 @@ private final class DetailStack {
 
 }
 
-/// 送信に使うリクエストID。`request-1`から順に振る
-private final class RequestIdSequence: @unchecked Sendable {
+/// 送信に使うリクエストID。`request-1`から順に振る。設定画面からpushで開くときも使う
+final class RequestIdSequence: @unchecked Sendable {
 
     private let lock = NSLock()
     private var count = 0

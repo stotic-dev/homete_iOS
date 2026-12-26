@@ -41,20 +41,8 @@ enum SettingExpectations {
     )
     static let cancel = ActionDescriptor(name: "cancel", summary: "確認のアラートで「キャンセル」を押す")
     static let dismissError = ActionDescriptor(name: "dismissError", summary: "エラーのアラートを閉じる")
-    static let back = ActionDescriptor(name: "back", summary: "戻るボタンを押す（一番上の画面を閉じる）")
-    static let selectLicense = ActionDescriptor(
-        name: "selectLicense",
-        summary: "ライセンスの一覧で項目を押す（id はライセンスのID）",
-        arguments: ["id"]
-    )
-    static let closeFullScreen = ActionDescriptor(name: "close", summary: "全画面で出した画面を閉じる")
     static let completeShare = ActionDescriptor(name: "completeShare", summary: "共有シートで招待を送る")
     static let cancelShare = ActionDescriptor(name: "cancelShare", summary: "共有シートを閉じる（送らない）")
-    static let dismissAccountLink = ActionDescriptor(name: "dismiss", summary: "Apple連携のシートを閉じる")
-    static let dismissProfile = ActionDescriptor(
-        name: "dismiss",
-        summary: "プロフィール設定のシートを下へスワイプして閉じる"
-    )
 
     /// メニューの操作（Apple連携済み）
     static let menuActions = [tapMenu, openProfile, logout, deleteAccount, close]
@@ -80,7 +68,7 @@ enum SettingExpectations {
     ) -> SettingSnapshot {
         SettingSnapshot(
             menuItems: menuItems,
-            unreadInquiryCount: 2,
+            unreadInquiryCount: 1,
             path: path,
             fullScreen: fullScreen,
             alert: alert,

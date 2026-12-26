@@ -11,6 +11,7 @@ import HometeDomain
 /// `HouseworkTemplateClient`の境界で、テンプレート・曜日の家事・毎月の家事・バージョン・編集中のメンバーを手元に持つ。
 /// Firestoreと同じく、リスナーは始めたときに今の値を流し、書き込みのたびに新しい値を流す。
 /// 保存はバージョンの楽観ロックで、渡されたバージョンが今のバージョンと違えば`HouseworkTemplateError.versionConflict`を投げる。
+/// テンプレートの一覧の取得・保存は、決めた回数だけ通信の失敗（`DomainError.noNetwork`）にできる。
 /// プロセスごと・シナリオごとに作り直すので、起動をまたいで残らない。
 public actor FixtureHouseworkTemplateBackend {
 
@@ -32,6 +33,8 @@ public actor FixtureHouseworkTemplateBackend {
     private var version: Int
     private var editors: [HouseworkTemplateEditor]
     private var pendingPartnerSave: PartnerSave?
+    private var remainingLoadFailures: Int
+    private var remainingSaveFailures: Int
 
     private var templatesContinuations: [String: AsyncStream<[HouseworkTemplateMeta]>.Continuation] = [:]
     private var daysContinuations: [String: AsyncStream<[HouseworkTemplateDay]>.Continuation] = [:]
@@ -46,13 +49,17 @@ public actor FixtureHouseworkTemplateBackend {
     ///   - version: 今のバージョン
     ///   - editors: 編集中のメンバー
     ///   - partnerSave: 自分が最初に保存しようとしたときに、先に他のメンバーが保存する内容。`nil`なら他のメンバーは保存しない
+    ///   - loadFailures: 最初から数えて、テンプレートの一覧の取得を失敗させる回数
+    ///   - saveFailures: 最初から数えて、テンプレートの保存を失敗させる回数
     public init(
         templates: [HouseworkTemplateMeta],
         days: [HouseworkTemplateDay],
         monthlyItems: [HouseworkTemplateMonthlyItem],
         version: Int,
         editors: [HouseworkTemplateEditor],
-        partnerSave: PartnerSave?
+        partnerSave: PartnerSave?,
+        loadFailures: Int = 0,
+        saveFailures: Int = 0
     ) {
         self.templates = templates
         self.days = days
@@ -60,12 +67,14 @@ public actor FixtureHouseworkTemplateBackend {
         self.version = version
         self.editors = editors
         pendingPartnerSave = partnerSave
+        remainingLoadFailures = loadFailures
+        remainingSaveFailures = saveFailures
     }
 
     /// この保存先を使う`HouseworkTemplateClient`
     public nonisolated var client: HouseworkTemplateClient {
         HouseworkTemplateClient(
-            fetchTemplates: { _ in await self.templates },
+            fetchTemplates: { _ in try await self.fetchTemplates() },
             fetchDays: { _, _ in await self.days },
             upsertTemplate: { meta, _ in await self.upsertTemplate(meta) },
             fetchMonthlyItems: { _, _ in await self.monthlyItems },
@@ -83,6 +92,20 @@ public actor FixtureHouseworkTemplateBackend {
 
 }
 
+// MARK: - 読み込み
+
+private extension FixtureHouseworkTemplateBackend {
+
+    func fetchTemplates() throws -> [HouseworkTemplateMeta] {
+        if remainingLoadFailures > 0 {
+            remainingLoadFailures -= 1
+            throw DomainError.noNetwork
+        }
+        return templates
+    }
+
+}
+
 // MARK: - 書き込み
 
 private extension FixtureHouseworkTemplateBackend {
@@ -96,6 +119,10 @@ private extension FixtureHouseworkTemplateBackend {
     }
 
     func update(_ update: HouseworkTemplateUpdate, version expectedVersion: Int) throws {
+        if remainingSaveFailures > 0 {
+            remainingSaveFailures -= 1
+            throw DomainError.noNetwork
+        }
         if let partnerSave = pendingPartnerSave {
             // 自分より先に他のメンバーが保存したので、自分の保存はバージョンの競合になる
             pendingPartnerSave = nil
