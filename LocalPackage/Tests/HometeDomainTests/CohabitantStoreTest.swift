@@ -277,4 +277,38 @@ struct CohabitantStoreTest {
         #expect(store.members == CohabitantMemberList(value: initialMembers, ownId: inputOwnId))
     }
 
+    @Test(
+        "自分のアカウントが変わったら、メンバー一覧の自分の名前・プロフィール画像を差し替え、別のアカウントは反映しない",
+        arguments: [
+            (
+                "testOwnId",
+                CohabitantMember(
+                    id: "testOwnId",
+                    userName: "じろう",
+                    profileImageStoragePath: "Account/testOwnId/ProfileImages/a.jpg"
+                )
+            ),
+            ("anotherId", CohabitantMember(id: "testOwnId", userName: "自分")),
+        ]
+    )
+    func applyOwnAccount(accountId: String, expectedOwn: CohabitantMember) {
+        // Arrange
+
+        let partner = CohabitantMember(id: "partnerId", userName: "はなこ")
+        let store = CohabitantStore(members: [.init(id: inputOwnId, userName: "自分"), partner], ownId: inputOwnId)
+
+        // Act
+
+        store.applyOwnAccount(Account(
+            id: accountId,
+            userName: "じろう",
+            cohabitantId: inputCohabitantId,
+            profileImageStoragePath: "Account/\(accountId)/ProfileImages/a.jpg"
+        ))
+
+        // Assert
+
+        #expect(store.members == CohabitantMemberList(value: [expectedOwn, partner], ownId: inputOwnId))
+    }
+
 }
