@@ -42,12 +42,11 @@ public final class AgentSession {
         /// iOSでは、タブの中身が全画面・シート・アラートを出している間はタブバーを押せない。画面の名前はアラート中も変わらないので、
         /// 覆っているかは画面自身が答える。`nil`なら答えていない（タブの中身にしない画面）ので、覆っているとみなす
         let coversTabBar: (@MainActor (AppIntrospector) -> Bool)?
-        /// タブの中身にしたとき、タブを切り替えて出た（`true`）・隠れた（`false`）ときの処理（doc/adr/0086）
+        /// 今この画面で見えている、出入りを受け取るViewModel（doc/adr/0086）
         ///
-        /// iOSの`TabView`は、タブを切り替えると隠れるタブの中身に`onDisappear`を、出るタブの中身に`onAppear`を送り、`.task`をやり直す。
-        /// 届くのは一番上に出ている画面だけなので、重ねた画面があれば一番上の画面が受け取る。受け取った画面も、自分の上に
-        /// 分析画面・シートなどを出していれば、隠れているものへは送らない
-        let tabVisibilityChanged: (@MainActor (AppIntrospector, _ isVisible: Bool) -> Void)?
+        /// iOSで`onAppear`が呼ばれている状態のもの。pushした画面・全画面の下や、分析画面を開いている間のダッシュボードは見えていない。
+        /// シートの下とアラートの下は、iOSでも`onDisappear`が呼ばれないので見えている。`nil`なら何も受け取らない
+        let visibleLifecycles: (@MainActor (AppIntrospector) -> [ScreenLifecycle])?
 
         init(
             screen: @escaping @MainActor (AppIntrospector) -> ScreenName,
@@ -56,7 +55,7 @@ public final class AgentSession {
             didSettle: (@MainActor (AppIntrospector) -> Void)? = nil,
             canGoBack: (@MainActor (AppIntrospector) -> Bool)? = nil,
             coversTabBar: (@MainActor (AppIntrospector) -> Bool)? = nil,
-            tabVisibilityChanged: (@MainActor (AppIntrospector, _ isVisible: Bool) -> Void)? = nil
+            visibleLifecycles: (@MainActor (AppIntrospector) -> [ScreenLifecycle])? = nil
         ) {
             self.screen = screen
             self.snapshot = snapshot
@@ -64,7 +63,7 @@ public final class AgentSession {
             self.didSettle = didSettle
             self.canGoBack = canGoBack
             self.coversTabBar = coversTabBar
-            self.tabVisibilityChanged = tabVisibilityChanged
+            self.visibleLifecycles = visibleLifecycles
         }
 
     }

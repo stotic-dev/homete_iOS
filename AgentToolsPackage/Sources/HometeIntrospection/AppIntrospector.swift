@@ -14,9 +14,12 @@ import HometeDomain
 public final class AppIntrospector {
 
     public let session: AgentSession
+    private let lifecycles = ScreenLifecycleTracker()
 
     public init(session: AgentSession) {
         self.session = session
+        // 始めたときに見えている画面へ、iOSで画面が出たときと同じく`appeared`を送る
+        syncLifecycles()
     }
 
     public func snapshot() -> AppSnapshot {
@@ -60,13 +63,24 @@ public final class AppIntrospector {
             )
         }
         try action.run(request.arguments)
+        syncLifecycles()
     }
 
     /// ViewModelが始めた非同期の処理がすべて終わるまで待つ
     public func settle() async {
-        await session.settle()
-        // シートの中で送って閉じたときは、送り終わってから閉じきる（iOSの`onDismiss`）
-        session.root.didSettle?(self)
+        // 処理が終わって見えている画面が変わり（参加して閉じた・読み込み終えてホームに入ったなど）、出入りを送った先が
+        // また処理を始めたら、それも待つ。出入りは見えているものが変わったときしか送らないので、繰り返しは止まる
+        repeat {
+            await session.settle()
+            // シートの中で送って閉じたときは、送り終わってから閉じきる（iOSの`onDismiss`）
+            session.root.didSettle?(self)
+        } while syncLifecycles()
+    }
+
+    /// 見えている画面を前と比べ、見えなくなったものに`disappeared`、見えるようになったものに`appeared`を送る（doc/adr/0086）
+    @discardableResult
+    private func syncLifecycles() -> Bool {
+        lifecycles.update(session.root.visibleLifecycles?(self) ?? [])
     }
 
 }

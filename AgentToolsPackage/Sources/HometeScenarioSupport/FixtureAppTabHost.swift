@@ -61,10 +61,6 @@ final class FixtureAppTabHost: AppTabHosting {
         return root
     }
 
-    func madeTabRoot(_ tab: TabType) -> AgentSession.Root? {
-        tabRoots[tab]
-    }
-
     func openInvitationLink() {
         pendingInvitationStore.store(Scenario.invitationToken)
         syncJoin()

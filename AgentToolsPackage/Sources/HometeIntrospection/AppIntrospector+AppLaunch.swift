@@ -78,6 +78,10 @@ public extension AgentSession.Root {
             didSettle: { introspector in
                 guard case .home = host.launch.screen, let home = host.home else { return }
                 AgentSession.Root.appTab(home).didSettle?(introspector)
+            },
+            visibleLifecycles: { introspector in
+                guard case .home = host.launch.screen, let home = host.home else { return [] }
+                return AgentSession.Root.appTab(home).visibleLifecycles?(introspector) ?? []
             }
         )
     }

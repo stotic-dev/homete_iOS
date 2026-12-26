@@ -77,11 +77,22 @@ extension AgentSession.Root {
                 guard top.presentation == .push else { return true }
                 return top.root.coversTabBar?(introspector) ?? true
             },
-            // 一番上の画面だけが出入りを受け取る（下の画面は隠れたまま）
-            tabVisibilityChanged: { introspector, isVisible in
-                (overlays().last?.root ?? base).tabVisibilityChanged?(introspector, isVisible)
-            }
+            visibleLifecycles: { visibleLifecycles(base: base, overlays: overlays(), introspector: $0) }
         )
+    }
+
+    /// 上から順に見ていき、シートの下だけは見えたままにする（pushした画面・全画面の下は隠れる）
+    private static func visibleLifecycles(
+        base: Self,
+        overlays: [ScreenOverlay],
+        introspector: AppIntrospector
+    ) -> [ScreenLifecycle] {
+        var lifecycles: [ScreenLifecycle] = []
+        for layer in overlays.reversed() {
+            lifecycles += layer.root.visibleLifecycles?(introspector) ?? []
+            guard layer.presentation == .sheet else { return lifecycles }
+        }
+        return lifecycles + (base.visibleLifecycles?(introspector) ?? [])
     }
 
 }

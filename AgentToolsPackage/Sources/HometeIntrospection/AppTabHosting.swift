@@ -19,8 +19,6 @@ public protocol AppTabHosting: AnyObject {
 
     /// タブの中身。iOSの`TabView`と同じく、初めて選んだときに作り、タブを切り替えても手放さない
     func tabRoot(_ tab: TabType) -> AgentSession.Root
-    /// 作ってあるタブの中身。まだ一度も選んでいなければ`nil`
-    func madeTabRoot(_ tab: TabType) -> AgentSession.Root?
     /// 招待リンクを開く（iOSではユニバーサルリンクを受けて`PendingInvitationStore`へ渡す）
     func openInvitationLink()
 
