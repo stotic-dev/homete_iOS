@@ -16,6 +16,19 @@ public struct ScenarioEnvironment {
     /// 端末内の保存先。環境を手放すまで中身を残す
     public let storage: ScenarioStorage
     public let session: AgentSession
+    let lifetime: ScenarioLifetime
+
+    /// いつもの家事の保存先。いつもの家事を使うシナリオだけ持つ（行動テストが購読の解除を確かめるのに使う）
+    @MainActor
+    public var frequentHouseworkBackend: FixtureFrequentHouseworkBackend? {
+        lifetime.frequentHouseworkBackend
+    }
+
+    /// シナリオが始めた終わらない購読を止める。CLIの終了時と、行動テストの後始末（`BehaviorDriver.tearDown()`）で呼ぶ
+    @MainActor
+    public func tearDown() async {
+        await lifetime.tearDown()
+    }
 
 }
 

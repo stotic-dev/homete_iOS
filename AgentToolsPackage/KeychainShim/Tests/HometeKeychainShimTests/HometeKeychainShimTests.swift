@@ -100,6 +100,56 @@ struct HometeKeychainShimTests {
         #expect(result as? NSArray == expected)
     }
 
+    @Test("件数を数で指定すると、合う項目が1件でも配列で返す（FirebaseAuthは2を指定し、要素数で1件だけかを確かめる）")
+    func copyWithNumericLimitReturnsArray() {
+        // Arrange
+
+        _ = HometeKeychainShimAdd(item(service: "auth", account: "a", data: "1"), nil)
+        var limited = query(service: "auth", account: "a", returnData: true, returnAttributes: true)
+        limited[kSecMatchLimit] = 2
+
+        // Act
+
+        let (status, result) = copyMatching(limited)
+
+        // Assert
+
+        #expect(status == errSecSuccess)
+        let expected: NSArray = [
+            [
+                kSecClass: kSecClassGenericPassword,
+                kSecAttrService: "auth",
+                kSecAttrAccount: "a",
+                kSecValueData: Data("1".utf8),
+            ] as NSDictionary,
+        ]
+        #expect(result as? NSArray == expected)
+    }
+
+    @Test("件数を数で指定すると、その件数までを足した順に返す")
+    func copyWithNumericLimitStopsAtLimit() {
+        // Arrange
+
+        _ = HometeKeychainShimAdd(item(service: "auth", account: "a", data: "1"), nil)
+        _ = HometeKeychainShimAdd(item(service: "auth", account: "b", data: "2"), nil)
+        _ = HometeKeychainShimAdd(item(service: "auth", account: "c", data: "3"), nil)
+        var limited = query(service: "auth", account: nil, returnAttributes: true)
+        limited[kSecMatchLimit] = 2
+
+        // Act
+
+        let (status, result) = copyMatching(limited)
+
+        // Assert
+
+        #expect(status == errSecSuccess)
+        let expected: NSArray = [
+            [kSecClass: kSecClassGenericPassword, kSecAttrService: "auth", kSecAttrAccount: "a"] as NSDictionary,
+            [kSecClass: kSecClassGenericPassword, kSecAttrService: "auth", kSecAttrAccount: "b"] as NSDictionary,
+        ]
+        #expect(result as? NSArray == expected)
+    }
+
     @Test("値も属性も求めなければ、あるかどうかだけを返し、結果は空のまま")
     func copyExistenceOnly() {
         // Arrange

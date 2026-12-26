@@ -34,6 +34,8 @@ public final class AgentSession {
         case contribution(ContributionSummaryViewModel, calendar: Calendar)
         /// 設定画面から開くプロフィール設定。`AccountStore`はほかの画面が読む自分のアカウント
         case profileSetting(ProfileSettingViewModel, AccountStore)
+        /// いつもの家事の管理画面
+        case frequentHousework(FrequentHouseworkManagementViewModel)
 
     }
 

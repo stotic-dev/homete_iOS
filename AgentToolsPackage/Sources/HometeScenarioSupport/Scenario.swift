@@ -34,6 +34,8 @@ public struct Scenario: Sendable {
         ///   - profileImageStoragePath: 登録してあるプロフィール画像の保存先。未登録なら`nil`
         ///   - failsWrites: アカウント・画像の書き込みを失敗させるか
         case profileSetting(profileImageStoragePath: String?, failsWrites: Bool)
+        /// いつもの家事の管理画面。購読を始めて、読み込んだ状態から始める
+        case frequentHousework(FrequentHouseworkSetup)
 
     }
 
@@ -71,12 +73,13 @@ public struct Scenario: Sendable {
     /// fixture（`FixtureHouseworkTemplateBackend`）にしか向けていないので、エミュレーターに向けても確かめられない
     /// （テンプレートを最初に保存しようとしたときの競合`partnerSave`の注入も、fixtureでしか作れない）。
     /// プロフィール設定の画面はStorageを使うが、エミュレーターの向き先（`HometeEmulatorSupport`）はStorageを持たない
+    /// いつもの家事の画面も、いつもの家事のClientをfixture（`FixtureFrequentHouseworkBackend`）にしか向けていない
     var requiresFixture: Bool {
         if writeFailures > 0 {
             return true
         }
         switch root {
-        case .houseworkTemplate, .profileSetting:
+        case .houseworkTemplate, .profileSetting, .frequentHousework:
             return true
         default:
             return false
@@ -147,6 +150,7 @@ public struct Scenario: Sendable {
         )
         let tasks = TaskTracker()
         let profileBackend = makeProfileBackend()
+        let lifetime = ScenarioLifetime()
         return ScenarioEnvironment(
             server: server,
             profileBackend: profileBackend,
@@ -157,7 +161,8 @@ public struct Scenario: Sendable {
                     houseworkManager: houseworkManager,
                     profileBackend: profileBackend,
                     calendar: calendar,
-                    tasks: tasks
+                    tasks: tasks,
+                    lifetime: lifetime
                 ),
                 houseworkListStore: houseworkListStore,
                 tasks: tasks,
@@ -168,7 +173,8 @@ public struct Scenario: Sendable {
                     calendar: calendar,
                     cohabitantId: Self.cohabitantId
                 ).refreshIfChanged
-            )
+            ),
+            lifetime: lifetime
         )
     }
 
@@ -293,8 +299,8 @@ public extension Scenario {
         .empty, .today, .completeFailsOnce, .completedByPartner, .templateRegisteredByPartner, .memoNew, .memoEdit,
         .memoNewPremium, .templateNone, .templateWeekly, .templateOtherEditor, .templateConflict, .houseworkDetail,
         .houseworkDetailCompleted, .houseworkDetailPostponeSameTitle, .houseworkDetailImages, .contribution,
-        .contributionPremium,
-        .profile, .profileWithImage, .profileSaveFails,
+        .contributionPremium, .frequentNone, .frequentRegistered, .frequentLimit, .frequentSaveFailsOnce,
+        .frequentLoadFails, .profile, .profileWithImage, .profileSaveFails,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -336,7 +342,8 @@ private extension Scenario {
         houseworkManager: HouseworkManager,
         profileBackend: FixtureProfileBackend,
         calendar: Calendar,
-        tasks: TaskTracker
+        tasks: TaskTracker,
+        lifetime: ScenarioLifetime
     ) -> AgentSession.Root {
         switch root {
         case .today:
@@ -386,6 +393,9 @@ private extension Scenario {
                 ),
                 accountStore
             )
+
+        case let .frequentHousework(setup):
+            return makeFrequentHouseworkRoot(setup, tasks: tasks, lifetime: lifetime)
         }
     }
 

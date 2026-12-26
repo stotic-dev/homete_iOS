@@ -69,6 +69,7 @@ enum HometeCLI {
             let response = await handle(command, introspector: introspector)
             output(response)
         }
+        await environment.tearDown()
     }
 
 }

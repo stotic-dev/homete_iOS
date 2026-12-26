@@ -58,13 +58,19 @@ public final class AppIntrospector {
                 availableActions: actions,
                 profileSetting: ProfileSettingSnapshot(profileSetting, accountStore: accountStore)
             )
+
+        case let .frequentHousework(management):
+            return frequentHouseworkSnapshot(management, actions: actions)
         }
     }
 
     /// 操作を実行する。非同期の処理の完了は待たないので、結果を見るときは`settle()`を待つ
     public func perform(_ request: ActionRequest) throws(IntrospectionError) {
         guard let action = availableActions().first(where: { $0.descriptor.name == request.action }) else {
-            if Self.allActionNames.union(Self.houseworkTemplateActionNames).contains(request.action) {
+            let knownNames = Self.allActionNames
+                .union(Self.houseworkTemplateActionNames)
+                .union(Self.frequentHouseworkActionNames)
+            if knownNames.contains(request.action) {
                 throw IntrospectionError(
                     code: .actionNotAvailable,
                     message: "\(request.action) は今の画面（\(currentScreen.rawValue)）では実行できません"
@@ -139,6 +145,9 @@ extension AppIntrospector {
 
         case let .profileSetting(profileSetting, _):
             profileSetting.state.cropping == nil ? .profileSetting : .profileImageCrop
+
+        case let .frequentHousework(management):
+            frequentHouseworkScreen(management)
         }
     }
 
@@ -171,6 +180,9 @@ extension AppIntrospector {
 
         case let .profileSetting(profileSetting, _):
             return profileSettingActions(profileSetting)
+
+        case let .frequentHousework(management):
+            return frequentHouseworkActions(management)
         }
     }
 

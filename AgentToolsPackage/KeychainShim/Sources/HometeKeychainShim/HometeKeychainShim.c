@@ -140,8 +140,18 @@ OSStatus HometeKeychainShimCopyMatching(CFDictionaryRef query, CFTypeRef *result
         return errSecSuccess;
     }
     pthread_mutex_lock(&lock);
+    // 件数の指定（kSecMatchLimit）が全件か数なら、本物のKeychainと同じく配列で返す。FirebaseAuthは2を指定し、
+    // 項目が1件だけかを配列の要素数で確かめる。指定が無いか1件（kSecMatchLimitOne）なら、1件の値をそのまま返す
     CFTypeRef limit = CFDictionaryGetValue(query, kSecMatchLimit);
-    bool returnsAll = limit != NULL && CFEqual(limit, kSecMatchLimitAll);
+    bool returnsArray = false;
+    CFIndex maxCount = 1;
+    if (limit != NULL && CFEqual(limit, kSecMatchLimitAll)) {
+        returnsArray = true;
+        maxCount = kCFNotFound;
+    } else if (limit != NULL && CFGetTypeID(limit) == CFNumberGetTypeID()) {
+        returnsArray = true;
+        CFNumberGetValue(limit, kCFNumberCFIndexType, &maxCount);
+    }
     // 値も属性も求められていなければ、あるかどうかだけを返す（`found`は空のまま）
     CFIndex matchedCount = 0;
     CFMutableArrayRef found = CFArrayCreateMutable(kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks);
@@ -152,13 +162,13 @@ OSStatus HometeKeychainShimCopyMatching(CFDictionaryRef query, CFTypeRef *result
             CFArrayAppendValue(found, value);
             CFRelease(value);
         }
-        if (!returnsAll) {
+        if (maxCount != kCFNotFound && matchedCount >= maxCount) {
             break;
         }
     }
     OSStatus status = matchedCount == 0 ? errSecItemNotFound : errSecSuccess;
     if (result != NULL && CFArrayGetCount(found) > 0) {
-        *result = returnsAll ? CFRetain(found) : CFRetain(CFArrayGetValueAtIndex(found, 0));
+        *result = returnsArray ? CFRetain(found) : CFRetain(CFArrayGetValueAtIndex(found, 0));
     }
     CFRelease(found);
     pthread_mutex_unlock(&lock);

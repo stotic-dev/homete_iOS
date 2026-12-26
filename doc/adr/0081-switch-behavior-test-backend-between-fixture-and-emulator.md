@@ -69,6 +69,7 @@ fixtureでは、クエリ・データの変換・セキュリティルール・C
 * App Checkは、ダミーのトークンを返す`AppCheckProviderFactory`をクライアントに設定する。homete_backendの`enforceAppCheck: true`は変えない
   * Functionsのエミュレーターはトークンを検証せずに読むだけで、ヘッダーが無いときだけ拒否する
 * エミュレーターのプロジェクトIDは`demo-homete`にする。`demo-`で始まるIDは本物のプロジェクトにつながらない
+* エミュレーターはGoogleの認証情報（ADC・firebase-toolsのログイン情報）が見えない環境で起動する（`scripts/firebase-emulator.sh`）。`demo-`のプロジェクトでも、認証情報が見えるとFunctionsはエミュレートしていないStorageへ本番のGoogle APIを叩きに行く。見えなければ、Storageを使うトリガー（`deleteuserdata`・`deletehouseworkimages`）は本番に行かずに失敗して終わる
 * エミュレーターの起動・停止はhomete_iOSのmakeのターゲットにする。設定（`firebase.json`・ルール・Functions）はhomete_backendのものを使う（チェックアウトの場所は`HOMETE_BACKEND_DIR`、既定は`../homete_backend`）
 
 ### 購読の反映の待ち方
@@ -86,6 +87,30 @@ fixtureでは、クエリ・データの変換・セキュリティルール・C
 * `InfraPackage`に、エミュレーターに向けてClientごとの本物の実装を確かめるテスト（クエリ・データの変換・セキュリティルール・Callable）を置く。これもCIには載せない
   * macOSでは、CLIと同じくKeychainをメモリに置き換えて、ツールチェーンの`swift-test`で流す
   * シミュレーターで流す場合は、ホストアプリが要る（ホストアプリのないテストでは-34018で失敗する）
+
+#### Clientのテストの分け方と流し方（2026-12-20 追記）
+
+`HometeFirebaseClients`のClientのテスト（`InfraPackage/Tests/HometeFirebaseClientsTests`、`make test-emulator-clients`）を足すときに、次のように決めた。
+
+* **入口はmacOSの`swift-test`とKeychainの差し替えだけにする。シミュレーターの入口は作らない**
+  * Clientの振る舞いはOSによらず同じで、シミュレーターを借りる手間に見合わない。iOSだけの分岐は`LiveActivityTokenClient`のバックグラウンドタスク（`#if canImport(UIKit)`）くらい
+  * InfraPackageはmacOSで`AppRoot`をビルドできない（UIPackageはiOSだけ）。`--build-tests`は全部のターゲットをビルドするので、テストバンドルのプロダクト（`InfraPackagePackageTests`）だけをビルドする
+  * 流すのは`HometeFirebaseClientsTests`だけにする。`HometeEmulatorSupportTests`はエミュレーターの中身を全部消すので、同じ実行に混ぜない
+* **データはテストごとの名前空間で分け、エミュレーターの中身は消さない**
+  * uid・グループのIDに、テストごとの値（`UUID().uuidString`）を付ける（`EmulatorTestGroup`）。前に流した分が残っていてもぶつからないので、エミュレーターを起動し直さずに何度でも流せる
+  * 固定のuidを並べて作ると、Authのエミュレーターが`DUPLICATE_LOCAL_ID`で拒否する（行動テストを並列で流したときに起きた）
+  * 残ったデータは`make emulator-stop`で消える（エミュレーターはメモリにだけ持つ）。テストごとの後片付けはしない
+  * 1つのプロセスの中では、FirebaseAuthのサインイン中のユーザーと`FirestoreService.shared`が1つなので、テストは1件ずつ流す（親のSuiteに`.serialized`）
+* **エミュレーターに向けるテストは、Mac全体で1本ずつ流す（`scripts/with-emulator-lock.sh`）**
+  * エミュレーターはポートが決まっていて、Macに1つしか起動できない。行動テストのエミュレーター版はシナリオのたびに中身を全部消すので、Clientのテストと同時に流すと、相手のデータを途中で消してしまう
+  * `make test-emulator-clients`・`make test-behavior BACKEND=emulator`・`make test-behavior-simulator`は、どれも`/tmp`の同じロックを取ってから流す。ビルドはロックの外で済ませる（シミュレーターの入口はxcodebuildがビルドも行うので、全体をロックの中で流す）
+  * ロックはflock（`/usr/bin/perl`）で取る。持っているプロセスが異常終了してもカーネルが外すので、古いロックは残らない。PIDで生死を確かめる方法は、サンドボックスの中から他人のプロセスが見えず、生きているロックを古いと取り違えるので使わない
+  * `/usr/bin/perl`はSIPで守られていて`DYLD_*`を落とすので、Keychainの差し替えを読み込ませる環境変数は`env`の引数で渡す
+* **Sign in with Appleは、署名の無いIDトークン（`alg: none`）で確かめる。エミュレーターが本物と違う振る舞いをするものは確かめない**
+  * Authのエミュレーターは署名を確かめずに`sub`でAppleのユーザーを作るので、`signIn`・`linkWithApple`・`reauthenticateWithApple`・`signInWithExistingCredential`は本物のSDKで流せる（`AuthEmulator.unsignedAppleIDToken`）
+  * `revokeAppleToken`は確かめない。エミュレーターが`accounts:revokeToken`を実装していない（501）
+  * 別のAppleアカウントでの再認証が`userMismatch`で失敗することは確かめない。エミュレーターは通してしまう
+  * `DebugAuthClient.revokeOwnRefreshTokens`は、stgのプロジェクトでないと関数が拒否する（`demo-homete`では拒否されることだけを確かめる）
 
 ### 未確定のこと
 

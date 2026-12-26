@@ -154,6 +154,20 @@ printf '%s\n' \
 | `profileSetting` | `dismissError`（エラーが出ているときだけ） | `.errorDismissed` |
 | `profileImageCrop` | `zoomCrop`（`scale`: 倍率） / `moveCrop`（`x`・`y`: 画像のピクセル）。範囲は画像からはみ出さないよう丸める | `.cropChanged` |
 | `profileImageCrop` | `confirmCrop` / `cancelCrop` | `.cropConfirmed`（切り抜いた画像をプレビューに出す。まだ保存しない） / `.cropCancelled` |
+| `frequentHouseworkManagement` | `add` / `manageCategories` / `import`（読み込んだ後だけ。`import` はテンプレートに家事があるときだけ） | `FrequentHouseworkManagementViewModel.Action.addTapped` / `.manageCategoriesTapped` / `.importTapped` |
+| `frequentHouseworkManagement` | `openHousework` / `delete`（`id`）、`moveItems`（`ids`: 1つのカテゴリの全部の家事のIDを、並べ替え後の順にカンマ区切りで）（家事があるときだけ） | `.itemTapped` / `.deleteTapped` / `.itemsMoved` |
+| `frequentHouseworkManagement` | `showPremium`（無料プランで家事があるときだけ。上限の案内からも並ぶ） / `closeAlert`（上限の案内を出している間だけ） | `.upgradeTapped` / `.limitAlertDismissed` |
+| `frequentHouseworkManagement` | `retry`（読み込みに失敗したときだけ） / `close` | `.retryTapped` / `.closeTapped` |
+| `frequentHouseworkManagement`・`frequentHouseworkCategory`・`frequentHouseworkEdit`・`frequentHouseworkImport` | `dismissError`（エラーが出ているときだけ） / `closePaywall`（ペイウォールを出している間だけ。ほかの操作は並ばない） | `.errorDismissed` / `.paywallDismissed` |
+| `frequentHouseworkCategory` | `addCategory`、`renameCategory` / `deleteCategory`（`id`）、`moveCategories`（`ids`: 全部のカテゴリのID）、`back` | `FrequentHouseworkCategoryViewModel.Action.addTapped` / `.categoryTapped` / `.deleteTapped` / `.categoriesMoved`、`FrequentHouseworkManagementViewModel.Action.categoryDismissed` |
+| `frequentHouseworkCategory` | `inputName`（`name`） / `confirmName`（決定できる名前のときだけ） / `cancelName`（名前のアラートを出している間だけ。作ったカテゴリのIDは `new-1` から順に振る） | `.nameChanged` / `.nameConfirmed` / `.nameAlertDismissed` |
+| `frequentHouseworkCategory` | `confirmDelete` / `cancelDelete`（削除の確認を出している間だけ） | `.deleteConfirmed` / `.deleteAlertDismissed` |
+| `frequentHouseworkEdit` | `inputTitle`（`title`） / `selectPoint`（`point`: 1〜100） / `selectCategory`（`id`。「その他」は `uncategorized`） / `createCategory`（`name`） | `FrequentHouseworkEditViewModel.Action.titleChanged` / `.pointChanged` / `.categorySelected` / `.newCategoryConfirmed` |
+| `frequentHouseworkEdit` | `openMemo`（シートの操作は `houseworkMemoEdit` と同じ） / `confirm`（確定できるときだけ。追加する家事のIDは `new-1` から順に振る） / `close` / `dismiss` | `.memoTapped` / `.confirmTapped` / `.closeTapped`、`FrequentHouseworkManagementViewModel.Action.editDismissed` |
+| `frequentHouseworkImport` | `toggleCandidate`（`title`。登録済みの候補は押せない） / `import`（選んだ候補があるときだけ） / `close` / `dismiss` | `FrequentHouseworkImportViewModel.Action.candidateTapped` / `.importTapped` / `.closeTapped`、`FrequentHouseworkManagementViewModel.Action.importDismissed` |
+| `frequentHouseworkImport` | `showPremium` / `closeAlert`（上限の案内を出している間だけ） | `.upgradeTapped` / `.limitAlertDismissed` |
+
+いつもの家事のカテゴリは、カスタムカテゴリだけ `name` を出す。プリセットと「その他」は表示する言語で名前が変わるので、`id` だけを出す。
 
 シートの上でプレミアムプランを購読して戻る操作は、CLIには無い（購読はペイウォールの中で行われ、ViewModelは`.planChanged`を受け取るだけのため）。上限がその場で変わることは`HometeAppCoreTests`の`HouseworkMemoEditViewModelTest`で確かめている。
 
@@ -184,6 +198,11 @@ printf '%s\n' \
 | `profile` | プロフィール設定。ユーザー名は「たいち」、プロフィール画像は未登録 |
 | `profile-with-image` | `profile` と同じ。プロフィール画像を登録してある（`Account/own/ProfileImages/registered.jpg`） |
 | `profile-save-fails` | `profile-with-image` と同じ。アカウント・画像の書き込みがすべて失敗する |
+| `frequent-none` | いつもの家事の管理画面。まだ登録していない。テンプレートに洗濯・掃除（月曜）と料理（木曜）がある（無料プラン） |
+| `frequent-registered` | いつもの家事の管理画面。洗濯のカテゴリ `preset.laundry` に洗濯 `laundry`・洗濯物をたたむ `folding`、カテゴリ「庭」`garden` に水やり `watering`、「その他」に布団干し `futon`。テンプレートは `frequent-none` と同じ（無料プラン） |
+| `frequent-limit` | いつもの家事の管理画面。無料プランの上限の10件（`item1`〜`item10`）まで登録している |
+| `frequent-save-fails-once` | `frequent-registered` と同じ。最初の書き込みだけ失敗する |
+| `frequent-load-fails` | `frequent-registered` と同じ。最初の購読が失敗し、読み込みに失敗した画面から始まる |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 
@@ -198,7 +217,7 @@ printf '%s\n' \
 エミュレーターでは、`HometeFirebaseClients` の本物のClientを通して、クエリ・データの変換・セキュリティルール・Callableまで確かめられる。
 エミュレーターに向けて動かせる入口は、iOSシミュレーターの行動テストと、macOSのCLI・行動テスト（下の「エミュレーターに向けて行動テストを流す」「macOSのCLI・行動テストをエミュレーターに向ける」）。Linuxでは動かせない。
 
-- シナリオごとに、どの向き先で動くか（`Scenario.supportedBackends`）。書き込みの失敗を注入するシナリオ（`writeFailures`）と、家事テンプレートの画面のシナリオ（`template-*`。テンプレートのClientを`FixtureHouseworkTemplateBackend`にしか向けていない）と、Storageを使うプロフィール設定のシナリオ（`profile*`。エミュレーターの向き先にStorageが無い）はfixtureだけで動く
+- シナリオごとに、どの向き先で動くか（`Scenario.supportedBackends`）。書き込みの失敗を注入するシナリオ（`writeFailures`）と、家事テンプレートの画面のシナリオ（`template-*`。テンプレートのClientを`FixtureHouseworkTemplateBackend`にしか向けていない）・いつもの家事の管理画面のシナリオ（`frequent-*`。いつもの家事のClientを`FixtureFrequentHouseworkBackend`にしか向けていない）と、Storageを使うプロフィール設定のシナリオ（`profile*`。エミュレーターの向き先にStorageが無い）はfixtureだけで動く
 - エミュレーターに入れるユーザーとドキュメント（`Scenario.makeSeed()`）。fixtureと同じメンバー・サーバーに保存されている家事から作り、`ScenarioSeed.apply(to:)` でエミュレーターの中身を消してから入れる
 - エミュレーターのREST API（InfraPackageの `HometeEmulatorSupport`）。ホストはFirebaseの標準の環境変数（`FIRESTORE_EMULATOR_HOST`・`FIREBASE_AUTH_EMULATOR_HOST`）と `FIREBASE_FUNCTIONS_EMULATOR_HOST` から読む
 - エミュレーターに向けたFirebaseの構成（InfraPackageの `HometeEmulatorClients`）。`EmulatorFirebase.configure()` が `demo-homete` の `FirebaseApp` を作ってAuth・Firestore・Functionsを向け、ダミーのApp Checkのトークンを付ける。`signIn(uid:)` は署名の無いカスタムトークンでサインインする
@@ -260,6 +279,7 @@ make emulator-stop                                               # startで起�
 - ポート（Auth 9099・Firestore 8080・Functions 5001）をほかのエミュレーターが使っていれば、起動せずに止まる。ほかの人が起動したエミュレーターは止めない
 - シミュレーターはxqで借りたもの（`XQ_SIM_UDID`）を使う。xqを通さないときは `SIMULATOR=<名前>`（既定は `iPhone 17`）
 - テストは並べずに1件ずつ流す（テストプランで並列を切っている）。シナリオを始めるたびにエミュレーターの中身を消してシードを入れ直す
+- エミュレーターに向けるテスト（`make test-behavior-simulator`・`make test-behavior BACKEND=emulator`・`make test-emulator-clients`）は、Mac全体で1本ずつ流れる（`scripts/with-emulator-lock.sh`）。ほかのworktreeなどで流れていれば、終わるまで待つ
 
 ### macOSのCLI・行動テストをエミュレーターに向ける
 
@@ -281,6 +301,24 @@ make emulator-stop
 - 行動テストは並べずに1件ずつ流す（`--no-parallel`）。`FIRESTORE_EMULATOR_HOST` などを既定のホストで渡すので、`ScenarioSeedEmulatorTests` も流れる
 - fixtureでしか動かないシナリオ（失敗を注入する `complete-fails-once`・家事テンプレートの画面の `template-*`）は、CLIでは起動できず、行動テストでは飛ばされる
 - 差し替えの単体テストは `swift test --package-path AgentToolsPackage/KeychainShim` で流す（macOSだけ。CIでは流れない）
+
+### HometeFirebaseClientsのClientをエミュレーターで確かめる
+
+`InfraPackage/Tests/HometeFirebaseClientsTests` は、`HometeFirebaseClients` のClient（`liveValue`）を、エミュレーターに向けて本物のSDK・homete_backendのセキュリティルール・Functionsで確かめる。読み書き・購読・ルールで拒否されるケースを、Clientごとに置く。CIでは流さない。前提とエミュレーターの起動・停止は、上の「エミュレーターに向けて行動テストを流す」と同じ。
+
+```bash
+make emulator-start HOMETE_BACKEND_DIR=~/work/homete_backend
+xq run --label "homete Clientのエミュレーターのテスト" -- make test-emulator-clients
+xq run --label "homete Clientのエミュレーターのテスト" -- make test-emulator-clients FILTER=HouseworkClient
+make emulator-stop
+```
+
+- macOSだけで流す。Keychainの差し替えは、KeychainShimのパッケージだけでビルドした `libHometeKeychainShim.dylib` を `DYLD_INSERT_LIBRARIES` で読み込ませる（行動テストと同じ理由）
+- InfraPackageはmacOSで `AppRoot` をビルドできないので、テストバンドル（`InfraPackagePackageTests`）だけをビルドし、`HometeFirebaseClientsTests` だけを流す（`HometeEmulatorSupportTests` はエミュレーターの中身を消すので混ぜない）。`FILTER` はSuite名などの正規表現で、`HometeFirebaseClientsTests.` の後ろに付く
+- テストは `FirebaseClientsEmulatorTests` の中にSuiteとして置き、1件ずつ流れる（サインイン中のユーザーがプロセスに1つのため）
+- テストごとに `EmulatorTestGroup.seed(namespace: UUID().uuidString)` で、名前空間を付けたグループと3人のユーザー（`own`・`partner`・グループ外の `outsider`）を入れる。エミュレーターの中身は消さないので、起動し直さずに何度でも流せる
+- ルールで本人にも読めないドキュメントや、ルールを通さずに確かめたい結果は、エミュレーターのREST API（`FirestoreEmulator.document(at:)`）で読む。同居人の端末やFunctionsが書いたことに見立てる書き込みも、REST APIで直接書く
+- 購読は `StreamRecorder` で届いた値をため、`waitUntil` で期待どおりになるまで上限つきで待ってから比べる。終わったら購読を解除する
 
 CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift:6.3-noble` を使って流す。端末内の保存先とエミュレーターのREST APIの道具のテスト（InfraPackageの `HometePersistenceTests`・`HometeEmulatorSupportTests`）も同じジョブで流す。
 

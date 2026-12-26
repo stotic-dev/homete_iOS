@@ -53,6 +53,17 @@ struct BehaviorDriver {
             #endif
         }
         introspector = AppIntrospector(session: environment.session)
+        ScenarioTearDownScope.registry?.register(environment)
+    }
+
+    /// いつもの家事の保存先。いつもの家事を使うシナリオだけ持つ。購読の解除を確かめるのに使う
+    var frequentHouseworkBackend: FixtureFrequentHouseworkBackend? {
+        environment.frequentHouseworkBackend
+    }
+
+    /// シナリオが始めた終わらない購読を止める。`.tearsDownScenarios`を付けたテストでは、テストの後に自動で呼ぶ
+    func tearDown() async {
+        await environment.tearDown()
     }
 
     var profileBackend: FixtureProfileBackend {
