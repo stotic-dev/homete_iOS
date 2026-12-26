@@ -36,6 +36,11 @@ extension AppIntrospector {
                 },
             ]
         }
+        return cohabitantJoinActions(join)
+    }
+
+    /// 参加の画面の操作。ログイン後のタブの画面から出した参加の画面でも使う
+    func cohabitantJoinActions(_ join: CohabitantJoinViewModel) -> [AvailableAction] {
         var actions: [AvailableAction] = []
         if case .confirming = join.state {
             actions.append(AvailableAction("join", summary: "「参加する」を押す") { _ in

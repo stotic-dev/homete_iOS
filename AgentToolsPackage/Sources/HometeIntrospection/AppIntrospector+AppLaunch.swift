@@ -11,6 +11,7 @@ extension AppIntrospector {
 
     func appLaunchSnapshot(_ host: any AppLaunchHosting, actions: [ActionDescriptor]) -> AppSnapshot {
         var snapshot = appLaunchAuthRoot(host).map { authSnapshot($0, actions: actions) }
+            ?? appLaunchHome(host).map { $0.snapshot(self, actions) }
             ?? AppSnapshot(currentScreen: currentScreen, availableActions: actions)
         snapshot.appLaunch = AppLaunchSnapshot(host.launch)
         return snapshot
@@ -19,6 +20,9 @@ extension AppIntrospector {
     func appLaunchScreen(_ host: any AppLaunchHosting) -> ScreenName {
         if let root = appLaunchAuthRoot(host) {
             return authScreen(root)
+        }
+        if let home = appLaunchHome(host) {
+            return home.screen(self)
         }
         return switch host.launch.screen {
         case .maintenance: .launchMaintenance
@@ -30,15 +34,21 @@ extension AppIntrospector {
         }
     }
 
-    /// メンテナンス・強制アップデートの案内、起動中、ホーム、Apple連携の画面の中身は、ここでは動かさない
-    /// （ホームはダッシュボードなどの、Apple連携は`account-link-required`のシナリオで動かす）
+    /// ホームでは、タブの画面の操作をそのまま並べる。メンテナンス・強制アップデートの案内、起動中、
+    /// Apple連携の画面の中身は、ここでは動かさない（Apple連携は`account-link-required`のシナリオで動かす）
     func appLaunchActions(_ host: any AppLaunchHosting) -> [AvailableAction] {
-        appLaunchAuthRoot(host).map(authActions) ?? []
+        appLaunchAuthRoot(host).map(authActions) ?? appLaunchHome(host).map { $0.actions(self) } ?? []
     }
 
 }
 
 private extension AppIntrospector {
+
+    /// ホームに入っているときの、タブの画面
+    func appLaunchHome(_ host: any AppLaunchHosting) -> AgentSession.Root? {
+        guard case .home = host.launch.screen else { return nil }
+        return host.home.map(AgentSession.Root.appTab)
+    }
 
     /// 説明画面・オンボーディングを出しているときの、認証まわりの画面
     func appLaunchAuthRoot(_ host: any AppLaunchHosting) -> AgentSession.AuthRoot? {
@@ -64,7 +74,11 @@ public extension AgentSession.Root {
         Self(
             screen: { $0.appLaunchScreen(host) },
             snapshot: { $0.appLaunchSnapshot(host, actions: $1) },
-            actions: { $0.appLaunchActions(host) }
+            actions: { $0.appLaunchActions(host) },
+            didSettle: { introspector in
+                guard case .home = host.launch.screen, let home = host.home else { return }
+                AgentSession.Root.appTab(home).didSettle?(introspector)
+            }
         )
     }
 

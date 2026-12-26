@@ -13,6 +13,8 @@ public struct ScreenLayer: Codable, Equatable, Sendable {
         case root
         /// 下の画面からpushで開いた画面
         case push
+        /// 下の画面から全画面で出した画面
+        case fullScreen
 
     }
 

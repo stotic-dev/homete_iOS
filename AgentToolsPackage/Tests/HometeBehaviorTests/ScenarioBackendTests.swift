@@ -129,6 +129,7 @@ struct ScenarioBackendTests {
         "incomplete-list-empty": [.fixture, .emulator],
         "thanks-today-empty": [.fixture, .emulator],
         "thanks-past-empty": [.fixture, .emulator],
+        "launch-not-joined": [.fixture],
     ]
 
 }
