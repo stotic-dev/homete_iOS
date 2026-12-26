@@ -17,52 +17,50 @@ struct InquiryListScreen: View {
 
     @Environment(InquiryListStore.self) var inquiryListStore
     @Environment(\.pushSettingDestination) var pushDestination
-
-    @State var isShowCreation = false
+    @Environment(\.appDependencies.inquiryClient) var inquiryClient
 
     var body: some View {
-        InquiryListView(
-            state: inquiryListStore.state,
-            onTapCreate: { isShowCreation = true },
-            onTapInquiry: { inquiry in pushDestination(.inquiryDetail(inquiryId: inquiry.id)) },
-            onReachEnd: { loadMore() },
-            onRefresh: { await inquiryListStore.refresh() },
-            onTapRetry: { refresh() }
-        )
-        .task {
-            // 詳細から戻ったときにも、対応状況の変化を取り直す
-            await inquiryListStore.refresh()
-        }
-        .sheet(isPresented: $isShowCreation) {
-            InquiryCreationScreen.make { inquiry in
-                createdInquiry(inquiry)
-            }
-        }
-        .trackScreenView(.inquiryList)
+        InquiryListContentScreen(viewModel: InquiryListViewModel(
+            inquiryListStore: inquiryListStore,
+            makeCreationStore: { [inquiryClient] in InquiryCreationStore(inquiryClient: inquiryClient) },
+            openDetail: { [pushDestination] inquiryId in pushDestination(.inquiryDetail(inquiryId: inquiryId)) },
+            tasks: TaskTracker()
+        ))
     }
 
 }
 
-// MARK: - プレゼンテーションロジック
+/// ViewModelを持ち、問い合わせの一覧を描く
+private struct InquiryListContentScreen: View {
 
-private extension InquiryListScreen {
+    @State var viewModel: InquiryListViewModel
 
-    func loadMore() {
-        Task {
-            await inquiryListStore.loadMore()
+    var body: some View {
+        InquiryListView(
+            state: viewModel.state.list,
+            onTapCreate: { viewModel.send(.createTapped) },
+            onTapInquiry: { inquiry in viewModel.send(.inquiryTapped(id: inquiry.id)) },
+            onReachEnd: { viewModel.send(.endReached) },
+            onRefresh: { await viewModel.pullToRefresh() },
+            onTapRetry: { viewModel.send(.retryTapped) }
+        )
+        .onAppear {
+            viewModel.send(.appeared)
         }
+        .sheet(item: creation) { creation in
+            InquiryCreationScreen(viewModel: creation)
+        }
+        .trackScreenView(.inquiryList)
     }
 
-    func refresh() {
-        Task {
-            await inquiryListStore.refresh()
+    var creation: Binding<InquiryCreationViewModel?> {
+        Binding {
+            viewModel.creation
+        } set: { creation in
+            if creation == nil {
+                viewModel.send(.creationDismissed)
+            }
         }
-    }
-
-    /// 作った問い合わせを一覧に足し、続けてやりとりできるよう詳細を開く
-    func createdInquiry(_ inquiry: Inquiry) {
-        inquiryListStore.apply(inquiry)
-        pushDestination(.inquiryDetail(inquiryId: inquiry.id))
     }
 
 }
