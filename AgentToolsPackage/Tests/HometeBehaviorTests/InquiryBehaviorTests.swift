@@ -41,7 +41,7 @@ struct InquiryBehaviorTests {
         ))
     }
 
-    @Test("一覧の取得に失敗したら再読み込みだけを出し、押すと取り直す")
+    @Test("一覧の取得に失敗したら、作成ボタンと再読み込みを出し、再読み込みを押すと取り直す")
     func retryList() async throws {
         // Arrange
 
@@ -56,9 +56,28 @@ struct InquiryBehaviorTests {
 
         #expect(failed == Expected.listScreen(
             .init(inquiries: [], hasLoaded: false, loadFailure: "noNetwork"),
-            actions: [Expected.retry]
+            actions: [Expected.create, Expected.retry]
         ))
         #expect(driver.snapshot == Expected.listScreen())
+    }
+
+    @Test("一覧の取得に失敗していても、作成ボタンから問い合わせを作るシートを出せる")
+    func createAfterLoadFailure() async throws {
+        // Arrange
+
+        let driver = try await settledInquiryDriver(.inquiriesLoadFailsOnce)
+
+        // Act
+
+        try driver.perform("create")
+
+        // Assert
+
+        #expect(driver.snapshot == Expected.creationScreen(
+            .init(),
+            actions: Expected.emptyCreationActions,
+            list: .init(inquiries: [], hasLoaded: false, loadFailure: "noNetwork")
+        ))
     }
 
     // MARK: - 詳細

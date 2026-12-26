@@ -49,13 +49,10 @@ extension AppIntrospector {
 
 private extension AppIntrospector {
 
+    /// iOSと同じく、作成ボタン（ナビゲーションバー）はどの状態でも押せる。
+    /// 一覧（または空の画面）を出しているときは引っ張って取り直せ、一度も取得できていないうちに失敗したときは再読み込みを押せる
     func inquiryListActions(_ list: InquiryListViewModel) -> [AvailableAction] {
         let state = list.state.list
-        // 一度も取得できていないうちに失敗したときは、再読み込みのボタンだけを出す
-        if !state.hasLoaded {
-            guard state.loadFailure != nil, !state.isRefreshing else { return [] }
-            return [AvailableAction("retry", summary: "「再読み込み」を押す") { _ in list.send(.retryTapped) }]
-        }
         var actions = [
             AvailableAction("create", summary: "作成ボタンを押す（問い合わせを作るシートを出す）") { _ in
                 list.send(.createTapped)
@@ -74,23 +71,24 @@ private extension AppIntrospector {
                 }
                 list.send(.inquiryTapped(id: id))
             })
+            if state.hasMore {
+                actions.append(AvailableAction("loadMore", summary: "一覧の末尾まで表示する（次のページを読み込む）") { _ in
+                    list.send(.endReached)
+                })
+            }
         }
-        if state.nextCursor != nil {
-            actions.append(AvailableAction("loadMore", summary: "一覧の末尾まで表示する（次のページを読み込む）") { _ in
-                list.send(.endReached)
+        if !state.inquiries.isEmpty || state.hasLoaded {
+            actions.append(AvailableAction("refresh", summary: "一覧を下へ引っ張って取り直す") { _ in
+                list.send(.retryTapped)
             })
+        } else if state.loadFailure != nil {
+            actions.append(AvailableAction("retry", summary: "「再読み込み」を押す") { _ in list.send(.retryTapped) })
         }
-        actions.append(AvailableAction("refresh", summary: "一覧を下へ引っ張って取り直す") { _ in
-            list.send(.retryTapped)
-        })
         return actions
     }
 
     func inquiryCreationActions(_ creation: InquiryCreationViewModel) -> [AvailableAction] {
         let state = creation.state
-        if state.submission.isSending {
-            return []
-        }
         if state.submission.failure != nil {
             return [AvailableAction("closeAlert", summary: "送れなかったときのアラートで「OK」を押す") { _ in
                 creation.send(.failureDismissed)
@@ -120,6 +118,8 @@ private extension AppIntrospector {
                 creation.send(.bodyChanged(arguments["body", default: ""]))
             },
         ]
+        // 送信中は、入力欄は触れるが、送信ボタンは通信中の表示に替わり、閉じるボタンは押せない
+        guard !state.submission.isSending else { return actions }
         if creation.canSubmit {
             actions.append(AvailableAction("submit", summary: "送信ボタンを押す") { _ in creation.send(.submitTapped) })
         }
@@ -129,40 +129,43 @@ private extension AppIntrospector {
         return actions
     }
 
+    /// iOSと同じく、戻るボタンはどの状態でも押せる。送れなかったときのアラートは、ほかの操作を止める
     func inquiryDetailActions(_ detail: InquiryDetailViewModel, host: any InquiryHosting) -> [AvailableAction] {
         let state = detail.state
-        if state.submission.isSending || state.detail.isLoading {
-            return []
-        }
         if state.submission.failure != nil {
             return [AvailableAction("closeAlert", summary: "送れなかったときのアラートで「OK」を押す") { _ in
                 detail.send(.failureDismissed)
             }]
         }
-        // 一度も取得できていないうちに失敗したときは、再読み込みのボタンと戻るだけを出す
-        if state.detail.inquiry == nil {
-            return [
-                AvailableAction("retry", summary: "「再読み込み」を押す") { _ in detail.send(.retryTapped) },
-                AvailableAction("back", summary: "戻るボタンを押す") { _ in host.popDetail() },
-            ]
+        let back = AvailableAction("back", summary: "戻るボタンを押す") { _ in host.popDetail() }
+        guard state.detail.inquiry != nil else {
+            // 読み込み中・見つからないときは戻るだけ。取得に失敗したときは再読み込みも押せる
+            guard let failure = state.detail.loadFailure, failure != .notFound else { return [back] }
+            return [AvailableAction("retry", summary: "「再読み込み」を押す") { _ in detail.send(.retryTapped) }, back]
         }
+        return inquiryMessageActions(detail) + [
+            AvailableAction("refresh", summary: "下へ引っ張って取り直す") { _ in detail.send(.retryTapped) },
+            back,
+        ]
+    }
+
+    /// 問い合わせを出しているときの、入力欄と「さらに読み込む」
+    func inquiryMessageActions(_ detail: InquiryDetailViewModel) -> [AvailableAction] {
+        let state = detail.state
         var actions = [
             AvailableAction("inputBody", summary: "入力欄に本文を書く（body は書いた後の本文全体）", arguments: ["body"]) { arguments in
                 detail.send(.messageChanged(arguments["body", default: ""]))
             },
         ]
-        if state.submission.canSubmit {
+        // 送信中は、送信ボタンが通信中の表示に替わる
+        if state.submission.canSubmit, !state.submission.isSending {
             actions.append(AvailableAction("submit", summary: "送信ボタンを押す") { _ in detail.send(.submitTapped) })
         }
-        if state.detail.olderCursor != nil {
+        if state.detail.hasOlderMessages, !state.detail.isLoadingOlder {
             actions.append(AvailableAction("loadOlder", summary: "「さらに読み込む」を押す") { _ in
                 detail.send(.loadOlderTapped)
             })
         }
-        actions += [
-            AvailableAction("refresh", summary: "下へ引っ張って取り直す") { _ in detail.send(.retryTapped) },
-            AvailableAction("back", summary: "戻るボタンを押す") { _ in host.popDetail() },
-        ]
         return actions
     }
 
