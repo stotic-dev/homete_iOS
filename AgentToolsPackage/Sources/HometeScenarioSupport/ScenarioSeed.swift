@@ -22,8 +22,12 @@ public struct ScenarioSeed: Equatable, Sendable {
         self.documents = documents
     }
 
-    /// エミュレーターの中身を消してから、ユーザーとドキュメントを入れる
-    public func apply(to environment: EmulatorEnvironment) async throws {
+    /// エミュレーターの中身を消してから、ユーザーとドキュメントを入れ、Functionsが家事に保持期限（`expiredAt`）を付けるまで待つ
+    ///
+    /// 家事を作ると、Functionsの`sethouseworkexpiredat`が家事・グループ・メンバーのAccountをトランザクションで読んで
+    /// `expiredAt`を付ける。付け終わる前にシナリオを進めると、そのトランザクションが次のシナリオのシード（同じAccountに書く）と
+    /// ぶつかり、`Transaction lock timeout`になる。付くまで待ち、`expiredAtTimeout`を過ぎても付かなければ失敗にする（ADR-0081）
+    public func apply(to environment: EmulatorEnvironment, expiredAtTimeout: Duration = .seconds(20)) async throws {
         let auth = AuthEmulator(environment: environment)
         let firestore = FirestoreEmulator(environment: environment)
         try await auth.clear()
@@ -32,6 +36,41 @@ public struct ScenarioSeed: Equatable, Sendable {
             try await auth.createUser(user)
         }
         try await firestore.write(documents)
+        try await waitForExpiredAt(firestore: firestore, timeout: expiredAtTimeout)
+    }
+
+}
+
+/// シードを入れられなかった
+public enum ScenarioSeedError: Error, Equatable {
+
+    /// 待っても、Functionsが家事に保持期限（`expiredAt`）を付けなかった
+    case expiredAtNotSet(paths: [String])
+
+}
+
+private extension ScenarioSeed {
+
+    func waitForExpiredAt(firestore: FirestoreEmulator, timeout: Duration) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: timeout)
+        var pending = documents.map(\.path).filter(SeedPath.isHousework)
+        while true {
+            var stillPending: [String] = []
+            for path in pending {
+                let document = try await firestore.document(at: path)
+                guard document?.fields["expiredAt"] == nil else { continue }
+                stillPending.append(path)
+            }
+            pending = stillPending
+            if pending.isEmpty {
+                return
+            }
+            guard clock.now < deadline else {
+                throw ScenarioSeedError.expiredAtNotSet(paths: pending)
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        }
     }
 
 }
@@ -108,6 +147,12 @@ private enum SeedPath {
 
     static func housework(cohabitantId: String, id: String) -> String {
         "\(cohabitant(cohabitantId))/Houseworks/\(id)"
+    }
+
+    /// 家事のドキュメントのパス（`Cohabitant/{cohabitantId}/Houseworks/{id}`）か
+    static func isHousework(_ path: String) -> Bool {
+        let components = path.split(separator: "/")
+        return components.count == 4 && components[0] == "Cohabitant" && components[2] == "Houseworks"
     }
 
 }
