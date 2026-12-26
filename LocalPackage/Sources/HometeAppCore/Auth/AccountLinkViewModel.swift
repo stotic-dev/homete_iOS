@@ -103,7 +103,8 @@ public final class AccountLinkViewModel {
         update(.action(action))
     }
 
-    /// 画面が消えたときに呼ぶ。以降の操作と、途中だった処理の結果を反映しない
+    /// 閉じるボタンで閉じたときに呼ぶ。以降の操作と、途中だった処理の結果を反映しない
+    /// - Note: 画面の`onDisappear`では呼ばない。上に別の画面が重なっただけでも呼ばれるため
     public func close() {
         isClosed = true
         onClose = nil

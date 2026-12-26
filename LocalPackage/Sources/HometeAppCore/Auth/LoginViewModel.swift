@@ -64,7 +64,7 @@ public final class LoginViewModel {
         update(.action(action))
     }
 
-    /// 画面が消えたときに呼ぶ。以降の操作と、途中だった処理の結果を反映しない
+    /// シートを閉じたときに、出している説明画面（`WelcomeViewModel`）が呼ぶ。以降の操作と、途中だった処理の結果を反映しない
     public func close() {
         isClosed = true
     }
