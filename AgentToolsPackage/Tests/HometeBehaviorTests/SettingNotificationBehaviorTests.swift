@@ -67,7 +67,7 @@ struct SettingNotificationBehaviorTests {
         ))
     }
 
-    @Test("時刻がHH:mmでなければ、引数の誤りを返す")
+    @Test("時刻が範囲の外なら、引数の誤りを返す")
     func invalidTime() async throws {
         // Arrange
 
@@ -81,7 +81,7 @@ struct SettingNotificationBehaviorTests {
 
         // Assert
 
-        #expect(error?.code == .invalidArguments)
+        #expect(error == Expected.invalidTimeError)
     }
 
     @Test("Live Activityをオフにすると、Live Activityの設定をオフにする")
