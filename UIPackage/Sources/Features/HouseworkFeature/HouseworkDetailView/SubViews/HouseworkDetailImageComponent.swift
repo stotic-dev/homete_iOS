@@ -41,13 +41,8 @@ struct HouseworkDetailImageComponent: View {
             viewModel.send(.imagesPicked(originals))
         }
         .fullScreenCoverOnIOS(isPresented: isPresentedViewer) {
-            if let viewerImageId = viewModel.state.viewerImageId {
-                HouseworkImageViewerScreen(
-                    images: viewModel.images,
-                    initialId: viewerImageId,
-                    deletableIds: viewModel.deletableIds,
-                    onDelete: { image in try await viewModel.deleteImage(image) }
-                )
+            if let viewer = viewModel.viewer {
+                HouseworkImageViewerScreen(viewModel: viewer)
             }
         }
         .fullScreenCoverOnIOS(isPresented: isPresentedPaywall) {
@@ -81,7 +76,7 @@ private extension HouseworkDetailImageComponent {
 
     var isPresentedViewer: Binding<Bool> {
         .init(
-            get: { viewModel.state.viewerImageId != nil },
+            get: { viewModel.viewer != nil },
             set: { isPresented in
                 if !isPresented {
                     viewModel.send(.viewerDismissed)

@@ -37,6 +37,20 @@ public final class AgentSession {
         /// ダッシュボード。今日の家事・貢献度のサマリーカード・やり残している家事を子に持ち、分析画面はカードから出す
         /// - Parameter calendar: やり残している家事の日付・分析画面の期間を日付で出すのに使う
         case dashboard(DashboardViewModel, calendar: Calendar)
+        /// ありがとうを伝えられる家事の一覧（今日・過去）。開く元の代役は置かない
+        case thanksTargetList(ThanksTargetListRoot, calendar: Calendar)
+
+    }
+
+    /// 一番下に置く、ありがとうを伝えられる家事の一覧
+    ///
+    /// 今日と過去は、並べる家事の求め方だけが違う同じViewModel（型の引数が違う）
+    public enum ThanksTargetListRoot {
+
+        /// ありがとうを伝えられる今日の家事の一覧（ダッシュボードはまだViewModelになっていない）
+        case today(TodayThanksTargetListViewModel)
+        /// 過去のありがとう漏れの一覧
+        case past(PastThanksTargetListViewModel)
 
     }
 

@@ -16,7 +16,7 @@
 
 見た目（レイアウト・文言）は確かめられない。それはVRTとシミュレーターで確かめる（`swift-code-verification`・`simulator-e2e-check` スキル）。
 
-いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・手伝った人を足すシート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、ダッシュボード（今日の家事・貢献度のサマリーカード・やり残している家事と、そこから開く完了にするシート・貢献度の分析画面）、家事の登録シート（と、そこから開くメモの編集シート）、設定画面から開くプロフィール設定のシート（と、写真を選ぶと出る範囲を決める画面）。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
+いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・手伝った人を足すシート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、ダッシュボード（今日の家事・貢献度のサマリーカード・やり残している家事と、そこから開く完了にするシート・貢献度の分析画面）、家事の登録シート（と、そこから開くメモの編集シート）、設定画面から開くプロフィール設定のシート（と、写真を選ぶと出る範囲を決める画面）、ありがとうを伝えられる家事の一覧（今日・過去）と、そこから開くメッセージを添えるシート。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
 
 一番下の画面はシナリオで決まる。メモの編集シートは家事・テンプレート・いつもの家事のどこからでも開く共通のシートなので、開く元の画面は代役（`FixtureMemoEditHost`。画面名 `memoEditHost`）にしている。代役は、保存されたメモを自分のメモにして `memoEditHost.memo` に出すことと、シートを開き直すことだけをする。
 
@@ -143,7 +143,7 @@ printf '%s\n' \
 | `houseworkDetail` | `closeImageAlert` / `dismissImageError`（画像を添えられなかったアラート・エラーを出している間だけ） | `.imageErrorDismissed` / `.errorDismissed` |
 | `houseworkImagePicker` | `pickImages`（`count`: 1〜あと選べる枚数。フォトライブラリのとき） / `takePhoto`（カメラのとき） | `.imagesPicked`（画像として読める決まったデータを、選んだ枚数だけ渡す） |
 | `houseworkImagePicker` | `cancel` | `.pickerDismissed` |
-| `houseworkImageViewer` | `close` | `.viewerDismissed` |
+| `houseworkImageViewer` | `close` | `HouseworkImageViewerViewModel.Action.closeTapped` |
 | `dashboard` | `complete`（`id`。今日の未完了の家事があるときだけ） | `TodayHouseworkViewModel.Action.completeTapped` |
 | `dashboard` | `showAnalytics`（今月の記録があるときだけ） | `ContributionSummaryViewModel.Action.analyticsTapped` |
 | `contributionAnalytics` | `selectPeriodType`（`type`: `week`・`month`・`year`） | `ContributionAnalyticsViewModel.Action.periodTypeSelected` |
@@ -180,6 +180,11 @@ printf '%s\n' \
 | `registerHousework`（「新しく入力」タブ） | `inputTitle`（`title`） / `selectPoint`（`point`: 1〜100） / `openMemo`（シートの操作は `houseworkMemoEdit` と同じ） / `useHistory`（`title`。入力履歴があるときだけ） / `queue`（続けて入力できるときだけ） | `.titleChanged` / `.pointChanged` / `.memoTapped` / `.historyTapped` / `.queueTapped` |
 | `registerHousework`（「新しく入力」タブ） | `toggleSaveAsFrequent`（同じ名前のいつもの家事が無いときだけ） / `selectCategory`（`id`。保存をオンにしているときだけ。「その他」は `uncategorized`） / `showFrequentLimit`（無料プランで上限に達しているときだけ） | `.savesAsFrequentChanged` / `.categoryChanged` / `.frequentLimitTapped` |
 | `registerHousework`（上に出したもの） | `removePending`（`id`: `pendingEntries` の `id`） / `close`（登録予定の一覧） / `confirmDiscard` / `cancelDiscard`（破棄の確認） / `showPremium` / `closeAlert`（上限の案内、いつもの家事に保存できなかったアラート） / `closePaywall` / `closeManagement` / `dismissError` | `.pendingEntryRemoved` / `.discardConfirmed` / `.frequentLimitPaywallTapped` / `.frequentSaveFailureConfirmed` / `.presentationDismissed` / `.errorDismissed` |
+| `houseworkImageViewer` | `showImage`（`id`。画像が2枚以上のときだけ） / `deleteImage`（表示している画像を消せるときだけ） | `.pageChanged` / `.deleteTapped` |
+| `houseworkImageViewer` | `confirmDeleteImage` / `cancelDeleteImage`（消す前の確認を出している間だけ。ほかの操作は並ばない）、`closeImageAlert` / `dismissError`（アラートが出ているときだけ） | `.deleteConfirmed`＋`.deleteConfirmationDismissed` / `.deleteConfirmationDismissed`、`.imageErrorDismissed` / `.errorDismissed` |
+| `thanksTargetList`・`pastThanksTargetList` | `sendThanks`（`id`。まだ送っていない家事だけ） / `openThanks`（`id`） / `startSelecting`（まだ送っていない家事があるときだけ） / `dismissError`（エラーが出ているときだけ。ほかの操作は並ばない） | `ThanksTargetListViewModel.Action.heartTapped` / `.rowTapped` / `.selectingChanged(true)` / `.errorDismissed` |
+| `thanksTargetList`・`pastThanksTargetList`（複数選択モード） | `select` / `deselect`（`id`） / `sendBulkThanks`（選んだ家事に、まだ送っていない家事があるときだけ） / `stopSelecting` | `.selectionChanged` / `.bulkThanksTapped` / `.selectingChanged(false)` |
+| `houseworkThanks` | `inputMessage`（`message`） / `send`（送れるメッセージのときだけ） / `dismiss` / `dismissError`（エラーが出ているときだけ。ほかの操作は並ばない） | `HouseworkThanksViewModel.Action.messageChanged` / `.sendTapped` / `.dismissed`、`ThanksTargetListViewModel.Action.thanksDismissed`＋`.thanksDisappeared` / `.errorDismissed` |
 | `dashboard` | `removeAds`（広告を出しているときだけ） / `openHouseworkTemplate`（テンプレートが1件も無いときだけ） | `DashboardViewModel.Action.removeAdsPromotionTapped` / `.templateBannerTapped` |
 | `dashboard` | `closePaywall` / `closeHouseworkTemplate`（ペイウォール・家事テンプレートの画面を出している間だけ。ほかの操作は並ばない。テンプレートの画面の中は動かせない） | `.paywallDismissed` / `.houseworkTemplateDismissed` |
 | `dashboard` | `retry`（読み込みに失敗したときだけ。ほかの操作は並ばない。読み込み中は何も並ばない） | `.retryTapped` |
@@ -191,7 +196,7 @@ printf '%s\n' \
 
 シートの上でプレミアムプランを購読して戻る操作は、CLIには無い（購読はペイウォールの中で行われ、ViewModelは`.planChanged`を受け取るだけのため）。上限がその場で変わることは`HometeAppCoreTests`の`HouseworkMemoEditViewModelTest`で確かめている。
 
-家事詳細から開く、ありがとうを伝えるシート・手伝った人を足すシートの中身は、まだViewModelになっていないのでCLIでは動かせない（閉じる操作だけが並ぶ）。初めてありがとうを伝えた後の演出（`thanksFeedbackCount`）は`HouseworkDetailViewModelTest`で確かめている。画像の拡大表示で画像を消す操作は、消す前の確認と失敗の表示を拡大表示の画面がまだ自分で持つため、CLIには無い（`HouseworkDetailViewModelImageTest`で確かめている）。カメラが使えない端末ではiOSに「カメラ」が出ないが、CLIでは `addImage` の `source` に `camera` を選べる。画像を上げている途中は、iOSの全画面の通信中の表示と同じく操作が並ばない。
+家事詳細から開く、ありがとうを伝えるシート・手伝った人を足すシートの中身は、まだViewModelになっていないのでCLIでは動かせない（閉じる操作だけが並ぶ）。初めてありがとうを伝えた後の演出（`thanksFeedbackCount`）は`HouseworkDetailViewModelTest`で確かめている。カメラが使えない端末ではiOSに「カメラ」が出ないが、CLIでは `addImage` の `source` に `camera` を選べる。画像を上げている途中は、iOSの全画面の通信中の表示と同じく操作が並ばない。
 
 ### シナリオ
 
@@ -227,6 +232,9 @@ printf '%s\n' \
 | `register-frequent-limit` | 家事の登録シートを開く元の画面。無料プランの上限の10件（`item1`〜`item10`）までいつもの家事を登録している |
 | `register-fails-once` | `register` と同じ。最初の家事の書き込みだけ失敗する |
 | `register-frequent-save-fails` | `register` と同じ。いつもの家事への書き込みだけ失敗する（家事は登録できる） |
+| `thanks-today` | ありがとうを伝えられる今日の家事の一覧。パートナーが料理 `cooking`（まだ送っていない）・洗濯 `laundry`（ありがとうだけ送った）を終えている。自分が終えた掃除は並ばない |
+| `thanks-past` | 過去のありがとう漏れの一覧。昨日にパートナーが買い物 `shopping`・ゴミ出し `trash`、2日前に風呂掃除 `bath` を終えている（どれもまだ送っていない） |
+| `thanks-fails-once` | `thanks-today` と同じ。最初の書き込みだけ失敗する |
 | `dashboard` | ダッシュボード。今日の未完了の洗濯 `laundry`（10pt）とパートナーが完了にした料理 `cooking`（30pt）、昨日のやり残しのゴミ出し `trash`（5pt）、4ヶ月前のやり残しの窓拭き `window`（15pt）。今日より前は3ヶ月分を読み込んだ状態から始めるので、窓拭きはまだ出ない（無料プラン・テンプレート無し） |
 | `dashboard-premium` | `dashboard` と同じ。プレミアムプランを購読中で、テンプレートを登録している。やり残しの末尾までスクロールすると窓拭きを読み込む |
 | `dashboard-load-fails-once` | `dashboard` と同じ。最初のグループの購読だけ失敗し、読み込みに失敗した画面から始まる |

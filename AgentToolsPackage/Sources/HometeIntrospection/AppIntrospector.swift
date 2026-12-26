@@ -57,6 +57,9 @@ public final class AppIntrospector {
         case let .registerHousework(host):
             return registerHouseworkSnapshot(host, actions: actions)
 
+        case let .thanksTargetList(list, calendar):
+            return thanksTargetListSnapshot(list, calendar: calendar)
+
         case let .dashboard(dashboard, calendar):
             return dashboardSnapshot(dashboard, calendar: calendar, actions: actions)
         }
@@ -69,6 +72,7 @@ public final class AppIntrospector {
                 .union(Self.houseworkTemplateActionNames)
                 .union(Self.frequentHouseworkActionNames)
                 .union(Self.registerHouseworkActionNames)
+                .union(Self.thanksTargetListActionNames)
                 .union(Self.dashboardActionNames)
             if knownNames.contains(request.action) {
                 throw IntrospectionError(
@@ -92,6 +96,14 @@ public final class AppIntrospector {
     /// ViewModelが始めた非同期の処理がすべて終わるまで待つ
     public func settle() async {
         await session.settle()
+        // シートの中で送って閉じたときは、送り終わってから閉じきる（iOSの`onDismiss`）
+        switch session.root {
+        case let .thanksTargetList(list, _):
+            thanksSheetDisappearedIfNeeded(list)
+
+        default:
+            break
+        }
     }
 
 }
@@ -149,6 +161,9 @@ extension AppIntrospector {
         case let .registerHousework(host):
             registerHouseworkScreen(host)
 
+        case let .thanksTargetList(list, _):
+            thanksTargetListScreen(list)
+
         case let .dashboard(dashboard, _):
             dashboardScreen(dashboard)
         }
@@ -163,14 +178,7 @@ extension AppIntrospector {
             return completionActions(completion) { today.send(.completionDismissed) }
 
         case let .memoEdit(host):
-            guard let memoEdit = host.memoEdit else {
-                return [
-                    AvailableAction("openMemo", summary: "「メモ」を押す（メモの編集シートを出す）") { _ in
-                        host.openMemoEdit()
-                    },
-                ]
-            }
-            return memoEditActions(memoEdit) { host.dismissMemoEdit() }
+            return memoEditHostActions(host)
 
         case let .houseworkDetail(host):
             return houseworkDetailActions(host)
@@ -187,9 +195,24 @@ extension AppIntrospector {
         case let .registerHousework(host):
             return registerHouseworkActions(host)
 
+        case let .thanksTargetList(list, _):
+            return thanksTargetListActions(list)
+
         case let .dashboard(dashboard, _):
             return dashboardActions(dashboard)
         }
+    }
+
+    /// メモの編集シートを開く元の代役と、シートの操作
+    func memoEditHostActions(_ host: any MemoEditHosting) -> [AvailableAction] {
+        guard let memoEdit = host.memoEdit else {
+            return [
+                AvailableAction("openMemo", summary: "「メモ」を押す（メモの編集シートを出す）") { _ in
+                    host.openMemoEdit()
+                },
+            ]
+        }
+        return memoEditActions(memoEdit) { host.dismissMemoEdit() }
     }
 
     func todayActions(_ today: TodayHouseworkViewModel) -> [AvailableAction] {

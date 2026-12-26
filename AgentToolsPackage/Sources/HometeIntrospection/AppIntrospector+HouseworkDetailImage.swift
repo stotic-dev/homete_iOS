@@ -15,6 +15,7 @@ extension AppIntrospector {
 
     static let houseworkDetailImageActionNames: Set<String> = [
         "addImage", "openImage", "pickImages", "takePhoto", "cancel", "closeImageAlert", "dismissImageError",
+        "showImage", "deleteImage", "confirmDeleteImage", "cancelDeleteImage",
     ]
 
     /// 画像の欄から開いた画面。出していなければ`nil`
@@ -22,27 +23,26 @@ extension AppIntrospector {
         if image.state.pickSource != nil {
             return .houseworkImagePicker
         }
-        if image.state.viewerImageId != nil {
+        if image.viewer != nil {
             return .houseworkImageViewer
         }
         return nil
     }
 
-    /// 画像の欄から開いた画面・ペイウォール・アラートを出している間の操作。出していなければ空
+    /// 画像の欄から開いた画面・ペイウォール・アラートを出している間の操作。出していなければ`nil`
+    ///
+    /// 出している間に押せる操作が無いとき（拡大表示で画像を消している途中）は空を返す。
+    /// 空と`nil`を分けるのは、詳細画面の操作へ戻らないようにするため
     func houseworkDetailImageModalActions(
         _ image: HouseworkDetailImageViewModel,
         host: any HouseworkDetailHosting
-    ) -> [AvailableAction] {
+    ) -> [AvailableAction]? { // swiftlint:disable:this discouraged_optional_collection
         let state = image.state
         if let source = state.pickSource {
             return imagePickerActions(source, image: image, host: host)
         }
-        if state.viewerImageId != nil {
-            return [
-                AvailableAction("close", summary: "拡大表示の閉じるボタンを押す") { _ in
-                    image.send(.viewerDismissed)
-                },
-            ]
+        if let viewer = image.viewer {
+            return imageViewerActions(viewer)
         }
         if state.isPresentedPaywall {
             return [
@@ -65,7 +65,7 @@ extension AppIntrospector {
                 },
             ]
         }
-        return []
+        return nil
     }
 
     /// 家事詳細の画面に並べる、画像の欄の操作
@@ -157,6 +157,61 @@ private extension AppIntrospector {
                 image.send(.pickerDismissed)
             },
         ]
+    }
+
+    /// 画像の拡大表示の操作
+    ///
+    /// 消している途中は全画面の通信中の表示で、何も操作できない
+    func imageViewerActions(_ viewer: HouseworkImageViewerViewModel) -> [AvailableAction] {
+        let state = viewer.state
+        if state.isDeleting {
+            return []
+        }
+        if let deletingImage = state.deletingImage {
+            return [
+                AvailableAction("confirmDeleteImage", summary: "消す前の確認で「消す」を押す") { _ in
+                    viewer.send(.deleteConfirmed(deletingImage))
+                    viewer.send(.deleteConfirmationDismissed)
+                },
+                AvailableAction("cancelDeleteImage", summary: "消す前の確認で「キャンセル」を押す") { _ in
+                    viewer.send(.deleteConfirmationDismissed)
+                },
+            ]
+        }
+        if state.imageError != nil {
+            return [
+                AvailableAction("closeImageAlert", summary: "画像のアラートを閉じる") { _ in
+                    viewer.send(.imageErrorDismissed)
+                },
+            ]
+        }
+        if state.error != nil {
+            return [
+                AvailableAction("dismissError", summary: "エラーのアラートを閉じる") { _ in
+                    viewer.send(.errorDismissed)
+                },
+            ]
+        }
+        var actions = [AvailableAction]()
+        if viewer.images.count > 1 {
+            actions.append(AvailableAction(
+                "showImage",
+                summary: "横にスワイプして、表示する画像を変える",
+                arguments: ["id"]
+            ) { arguments in
+                viewer.send(.pageChanged(arguments["id", default: ""]))
+            })
+        }
+        // 消すボタンは、表示している画像が消せるときだけ出す
+        if viewer.deletableIds.contains(state.selectedId) {
+            actions.append(AvailableAction("deleteImage", summary: "表示している画像の消すボタンを押す（消す前の確認を出す）") { _ in
+                viewer.send(.deleteTapped(state.selectedId))
+            })
+        }
+        actions.append(AvailableAction("close", summary: "拡大表示の閉じるボタンを押す") { _ in
+            viewer.send(.closeTapped)
+        })
+        return actions
     }
 
 }
