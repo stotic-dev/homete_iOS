@@ -124,6 +124,8 @@ public extension HouseworkBoardViewModel {
         public var lastBulkCompletion: BulkCompletion?
         /// まとめて完了にできた回数。増えるたびにほめっとがほめる
         public var bulkCompletionCount: Int
+        /// 「再読み込み」で家事の購読を張り直している途中か
+        public var isReloading: Bool
         /// 書き込みで起きたエラー
         public var error: DomainError?
 
@@ -140,6 +142,7 @@ public extension HouseworkBoardViewModel {
             thanksFeedbackCount: Int = 0,
             lastBulkCompletion: BulkCompletion? = nil,
             bulkCompletionCount: Int = 0,
+            isReloading: Bool = false,
             error: DomainError? = nil
         ) {
             self.dateList = dateList
@@ -154,6 +157,7 @@ public extension HouseworkBoardViewModel {
             self.thanksFeedbackCount = thanksFeedbackCount
             self.lastBulkCompletion = lastBulkCompletion
             self.bulkCompletionCount = bulkCompletionCount
+            self.isReloading = isReloading
             self.error = error
         }
 
@@ -225,6 +229,8 @@ extension HouseworkBoardViewModel {
         case action(Action)
         /// 家事の一覧が変わった
         case storedItemsChanged
+        /// 「再読み込み」で家事の購読を張り直し終えた
+        case reloadFinished
         /// ハートのありがとうが終わった。初めてのありがとうだったかを持つ
         case thanksFinished(Result<Bool, any Error>)
         /// 一括操作が終わった。初めてのありがとうを含むかを持つ
@@ -240,16 +246,18 @@ extension HouseworkBoardViewModel {
 /// CLI・行動テストは購読しないので、何もしない処理を渡す
 public struct HouseworkBoardSubscription: Sendable {
 
-    /// 家事とメンバーの購読を始める（購読中なら何もしない）
-    public let start: @MainActor @Sendable () async -> Void
+    public typealias Context = HouseworkBoardViewModel.Context
+
+    /// 家事とメンバーの購読を始める（購読中なら何もしない）。購読する期間は、呼んだときの`Context`で決める
+    public let start: @MainActor @Sendable (Context) async -> Void
     /// 失敗した家事の購読を張り直す
-    public let restart: @MainActor @Sendable () async -> Void
+    public let restart: @MainActor @Sendable (Context) async -> Void
     /// 選んだ日の家事も届くように、購読する期間を寄せる
     public let focus: @MainActor @Sendable (Date) async -> Void
 
     public init(
-        start: @escaping @MainActor @Sendable () async -> Void,
-        restart: @escaping @MainActor @Sendable () async -> Void,
+        start: @escaping @MainActor @Sendable (Context) async -> Void,
+        restart: @escaping @MainActor @Sendable (Context) async -> Void,
         focus: @escaping @MainActor @Sendable (Date) async -> Void
     ) {
         self.start = start

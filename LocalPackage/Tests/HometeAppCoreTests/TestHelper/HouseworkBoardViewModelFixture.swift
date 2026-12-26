@@ -118,8 +118,8 @@ struct HouseworkBoardViewModelFixture {
             houseworkListStore: store,
             pendingRouteStore: pendingRouteStore,
             subscription: .init(
-                start: { calls.value.append(.start) },
-                restart: { calls.value.append(.restart) },
+                start: { _ in calls.value.append(.start) },
+                restart: { _ in calls.value.append(.restart) },
                 focus: { calls.value.append(.focus($0)) }
             ),
             calendar: .japanese,

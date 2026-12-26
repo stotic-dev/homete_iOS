@@ -245,7 +245,7 @@ extension HouseworkBoardViewModelTest.SubscriptionCase {
         #expect(fixture.subscriptionCalls.value == [.start])
     }
 
-    @Test("「再読み込み」を押すと、家事の購読を張り直す")
+    @Test("「再読み込み」を押すと、家事の購読を張り直し、張り直し終えたら読み込み中を消す")
     func retryRestartsSubscription() async {
         // Arrange
 
@@ -260,6 +260,7 @@ extension HouseworkBoardViewModelTest.SubscriptionCase {
         // Assert
 
         #expect(fixture.subscriptionCalls.value == [.restart])
+        #expect(viewModel.state == .init(dateList: fixture.dateList()))
     }
 
 }

@@ -131,6 +131,9 @@ extension HouseworkBoardViewModel {
             rebuildBoardList()
             openPendingRoute()
 
+        case .reloadFinished:
+            state.isReloading = false
+
         case let .thanksFinished(result):
             thanksFinished(result)
 

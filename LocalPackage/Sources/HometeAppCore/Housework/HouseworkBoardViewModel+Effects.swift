@@ -15,15 +15,18 @@ extension HouseworkBoardViewModel {
     /// - Note: ダッシュボードの表示時にも同じ購読を始めている。どちらも購読中なら何もしないため、
     ///         両方のタブを表示しても購読は重複しない。通知から開くとダッシュボードを表示しないまま家事タブに着地するため、こちらでも始める
     func startSubscription() {
-        tasks.run { [subscription] in
-            await subscription.start()
+        tasks.run { [subscription, context] in
+            await subscription.start(context)
         }
     }
 
     /// 家事の購読をやり直す。リスナーは失敗すると止まるため、張り直して復帰させる
     func restartSubscription() {
-        tasks.run { [subscription] in
-            await subscription.restart()
+        guard !state.isReloading else { return }
+        state.isReloading = true
+        tasks.run { [subscription, context] in
+            await subscription.restart(context)
+            self.update(.reloadFinished)
         }
     }
 
