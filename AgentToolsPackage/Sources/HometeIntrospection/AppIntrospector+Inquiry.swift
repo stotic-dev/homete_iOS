@@ -170,3 +170,17 @@ private extension AppIntrospector {
     }
 
 }
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// 問い合わせの一覧（設定からpushで開いた状態）と、そこから積んだ詳細
+    static func inquiry(_ host: any InquiryHosting) -> Self {
+        Self(
+            screen: { $0.inquiryScreen(host) },
+            snapshot: { $0.inquirySnapshot(host, actions: $1) },
+            actions: { $0.inquiryActions(host) }
+        )
+    }
+
+}

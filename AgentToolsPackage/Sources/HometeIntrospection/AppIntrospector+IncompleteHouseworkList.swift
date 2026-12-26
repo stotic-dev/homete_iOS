@@ -110,3 +110,17 @@ extension AppIntrospector {
     }
 
 }
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// 今日の未完了の家事の一覧（ダッシュボードの「もっと見る」からpushで開く）
+    static func incompleteHouseworkList(_ list: IncompleteHouseworkListViewModel, calendar: Calendar) -> Self {
+        Self(
+            screen: { _ in list.completion == nil ? .incompleteHouseworkList : .houseworkComplete },
+            snapshot: { $0.incompleteHouseworkListSnapshot(list, calendar: calendar, actions: $1) },
+            actions: { $0.incompleteHouseworkListActions(list) }
+        )
+    }
+
+}

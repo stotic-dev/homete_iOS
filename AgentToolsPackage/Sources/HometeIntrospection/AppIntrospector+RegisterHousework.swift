@@ -276,3 +276,17 @@ private extension AppIntrospector {
     }
 
 }
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// 家事の登録シートを開く元の画面
+    static func registerHousework(_ host: any RegisterHouseworkHosting) -> Self {
+        Self(
+            screen: { $0.registerHouseworkScreen(host) },
+            snapshot: { $0.registerHouseworkSnapshot(host, actions: $1) },
+            actions: { $0.registerHouseworkActions(host) }
+        )
+    }
+
+}
