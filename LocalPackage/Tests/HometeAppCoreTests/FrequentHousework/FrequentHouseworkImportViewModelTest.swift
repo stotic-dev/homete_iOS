@@ -64,8 +64,8 @@ extension FrequentHouseworkImportViewModelTest.SelectionCase {
         #expect(fixture.viewModel.state == .init())
     }
 
-    @Test("候補を押すと選び、もう一度押すと選ぶのをやめる")
-    func candidateToggled() {
+    @Test("候補を押すと、その候補を選ぶ")
+    func candidateSelected() {
         // Arrange
 
         let fixture = ImportFixture()
@@ -73,12 +73,25 @@ extension FrequentHouseworkImportViewModelTest.SelectionCase {
         // Act
 
         fixture.viewModel.send(.candidateTapped(title: "掃除"))
-        let selected = fixture.viewModel.state
+
+        // Assert
+
+        #expect(fixture.viewModel.state == .init(selection: .init(selectedTitles: ["掃除"])))
+    }
+
+    @Test("選んだ候補をもう一度押すと、選ぶのをやめる")
+    func candidateDeselected() {
+        // Arrange
+
+        let fixture = ImportFixture()
+        fixture.viewModel.send(.candidateTapped(title: "掃除"))
+
+        // Act
+
         fixture.viewModel.send(.candidateTapped(title: "掃除"))
 
         // Assert
 
-        #expect(selected == .init(selection: .init(selectedTitles: ["掃除"])))
         #expect(fixture.viewModel.state == .init())
     }
 

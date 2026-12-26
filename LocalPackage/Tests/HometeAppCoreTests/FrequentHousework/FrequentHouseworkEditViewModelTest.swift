@@ -46,8 +46,8 @@ private struct EditFixture {
 
 extension FrequentHouseworkEditViewModelTest.InputCase {
 
-    @Test("名前・ポイント・カテゴリを入力すると、入力だけが変わる")
-    func inputChanged() {
+    @Test("名前を入力すると、名前だけが変わる")
+    func titleChanged() {
         // Arrange
 
         let fixture = EditFixture(target: .create)
@@ -55,14 +55,52 @@ extension FrequentHouseworkEditViewModelTest.InputCase {
         // Act
 
         fixture.viewModel.send(.titleChanged("掃除"))
+
+        // Assert
+
+        let expected = FrequentHouseworkEditViewModel.State(
+            target: .create,
+            input: .init(title: "掃除", point: 10, categoryId: nil),
+            isPremium: false
+        )
+        #expect(fixture.viewModel.state == expected)
+    }
+
+    @Test("ポイントを選ぶと、ポイントだけが変わる")
+    func pointChanged() {
+        // Arrange
+
+        let fixture = EditFixture(target: .create)
+
+        // Act
+
         fixture.viewModel.send(.pointChanged(30))
+
+        // Assert
+
+        let expected = FrequentHouseworkEditViewModel.State(
+            target: .create,
+            input: .init(title: "", point: 30, categoryId: nil),
+            isPremium: false
+        )
+        #expect(fixture.viewModel.state == expected)
+    }
+
+    @Test("カテゴリを選ぶと、カテゴリだけが変わる")
+    func categorySelected() {
+        // Arrange
+
+        let fixture = EditFixture(target: .create)
+
+        // Act
+
         fixture.viewModel.send(.categorySelected("garden"))
 
         // Assert
 
         let expected = FrequentHouseworkEditViewModel.State(
             target: .create,
-            input: .init(title: "掃除", point: 30, categoryId: "garden"),
+            input: .init(title: "", point: 10, categoryId: "garden"),
             isPremium: false
         )
         #expect(fixture.viewModel.state == expected)
@@ -107,8 +145,8 @@ extension FrequentHouseworkEditViewModelTest.ConfirmCase {
         #expect(fixture.outcomes.value == [])
     }
 
-    @Test("編集では自分の名前のままでも確定でき、確定した入力を1度だけ返して閉じる")
-    func confirmEditOnce() {
+    @Test("編集では自分の名前のままでも確定でき、確定した入力を返して閉じる")
+    func confirmEdit() {
         // Arrange
 
         let fixture = EditFixture(target: .edit(frequentTestLaundry))
@@ -116,13 +154,29 @@ extension FrequentHouseworkEditViewModelTest.ConfirmCase {
         // Act
 
         fixture.viewModel.send(.confirmTapped)
-        fixture.viewModel.send(.confirmTapped)
 
         // Assert
 
         let expectedInput = FrequentHouseworkEditInput(title: "洗濯", point: 10, categoryId: "preset.laundry")
         #expect(fixture.outcomes.value == [.confirmed(expectedInput)])
         #expect(fixture.viewModel.isClosed == true)
+    }
+
+    @Test("確定して閉じた後にもう一度確定を押しても、結果をもう返さない")
+    func confirmAfterClosed() {
+        // Arrange
+
+        let fixture = EditFixture(target: .edit(frequentTestLaundry))
+        fixture.viewModel.send(.confirmTapped)
+
+        // Act
+
+        fixture.viewModel.send(.confirmTapped)
+
+        // Assert
+
+        let expectedInput = FrequentHouseworkEditInput(title: "洗濯", point: 10, categoryId: "preset.laundry")
+        #expect(fixture.outcomes.value == [.confirmed(expectedInput)])
     }
 
     @Test("閉じるボタンを押すと、キャンセルを返して閉じる")
@@ -250,10 +304,10 @@ extension FrequentHouseworkEditViewModelTest.MemoCase {
         let fixture = EditFixture(target: .create)
         fixture.viewModel.send(.memoTapped)
         let memoEdit = fixture.viewModel.memoEdit
+        memoEdit?.send(.textChanged("柔軟剤を入れる"))
 
         // Act
 
-        memoEdit?.send(.textChanged("柔軟剤を入れる"))
         memoEdit?.send(.saveTapped)
 
         // Assert
