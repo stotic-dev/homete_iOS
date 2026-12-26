@@ -97,20 +97,25 @@ struct SettingViewModelTest {
         #expect(viewModel.state == .init(path: [.subscriptionManagement]))
     }
 
-    @Test("利用規約・プライバシーポリシーを押すと、外部のブラウザで開き、画面は変えない")
-    func externalPages() {
+    @Test(
+        "利用規約・プライバシーポリシーを押すと、外部のブラウザで開き、画面は変えない",
+        arguments: [
+            (SettingMenuItem.termsOfService, SettingExternalPage.termsOfService),
+            (.privacyPolicy, .privacyPolicy),
+        ]
+    )
+    func externalPage(item: SettingMenuItem, expected: SettingExternalPage) {
         // Arrange
 
         let viewModel = makeViewModel()
 
         // Act
 
-        viewModel.send(.menuItemTapped(.termsOfService))
-        viewModel.send(.menuItemTapped(.privacyPolicy))
+        viewModel.send(.menuItemTapped(item))
 
         // Assert
 
-        #expect(openedPages.value == [.termsOfService, .privacyPolicy])
+        #expect(openedPages.value == [expected])
         #expect(viewModel.state == .init())
     }
 
@@ -270,21 +275,40 @@ struct SettingViewModelTest {
         #expect(viewModel.state == .init(path: [.subscriptionManagement]))
     }
 
-    @Test("ログアウト・退会の行を押すと、確認のアラートを出し、閉じると消える")
-    func alerts() {
+    @Test(
+        "ログアウト・退会の行を押すと、確認のアラートを出す",
+        arguments: [
+            (SettingViewModel.Action.logoutTapped, SettingViewModel.Alert.logoutConfirm),
+            (.accountDeletionTapped, .accountDeletionConfirm),
+        ]
+    )
+    func alertPresented(action: SettingViewModel.Action, expected: SettingViewModel.Alert) {
         // Arrange
 
         let viewModel = makeViewModel()
 
         // Act
 
+        viewModel.send(action)
+
+        // Assert
+
+        #expect(viewModel.state == .init(alert: expected))
+    }
+
+    @Test("確認のアラートで「キャンセル」を押すと、アラートを閉じる")
+    func alertDismissed() {
+        // Arrange
+
+        let viewModel = makeViewModel()
         viewModel.send(.accountDeletionTapped)
-        let presented = viewModel.state
+
+        // Act
+
         viewModel.send(.alertDismissed)
 
         // Assert
 
-        #expect(presented == .init(alert: .accountDeletionConfirm))
         #expect(viewModel.state == .init())
     }
 
