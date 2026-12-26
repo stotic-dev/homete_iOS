@@ -144,6 +144,11 @@ private extension AppIntrospector {
         ]
     }
 
+}
+
+/// オンボーディングのApple連携のステップでも使う
+extension AppIntrospector {
+
     /// 閉じるボタンは、閉じられる画面のときだけ出る。全画面で出すので、下へのスワイプでは閉じられない
     func accountLinkActions(_ accountLink: AccountLinkViewModel) -> [AvailableAction] {
         let state = accountLink.state
