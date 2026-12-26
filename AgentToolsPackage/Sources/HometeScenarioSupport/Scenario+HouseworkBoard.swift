@@ -144,7 +144,7 @@ extension Scenario {
 
 }
 
-private extension Scenario {
+extension Scenario {
 
     /// 家事ボードを開いたときに、今日から遡って取る日数
     static let initialFetchDays = 7

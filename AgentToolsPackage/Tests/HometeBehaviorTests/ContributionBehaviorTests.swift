@@ -297,6 +297,7 @@ struct ContributionBehaviorTests {
 
 /// ダッシュボードで、今月の記録があり、今日の家事をすべて終えているときに実行できる操作（無料プラン・テンプレート無し）
 private let contributionSummaryActions = [
+    DashboardExpectations.openThanksAction,
     ActionDescriptor(name: "removeAds", summary: "広告の下の「広告を消す」を押す（ペイウォールを出す）"),
     ActionDescriptor(
         name: "openHouseworkTemplate",

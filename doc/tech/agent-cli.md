@@ -5,6 +5,7 @@
 > 家事詳細を、開く元の画面の代役から動かしている経緯は [ADR-0078](../adr/0078-housework-detail-view-model-and-host-fixture.md) を参照。
 > 端末内の保存を本物で通し、行動テストをLinux（Ubuntu）のCIで流している経緯は [ADR-0080](../adr/0080-split-persistence-target-and-linux-behavior-ci.md) を参照。
 > 一番下の画面を、画面ごとの名前・状態・操作の求め方を持つstructにしている経緯は [ADR-0085](../adr/0085-introspection-root-as-per-screen-closures.md) を参照。
+> 画面をまたぐpushを、一番下の画面の上に重ねて `screenStack` で表している経緯は [ADR-0086](../adr/0086-cross-screen-navigation-in-cli-screen-stack.md) を参照。
 
 `AgentToolsPackage` の `homete-cli` と行動テストは、`HometeAppCore` のViewModel（iOSのアプリが使うものと同じ）を、
 シミュレーターを起動せずに動かす。ViewModelにした画面の振る舞いを短い周期で確かめるときは、まずここで確かめる。
@@ -206,7 +207,9 @@ printf '%s\n' \
 | `dashboard` | `closePaywall` / `closeHouseworkTemplate`（ペイウォール・家事テンプレートの画面を出している間だけ。ほかの操作は並ばない。テンプレートの画面の中は動かせない） | `.paywallDismissed` / `.houseworkTemplateDismissed` |
 | `dashboard` | `retry`（読み込みに失敗したときだけ。ほかの操作は並ばない。読み込み中は何も並ばない） | `.retryTapped` |
 | `dashboard` | `completePast`（`id`。やり残している家事があるときだけ。シートの操作は `houseworkComplete` と同じ） / `scrollToEnd`（同じ。プレミアムなら、さらに前の家事を読み込む） | `PastIncompleteHouseworkViewModel.Action.completeTapped` / `.endAppeared` |
-| `dashboard` | `dismissReceivedThanks`（励ましのカードに届いたありがとうを出しているときだけ。スナップショットの `encouragement` にカードの中身が出る。ありがとうの促しのボタンは、pushした先をまだ追えないので並べない。AIのコメントの評価は、評価したかをViewが覚えているポップアップの中にあるので並べない） | `EncouragementCommentViewModel.Action.receivedThanksDismissed` |
+| `dashboard` | `dismissReceivedThanks`（励ましのカードに届いたありがとうを出しているときだけ。スナップショットの `encouragement` にカードの中身が出る。AIのコメントの評価は、評価したかをViewが覚えているポップアップの中にあるので並べない） | `EncouragementCommentViewModel.Action.receivedThanksDismissed` |
+| `dashboard` | `openThanksPrompt` / `openPastThanksPrompt`（励ましのカードの先頭が、ありがとうの促し・過去のありがとうの促しのときだけ） / `showMoreIncomplete`（今日の家事に並べきれない未完了の家事があるときだけ）。押すと、ダッシュボードの上にありがとうの一覧（今日・過去）・今日の未完了の家事の一覧を重ねる（下の「画面をまたぐpush」） | `EncouragementCommentViewModel.Action.thanksTapped` / `.pastThanksTapped` のあと、`ScreenNavigationPath.push` |
+| pushで重ねた画面（`screenStack` があるとき） | 重ねた画面の操作に加えて `back`（その画面がシート・アラートを出していないときだけ） | `ScreenNavigationPath.pop` |
 | `setting` | `tapMenu`（`item`: `setting.menuItems` のどれか） / `openProfile` / `linkAccount`（匿名のときだけ） / `logout` / `deleteAccount` / `close` | `SettingViewModel.Action.menuItemTapped` / `.profileTapped` / `.accountLinkTapped` / `.logoutTapped` / `.accountDeletionTapped` / `.closeTapped` |
 | `setting`（確認のアラート・エラー） | `confirmLogout` / `confirmDeleteAccount` / `manageSubscription`（自動更新中だけ） / `cancel`、`dismissError`（ほかの操作は並ばない） | `.logoutConfirmed` / `.accountDeletionConfirmed` / `.manageSubscriptionInDeletionTapped` / `.alertDismissed` / `.errorDismissed` |
 | `settingPushed` | `back` / `selectLicense`（`id`。ライセンスの一覧を開いているときだけ） | `.pathChanged` / `.licenseTapped` |
@@ -496,6 +499,18 @@ CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift
 - Linuxでは文言の訳を引かない。文言を比べるときは日本語（String Catalogのキー）になる
 - CLI・行動テストが通る経路に、Apple専用のフレームワーク（CoreGraphics・AuthenticationServicesなど）を使うコードを入れると、CIのビルドが落ちる。`#if canImport(...)` で分けるか、経路の外に置く
 - 手元で同じことを確かめるなら、Docker（colima）で `swift:6.3-noble` を使う。GRDBのビルドに `libsqlite3-dev`、`make test-behavior` に `make` が要る（イメージに入っていない）。依存は `Package.linux.resolved` を `Package.resolved` に置いてから解決する（CIと同じ手順は `ci_agent_tools.yml` を見る）
+
+## 画面をまたぐpush
+
+ダッシュボードから開く画面（ありがとうの一覧・今日の未完了の家事の一覧）は、iOSと同じく `HometeAppCore` の `ScreenNavigationPath` に積んだ値から作り、ダッシュボードの上に重ねる（[ADR-0086](../adr/0086-cross-screen-navigation-in-cli-screen-stack.md)）。
+開く画面は、その画面を一番下に出すシナリオと同じ作り方で作るので、状態・操作はそのシナリオと同じものが出る。重ねている間は、スナップショットに一番下から一番上までの画面の並びが出る。
+
+```json
+"screenStack": [{"screen": "dashboard", "presentation": "root"}, {"screen": "thanksTargetList", "presentation": "push"}]
+```
+
+`screenStack` は画面をまたいで2つ以上重ねているときだけ出る。画面の中のシート（完了にするシートなど）は、今までどおり `currentScreen` だけで表す。
+ダッシュボードから家事詳細へのpush、家事ボード・設定からのpushは、まだ重ねられない（家事詳細は代役から、設定から開く画面は戻る・閉じる操作だけ）。
 
 ## 画面・操作・シナリオを足す
 

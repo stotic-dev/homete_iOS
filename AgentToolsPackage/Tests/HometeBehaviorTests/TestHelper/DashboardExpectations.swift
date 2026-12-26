@@ -51,12 +51,20 @@ enum DashboardExpectations {
     ///   - isPremium: プレミアムプランのシナリオか。広告とテンプレートのバナーが出ない
     ///   - hasTodayIncomplete: 今日の未完了の家事があるか
     ///   - hasPastIncomplete: やり残している家事があるか
+    static let openThanksAction = ActionDescriptor(
+        name: "openThanksPrompt",
+        summary: "ありがとうの促しを押す（ありがとうを伝えられる今日の家事の一覧を開く）"
+    )
+
     static func dashboardActions(
         isPremium: Bool,
         hasTodayIncomplete: Bool = true,
-        hasPastIncomplete: Bool = true
+        hasPastIncomplete: Bool = true,
+        leadsThanksPrompt: Bool = true
     ) -> [ActionDescriptor] {
-        var actions = todayActions(hasIncomplete: hasTodayIncomplete)
+        // 励ましのカードの先頭がありがとうの促し（始めたときの`encouragementAtStart`）なら、促しのボタンが出る
+        var actions = leadsThanksPrompt ? [openThanksAction] : []
+        actions += todayActions(hasIncomplete: hasTodayIncomplete)
         if !isPremium {
             actions += [
                 ActionDescriptor(name: "removeAds", summary: "広告の下の「広告を消す」を押す（ペイウォールを出す）"),

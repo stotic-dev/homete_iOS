@@ -32,6 +32,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var profileSetting: ProfileSettingSnapshot?
     /// 今の画面で実行できる操作
     public var availableActions: [ActionDescriptor]
+    /// 重ねて出している画面の並び（一番下から一番上まで）。画面をまたぐpushで2つ以上重ねているときだけ入れ、それ以外は`nil`（doc/adr/0086）
+    ///
+    /// 重ねていないときはJSONに出さず、今までのシナリオの出力を変えないため、空の配列ではなく`nil`にする
+    public var screenStack: [ScreenLayer]? // swiftlint:disable:this discouraged_optional_collection
     /// 一番下が家事テンプレートの画面でなければ`nil`
     public var houseworkTemplate: HouseworkTemplateSnapshot?
     /// テンプレートの家事の追加・編集モーダルを出していなければ`nil`

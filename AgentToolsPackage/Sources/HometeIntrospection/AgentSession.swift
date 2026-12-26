@@ -32,17 +32,24 @@ public final class AgentSession {
         let actions: @MainActor (AppIntrospector) -> [AppIntrospector.AvailableAction]
         /// ViewModelの処理が終わった後に進める、iOSの`onDismiss`にあたる処理。無ければ`nil`
         let didSettle: (@MainActor (AppIntrospector) -> Void)?
+        /// pushで開いたとき、今ナビゲーションバーの戻るボタンを押せるか（doc/adr/0086）
+        ///
+        /// シート・アラート・確認を出している間や、戻るボタンを隠している間は`false`を返す。
+        /// `nil`なら、pushで重ねる側は戻る操作を足さない（pushで開かない画面と、自分で戻る操作を並べる画面）
+        let canGoBack: (@MainActor (AppIntrospector) -> Bool)?
 
         init(
             screen: @escaping @MainActor (AppIntrospector) -> ScreenName,
             snapshot: @escaping @MainActor (AppIntrospector, [ActionDescriptor]) -> AppSnapshot,
             actions: @escaping @MainActor (AppIntrospector) -> [AppIntrospector.AvailableAction],
-            didSettle: (@MainActor (AppIntrospector) -> Void)? = nil
+            didSettle: (@MainActor (AppIntrospector) -> Void)? = nil,
+            canGoBack: (@MainActor (AppIntrospector) -> Bool)? = nil
         ) {
             self.screen = screen
             self.snapshot = snapshot
             self.actions = actions
             self.didSettle = didSettle
+            self.canGoBack = canGoBack
         }
 
     }

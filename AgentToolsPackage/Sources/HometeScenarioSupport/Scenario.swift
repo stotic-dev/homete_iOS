@@ -229,6 +229,7 @@ public extension Scenario {
         .houseworkBoard, .houseworkBoardPostponeSameTitle, .houseworkBoardWriteFailsOnce, .houseworkBoardTemplate,
         .incompleteHouseworkList,
         .dashboard, .dashboardPremium, .dashboardLoadFailsOnce,
+        .dashboardManyIncomplete, .dashboardWriteFailsOnce,
         .announcements, .announcementsEmpty, .announcementsLoadFails,
         .welcome, .welcomeInvited, .welcomeFails,
         .accountLink, .accountLinkRequired, .accountLinkInUse, .accountLinkFails,
