@@ -358,6 +358,10 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `detail-completed-fails-once` | `detail-completed` と同じ。最初の書き込みだけ失敗する（手伝った人の保存で、シートにエラーを出す） |
 | `detail-images-fails-once` | `detail-images` と同じ。最初の書き込みだけ失敗する（画像を添える・消すときに、画像の欄・拡大表示にエラーを出す） |
 | `incomplete-list-fails-once` | `incomplete-list` と同じ。最初の書き込みだけ失敗する（行のメニューの操作で、一覧にエラーを出す） |
+| `board-empty` | 家事ボード。家事が1件も無い（無料プラン）。完了にする・メニューの操作は並ばない |
+| `incomplete-list-empty` | 今日の未完了の家事の一覧。家事が1件も無く、操作は並ばない |
+| `thanks-today-empty` | ありがとうを伝えられる今日の家事の一覧。パートナーが終えた家事が無く、操作は並ばない |
+| `thanks-past-empty` | 過去のありがとう漏れの一覧。ありがとう漏れが無く、操作は並ばない |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 
