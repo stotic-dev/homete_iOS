@@ -172,8 +172,7 @@ extension AppLaunchViewModelTest {
             case .notLoggedIn: .notLoggedIn
             case .preLoggedIn: .preLoggedIn(auth: Self.auth)
             case .loggedIn: .loggedIn(context: .init(account: Self.account))
-            case .accountLinkRequired:
-                .accountLinkRequired(context: .init(account: Self.joinedAccount, isAnonymous: true))
+            case .accountLinkRequired: .accountLinkRequired(context: Self.joinedContext)
             }
         }
 
@@ -183,13 +182,19 @@ extension AppLaunchViewModelTest {
             case .notLoggedIn: .welcome
             case .preLoggedIn: .onboarding(Self.auth)
             case .loggedIn: .home(.init(account: Self.account))
-            case .accountLinkRequired: .accountLink(.init(account: Self.joinedAccount, isAnonymous: true))
+            case .accountLinkRequired: .accountLink(Self.joinedContext)
             }
         }
 
         private static let auth = AccountAuthResult(id: "accountId")
         private static let account = Account(id: "accountId", userName: "userName", cohabitantId: nil)
-        private static let joinedAccount = Account(id: "accountId", userName: "userName", cohabitantId: "cohabitantId")
+        /// 匿名のままグループに参加している
+        private static var joinedContext: LoginContext {
+            .init(
+                account: .init(id: "accountId", userName: "userName", cohabitantId: "cohabitantId"),
+                isAnonymous: true
+            )
+        }
 
     }
 
