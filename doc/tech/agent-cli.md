@@ -188,6 +188,8 @@ printf '%s\n' \
 | `paywallHost` | `openPaywall` | 代役が`PaywallViewModel`を作り、`.appeared`を送る |
 | `paywall` | `selectPackage`（`id`。契約中のプランは選べない） / `purchase`（プランを選んでいるときだけ） / `restore`（プランの一覧を出しているときだけ） / `close` | `PaywallViewModel.Action.packageSelected` / `.purchaseTapped` / `.restoreTapped` / `.closeTapped` |
 | `paywall` | `retry`（取得に失敗したときだけ） / `closeAlert`（アラートが出ているときだけ。ほかの操作は並ばない） | `.retryTapped` / `.alertDismissed` |
+| `subscriptionManagement` | `changePlan` / `restorePurchases` / `manageSubscription`、`closeAlert`（復元の結果のアラートが出ているときだけ。ほかの操作は並ばない） | `SubscriptionManagementViewModel.Action.changePlanTapped` / `.restorePurchasesTapped` / `.manageSubscriptionTapped` / `.restoreResultDismissed` |
+| `subscriptionManagementPaywall` | `closePaywall`（プランの一覧の中身は `paywall-plan-change` で動かす） | `.paywallDismissed` |
 | `houseworkBoard` | `selectDate`（`date`: `yyyy-MM-dd`。`houseworkBoard.dates` のどれか） / `selectTab`（`tab`: `incomplete`・`completed`） | `HouseworkBoardViewModel.Action.dateSelected` / `.stateSelected` |
 | `houseworkBoard` | `openCalendar` / `showPremium`（保存期間の案内を出しているときだけ） / `openTemplate` / `add` / `startSelecting` | `.yearMonthTapped` / `.storageLimitTapped` / `.houseworkTemplateTapped` / `.addTapped` / `.selectingChanged(true)` |
 | `houseworkBoard` | `complete`（`id`。未完了の家事があるときだけ） / `sendThanks`（`id`。ハートが出ている完了の家事だけ） / `menu`（`id`・`action`: その行の `menuActions` のどれか） | `.completeTapped` / `.thanksTapped` / `.menuActionSelected` |
@@ -263,6 +265,9 @@ printf '%s\n' \
 | `paywall-restorable` | `paywall` と同じ。年額の購入を復元できる |
 | `paywall-load-fails-once` | `paywall` と同じ。最初のプランの取得だけ失敗する |
 | `paywall-plan-change` | `paywall` と同じ。年額を契約中で、プランを変えるために開く（年額は選べない） |
+| `subscription-management` | サブスクリプション管理を設定からpushで開いた状態。年額を自動更新で契約中。年額の購入を復元できる。OSのサブスクリプション管理の画面を開くと、代役が数えて `openedManageSubscriptionsCount` に出す |
+| `subscription-management-restore-not-found` | `subscription-management` と同じ。復元できる購入が無い（復元すると無料プランになる） |
+| `subscription-management-restore-fails` | `subscription-management` と同じ。購入の復元が失敗する |
 | `board` | 家事ボード。`today` と同じ今日の家事3件と、昨日の未完了のゴミ出し `trash-yesterday`（無料プラン。日付の一覧の先頭に保存期間の案内を出す） |
 | `board-postpone-same-title` | `board` と同じ。明日にも洗濯 `laundry-tomorrow` があり、今日の洗濯を明日へまわすと確認のアラートを出す |
 | `board-write-fails-once` | `board` と同じ。最初の書き込みだけ失敗する |
