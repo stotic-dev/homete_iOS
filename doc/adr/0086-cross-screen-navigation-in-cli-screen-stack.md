@@ -89,6 +89,8 @@ pushの並びは`HometeUI`の`AppNavigationPath`と、Featureの中のRoute（`R
 * 選んでいるタブをもう一度押したとき、iOSはそのタブの画面を一番上まで戻す。CLIではまだ再現しないので、選んでいないタブだけを受け付ける（`selectAppTab`）
 * タブの中身が全画面・シート・アラート・確認を出している間は、iOSではタブバーを押せないので、タブの操作（`selectAppTab`・`openJoin`）を並べない。
   覆っているかは、戻れるか（`canGoBack`）と同じく画面自身が答える（`AgentSession.Root.coversTabBar`）。pushした画面があれば一番上の画面が答え、答えない画面は覆っているとみなす
+* タブを切り替えたときは、iOSの`TabView`が送る`onDisappear`・`onAppear`（と`.task`のやり直し）にあたる処理を、隠れるタブ・出るタブの中身へ伝える（`AgentSession.Root.tabVisibilityChanged`）。
+  送る相手は受け取った画面が決める（ダッシュボードはpushした画面が無いときだけ励ましのカードへ、家事ボードは戻るたびにボードへ`.appeared`）。初めて選んだタブは、作るときに出たときと同じ処理を始める
 
 ### 招待リンクの参加画面は`fullScreen`の層にする
 

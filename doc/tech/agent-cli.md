@@ -365,6 +365,7 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `launch-force-update` | `launch-logged-in` と同じ。強制アップデートが必要で、ホームの代わりに案内を出す |
 | `launch-maintenance` | `launch-force-update` と同じ。メンテナンス中でもあり、強制アップデートより優先してメンテナンスの案内を出す |
 | `launch-not-joined` | Apple IDでサインイン済みで、まだグループに入っていないアカウント `own` で起動し、未登録のホームに入る。`openJoin` で招待リンクの参加画面を全画面で出し、参加するとホームの中身がダッシュボードになる |
+| `launch-thanks-received` | `launch-logged-in` と同じ。今日の家事が2件とも完了済みで、ダッシュボードの励ましのカードに届いたありがとうが出る（1日3回まで。タブを往復するたびに1回と数える） |
 | `detail-fails-once` | `detail` と同じ。最初の書き込みだけ失敗する（「やらない」・メモのチェック・メモの保存などで、詳細にエラーを出す） |
 | `detail-completed-fails-once` | `detail-completed` と同じ。最初の書き込みだけ失敗する（手伝った人の保存で、シートにエラーを出す） |
 | `detail-images-fails-once` | `detail-images` と同じ。最初の書き込みだけ失敗する（画像を添える・消すときに、画像の欄・拡大表示にエラーを出す） |
