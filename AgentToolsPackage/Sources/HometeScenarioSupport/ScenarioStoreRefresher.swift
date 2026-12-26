@@ -45,9 +45,12 @@ final class ScenarioStoreRefresher {
         guard let items = try? await server.houseworkItems() else { return }
         let sortedItems = Self.sorted(items)
         guard sortedItems != lastSeenItems else { return }
+        // iOSのリスナーと同じく、変わった家事の日だけを取り直す。変わっていない日まで取り直すと、
+        // 読み込んでいない期間（無料プランで閲覧できる期間より前など）の家事まで一覧に入ってしまう
+        let changedDates = sortedItems.filter { !lastSeenItems.contains($0) }.map(\.indexedDate.value)
         lastSeenItems = sortedItems
         await houseworkManager.reloadUnobservedDays(
-            sortedItems.map(\.indexedDate.value),
+            changedDates,
             cohabitantId: cohabitantId,
             calendar: calendar
         )

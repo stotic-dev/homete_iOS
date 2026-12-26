@@ -26,9 +26,6 @@ public struct Scenario: Sendable {
 
         /// 家事詳細を開く元の画面。家事の一覧にある`houseworkId`の家事の詳細を開いた状態から始める
         case houseworkDetail(houseworkId: String, isPremium: Bool)
-        /// ダッシュボードの貢献度のサマリーカード
-        /// - Parameter isPremium: プレミアムプランを購読中か。閲覧できる期間と広告の表示が変わる
-        case contribution(isPremium: Bool)
         /// 設定画面から開くプロフィール設定
         /// - Parameters:
         ///   - profileImageStoragePath: 登録してあるプロフィール画像の保存先。未登録なら`nil`
@@ -40,6 +37,14 @@ public struct Scenario: Sendable {
         case registerHousework(RegisterHouseworkSetup)
         /// ありがとうを伝えられる家事の一覧。`isPast`なら過去のありがとう漏れの一覧
         case thanksTargetList(isPast: Bool)
+        /// ペイウォールを開く元の画面。ペイウォールを開いた状態から始める
+        case paywall(PaywallSetup)
+        /// 家事ボード
+        case houseworkBoard(HouseworkBoardSetup)
+        /// 今日の未完了の家事の一覧
+        case incompleteHouseworkList
+        /// ダッシュボード。グループを購読し、読み込みを終えた状態から始める
+        case dashboard(DashboardSetup)
 
     }
 
@@ -87,6 +92,15 @@ public struct Scenario: Sendable {
         switch root {
         case .houseworkTemplate, .profileSetting, .frequentHousework, .registerHousework:
             return true
+
+        // StoreKitとの境界（`PurchaseClient`）は、どちらの向き先でもfixtureにしか向けていない
+        case .paywall:
+            return true
+
+        // グループの購読はどの向き先でもfixture（`FixtureCohabitantBackend`）なので、失敗の注入もfixtureでしか確かめない
+        case let .dashboard(setup) where setup.cohabitantLoadFailures > 0:
+            return true
+
         default:
             return false
         }
@@ -172,13 +186,16 @@ public struct Scenario: Sendable {
                 ),
                 houseworkListStore: houseworkListStore,
                 tasks: tasks,
-                waitForBackend: ScenarioStoreRefresher(
+                waitForBackend: { [refresher = ScenarioStoreRefresher(
                     server: server,
                     itemsAtStart: serverItemsAtStart,
                     houseworkManager: houseworkManager,
                     calendar: calendar,
                     cohabitantId: ownCohabitantId
-                ).refreshIfChanged
+                )] in
+                    await refresher.refreshIfChanged()
+                    await lifetime.settle()
+                }
             ),
             lifetime: lifetime
         )
@@ -218,6 +235,11 @@ public extension Scenario {
         .frequentLoadFails, .register, .registerFrequentLimit, .registerFailsOnce, .registerFrequentSaveFails,
         .profile, .profileWithImage, .profileSaveFails,
         .thanksToday, .thanksPast, .thanksFailsOnce,
+        .paywall, .paywallCancel, .paywallPending, .paywallFails, .paywallRestorable, .paywallLoadFailsOnce,
+        .paywallPlanChange,
+        .houseworkBoard, .houseworkBoardPostponeSameTitle, .houseworkBoardWriteFailsOnce, .houseworkBoardTemplate,
+        .incompleteHouseworkList,
+        .dashboard, .dashboardPremium, .dashboardLoadFailsOnce,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -274,14 +296,6 @@ private extension Scenario {
                 tasks: tasks
             )
 
-        case let .contribution(isPremium):
-            return makeContributionRoot(
-                isPremium: isPremium,
-                houseworkManager: houseworkManager,
-                calendar: calendar,
-                tasks: tasks
-            )
-
         case let .profileSetting(profileImageStoragePath, _):
             return makeProfileSettingRoot(profileImageStoragePath, backend: profileBackend, tasks: tasks)
 
@@ -293,6 +307,35 @@ private extension Scenario {
 
         case let .thanksTargetList(isPast):
             return makeThanksTargetListRoot(isPast, store: houseworkListStore, manager: houseworkManager, tasks: tasks)
+
+        case let .paywall(setup):
+            return makePaywallRoot(setup, tasks: tasks)
+
+        case let .houseworkBoard(setup):
+            return makeHouseworkBoardRoot(
+                setup,
+                houseworkListStore: houseworkListStore,
+                houseworkManager: houseworkManager,
+                calendar: calendar,
+                tasks: tasks
+            )
+
+        case .incompleteHouseworkList:
+            return makeIncompleteHouseworkListRoot(
+                houseworkListStore: houseworkListStore,
+                calendar: calendar,
+                tasks: tasks
+            )
+
+        case let .dashboard(setup):
+            return makeDashboardRoot(
+                setup,
+                houseworkListStore: houseworkListStore,
+                houseworkManager: houseworkManager,
+                calendar: calendar,
+                tasks: tasks,
+                lifetime: lifetime
+            )
         }
     }
 

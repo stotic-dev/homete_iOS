@@ -28,18 +28,24 @@ public final class AgentSession {
         case houseworkTemplate(HouseworkTemplateViewModel)
         /// 家事詳細を開く元の画面
         case houseworkDetail(any HouseworkDetailHosting)
-        /// ダッシュボードの貢献度のサマリーカード。分析画面はここから出す。
-        /// ダッシュボード全体はまだViewModelになっていないため、カードを一番下の画面にする（開く元の代役は置かない）
-        /// - Parameter calendar: 分析画面の期間を日付で出すのに使う
-        case contribution(ContributionSummaryViewModel, calendar: Calendar)
         /// 設定画面から開くプロフィール設定。`AccountStore`はほかの画面が読む自分のアカウント
         case profileSetting(ProfileSettingViewModel, AccountStore)
         /// いつもの家事の管理画面
         case frequentHousework(FrequentHouseworkManagementViewModel)
         /// 家事の登録シートを開く元の画面
         case registerHousework(any RegisterHouseworkHosting)
+        /// ダッシュボード。今日の家事・貢献度のサマリーカード・やり残している家事を子に持ち、分析画面はカードから出す
+        /// - Parameter calendar: やり残している家事の日付・分析画面の期間を日付で出すのに使う
+        case dashboard(DashboardViewModel, calendar: Calendar)
         /// ありがとうを伝えられる家事の一覧（今日・過去）。開く元の代役は置かない
         case thanksTargetList(ThanksTargetListRoot, calendar: Calendar)
+        /// ペイウォールを開く元の画面
+        case paywall(any PaywallHosting)
+        /// 家事ボード
+        /// - Parameter calendar: 日付を`yyyy-MM-dd`で読み書きするのに使う
+        case houseworkBoard(HouseworkBoardViewModel, calendar: Calendar)
+        /// 今日の未完了の家事の一覧（ダッシュボードの「もっと見る」からpushで開く）
+        case incompleteHouseworkList(IncompleteHouseworkListViewModel, calendar: Calendar)
 
     }
 

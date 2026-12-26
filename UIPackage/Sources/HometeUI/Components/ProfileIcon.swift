@@ -4,6 +4,7 @@
 //
 
 import CoreGraphics
+import HometeModel
 import HometeResources
 import SwiftUI
 
@@ -52,6 +53,19 @@ private extension ProfileIcon {
     }
 
 }
+
+#if DEBUG
+public extension ProfileIcon {
+
+    /// Preview用の、保存先から表示する画像。保存先があれば写真の代わりの画像を、無ければ既定のアイコンを出す
+    ///
+    /// UIのみのViewの、プロフィール画像を差し込む`@ViewBuilder`の引数に渡す。
+    static func preview(storagePath: String?, diameter: CGFloat) -> ProfileIcon {
+        ProfileIcon(image: storagePath.map { _ in .makeForPreview(width: 160, height: 160) }, diameter: diameter)
+    }
+
+}
+#endif
 
 #Preview("ProfileIcon_未登録", traits: .sizeThatFitsLayout) {
     HStack(spacing: .space16) {

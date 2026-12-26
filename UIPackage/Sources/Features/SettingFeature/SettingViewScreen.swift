@@ -180,7 +180,9 @@ struct SettingMenuScreen: View {
             unreadInquiryCount: inquiryListStore.state.unreadCount,
             isAnonymous: loginContext.isAnonymous,
             profileIcon: { storagePath, diameter in
-                ProfileImageComponent(storagePath: storagePath, diameter: diameter)
+                ProfileImageLoader(storagePath: storagePath, diameter: diameter) { image in
+                    ProfileIcon(image: image, diameter: diameter)
+                }
             },
             onTapProfile: { onTapProfile() },
             onTapMenuItem: tappedSettingMenuItem,
