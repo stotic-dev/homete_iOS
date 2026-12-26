@@ -74,6 +74,21 @@ struct ScenarioBackendTests {
         "announcements": [.fixture],
         "announcements-empty": [.fixture],
         "announcements-load-fails": [.fixture],
+        "welcome": [.fixture],
+        "welcome-invited": [.fixture],
+        "welcome-fails": [.fixture],
+        "account-link": [.fixture],
+        "account-link-required": [.fixture],
+        "account-link-in-use": [.fixture],
+        "account-link-fails": [.fixture],
+        "setting": [.fixture],
+        "setting-anonymous": [.fixture],
+        "setting-premium": [.fixture],
+        "setting-invitation-fails": [.fixture],
+        "setting-notification": [.fixture],
+        "setting-notification-live-activity-off": [.fixture],
+        "setting-notification-not-determined": [.fixture],
+        "setting-notification-denied": [.fixture],
     ]
 
 }

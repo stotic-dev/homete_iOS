@@ -45,8 +45,12 @@ public struct Scenario: Sendable {
         case incompleteHouseworkList
         /// ダッシュボード。グループを購読し、読み込みを終えた状態から始める
         case dashboard(DashboardSetup)
+        /// 設定画面（メニュー）・通知設定。開いた状態から始める
+        case setting(SettingScenarioRoot)
         /// お知らせの一覧を開く元の画面（ベル）。起動時の取得を終えた状態から始める
         case announcementList(AnnouncementSetup)
+        /// ログイン前の説明画面か、アカウント連携の画面
+        case auth(AuthScenarioRoot)
 
     }
 
@@ -96,7 +100,12 @@ public struct Scenario: Sendable {
             return true
 
         // StoreKitとの境界（`PurchaseClient`）は、どちらの向き先でもfixtureにしか向けていない
-        case .paywall:
+        // 設定画面も、招待・サインアウト・通知の許可などの境界をfixtureにしか向けていない
+        case .paywall, .setting:
+            return true
+
+        // 認証の境界（`AccountAuthClient`）は、どちらの向き先でもfixtureにしか向けていない
+        case .auth:
             return true
 
         // グループの購読はどの向き先でもfixture（`FixtureCohabitantBackend`）なので、失敗の注入もfixtureでしか確かめない
@@ -247,6 +256,11 @@ public extension Scenario {
         .incompleteHouseworkList,
         .dashboard, .dashboardPremium, .dashboardLoadFailsOnce,
         .announcements, .announcementsEmpty, .announcementsLoadFails,
+        .welcome, .welcomeInvited, .welcomeFails,
+        .accountLink, .accountLinkRequired, .accountLinkInUse, .accountLinkFails,
+        .setting, .settingAnonymous, .settingPremium, .settingInvitationFails,
+        .settingNotification, .settingNotificationLiveActivityOff, .settingNotificationNotDetermined,
+        .settingNotificationDenied,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -344,8 +358,14 @@ private extension Scenario {
                 lifetime: lifetime
             )
 
+        case let .setting(root):
+            return makeSettingRoot(root, profileBackend: profileBackend, tasks: tasks)
+
         case let .announcementList(setup):
             return makeAnnouncementRoot(setup, tasks: tasks)
+
+        case let .auth(root):
+            return makeAuthRoot(root, tasks: tasks, lifetime: lifetime)
         }
     }
 

@@ -440,7 +440,7 @@ Sign in with Appleのシートをキャンセルしたときは何も送らな�
 
 | 項目 | 内容 |
 |---|---|
-| 実装 | `CohabitantRegistrationAnalyticsAction`、`CohabitantRegistrationView` / `CohabitantRegistrationScanningStateView` / `CohabitantRegistrationProcessingLeader` / `CohabitantJoinStore` |
+| 実装 | `CohabitantRegistrationAnalyticsAction`、`CohabitantRegistrationView` / `CohabitantRegistrationScanningStateView` / `CohabitantRegistrationProcessingLeader` / `CohabitantJoinViewModel` |
 
 | パラメータ | 必須 | 値 | 説明 |
 |---|---|---|---|
@@ -553,7 +553,7 @@ Sign in with Appleのシートをキャンセルしたときは何も送らな�
 
 | 項目 | 内容 |
 |---|---|
-| 実装 | `CohabitantInvitationAnalyticsAction`、`CohabitantRegistrationScanningStateView` / `SettingView` / `PartnerRegistrationScreen` / `RootView` / `CohabitantJoinStore` / `PasteboardInvitationStore` |
+| 実装 | `CohabitantInvitationAnalyticsAction`、`CohabitantRegistrationScanningStateView` / `SettingView` / `PartnerRegistrationScreen` / `RootView` / `CohabitantJoinViewModel` / `PasteboardInvitationStore` |
 
 | パラメータ | 必須 | 値 | 説明 |
 |---|---|---|---|

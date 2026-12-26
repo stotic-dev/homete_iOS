@@ -3,34 +3,33 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
 import AuthFeatureUI
+import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import SwiftUI
 
 /// オンボーディングでプレミアムプランの特典を説明し、Paywallへの導線を提供する画面
+///
+/// 状態は`PremiumIntroductionViewModel`が持ち、このViewはつなぐだけにする
 struct PremiumIntroductionScreen: View {
 
     @Environment(\.routeResolver) var router
-    @Environment(\.appDependencies.analyticsClient) var analyticsClient
 
-    @State var isShowPaywall = false
-
-    /// この画面での操作が終わり、次のステップへ進むときに呼ばれる
-    let onNext: () -> Void
+    let viewModel: PremiumIntroductionViewModel
 
     var body: some View {
         PremiumIntroductionView(
-            onTapShowPaywall: { isShowPaywall = true },
-            onTapSkip: { tappedSkipButton() }
+            onTapShowPaywall: { viewModel.send(.showPaywallTapped) },
+            onTapSkip: { viewModel.send(.skipTapped) }
         )
         .onAppear {
-            onAppearView()
+            viewModel.send(.appeared)
         }
         .fullScreenCoverOnIOS(
-            isPresented: $isShowPaywall,
-            onDismiss: { dismissedPaywall() },
+            isPresented: isPresentedPaywall,
+            onDismiss: { viewModel.send(.paywallDismissed) },
             content: { router.resolve(.paywall(step: .onboarding)) }
         )
         .trackScreenView(.onboardingPremiumIntroduction)
@@ -42,18 +41,15 @@ struct PremiumIntroductionScreen: View {
 
 private extension PremiumIntroductionScreen {
 
-    func onAppearView() {
-        analyticsClient.log(.onboarding(.premiumIntroductionShown))
-    }
-
-    func tappedSkipButton() {
-        analyticsClient.log(.onboarding(.premiumIntroductionSkipped))
-        onNext()
-    }
-
-    /// Paywallを閉じた後は、購入有無に関わらず次のステップへ進む
-    func dismissedPaywall() {
-        onNext()
+    var isPresentedPaywall: Binding<Bool> {
+        .init(
+            get: { viewModel.state.isPresentingPaywall },
+            set: { isPresented in
+                if !isPresented {
+                    viewModel.send(.paywallClosed)
+                }
+            }
+        )
     }
 
 }
