@@ -137,12 +137,13 @@ private extension ProfileImageCropView {
     func cropGesture(diameter: CGFloat) -> some Gesture {
         SimultaneousGesture(
             MagnifyGesture()
-                .onChanged { gestureZoom = $0.magnification }
-                .onEnded { _ in finishGesture(diameter: diameter) },
+                .onChanged { gestureZoom = $0.magnification },
             DragGesture()
                 .onChanged { gestureTranslation = $0.translation }
-                .onEnded { _ in finishGesture(diameter: diameter) }
         )
+        // ピンチとドラッグが同時に終わっても範囲を決めるのは1回だけにする。
+        // それぞれで決めると、2回目が途中の分を戻した後の値で範囲を上書きし、動かす前に戻ってしまう
+        .onEnded { _ in finishGesture(diameter: diameter) }
     }
 
     /// 指を離したら、途中の分を含めた範囲を伝え、途中の分を戻す
