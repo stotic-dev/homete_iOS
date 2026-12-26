@@ -45,6 +45,8 @@ public struct Scenario: Sendable {
         case incompleteHouseworkList
         /// ダッシュボード。グループを購読し、読み込みを終えた状態から始める
         case dashboard(DashboardSetup)
+        /// お知らせの一覧を開く元の画面（ベル）。起動時の取得を終えた状態から始める
+        case announcementList(AnnouncementSetup)
         /// 招待リンクからグループに参加する画面を開く元の画面。参加の画面を開いた状態から始める
         case cohabitantJoin(CohabitantJoinSetup)
 
@@ -101,6 +103,10 @@ public struct Scenario: Sendable {
 
         // グループの購読はどの向き先でもfixture（`FixtureCohabitantBackend`）なので、失敗の注入もfixtureでしか確かめない
         case let .dashboard(setup) where setup.cohabitantLoadFailures > 0:
+            return true
+
+        case .announcementList:
+            // お知らせのClientはfixture（`FixtureAnnouncementBackend`）にしか向けていない
             return true
 
         // 招待のClient（Functions）はfixture（`FixtureCohabitantInvitationBackend`）にしか向けていない
@@ -246,6 +252,7 @@ public extension Scenario {
         .houseworkBoard, .houseworkBoardPostponeSameTitle, .houseworkBoardWriteFailsOnce, .houseworkBoardTemplate,
         .incompleteHouseworkList,
         .dashboard, .dashboardPremium, .dashboardLoadFailsOnce,
+        .announcements, .announcementsEmpty, .announcementsLoadFails,
         .cohabitantJoin, .cohabitantJoinAlreadyMember, .cohabitantJoinExpired, .cohabitantJoinFails,
     ]
 
@@ -343,6 +350,9 @@ private extension Scenario {
                 tasks: tasks,
                 lifetime: lifetime
             )
+
+        case let .announcementList(setup):
+            return makeAnnouncementRoot(setup, tasks: tasks)
 
         case let .cohabitantJoin(setup):
             return makeCohabitantJoinRoot(setup, tasks: tasks)

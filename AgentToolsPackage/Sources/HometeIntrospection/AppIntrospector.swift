@@ -72,6 +72,9 @@ public final class AppIntrospector {
         case let .dashboard(dashboard, calendar):
             return dashboardSnapshot(dashboard, calendar: calendar, actions: actions)
 
+        case let .announcementList(host):
+            return announcementSnapshot(host, actions: actions)
+
         case let .cohabitantJoin(host):
             return cohabitantJoinSnapshot(host, actions: actions)
         }
@@ -88,6 +91,7 @@ public final class AppIntrospector {
                 .union(Self.paywallActionNames)
                 .union(Self.houseworkBoardActionNames)
                 .union(Self.dashboardActionNames)
+                .union(Self.announcementActionNames)
                 .union(Self.cohabitantJoinActionNames)
             if knownNames.contains(request.action) {
                 throw IntrospectionError(
@@ -191,6 +195,9 @@ extension AppIntrospector {
         case let .dashboard(dashboard, _):
             dashboardScreen(dashboard)
 
+        case let .announcementList(host):
+            announcementScreen(host)
+
         case let .cohabitantJoin(host):
             cohabitantJoinScreen(host)
         }
@@ -233,6 +240,9 @@ extension AppIntrospector {
 
         case let .dashboard(dashboard, _):
             dashboardActions(dashboard)
+
+        case let .announcementList(host):
+            announcementActions(host)
 
         case let .cohabitantJoin(host):
             cohabitantJoinActions(host)

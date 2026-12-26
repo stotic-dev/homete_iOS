@@ -46,6 +46,8 @@ public final class AgentSession {
         case houseworkBoard(HouseworkBoardViewModel, calendar: Calendar)
         /// 今日の未完了の家事の一覧（ダッシュボードの「もっと見る」からpushで開く）
         case incompleteHouseworkList(IncompleteHouseworkListViewModel, calendar: Calendar)
+        /// お知らせの一覧を開く元の画面（ダッシュボードのベル）
+        case announcementList(any AnnouncementListHosting)
         /// 招待リンクからグループに参加する画面を開く元の画面
         case cohabitantJoin(any CohabitantJoinHosting)
 
