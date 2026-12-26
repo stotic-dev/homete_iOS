@@ -11,9 +11,11 @@ import SwiftUI
 
 /// 設定画面
 /// - Note: メニューの操作・ログアウト・退会などの処理は`SettingMenuScreen`が受け持つ
-public struct SettingView: View {
+public struct SettingView<ProfileIconContent: View>: View {
 
     let userName: String
+    /// 自分のプロフィール画像の保存先。未登録なら`nil`
+    let profileImageStoragePath: String?
     let plan: SubscriptionPlan
     /// 自分以外のグループのメンバー
     let otherMembers: [CohabitantMember]
@@ -21,6 +23,9 @@ public struct SettingView: View {
     /// 運営からの未読の返信がある問い合わせの数
     let unreadInquiryCount: Int
     let isAnonymous: Bool
+    /// プロフィール画像の保存先から表示する画像。読み込みはロジックを持つ側（`SettingFeature`）が行う
+    let profileIcon: (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
+    let onTapProfile: () -> Void
     let onTapMenuItem: (SettingMenuItem) -> Void
     let onTapAccountLink: () -> Void
     let onTapLogout: () -> Void
@@ -29,11 +34,14 @@ public struct SettingView: View {
 
     public init(
         userName: String,
+        profileImageStoragePath: String?,
         plan: SubscriptionPlan,
         otherMembers: [CohabitantMember],
         menuGroups: [SettingMenuGroup],
         unreadInquiryCount: Int,
         isAnonymous: Bool,
+        @ViewBuilder profileIcon: @escaping (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent,
+        onTapProfile: @escaping () -> Void,
         onTapMenuItem: @escaping (SettingMenuItem) -> Void,
         onTapAccountLink: @escaping () -> Void,
         onTapLogout: @escaping () -> Void,
@@ -41,11 +49,14 @@ public struct SettingView: View {
         onTapClose: @escaping () -> Void
     ) {
         self.userName = userName
+        self.profileImageStoragePath = profileImageStoragePath
         self.plan = plan
         self.otherMembers = otherMembers
         self.menuGroups = menuGroups
         self.unreadInquiryCount = unreadInquiryCount
         self.isAnonymous = isAnonymous
+        self.profileIcon = profileIcon
+        self.onTapProfile = onTapProfile
         self.onTapMenuItem = onTapMenuItem
         self.onTapAccountLink = onTapAccountLink
         self.onTapLogout = onTapLogout
@@ -58,8 +69,11 @@ public struct SettingView: View {
         ScrollView {
             VStack(spacing: .space32) {
                 VStack(spacing: .space24) {
-                    basicInfoSection(plan: plan)
-                    GroupMemberListView(members: otherMembers)
+                    profileRow
+                    planSection(plan: plan)
+                    GroupMemberListView(members: otherMembers) { member in
+                        profileIcon(member.profileImageStoragePath, Self.memberIconDiameter)
+                    }
                     Spacer()
                         .frame(height: .space16)
                     ForEach(menuGroups) { group in
@@ -125,6 +139,16 @@ public struct SettingView: View {
 
 private extension SettingView {
 
+    /// 自分のプロフィール画像の直径
+    static var ownIconDiameter: CGFloat {
+        56
+    }
+
+    /// メンバーの一覧に出すプロフィール画像の直径
+    static var memberIconDiameter: CGFloat {
+        40
+    }
+
     func badgeCount(for item: SettingMenuItem) -> Int {
         item == .inquiry ? unreadInquiryCount : 0
     }
@@ -139,16 +163,34 @@ private extension SettingView {
         }
     }
 
-    func basicInfoSection(plan: SubscriptionPlan) -> some View {
-        VStack(spacing: .space8) {
-            HStack(spacing: .zero) {
-                Text("ユーザー名:", bundle: #bundle)
-                    .font(with: .headLineS)
+    /// 自分のプロフィール画像とユーザー名。押すとプロフィール設定の画面を開く
+    var profileRow: some View {
+        Button {
+            onTapProfile()
+        } label: {
+            HStack(spacing: .space16) {
+                profileIcon(profileImageStoragePath, Self.ownIconDiameter)
+                VStack(alignment: .leading, spacing: .space4) {
+                    Text(userName)
+                        .font(with: .headLineS)
+                        .lineLimit(1)
+                    Text("プロフィールを編集", bundle: #bundle)
+                        .font(with: .caption)
+                        .foregroundStyle(.textSecondary)
+                }
                 Spacer()
-                Text(userName)
-                    .font(with: .body)
-                    .lineLimit(1)
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(.textSecondary)
             }
+            .foregroundStyle(.textPrimary)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    func planSection(plan: SubscriptionPlan) -> some View {
+        VStack(spacing: .space8) {
             HStack(spacing: .zero) {
                 Text("ご利用中のプラン:", bundle: #bundle)
                     .font(with: .headLineS)
@@ -191,6 +233,7 @@ private extension SettingView {
 #Preview("SettingView_グループ未登録") {
     SettingView(
         userName: "Hoge",
+        profileImageStoragePath: nil,
         plan: .free,
         otherMembers: [],
         menuGroups: SettingMenuGroup.make(from: SettingMenuItem.displayItems(
@@ -199,6 +242,8 @@ private extension SettingView {
         )),
         unreadInquiryCount: 0,
         isAnonymous: false,
+        profileIcon: { _, diameter in ProfileIcon(image: nil, diameter: diameter) },
+        onTapProfile: {},
         onTapMenuItem: { _ in },
         onTapAccountLink: {},
         onTapLogout: {},
@@ -210,6 +255,7 @@ private extension SettingView {
 #Preview("SettingView_匿名") {
     SettingView(
         userName: "Hoge",
+        profileImageStoragePath: nil,
         plan: .free,
         otherMembers: [],
         menuGroups: SettingMenuGroup.make(from: SettingMenuItem.displayItems(
@@ -218,6 +264,8 @@ private extension SettingView {
         )),
         unreadInquiryCount: 0,
         isAnonymous: true,
+        profileIcon: { _, diameter in ProfileIcon(image: nil, diameter: diameter) },
+        onTapProfile: {},
         onTapMenuItem: { _ in },
         onTapAccountLink: {},
         onTapLogout: {},
@@ -229,6 +277,7 @@ private extension SettingView {
 #Preview("SettingView_グループ登録済み") {
     SettingView(
         userName: "Hoge",
+        profileImageStoragePath: nil,
         plan: .free,
         otherMembers: [
             .init(id: "user1", userName: "山田太郎"),
@@ -240,6 +289,8 @@ private extension SettingView {
         )),
         unreadInquiryCount: 0,
         isAnonymous: false,
+        profileIcon: { _, diameter in ProfileIcon(image: nil, diameter: diameter) },
+        onTapProfile: {},
         onTapMenuItem: { _ in },
         onTapAccountLink: {},
         onTapLogout: {},
@@ -251,6 +302,7 @@ private extension SettingView {
 #Preview("SettingView_プレミアム登録済み") {
     SettingView(
         userName: "Hoge",
+        profileImageStoragePath: nil,
         plan: .subscription(
             period: .monthly,
             // VRTで日付表示がブレないよう固定値にする（TZ差で日付がずれないよう正午JST）
@@ -267,6 +319,8 @@ private extension SettingView {
         )),
         unreadInquiryCount: 0,
         isAnonymous: false,
+        profileIcon: { _, diameter in ProfileIcon(image: nil, diameter: diameter) },
+        onTapProfile: {},
         onTapMenuItem: { _ in },
         onTapAccountLink: {},
         onTapLogout: {},
@@ -278,6 +332,7 @@ private extension SettingView {
 #Preview("SettingView_プレミアム登録済み_解約済み") {
     SettingView(
         userName: "Hoge",
+        profileImageStoragePath: nil,
         plan: .subscription(
             period: .yearly,
             // VRTで日付表示がブレないよう固定値にする（TZ差で日付がずれないよう正午JST）
@@ -294,6 +349,35 @@ private extension SettingView {
         )),
         unreadInquiryCount: 0,
         isAnonymous: false,
+        profileIcon: { _, diameter in ProfileIcon(image: nil, diameter: diameter) },
+        onTapProfile: {},
+        onTapMenuItem: { _ in },
+        onTapAccountLink: {},
+        onTapLogout: {},
+        onTapAccountDeletion: {},
+        onTapClose: {}
+    )
+}
+
+#Preview("SettingView_プロフィール画像登録済み") {
+    SettingView(
+        userName: "Hoge",
+        profileImageStoragePath: "Account/own/ProfileImages/a.jpg",
+        plan: .free,
+        otherMembers: [
+            .init(id: "user1", userName: "山田太郎", profileImageStoragePath: "Account/user1/ProfileImages/b.jpg"),
+            .init(id: "user2", userName: "佐藤花子"),
+        ],
+        menuGroups: SettingMenuGroup.make(from: SettingMenuItem.displayItems(
+            isRegisteredGroup: true,
+            isAvailableInvitationLink: true
+        )),
+        unreadInquiryCount: 0,
+        isAnonymous: false,
+        profileIcon: { storagePath, diameter in
+            ProfileIcon(image: storagePath.map { _ in .makeForPreview(width: 160, height: 160) }, diameter: diameter)
+        },
+        onTapProfile: {},
         onTapMenuItem: { _ in },
         onTapAccountLink: {},
         onTapLogout: {},

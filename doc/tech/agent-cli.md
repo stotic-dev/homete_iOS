@@ -16,7 +16,7 @@
 
 見た目（レイアウト・文言）は確かめられない。それはVRTとシミュレーターで確かめる（`swift-code-verification`・`simulator-e2e-check` スキル）。
 
-いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・手伝った人を足すシート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、貢献度のサマリーカードと分析画面、家事の登録シート（と、そこから開くメモの編集シート）。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
+いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・手伝った人を足すシート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、貢献度のサマリーカードと分析画面、家事の登録シート（と、そこから開くメモの編集シート）、設定画面から開くプロフィール設定のシート（と、写真を選ぶと出る範囲を決める画面）。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
 
 一番下の画面はシナリオで決まる。メモの編集シートは家事・テンプレート・いつもの家事のどこからでも開く共通のシートなので、開く元の画面は代役（`FixtureMemoEditHost`。画面名 `memoEditHost`）にしている。代役は、保存されたメモを自分のメモにして `memoEditHost.memo` に出すことと、シートを開き直すことだけをする。
 
@@ -33,6 +33,7 @@
 make run-cli                                  # シナリオ today（今日の家事が3件）で起動
 make run-cli SCENARIO=complete-fails-once     # シナリオを選ぶ
 make run-cli SCENARIO=memo-edit               # メモの編集シートから始める
+make run-cli SCENARIO=profile                 # プロフィール設定から始める
 ```
 
 標準入力から1行に1つのコマンドを受け取り、標準出力へ1行に1つのJSONを返す。ビルドのログ・Storeの`print`などの診断は標準エラー出力に出るので、
@@ -151,6 +152,14 @@ printf '%s\n' \
 | `contributionAnalytics` | `removeAds`（広告を出しているときだけ） | `.removeAdsTapped` |
 | `contributionAnalytics` | `back` | `ContributionSummaryViewModel.Action.analyticsDismissed`（戻る） |
 | `contributionAnalytics` | `closePaywall`（ペイウォールを出している間だけ。ほかの操作は並ばない） | `.paywallDismissed` |
+| `profileSetting` | `inputUserName`（`name`。入力欄の内容を置き換える。保存している途中は並ばない） | `ProfileSettingViewModel.Action.userNameChanged` |
+| `profileSetting` | `pickImage` / `pickUnreadableImage`（写真の読み込み・切り抜き・保存をしていないときだけ。前者は横400×縦300の写真を選んで範囲を決める画面を出し、後者は読み込めない写真を選ぶ） | `.imagePicked` |
+| `profileSetting` | `save`（変更があり、ユーザー名がアカウント登録と同じ規則を満たし、写真の準備・保存をしていないときだけ。変えたユーザー名と切り抜いた画像をまとめて保存し、保存できたらシートを閉じる） | `.saveTapped` |
+| `profileSetting` | `close` / `dismiss`（保存している途中は並ばない。変更があれば閉じずに破棄の確認を出す） | `.closeTapped` / `.dismissAttempted`（変更が無いときの `dismiss` は `.closeTapped`） |
+| `profileSetting` | `confirmDiscard` / `cancelDiscard`（破棄の確認を出している間だけ。ほかの操作は並ばない） | `.discardConfirmed` / `.discardConfirmDismissed` |
+| `profileSetting` | `dismissError`（エラーが出ているときだけ） | `.errorDismissed` |
+| `profileImageCrop` | `zoomCrop`（`scale`: 倍率） / `moveCrop`（`x`・`y`: 画像のピクセル）。範囲は画像からはみ出さないよう丸める | `.cropChanged` |
+| `profileImageCrop` | `confirmCrop` / `cancelCrop` | `.cropConfirmed`（切り抜いた画像をプレビューに出す。まだ保存しない） / `.cropCancelled` |
 | `frequentHouseworkManagement` | `add` / `manageCategories` / `import`（読み込んだ後だけ。`import` はテンプレートに家事があるときだけ） | `FrequentHouseworkManagementViewModel.Action.addTapped` / `.manageCategoriesTapped` / `.importTapped` |
 | `frequentHouseworkManagement` | `openHousework` / `delete`（`id`）、`moveItems`（`ids`: 1つのカテゴリの全部の家事のIDを、並べ替え後の順にカンマ区切りで）（家事があるときだけ） | `.itemTapped` / `.deleteTapped` / `.itemsMoved` |
 | `frequentHouseworkManagement` | `showPremium`（無料プランで家事があるときだけ。上限の案内からも並ぶ） / `closeAlert`（上限の案内を出している間だけ） | `.upgradeTapped` / `.limitAlertDismissed` |
@@ -200,6 +209,9 @@ printf '%s\n' \
 | `detail-images` | 家事詳細を開いた状態。プレミアムプランで、自分の画像 `own-image` と同居人の画像 `partner-image` を添えた今日の未完了の洗濯 `laundry`。足した画像のIDは `image-1` から順に振る |
 | `contribution` | 貢献度のサマリーカード。今日に自分の洗濯 `laundry`（10pt）とパートナーの料理 `cooking`（30pt）、40日前に自分の掃除 `cleaning`（20pt）、半年前にパートナーの買い物 `shopping`（15pt）を終えている。起動時に取得済みなのは今日の分だけで、前の期間へ戻ると追加でフェッチする（無料プラン。3ヶ月より前は保存期間の案内を出す） |
 | `contribution-premium` | `contribution` と同じ。プレミアムプランを購読中（保存期間の制限と広告が無い） |
+| `profile` | プロフィール設定。ユーザー名は「たいち」、プロフィール画像は未登録 |
+| `profile-with-image` | `profile` と同じ。プロフィール画像を登録してある（`Account/own/ProfileImages/registered.jpg`） |
+| `profile-save-fails` | `profile-with-image` と同じ。アカウント・画像の書き込みがすべて失敗する |
 | `frequent-none` | いつもの家事の管理画面。まだ登録していない。テンプレートに洗濯・掃除（月曜）と料理（木曜）がある（無料プラン） |
 | `frequent-registered` | いつもの家事の管理画面。洗濯のカテゴリ `preset.laundry` に洗濯 `laundry`・洗濯物をたたむ `folding`、カテゴリ「庭」`garden` に水やり `watering`、「その他」に布団干し `futon`。テンプレートは `frequent-none` と同じ（無料プラン） |
 | `frequent-limit` | いつもの家事の管理画面。無料プランの上限の10件（`item1`〜`item10`）まで登録している |
@@ -217,13 +229,13 @@ printf '%s\n' \
 | 外部依存 | CLI・行動テストでの扱い |
 |---|---|
 | 端末内の保存（GRDBのDB・UserDefaults） | 本物（InfraPackageの `HometePersistence`）。シナリオの環境ごとに分けた保存先（`ScenarioStorage`）を使う |
-| Firestore・Cloud Functionsなど | fixture（`FixtureHouseworkBackend` など）。成功・失敗はシナリオで決める |
+| Firestore・Cloud Functions・Storageなど | fixture（`FixtureHouseworkBackend`・`FixtureProfileBackend` など）。成功・失敗はシナリオで決める。`FixtureProfileBackend` は上げた画像の保存先だけを持ち、画像のIDを `image-1` から順に振る。写真の切り抜きは、範囲によらず決まったJPEGを返す |
 
 外部依存の向き先（`ScenarioBackend`）には、fixtureのほかにFirebase Emulator Suite（`emulator`）がある（[ADR-0081](../adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)）。
 エミュレーターでは、`HometeFirebaseClients` の本物のClientを通して、クエリ・データの変換・セキュリティルール・Callableまで確かめられる。
 エミュレーターに向けて動かせる入口は、iOSシミュレーターの行動テストと、macOSのCLI・行動テスト（下の「エミュレーターに向けて行動テストを流す」「macOSのCLI・行動テストをエミュレーターに向ける」）。Linuxでは動かせない。
 
-- シナリオごとに、どの向き先で動くか（`Scenario.supportedBackends`）。書き込みの失敗を注入するシナリオ（`writeFailures`）と、家事テンプレートの画面のシナリオ（`template-*`。テンプレートのClientを`FixtureHouseworkTemplateBackend`にしか向けていない）・いつもの家事の管理画面と家事の登録シートのシナリオ（`frequent-*`・`register*`。いつもの家事のClientを`FixtureFrequentHouseworkBackend`にしか向けていない）はfixtureだけで動く
+- シナリオごとに、どの向き先で動くか（`Scenario.supportedBackends`）。書き込みの失敗を注入するシナリオ（`writeFailures`）と、家事テンプレートの画面のシナリオ（`template-*`。テンプレートのClientを`FixtureHouseworkTemplateBackend`にしか向けていない）・いつもの家事の管理画面と家事の登録シートのシナリオ（`frequent-*`・`register*`。いつもの家事のClientを`FixtureFrequentHouseworkBackend`にしか向けていない）と、Storageを使うプロフィール設定のシナリオ（`profile*`。エミュレーターの向き先にStorageが無い）はfixtureだけで動く
 - エミュレーターに入れるユーザーとドキュメント（`Scenario.makeSeed()`）。fixtureと同じメンバー・サーバーに保存されている家事から作り、`ScenarioSeed.apply(to:)` でエミュレーターの中身を消してから入れる
 - エミュレーターのREST API（InfraPackageの `HometeEmulatorSupport`）。ホストはFirebaseの標準の環境変数（`FIRESTORE_EMULATOR_HOST`・`FIREBASE_AUTH_EMULATOR_HOST`）と `FIREBASE_FUNCTIONS_EMULATOR_HOST` から読む
 - エミュレーターに向けたFirebaseの構成（InfraPackageの `HometeEmulatorClients`）。`EmulatorFirebase.configure()` が `demo-homete` の `FirebaseApp` を作ってAuth・Firestore・Functionsを向け、ダミーのApp Checkのトークンを付ける。`signIn(uid:)` は署名の無いカスタムトークンでサインインする

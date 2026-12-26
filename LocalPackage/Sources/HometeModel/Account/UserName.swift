@@ -5,7 +5,7 @@
 //  Created by 佐藤汰一 on 2025/12/27.
 //
 
-public struct UserName {
+public struct UserName: Equatable, Sendable {
 
     public var value = ""
 

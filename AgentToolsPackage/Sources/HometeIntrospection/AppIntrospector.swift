@@ -3,6 +3,7 @@
 //  AgentToolsPackage
 //
 
+import Foundation
 import HometeAppCore
 import HometeDomain
 
@@ -49,6 +50,13 @@ public final class AppIntrospector {
                 availableActions: actions,
                 contributionSummary: ContributionSummarySnapshot(summary),
                 contributionAnalytics: summary.analytics.map { ContributionAnalyticsSnapshot($0, calendar: calendar) }
+            )
+
+        case let .profileSetting(profileSetting, accountStore):
+            return AppSnapshot(
+                currentScreen: currentScreen,
+                availableActions: actions,
+                profileSetting: ProfileSettingSnapshot(profileSetting, accountStore: accountStore)
             )
 
         case let .frequentHousework(management):
@@ -115,7 +123,9 @@ extension AppIntrospector {
     static let allActionNames: Set<String> = Set([
         "complete", "selectEffort", "toggleMember", "save", "close", "dismiss", "finishPraise", "dismissError",
         "openMemo", "inputText", "addItem", "editItem", "removeItem", "confirmDiscard", "cancelDiscard",
-        "showPremium", "closePaywall",
+        "showPremium", "closePaywall", "inputUserName", "pickImage", "pickUnreadableImage", "zoomCrop", "moveCrop",
+        "confirmCrop",
+        "cancelCrop",
         "showAnalytics", "selectPeriodType", "showPreviousPeriod", "showNextPeriod", "showLatestAchievedPeriod",
         "removeAds", "back",
     ]).union(houseworkDetailActionNames)
@@ -136,6 +146,9 @@ extension AppIntrospector {
 
         case let .contribution(summary, _):
             summary.analytics == nil ? .contributionSummary : .contributionAnalytics
+
+        case let .profileSetting(profileSetting, _):
+            profileSetting.state.cropping == nil ? .profileSetting : .profileImageCrop
 
         case let .frequentHousework(management):
             frequentHouseworkScreen(management)
@@ -171,6 +184,9 @@ extension AppIntrospector {
 
         case let .contribution(summary, _):
             return contributionActions(summary)
+
+        case let .profileSetting(profileSetting, _):
+            return profileSettingActions(profileSetting)
 
         case let .frequentHousework(management):
             return frequentHouseworkActions(management)
@@ -336,6 +352,9 @@ extension AppIntrospector {
         }
         return actions
     }
+
+    /// 写真を選んだときに、縮小・圧縮した結果として渡すJPEG。中身は確かめないので、JPEGの先頭の印だけにする
+    nonisolated static let pickedJPEG = Data([0xFF, 0xD8, 0xFF, 0xD9])
 
     static func checklistItemId(
         _ arguments: [String: String],

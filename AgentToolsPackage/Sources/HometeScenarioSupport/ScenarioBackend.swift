@@ -17,7 +17,7 @@ public extension Scenario {
 
     /// このシナリオを動かせる向き先
     ///
-    /// 失敗を注入するシナリオと、家事テンプレートの画面のシナリオはfixtureだけで動かす（`Scenario.requiresFixture`）
+    /// 失敗を注入するシナリオと、家事テンプレート・プロフィール設定の画面のシナリオはfixtureだけで動かす（`Scenario.requiresFixture`）
     var supportedBackends: [ScenarioBackend] {
         requiresFixture ? [.fixture] : ScenarioBackend.allCases
     }
