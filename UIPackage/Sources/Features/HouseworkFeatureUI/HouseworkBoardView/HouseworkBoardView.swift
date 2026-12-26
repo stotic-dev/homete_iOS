@@ -15,7 +15,7 @@ import SwiftUI
 /// `HouseworkBoardScreen`が行う。チュートリアルでも同じViewにサンプルの家事を渡して表示するため、
 /// ここに`Environment`の依存やプレゼンテーションロジックを持ち込まない。
 /// `NavigationStack`の中に置く前提で、ナビゲーションバーのボタンもここで並べる。
-public struct HouseworkBoardView<RowMenu: View>: View {
+public struct HouseworkBoardView<RowMenu: View, ProfileIconContent: View>: View {
 
     @Binding var dateList: HouseworkDateList
     @Binding var selectedHouseworkState: HouseworkState
@@ -25,6 +25,8 @@ public struct HouseworkBoardView<RowMenu: View>: View {
 
     let houseworkBoardList: HouseworkBoardList
     let members: CohabitantMemberList
+    /// プロフィール画像の保存先から表示する画像。読み込みはロジックを持つ側（`HouseworkFeature`）が行う
+    let profileIcon: (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
     let ownUserId: String
     /// 家事の購読に失敗している場合のエラー内容
     let loadFailure: DomainError?
@@ -49,6 +51,7 @@ public struct HouseworkBoardView<RowMenu: View>: View {
         selectedHouseworkIDs: Binding<Set<String>>,
         houseworkBoardList: HouseworkBoardList,
         members: CohabitantMemberList,
+        @ViewBuilder profileIcon: @escaping (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent,
         ownUserId: String,
         loadFailure: DomainError?,
         pastIncompleteDates: Set<Date> = [],
@@ -69,6 +72,7 @@ public struct HouseworkBoardView<RowMenu: View>: View {
         _selectedHouseworkIDs = selectedHouseworkIDs
         self.houseworkBoardList = houseworkBoardList
         self.members = members
+        self.profileIcon = profileIcon
         self.ownUserId = ownUserId
         self.loadFailure = loadFailure
         self.pastIncompleteDates = pastIncompleteDates
@@ -167,6 +171,7 @@ private extension HouseworkBoardView {
                             state: state,
                             list: houseworkBoardList,
                             memberList: members,
+                            profileIcon: profileIcon,
                             ownUserId: ownUserId,
                             bottomContentInset: bottomSafeAreaInset,
                             selectedHouseworkState: $selectedHouseworkState,
@@ -245,6 +250,7 @@ private extension HouseworkBoardView {
             selectedHouseworkIDs: .constant([]),
             houseworkBoardList: list,
             members: .init(value: [], ownId: "ownUserId"),
+            profileIcon: ProfileIcon.preview,
             ownUserId: "ownUserId",
             loadFailure: nil,
             onTapRetry: {},
@@ -289,6 +295,7 @@ private extension HouseworkBoardView {
             selectedHouseworkIDs: .constant(["1"]),
             houseworkBoardList: list,
             members: .init(value: [], ownId: "ownUserId"),
+            profileIcon: ProfileIcon.preview,
             ownUserId: "ownUserId",
             loadFailure: nil,
             onTapRetry: {},
@@ -343,6 +350,7 @@ private extension HouseworkBoardView {
                 ],
                 ownId: "ownUserId"
             ),
+            profileIcon: ProfileIcon.preview,
             ownUserId: "ownUserId",
             loadFailure: nil,
             onTapRetry: {},
@@ -375,6 +383,7 @@ private extension HouseworkBoardView {
             selectedHouseworkIDs: .constant([]),
             houseworkBoardList: .init(items: []),
             members: .init(value: [], ownId: "ownUserId"),
+            profileIcon: ProfileIcon.preview,
             ownUserId: "ownUserId",
             loadFailure: .noNetwork,
             onTapRetry: {},
@@ -414,6 +423,7 @@ private extension HouseworkBoardView {
             selectedHouseworkIDs: .constant([]),
             houseworkBoardList: list,
             members: .init(value: [], ownId: "ownUserId"),
+            profileIcon: ProfileIcon.preview,
             ownUserId: "ownUserId",
             loadFailure: nil,
             onTapRetry: {},

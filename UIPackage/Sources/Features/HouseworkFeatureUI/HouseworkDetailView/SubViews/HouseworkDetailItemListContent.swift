@@ -10,21 +10,25 @@ import HometeResources
 import HometeUI
 import SwiftUI
 
-public struct HouseworkDetailItemListContent: View {
+public struct HouseworkDetailItemListContent<ProfileIconContent: View>: View {
 
     @Environment(\.calendar) var calendar
 
     let cohabitantMemberList: CohabitantMemberList
+    /// プロフィール画像の保存先から表示する画像。読み込みはロジックを持つ側（`HouseworkFeature`）が行う
+    let profileIcon: (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
     let item: HouseworkBoardItem
     /// 家事に届いたありがとう。届いていなければ空
     var thanksMessages: [HouseworkThanksMessage] = []
 
     public init(
         cohabitantMemberList: CohabitantMemberList,
+        @ViewBuilder profileIcon: @escaping (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent,
         item: HouseworkBoardItem,
         thanksMessages: [HouseworkThanksMessage] = []
     ) {
         self.cohabitantMemberList = cohabitantMemberList
+        self.profileIcon = profileIcon
         self.item = item
         self.thanksMessages = thanksMessages
     }
@@ -130,7 +134,7 @@ private extension HouseworkDetailItemListContent {
     func executorRow(_ executor: HouseworkExecutor, member: CohabitantMember) -> some View {
         HStack(spacing: .space16) {
             HStack(spacing: .space8) {
-                StoredProfileIcon(storagePath: member.profileImageStoragePath, diameter: Self.executorIconDiameter)
+                profileIcon(member.profileImageStoragePath, Self.executorIconDiameter)
                     .accessibilityHidden(true)
                 Text(member.userName)
                     .font(with: .body)
@@ -173,6 +177,7 @@ private extension HouseworkDetailItemListContent {
 #Preview("HouseworkDetailItemListContent_未完了時", traits: .sizeThatFitsLayout) {
     HouseworkDetailItemListContent(
         cohabitantMemberList: .init(value: [], ownId: ""),
+        profileIcon: ProfileIcon.preview,
         item: .makeForPreview(
             title: "洗濯",
             point: 10
@@ -185,6 +190,7 @@ private extension HouseworkDetailItemListContent {
 #Preview("HouseworkDetailItemListContent_まわした家事", traits: .sizeThatFitsLayout) {
     HouseworkDetailItemListContent(
         cohabitantMemberList: .init(value: [], ownId: ""),
+        profileIcon: ProfileIcon.preview,
         item: .makeForPreview(
             title: "洗濯",
             point: 10,
@@ -201,6 +207,7 @@ private extension HouseworkDetailItemListContent {
             value: [.init(id: "test", userName: "hogehoge")],
             ownId: "test"
         ),
+        profileIcon: ProfileIcon.preview,
         item: .makeForPreview(
             title: "洗濯",
             point: 10,
@@ -219,6 +226,7 @@ private extension HouseworkDetailItemListContent {
             value: [.init(id: "own", userName: "たいち"), .init(id: "partner", userName: "はなこ")],
             ownId: "own"
         ),
+        profileIcon: ProfileIcon.preview,
         item: .makeForPreview(
             title: "洗濯",
             point: 10,
@@ -240,6 +248,7 @@ private extension HouseworkDetailItemListContent {
             value: [.init(id: "own", userName: "たいち"), .init(id: "partner", userName: "はなこ")],
             ownId: "own"
         ),
+        profileIcon: ProfileIcon.preview,
         item: .makeForPreview(
             title: "洗濯",
             point: 10,
@@ -262,6 +271,7 @@ private extension HouseworkDetailItemListContent {
             value: [.init(id: "test", userName: "hogehoge")],
             ownId: "test"
         ),
+        profileIcon: ProfileIcon.preview,
         item: .makeForPreview(
             title: "洗濯",
             point: 10,
@@ -281,6 +291,7 @@ private extension HouseworkDetailItemListContent {
             value: [.init(id: "own", userName: "たいち", profileImageStoragePath: "Account/own/ProfileImages/a.jpg")],
             ownId: "own"
         ),
+        profileIcon: ProfileIcon.preview,
         item: .makeForPreview(
             title: "洗濯",
             point: 10,
@@ -303,6 +314,7 @@ private extension HouseworkDetailItemListContent {
             ],
             ownId: "own"
         ),
+        profileIcon: ProfileIcon.preview,
         item: .makeForPreview(
             title: "洗濯",
             point: 10,

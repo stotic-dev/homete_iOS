@@ -18,7 +18,7 @@ import SwiftUI
 /// どのボタンを出すか・ありがとうを伝えられるかは画面ごとに違うため、この行では判断せず決まった値を
 /// 受け取る。Storeなどの`@Environment`には依存せず（日付の書式に使う`calendar`・`locale`・`timeZone`だけを読む）、
 /// プレビューで表示のバリエーションを並べられる。
-public struct HouseBoardListRow<MenuContent: View>: View {
+public struct HouseBoardListRow<MenuContent: View, ProfileIconContent: View>: View {
 
     @Environment(\.calendar) var calendar
     @Environment(\.locale) var locale
@@ -26,6 +26,8 @@ public struct HouseBoardListRow<MenuContent: View>: View {
 
     let houseworkItem: HouseworkItem
     let completionInfo: HouseworkRowCompletionInfo?
+    /// プロフィール画像の保存先から表示する画像。読み込みはロジックを持つ側（`HouseworkFeature`）が行う
+    let profileIcon: (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
     let showsCompleteButton: Bool
     let showsMoreButton: Bool
     let onTapRow: () -> Void
@@ -35,6 +37,7 @@ public struct HouseBoardListRow<MenuContent: View>: View {
 
     /// - Parameters:
     ///   - completionInfo: 家事ボードの完了リストでだけ渡す、担当者とありがとうの状況。他の画面では`nil`
+    ///   - profileIcon: 担当者のプロフィール画像。保存先と直径から、読み込んで表示するViewを返す
     ///   - showsCompleteButton: 完了ボタンを出すかどうか（未完了の家事だけ）
     ///   - showsMoreButton: その他ボタンを出すかどうか（メニューに出せるアクションが無いときは出さない）
     ///   - onTapThanks: ハートのタップでありがとうを伝えられるときだけ渡す
@@ -42,6 +45,7 @@ public struct HouseBoardListRow<MenuContent: View>: View {
     public init(
         houseworkItem: HouseworkItem,
         completionInfo: HouseworkRowCompletionInfo?,
+        @ViewBuilder profileIcon: @escaping (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent,
         showsCompleteButton: Bool,
         showsMoreButton: Bool,
         onTapRow: @escaping () -> Void,
@@ -51,6 +55,7 @@ public struct HouseBoardListRow<MenuContent: View>: View {
     ) {
         self.houseworkItem = houseworkItem
         self.completionInfo = completionInfo
+        self.profileIcon = profileIcon
         self.showsCompleteButton = showsCompleteButton
         self.showsMoreButton = showsMoreButton
         self.onTapRow = onTapRow
@@ -74,6 +79,33 @@ public struct HouseBoardListRow<MenuContent: View>: View {
             )
         }
         .tag(houseworkItem.id)
+    }
+
+}
+
+public extension HouseBoardListRow where ProfileIconContent == EmptyView {
+
+    /// 担当者を出さない（`completionInfo`が無い）画面の行
+    init(
+        houseworkItem: HouseworkItem,
+        showsCompleteButton: Bool,
+        showsMoreButton: Bool,
+        onTapRow: @escaping () -> Void,
+        onTapThanks: (() -> Void)?,
+        onTapComplete: @escaping () -> Void,
+        @ViewBuilder menuContent: @escaping () -> MenuContent
+    ) {
+        self.init(
+            houseworkItem: houseworkItem,
+            completionInfo: nil,
+            profileIcon: { _, _ in EmptyView() },
+            showsCompleteButton: showsCompleteButton,
+            showsMoreButton: showsMoreButton,
+            onTapRow: onTapRow,
+            onTapThanks: onTapThanks,
+            onTapComplete: onTapComplete,
+            menuContent: menuContent
+        )
     }
 
 }
@@ -181,15 +213,12 @@ private extension HouseBoardListRow {
         HStack(spacing: .space4) {
             HStack(spacing: -Self.executorIconOverlap) {
                 ForEach(executors, id: \.id) { executor in
-                    StoredProfileIcon(
-                        storagePath: executor.profileImageStoragePath,
-                        diameter: Self.executorIconDiameter
-                    )
-                    // 重ねたときに、後ろの画像との境目が見えるようにする
-                    .overlay {
-                        Circle()
-                            .stroke(.backgroundCard, lineWidth: 1.5)
-                    }
+                    profileIcon(executor.profileImageStoragePath, Self.executorIconDiameter)
+                        // 重ねたときに、後ろの画像との境目が見えるようにする
+                        .overlay {
+                            Circle()
+                                .stroke(.backgroundCard, lineWidth: 1.5)
+                        }
                 }
             }
             .accessibilityHidden(true)
@@ -271,7 +300,6 @@ private extension HouseBoardListRow {
 #Preview("HouseBoardListRow_未完了", traits: .sizeThatFitsLayout) {
     HouseBoardListRow(
         houseworkItem: .makeForPreview(title: "洗濯", point: 20),
-        completionInfo: nil,
         showsCompleteButton: true,
         showsMoreButton: true,
         onTapRow: {},
@@ -288,7 +316,6 @@ private extension HouseBoardListRow {
             point: 20,
             postponedFrom: .init(value: .previewDate(year: 2025, month: 12, day: 31))
         ),
-        completionInfo: nil,
         showsCompleteButton: true,
         showsMoreButton: true,
         onTapRow: {},
@@ -306,7 +333,6 @@ private extension HouseBoardListRow {
             point: 20,
             memo: .init(text: "", checklist: [.init(id: "1", title: "牛乳", isChecked: false)])
         ),
-        completionInfo: nil,
         showsCompleteButton: true,
         showsMoreButton: true,
         onTapRow: {},
@@ -324,7 +350,6 @@ private extension HouseBoardListRow {
             memo: .init(text: "缶とびんは分ける", checklist: []),
             images: [.init(id: "1", storagePath: "path1", uploaderId: "userA")]
         ),
-        completionInfo: nil,
         showsCompleteButton: true,
         showsMoreButton: true,
         onTapRow: {},
@@ -337,7 +362,6 @@ private extension HouseBoardListRow {
 #Preview("HouseBoardListRow_完了", traits: .sizeThatFitsLayout) {
     HouseBoardListRow(
         houseworkItem: .makeForPreview(title: "洗濯", point: 20, state: .completed, executorId: "otherUserId"),
-        completionInfo: nil,
         showsCompleteButton: false,
         showsMoreButton: true,
         onTapRow: {},
@@ -351,6 +375,7 @@ private extension HouseBoardListRow {
     HouseBoardListRow(
         houseworkItem: .makeForPreview(title: "洗濯", point: 20, state: .completed, executorId: "otherUserId"),
         completionInfo: .init(executors: [.init(id: "otherUserId", userName: "はなこ")], thanksStatus: .notSent),
+        profileIcon: ProfileIcon.preview,
         showsCompleteButton: false,
         showsMoreButton: true,
         onTapRow: {},
@@ -364,6 +389,7 @@ private extension HouseBoardListRow {
     HouseBoardListRow(
         houseworkItem: .makeForPreview(title: "洗濯", point: 20, state: .completed, executorId: "otherUserId"),
         completionInfo: .init(executors: [.init(id: "otherUserId", userName: "はなこ")], thanksStatus: .sent),
+        profileIcon: ProfileIcon.preview,
         showsCompleteButton: false,
         showsMoreButton: true,
         onTapRow: {},
@@ -377,6 +403,7 @@ private extension HouseBoardListRow {
     HouseBoardListRow(
         houseworkItem: .makeForPreview(title: "洗濯", point: 20, state: .completed, executorId: "ownUserId"),
         completionInfo: .init(executors: [.init(id: "ownUserId", userName: "たろう")], thanksStatus: .received),
+        profileIcon: ProfileIcon.preview,
         showsCompleteButton: false,
         showsMoreButton: true,
         onTapRow: {},
@@ -390,6 +417,7 @@ private extension HouseBoardListRow {
     HouseBoardListRow(
         houseworkItem: .makeForPreview(title: "洗濯", point: 20, state: .completed, executorId: "ownUserId"),
         completionInfo: .init(executors: [.init(id: "ownUserId", userName: "たろう")], thanksStatus: nil),
+        profileIcon: ProfileIcon.preview,
         showsCompleteButton: false,
         showsMoreButton: true,
         onTapRow: {},
@@ -414,6 +442,7 @@ private extension HouseBoardListRow {
             executors: [.init(id: "ownUserId", userName: "たろう"), .init(id: "otherUserId", userName: "はなこ")],
             thanksStatus: .notSent
         ),
+        profileIcon: ProfileIcon.preview,
         showsCompleteButton: false,
         showsMoreButton: true,
         onTapRow: {},
@@ -434,6 +463,7 @@ private extension HouseBoardListRow {
             )],
             thanksStatus: .notSent
         ),
+        profileIcon: ProfileIcon.preview,
         showsCompleteButton: false,
         showsMoreButton: true,
         onTapRow: {},
@@ -466,6 +496,7 @@ private extension HouseBoardListRow {
             ],
             thanksStatus: .notSent
         ),
+        profileIcon: ProfileIcon.preview,
         showsCompleteButton: false,
         showsMoreButton: true,
         onTapRow: {},
@@ -479,7 +510,6 @@ private extension HouseBoardListRow {
 #Preview("HouseBoardListRow_やらない", traits: .sizeThatFitsLayout) {
     HouseBoardListRow(
         houseworkItem: .makeForPreview(title: "洗濯", point: 20, state: .notTodo),
-        completionInfo: nil,
         showsCompleteButton: false,
         showsMoreButton: false,
         onTapRow: {},
@@ -493,7 +523,6 @@ private extension HouseBoardListRow {
 #Preview("HouseBoardListRow_未完了_ボタンなし", traits: .sizeThatFitsLayout) {
     HouseBoardListRow(
         houseworkItem: .makeForPreview(title: "洗濯", point: 20),
-        completionInfo: nil,
         showsCompleteButton: false,
         showsMoreButton: false,
         onTapRow: {},

@@ -187,6 +187,11 @@ private extension HouseworkBoardScreen {
                 selectedHouseworkIDs: $selectedHouseworkIDs,
                 houseworkBoardList: houseworkBoardList,
                 members: members,
+                profileIcon: { storagePath, diameter in
+                    ProfileImageLoader(storagePath: storagePath, diameter: diameter) { image in
+                        ProfileIcon(image: image, diameter: diameter)
+                    }
+                },
                 ownUserId: loginContext.account.id,
                 loadFailure: loadFailure(of: houseworkListStore),
                 pastIncompleteDates: PastIncompleteHouseworkList.make(

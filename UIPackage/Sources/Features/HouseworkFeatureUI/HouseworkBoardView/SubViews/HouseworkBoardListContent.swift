@@ -12,12 +12,14 @@ import SwiftUI
 /// 家事ボードの1ページ（未完了・完了のどちらか）の一覧
 ///
 /// 渡された家事を並べてタップを伝えるだけのUIで、家事の操作や遷移は呼び出し側が行う。
-public struct HouseworkBoardListContent<RowMenu: View>: View {
+public struct HouseworkBoardListContent<RowMenu: View, ProfileIconContent: View>: View {
 
     let state: HouseworkState
     let list: HouseworkBoardList
-    /// 完了した家事の担当者名を引くための同居人一覧
+    /// 完了した家事の担当者を引くための同居人一覧
     let memberList: CohabitantMemberList
+    /// プロフィール画像の保存先から表示する画像。読み込みはロジックを持つ側（`HouseworkFeature`）が行う
+    let profileIcon: (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
     /// ログイン中のユーザーのID。ありがとうの状況と、選択できる家事の判定に使う
     let ownUserId: String
     /// 一覧がタブバーの裏まで伸びている分の高さ
@@ -43,6 +45,7 @@ public struct HouseworkBoardListContent<RowMenu: View>: View {
         state: HouseworkState,
         list: HouseworkBoardList,
         memberList: CohabitantMemberList,
+        @ViewBuilder profileIcon: @escaping (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent,
         ownUserId: String,
         bottomContentInset: CGFloat,
         selectedHouseworkState: Binding<HouseworkState>,
@@ -57,6 +60,7 @@ public struct HouseworkBoardListContent<RowMenu: View>: View {
         self.state = state
         self.list = list
         self.memberList = memberList
+        self.profileIcon = profileIcon
         self.ownUserId = ownUserId
         self.bottomContentInset = bottomContentInset
         _selectedHouseworkState = selectedHouseworkState
@@ -147,6 +151,7 @@ private extension HouseworkBoardListContent {
         return HouseBoardListRow(
             houseworkItem: item.originalItem,
             completionInfo: completionInfo,
+            profileIcon: profileIcon,
             showsCompleteButton: !isSelecting && item.state == .incomplete,
             showsMoreButton: !isSelecting && !quickActions(of: item).isEmpty,
             onTapRow: { onTapItem(item) },
@@ -223,6 +228,7 @@ private extension HouseworkBoardListContent {
             ),
         ]),
         memberList: .init(value: [], ownId: ""),
+        profileIcon: ProfileIcon.preview,
         ownUserId: "ownUserId",
         bottomContentInset: .zero,
         selectedHouseworkState: $selectedState,
@@ -274,6 +280,7 @@ private extension HouseworkBoardListContent {
             ],
             ownId: "ownUserId"
         ),
+        profileIcon: ProfileIcon.preview,
         ownUserId: "ownUserId",
         bottomContentInset: .zero,
         selectedHouseworkState: $selectedState,

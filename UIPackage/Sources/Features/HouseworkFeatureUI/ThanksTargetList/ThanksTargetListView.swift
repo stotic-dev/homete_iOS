@@ -13,11 +13,13 @@ import SwiftUI
 /// 選択モードでは、まだありがとうを送っていない家事を選んで一括でありがとうを送れる（家事ボードの複数選択と同じ操作）。
 /// 末尾には、昨日より前の家事を並べる過去のありがとう漏れの一覧へのリンクを置く。
 /// ホームの過去の促しを出し切った後も、過去の一覧に行けるようにするため。
-public struct ThanksTargetListView: View {
+public struct ThanksTargetListView<ProfileIconContent: View>: View {
 
     let summary: ThanksPromptSummary
     let ownUserId: String
     let members: CohabitantMemberList
+    /// プロフィール画像の保存先から表示する画像。読み込みはロジックを持つ側（`HouseworkFeature`）が行う
+    let profileIcon: (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
     @Binding var isSelecting: Bool
     /// 選択中の家事のID
     ///
@@ -36,6 +38,7 @@ public struct ThanksTargetListView: View {
         summary: ThanksPromptSummary,
         ownUserId: String,
         members: CohabitantMemberList,
+        @ViewBuilder profileIcon: @escaping (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent,
         isSelecting: Binding<Bool>,
         selectedIDs: Binding<Set<String>>,
         onTapRow: @escaping (HouseworkBoardItem) -> Void,
@@ -46,6 +49,7 @@ public struct ThanksTargetListView: View {
         self.summary = summary
         self.ownUserId = ownUserId
         self.members = members
+        self.profileIcon = profileIcon
         _isSelecting = isSelecting
         _selectedIDs = selectedIDs
         self.onTapRow = onTapRow
@@ -183,6 +187,7 @@ private extension ThanksTargetListView {
                 executors: item.executors.compactMap { members.member($0.userId) },
                 thanksStatus: thanksStatus
             ),
+            profileIcon: profileIcon,
             showsCompleteButton: false,
             // ありがとうを伝えるための一覧なので、ほかの操作は家事ボードや詳細に任せる
             showsMoreButton: false,
@@ -258,6 +263,7 @@ public extension CohabitantMemberList {
             summary: .previewSample,
             ownUserId: "ownUserId",
             members: .thanksTargetPreviewSample,
+            profileIcon: ProfileIcon.preview,
             isSelecting: .constant(false),
             selectedIDs: .constant([]),
             onTapRow: { _ in },
@@ -275,6 +281,7 @@ public extension CohabitantMemberList {
             summary: .previewSample,
             ownUserId: "ownUserId",
             members: .thanksTargetPreviewSample,
+            profileIcon: ProfileIcon.preview,
             isSelecting: .constant(true),
             selectedIDs: .constant([]),
             onTapRow: { _ in },
@@ -293,6 +300,7 @@ public extension CohabitantMemberList {
             summary: summary,
             ownUserId: "ownUserId",
             members: .thanksTargetPreviewSample,
+            profileIcon: ProfileIcon.preview,
             isSelecting: .constant(true),
             selectedIDs: .constant([summary.thankableItems[0].id]),
             onTapRow: { _ in },
@@ -310,6 +318,7 @@ public extension CohabitantMemberList {
             summary: .init(thankableItems: [], notSentCount: 0, executorNames: []),
             ownUserId: "ownUserId",
             members: .init(value: [], ownId: "ownUserId"),
+            profileIcon: ProfileIcon.preview,
             isSelecting: .constant(false),
             selectedIDs: .constant([]),
             onTapRow: { _ in },
