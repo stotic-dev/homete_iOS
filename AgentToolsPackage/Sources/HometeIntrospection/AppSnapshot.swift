@@ -76,6 +76,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var accountLinkHost: AccountLinkHostSnapshot?
     /// アカウント連携の画面を出していなければ`nil`（オンボーディングのApple連携のステップでも使う）
     public var accountLink: AccountLinkSnapshot?
+    /// 一番下が設定画面（メニュー）でなければ`nil`
+    public var setting: SettingSnapshot?
+    /// 一番下が通知設定でなければ`nil`
+    public var settingNotification: SettingNotificationSnapshot?
     /// 一番下がオンボーディングでなければ`nil`
     public var onboarding: OnboardingSnapshot?
     /// オンボーディングのニックネームの登録でなければ`nil`
@@ -121,6 +125,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         login: LoginSnapshot? = nil,
         accountLinkHost: AccountLinkHostSnapshot? = nil,
         accountLink: AccountLinkSnapshot? = nil,
+        setting: SettingSnapshot? = nil,
+        settingNotification: SettingNotificationSnapshot? = nil,
         onboarding: OnboardingSnapshot? = nil,
         onboardingRegistration: OnboardingRegistrationSnapshot? = nil,
         partnerRegistration: PartnerRegistrationSnapshot? = nil,
@@ -160,6 +166,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.login = login
         self.accountLinkHost = accountLinkHost
         self.accountLink = accountLink
+        self.setting = setting
+        self.settingNotification = settingNotification
         self.onboarding = onboarding
         self.onboardingRegistration = onboardingRegistration
         self.partnerRegistration = partnerRegistration
