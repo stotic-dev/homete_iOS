@@ -49,6 +49,8 @@ public struct Scenario: Sendable {
         case announcementList(AnnouncementSetup)
         /// ログイン前の説明画面か、アカウント連携の画面
         case auth(AuthScenarioRoot)
+        /// 問い合わせの一覧。最初の取得を終えた状態から始める
+        case inquiry(InquirySetup)
 
     }
 
@@ -111,6 +113,10 @@ public struct Scenario: Sendable {
 
         case .announcementList:
             // お知らせのClientはfixture（`FixtureAnnouncementBackend`）にしか向けていない
+            return true
+
+        case .inquiry:
+            // 問い合わせのClient（Functions）はfixture（`FixtureInquiryBackend`）にしか向けていない
             return true
 
         default:
@@ -255,6 +261,7 @@ public extension Scenario {
         .announcements, .announcementsEmpty, .announcementsLoadFails,
         .welcome, .welcomeInvited, .welcomeFails,
         .accountLink, .accountLinkRequired, .accountLinkInUse, .accountLinkFails,
+        .inquiries, .inquiriesEmpty, .inquiriesSendFails, .inquiriesLoadFailsOnce,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -357,6 +364,9 @@ private extension Scenario {
 
         case let .auth(root):
             return makeAuthRoot(root, tasks: tasks, lifetime: lifetime)
+
+        case let .inquiry(setup):
+            return makeInquiryRoot(setup, tasks: tasks)
         }
     }
 
