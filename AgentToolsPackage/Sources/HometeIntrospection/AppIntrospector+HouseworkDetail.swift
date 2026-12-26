@@ -84,8 +84,7 @@ extension AppIntrospector {
         if detail.image.state.isUploading {
             return []
         }
-        let imageModalActions = houseworkDetailImageModalActions(detail.image, host: host)
-        if !imageModalActions.isEmpty {
+        if let imageModalActions = houseworkDetailImageModalActions(detail.image, host: host) {
             return imageModalActions
         }
         if state.isProcessing || state.postponeConfirmation != nil || state.isPresentedMemoNotEditableAlert

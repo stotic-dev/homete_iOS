@@ -29,11 +29,14 @@ extension AppIntrospector {
         return nil
     }
 
-    /// 画像の欄から開いた画面・ペイウォール・アラートを出している間の操作。出していなければ空
+    /// 画像の欄から開いた画面・ペイウォール・アラートを出している間の操作。出していなければ`nil`
+    ///
+    /// 出している間に押せる操作が無いとき（拡大表示で画像を消している途中）は空を返す。
+    /// 空と`nil`を分けるのは、詳細画面の操作へ戻らないようにするため
     func houseworkDetailImageModalActions(
         _ image: HouseworkDetailImageViewModel,
         host: any HouseworkDetailHosting
-    ) -> [AvailableAction] {
+    ) -> [AvailableAction]? { // swiftlint:disable:this discouraged_optional_collection
         let state = image.state
         if let source = state.pickSource {
             return imagePickerActions(source, image: image, host: host)
@@ -62,7 +65,7 @@ extension AppIntrospector {
                 },
             ]
         }
-        return []
+        return nil
     }
 
     /// 家事詳細の画面に並べる、画像の欄の操作

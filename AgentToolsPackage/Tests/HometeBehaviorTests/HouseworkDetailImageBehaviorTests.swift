@@ -139,6 +139,27 @@ struct HouseworkDetailImageBehaviorTests {
         #expect(actual == expected)
     }
 
+    @Test("確認で「消す」を押してから消し終えるまでは、全画面の通信中の表示で何も操作できない")
+    func deletingImage() async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver(.houseworkDetailImages)
+        try driver.perform("openImage", ["id": "own-image"])
+        try driver.perform("deleteImage")
+
+        // Act
+
+        try driver.perform("confirmDeleteImage")
+
+        // Assert
+
+        var image = initialImage
+        image.viewerImageId = "own-image"
+        image.isDeletingImage = true
+        let expected = detailSnapshot(image: image, currentScreen: .houseworkImageViewer, availableActions: [])
+        #expect(driver.snapshot == expected)
+    }
+
     @Test("確認で「キャンセル」を押すと、消さずに拡大表示へ戻る")
     func cancelDeleteImage() async throws {
         // Arrange
