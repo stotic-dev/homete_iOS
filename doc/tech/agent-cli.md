@@ -157,6 +157,19 @@ printf '%s\n' \
 | `frequentHouseworkEdit` | `openMemo`（シートの操作は `houseworkMemoEdit` と同じ） / `confirm`（確定できるときだけ。追加する家事のIDは `new-1` から順に振る） / `close` / `dismiss` | `.memoTapped` / `.confirmTapped` / `.closeTapped`、`FrequentHouseworkManagementViewModel.Action.editDismissed` |
 | `frequentHouseworkImport` | `toggleCandidate`（`title`。登録済みの候補は押せない） / `import`（選んだ候補があるときだけ） / `close` / `dismiss` | `FrequentHouseworkImportViewModel.Action.candidateTapped` / `.importTapped` / `.closeTapped`、`FrequentHouseworkManagementViewModel.Action.importDismissed` |
 | `frequentHouseworkImport` | `showPremium` / `closeAlert`（上限の案内を出している間だけ） | `.upgradeTapped` / `.limitAlertDismissed` |
+| `houseworkBoard` | `selectDate`（`date`: `yyyy-MM-dd`。`houseworkBoard.dates` のどれか） / `selectTab`（`tab`: `incomplete`・`completed`） | `HouseworkBoardViewModel.Action.dateSelected` / `.stateSelected` |
+| `houseworkBoard` | `openCalendar` / `showPremium`（保存期間の案内を出しているときだけ） / `openTemplate` / `add` / `startSelecting` | `.yearMonthTapped` / `.storageLimitTapped` / `.houseworkTemplateTapped` / `.addTapped` / `.selectingChanged(true)` |
+| `houseworkBoard` | `complete`（`id`。未完了の家事があるときだけ） / `sendThanks`（`id`。ハートが出ている完了の家事だけ） / `menu`（`id`・`action`: その行の `menuActions` のどれか） | `.completeTapped` / `.thanksTapped` / `.menuActionSelected` |
+| `houseworkBoard` | `stopSelecting` / `toggleSelection`（`id`。選べる家事だけ） / `bulk`（`action`: `houseworkBoard.bulkActions` のどれか）（選択モードの間だけ。`add` も並ぶ） | `.selectingChanged(false)` / `.selectionChanged` / `.bulkActionTapped` |
+| `houseworkBoard` | `retry`（読み込みに失敗したときだけ。ほかの操作は並ばない） | `.retryTapped` |
+| `houseworkBoard`・`incompleteHouseworkList` | `confirmPostpone` / `cancelPostpone`（まわす前の確認を出している間だけ） / `dismissError`（エラーが出ているときだけ）（ほかの操作は並ばない） | `HouseworkQuickActionViewModel.Action.postponeConfirmed` / `.postponeConfirmationDismissed` / `.errorDismissed`（ボードの書き込みのエラーは `HouseworkBoardViewModel.Action.errorDismissed`） |
+| `houseworkBoard` | `closePaywall` / `closeTemplate`（ペイウォール・家事テンプレートを全画面で出している間だけ。ほかの操作は並ばない） | `.fullScreenDismissed` |
+| `houseworkBoardDatePicker` | `selectCalendarDate`（`date`。カレンダーで選べる日） / `showPremium`（保存期間の案内を出しているときだけ） / `close` / `dismiss` | `.datePickerDateSelected` / `.datePickerStorageLimitTapped` / `.sheetDismissed` と、カレンダーが閉じきった `.sheetDisappeared` |
+| `houseworkRegister`・`houseworkThanks`・`houseworkAddHelper`（家事ボードから開いたとき） | `dismiss` | `.sheetDismissed` と `.sheetDisappeared` |
+| `houseworkComplete`（家事ボード・未完了の家事の一覧から開いたとき） | `houseworkComplete` と同じ。`dismiss` だけ送り先が変わる | `HouseworkBoardViewModel.Action.completionDismissed` / `IncompleteHouseworkListViewModel.Action.completionDismissed` |
+| `incompleteHouseworkList` | `complete`（`id`） / `menu`（`id`・`action`）（家事があるときだけ） | `IncompleteHouseworkListViewModel.Action.completeTapped` / `.menuActionSelected` |
+
+家事ボードの行を押して家事詳細を開く操作（pushする家事詳細）は、CLIには並べない。家事詳細は `detail` のシナリオで動かす。家事の登録・ありがとう・手伝った人のシートと、家事テンプレート・ペイウォールの全画面の画面は、中身をボードのViewModelが持たないので閉じる操作だけが並ぶ。家事ボードのシナリオはiOSのリアルタイムリスナーを張らず、開いたときに7日前まで遡って家事を取り、選んだ日の家事も取るだけにする（`Scenario+HouseworkBoard.swift`）。
 
 いつもの家事のカテゴリは、カスタムカテゴリだけ `name` を出す。プリセットと「その他」は表示する言語で名前が変わるので、`id` だけを出す。
 
@@ -191,6 +204,10 @@ printf '%s\n' \
 | `frequent-limit` | いつもの家事の管理画面。無料プランの上限の10件（`item1`〜`item10`）まで登録している |
 | `frequent-save-fails-once` | `frequent-registered` と同じ。最初の書き込みだけ失敗する |
 | `frequent-load-fails` | `frequent-registered` と同じ。最初の購読が失敗し、読み込みに失敗した画面から始まる |
+| `board` | 家事ボード。`today` と同じ今日の家事3件と、昨日の未完了のゴミ出し `trash-yesterday`（無料プラン。日付の一覧の先頭に保存期間の案内を出す） |
+| `board-postpone-same-title` | `board` と同じ。明日にも洗濯 `laundry-tomorrow` があり、今日の洗濯を明日へまわすと確認のアラートを出す |
+| `board-write-fails-once` | `board` と同じ。最初の書き込みだけ失敗する |
+| `incomplete-list` | 今日の未完了の家事の一覧。`today` と同じ家事（洗濯 `laundry`・掃除 `cleaning` が未完了） |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 
