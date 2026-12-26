@@ -214,97 +214,6 @@ public extension Scenario {
         return calendar
     }
 
-    static let empty = Scenario(name: "empty", summary: "今日の家事が無い")
-
-    static let today = Scenario(
-        name: "today",
-        summary: "今日の家事が3件（洗濯・掃除が未完了、料理が完了済み）",
-        items: todayItems
-    )
-
-    static let completeFailsOnce = Scenario(
-        name: "complete-fails-once",
-        summary: "todayと同じ。最初の書き込みだけ失敗する",
-        writeFailures: 1,
-        items: todayItems
-    )
-
-    static let completedByPartner = Scenario(
-        name: "completed-by-partner",
-        summary: "todayと同じ画面。サーバーでは、洗濯をパートナーが先に完了にしている（画面はまだ未完了のまま）",
-        items: todayItems,
-        serverItems: { today in
-            todayItems(today: today).map { item in
-                guard item.id == "laundry" else { return item }
-                return item.updateCompleted(
-                    at: today,
-                    executors: [.init(userId: "partner", percentage: 100, point: item.point)],
-                    effort: .normal
-                )
-            }
-        }
-    )
-
-    static let templateRegisteredByPartner = Scenario(
-        name: "template-registered-by-partner",
-        summary: "todayに、未登録のテンプレートの家事（ゴミ出し）を足した画面。サーバーでは、パートナーが別のIDで同じゴミ出しを登録して完了にしている",
-        template: trashTemplate,
-        items: todayItems,
-        serverItems: { today in
-            todayItems(today: today) + [
-                item(
-                    id: "partner-trash",
-                    title: "ゴミ出し",
-                    point: 5,
-                    today: today,
-                    createdOrder: 3,
-                    state: .completed,
-                    executors: [.init(userId: "partner", percentage: 100, point: 5)],
-                    templateHouseworkItemId: trashTemplate.items[0].id
-                ),
-            ]
-        }
-    )
-
-    static let memoNew = Scenario(
-        name: "memo-new",
-        summary: "メモの編集シート。メモが無い家事に新しく書く（無料プラン）",
-        root: .memoEdit(memo: nil, isPremium: false)
-    )
-
-    static let memoEdit = Scenario(
-        name: "memo-edit",
-        summary: "メモの編集シート。書いてあるメモ（テキストと、チェック済みの牛乳・未チェックの卵）を直す（無料プラン）",
-        root: .memoEdit(memo: shoppingMemo, isPremium: false)
-    )
-
-    static let memoNewPremium = Scenario(
-        name: "memo-new-premium",
-        summary: "memo-newと同じ。プレミアムプランを購読中",
-        root: .memoEdit(memo: nil, isPremium: true)
-    )
-
-    static let profile = Scenario(
-        name: "profile",
-        summary: "プロフィール設定。ユーザー名は「たいち」、プロフィール画像は未登録",
-        root: .profileSetting(profileImageStoragePath: nil, failsWrites: false)
-    )
-
-    static let profileWithImage = Scenario(
-        name: "profile-with-image",
-        summary: "profileと同じ。プロフィール画像を登録してある",
-        root: .profileSetting(profileImageStoragePath: registeredProfileImagePath, failsWrites: false)
-    )
-
-    static let profileSaveFails = Scenario(
-        name: "profile-save-fails",
-        summary: "profile-with-imageと同じ。アカウント・画像の書き込みがすべて失敗する",
-        root: .profileSetting(profileImageStoragePath: registeredProfileImagePath, failsWrites: true)
-    )
-
-    /// プロフィール画像を登録してあるシナリオの、画像の保存先
-    static let registeredProfileImagePath = ProfileImage.storagePath(userId: account.id, imageId: "registered")
-
     static let all: [Scenario] = [
         .empty, .today, .completeFailsOnce, .completedByPartner, .templateRegisteredByPartner, .memoNew, .memoEdit,
         .memoNewPremium, .templateNone, .templateWeekly, .templateOtherEditor, .templateConflict, .houseworkDetail,
@@ -324,20 +233,6 @@ public extension Scenario {
 }
 
 private extension Scenario {
-
-    static let shoppingMemo = HouseworkMemo(
-        text: "駅前のスーパーで",
-        checklist: [
-            .init(id: "milk", title: "牛乳", isChecked: true),
-            .init(id: "egg", title: "卵", isChecked: false),
-        ]
-    )
-
-    /// 2026/1/1（木）のテンプレート。ゴミ出しが1件
-    static let trashTemplate = HouseworkTemplateDay(
-        dayOfWeek: .thursday,
-        items: [.init(id: .init(id: "trash"), title: "ゴミ出し", point: 5, updatedAt: .distantPast)]
-    )
 
     /// 自分のアカウントの保存先。プロフィール設定のシナリオだけ、画像・書き込みの失敗を決める
     func makeProfileBackend() -> FixtureProfileBackend {
@@ -394,19 +289,7 @@ private extension Scenario {
             )
 
         case let .profileSetting(profileImageStoragePath, _):
-            let accountStore = AccountStore(
-                accountInfoClient: profileBackend.accountInfoClient,
-                account: Self.account.replacingProfileImageStoragePath(profileImageStoragePath)
-            )
-            return .profileSetting(
-                ProfileSettingViewModel(
-                    accountStore: accountStore,
-                    useCase: profileBackend.profileImageUseCase,
-                    cropImage: profileBackend.cropImage,
-                    tasks: tasks
-                ),
-                accountStore
-            )
+            return makeProfileSettingRoot(profileImageStoragePath, backend: profileBackend, tasks: tasks)
 
         case let .frequentHousework(setup):
             return makeFrequentHouseworkRoot(setup, tasks: tasks, lifetime: lifetime)
@@ -433,6 +316,36 @@ private extension Scenario {
                 tasks: tasks
             )
         }
+    }
+
+}
+
+extension Scenario {
+
+    /// シナリオの家事。`today`の日の家事として、登録した順（`createdOrder`）に並べる
+    static func item(
+        id: String,
+        title: String,
+        point: Int,
+        today: Date,
+        createdOrder: Int,
+        state: HouseworkState = .incomplete,
+        executors: [HouseworkExecutor] = [],
+        templateHouseworkItemId: HouseworkTemplateItem.ItemId? = nil
+    ) -> HouseworkItem {
+        HouseworkItem(
+            id: id,
+            indexedDate: .init(value: today),
+            title: title,
+            point: point,
+            state: state,
+            executors: executors,
+            effort: .normal,
+            executedAt: state == .completed ? today : nil,
+            templateHouseworkItemId: templateHouseworkItemId,
+            // 登録した順に並ぶよう、作った日時をずらす
+            createdAt: today.addingTimeInterval(TimeInterval(createdOrder))
+        )
     }
 
 }
