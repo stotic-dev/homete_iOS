@@ -34,10 +34,10 @@ public final class HouseworkDetailViewModel {
 
     /// 画像の欄
     public let image: HouseworkDetailImageViewModel
-    /// 出している、完了にするシート
-    public private(set) var completion: HouseworkCompleteViewModel?
-    /// 出している、メモの編集シート
-    public private(set) var memoEdit: HouseworkMemoEditViewModel?
+    /// 出している、完了にするシート。出し入れは`HouseworkDetailViewModel+ChildSheets.swift`
+    public internal(set) var completion: HouseworkCompleteViewModel?
+    /// 出している、メモの編集シート。出し入れは`HouseworkDetailViewModel+ChildSheets.swift`
+    public internal(set) var memoEdit: HouseworkMemoEditViewModel?
     /// 結果を返したか、呼び出し側が提示をやめたか。以降に届いた操作・非同期の結果は捨てる
     public private(set) var isClosed = false
     /// 家事の一覧の変化で、表示している家事を最新の記録に合わせた回数
@@ -47,7 +47,7 @@ public final class HouseworkDetailViewModel {
 
     /// 副作用（`HouseworkDetailViewModel+Effects.swift`）からも使う
     @ObservationIgnored let houseworkListStore: HouseworkListStore
-    @ObservationIgnored private let makeMemoItemId: @MainActor () -> String
+    @ObservationIgnored let makeMemoItemId: @MainActor () -> String
     @ObservationIgnored let tasks: TaskTracker
     /// 結果を返したら手放す。iOSの呼び出し側はViewで、`dismiss`などを捕まえるため
     @ObservationIgnored private var onFinish: (@MainActor (Outcome) -> Void)?
@@ -334,41 +334,9 @@ private extension HouseworkDetailViewModel {
 
 }
 
-// MARK: - 子のシート
+// MARK: - 子のシートの結果
 
-private extension HouseworkDetailViewModel {
-
-    func presentCompletion() {
-        guard completion == nil else { return }
-        completion = HouseworkCompleteViewModel(
-            item: state.item,
-            step: .detail,
-            members: context.members,
-            account: context.account,
-            houseworkListStore: houseworkListStore,
-            tasks: tasks,
-            onFinish: { [weak self] _ in
-                self?.closeCompletion()
-            }
-        )
-    }
-
-    func closeCompletion() {
-        completion?.close()
-        completion = nil
-    }
-
-    func presentMemoEdit() {
-        guard memoEdit == nil, state.item.originalItem.canEditMemo else { return }
-        memoEdit = HouseworkMemoEditViewModel(
-            memo: state.item.originalItem.memo,
-            isPremium: context.isPremium,
-            makeItemId: makeMemoItemId,
-            onFinish: { [weak self] outcome in
-                self?.memoEditFinished(outcome)
-            }
-        )
-    }
+extension HouseworkDetailViewModel {
 
     func memoEditFinished(_ outcome: HouseworkMemoEditViewModel.Outcome) {
         // シートのViewModelは結果を返したときに自分で閉じている
@@ -377,11 +345,6 @@ private extension HouseworkDetailViewModel {
               let cohabitantId = context.account.cohabitantId else { return }
         state.isProcessing = true
         startMemoSave(memo, target: state.item, cohabitantId: cohabitantId, limitPolicy: memoLimitPolicy)
-    }
-
-    func closeMemoEdit() {
-        memoEdit?.close()
-        memoEdit = nil
     }
 
 }

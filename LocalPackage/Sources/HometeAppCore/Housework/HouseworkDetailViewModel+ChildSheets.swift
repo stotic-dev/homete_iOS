@@ -1,0 +1,51 @@
+//
+//  HouseworkDetailViewModel+ChildSheets.swift
+//  LocalPackage
+//
+
+import Foundation
+import HometeDomain
+
+// MARK: - 子のシート
+
+/// 子のViewModelを持つシートの出し入れ。詳細の`state`は変えず、子のViewModelだけを作って手放す
+extension HouseworkDetailViewModel {
+
+    func presentCompletion() {
+        guard completion == nil else { return }
+        completion = HouseworkCompleteViewModel(
+            item: state.item,
+            step: .detail,
+            members: context.members,
+            account: context.account,
+            houseworkListStore: houseworkListStore,
+            tasks: tasks,
+            onFinish: { [weak self] _ in
+                self?.closeCompletion()
+            }
+        )
+    }
+
+    func closeCompletion() {
+        completion?.close()
+        completion = nil
+    }
+
+    func presentMemoEdit() {
+        guard memoEdit == nil, state.item.originalItem.canEditMemo else { return }
+        memoEdit = HouseworkMemoEditViewModel(
+            memo: state.item.originalItem.memo,
+            isPremium: context.isPremium,
+            makeItemId: makeMemoItemId,
+            onFinish: { [weak self] outcome in
+                self?.memoEditFinished(outcome)
+            }
+        )
+    }
+
+    func closeMemoEdit() {
+        memoEdit?.close()
+        memoEdit = nil
+    }
+
+}
