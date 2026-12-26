@@ -44,14 +44,6 @@ public final class AppIntrospector {
         case let .houseworkDetail(host):
             return houseworkDetailSnapshot(host, availableActions: actions)
 
-        case let .contribution(summary, calendar):
-            return AppSnapshot(
-                currentScreen: currentScreen,
-                availableActions: actions,
-                contributionSummary: ContributionSummarySnapshot(summary),
-                contributionAnalytics: summary.analytics.map { ContributionAnalyticsSnapshot($0, calendar: calendar) }
-            )
-
         case let .profileSetting(profileSetting, accountStore):
             return AppSnapshot(
                 currentScreen: currentScreen,
@@ -67,6 +59,18 @@ public final class AppIntrospector {
 
         case let .thanksTargetList(list, calendar):
             return thanksTargetListSnapshot(list, calendar: calendar)
+
+        case let .paywall(host):
+            return paywallSnapshot(host, actions: actions)
+
+        case let .houseworkBoard(board, calendar):
+            return houseworkBoardSnapshot(board, calendar: calendar, actions: actions)
+
+        case let .incompleteHouseworkList(list, calendar):
+            return incompleteHouseworkListSnapshot(list, calendar: calendar, actions: actions)
+
+        case let .dashboard(dashboard, calendar):
+            return dashboardSnapshot(dashboard, calendar: calendar, actions: actions)
         }
     }
 
@@ -78,6 +82,9 @@ public final class AppIntrospector {
                 .union(Self.frequentHouseworkActionNames)
                 .union(Self.registerHouseworkActionNames)
                 .union(Self.thanksTargetListActionNames)
+                .union(Self.paywallActionNames)
+                .union(Self.houseworkBoardActionNames)
+                .union(Self.dashboardActionNames)
             if knownNames.contains(request.action) {
                 throw IntrospectionError(
                     code: .actionNotAvailable,
@@ -156,9 +163,6 @@ extension AppIntrospector {
         case let .houseworkDetail(host):
             houseworkDetailScreen(host)
 
-        case let .contribution(summary, _):
-            summary.analytics == nil ? .contributionSummary : .contributionAnalytics
-
         case let .profileSetting(profileSetting, _):
             profileSetting.state.cropping == nil ? .profileSetting : .profileImageCrop
 
@@ -170,53 +174,67 @@ extension AppIntrospector {
 
         case let .thanksTargetList(list, _):
             thanksTargetListScreen(list)
+
+        case let .paywall(host):
+            paywallScreen(host)
+
+        case let .houseworkBoard(board, _):
+            houseworkBoardScreen(board)
+
+        case let .incompleteHouseworkList(list, _):
+            list.completion == nil ? .incompleteHouseworkList : .houseworkComplete
+
+        case let .dashboard(dashboard, _):
+            dashboardScreen(dashboard)
         }
     }
 
     func availableActions() -> [AvailableAction] {
         switch session.root {
         case let .today(today):
-            guard let completion = today.completion else {
-                return todayActions(today)
-            }
-            return completionActions(completion) { today.send(.completionDismissed) }
+            todayRootActions(today)
 
         case let .memoEdit(host):
-            return memoEditHostActions(host)
+            memoEditHostActions(host)
 
         case let .houseworkDetail(host):
-            return houseworkDetailActions(host)
+            houseworkDetailActions(host)
 
         case let .houseworkTemplate(template):
-            return houseworkTemplateActions(template)
-
-        case let .contribution(summary, _):
-            return contributionActions(summary)
+            houseworkTemplateActions(template)
 
         case let .profileSetting(profileSetting, _):
-            return profileSettingActions(profileSetting)
+            profileSettingActions(profileSetting)
 
         case let .frequentHousework(management):
-            return frequentHouseworkActions(management)
+            frequentHouseworkActions(management)
 
         case let .registerHousework(host):
-            return registerHouseworkActions(host)
+            registerHouseworkActions(host)
 
         case let .thanksTargetList(list, _):
-            return thanksTargetListActions(list)
+            thanksTargetListActions(list)
+
+        case let .paywall(host):
+            paywallHostActions(host)
+
+        case let .houseworkBoard(board, calendar):
+            houseworkBoardActions(board, calendar: calendar)
+
+        case let .incompleteHouseworkList(list, _):
+            incompleteHouseworkListActions(list)
+
+        case let .dashboard(dashboard, _):
+            dashboardActions(dashboard)
         }
     }
 
-    /// メモの編集シートを開く元の代役と、シートの操作
-    func memoEditHostActions(_ host: any MemoEditHosting) -> [AvailableAction] {
-        guard let memoEdit = host.memoEdit else {
-            return [
-                AvailableAction("openMemo", summary: "「メモ」を押す（メモの編集シートを出す）") { _ in
-                    host.openMemoEdit()
-                },
-            ]
+    /// 今日の家事と、そこから出す完了にするシートの操作
+    func todayRootActions(_ today: TodayHouseworkViewModel) -> [AvailableAction] {
+        guard let completion = today.completion else {
+            return todayActions(today)
         }
-        return memoEditActions(memoEdit) { host.dismissMemoEdit() }
+        return completionActions(completion) { today.send(.completionDismissed) }
     }
 
     func todayActions(_ today: TodayHouseworkViewModel) -> [AvailableAction] {
@@ -279,98 +297,6 @@ extension AppIntrospector {
         if state.error != nil {
             actions.append(AvailableAction("dismissError", summary: "エラーのアラートを閉じる") { _ in
                 completion.send(.errorDismissed)
-            })
-        }
-        return actions
-    }
-
-    /// - Parameter dismiss: シートを下へスワイプして閉じたことを、シートを出している親へ伝える
-    func memoEditActions(
-        _ memoEdit: HouseworkMemoEditViewModel,
-        dismiss: @escaping @MainActor () -> Void
-    ) -> [AvailableAction] {
-        let state = memoEdit.state
-        // ペイウォールは全画面で出るので、閉じるまでシートの操作はできない
-        if state.isPresentedPaywall {
-            return [
-                AvailableAction("closePaywall", summary: "ペイウォールを閉じる") { _ in
-                    memoEdit.send(.paywallDismissed)
-                },
-            ]
-        }
-        if state.isPresentedDiscardConfirm {
-            return [
-                AvailableAction("confirmDiscard", summary: "破棄の確認で「破棄する」を押す") { _ in
-                    memoEdit.send(.discardConfirmed)
-                },
-                AvailableAction("cancelDiscard", summary: "破棄の確認を、破棄せずに閉じる") { _ in
-                    memoEdit.send(.discardConfirmDismissed)
-                },
-            ]
-        }
-        return memoInputActions(memoEdit) + memoClosingActions(memoEdit, dismiss: dismiss)
-    }
-
-    /// テキスト・チェックリストの入力と、上限の案内
-    func memoInputActions(_ memoEdit: HouseworkMemoEditViewModel) -> [AvailableAction] {
-        let state = memoEdit.state
-        var actions = [
-            AvailableAction("inputText", summary: "テキストを入力する（入力欄の内容を置き換える）", arguments: ["text"]) { arguments in
-                memoEdit.send(.textChanged(arguments["text", default: ""]))
-            },
-        ]
-        if state.canAddItem {
-            actions.append(AvailableAction("addItem", summary: "「項目を追加」を押す（空の項目を末尾に足す）") { _ in
-                memoEdit.send(.itemAddTapped)
-            })
-        }
-        if !state.draft.checklist.isEmpty {
-            let itemIds = Set(state.draft.checklist.map(\.id))
-            actions += [
-                AvailableAction(
-                    "editItem",
-                    summary: "チェックリストの項目名を入力する",
-                    arguments: ["id", "title"]
-                ) { arguments throws(IntrospectionError) in
-                    let id = try Self.checklistItemId(arguments, in: itemIds)
-                    memoEdit.send(.itemTitleChanged(id: id, title: arguments["title", default: ""]))
-                },
-                AvailableAction(
-                    "removeItem",
-                    summary: "チェックリストの項目を削除する",
-                    arguments: ["id"]
-                ) { arguments throws(IntrospectionError) in
-                    let id = try Self.checklistItemId(arguments, in: itemIds)
-                    memoEdit.send(.itemRemoveTapped(id: id))
-                },
-            ]
-        }
-        if state.showsUpgradeGuide {
-            actions.append(AvailableAction("showPremium", summary: "上限の案内で「プレミアムプランを見る」を押す") { _ in
-                memoEdit.send(.upgradeTapped)
-            })
-        }
-        return actions
-    }
-
-    /// 保存・閉じる
-    func memoClosingActions(
-        _ memoEdit: HouseworkMemoEditViewModel,
-        dismiss: @escaping @MainActor () -> Void
-    ) -> [AvailableAction] {
-        let state = memoEdit.state
-        var actions: [AvailableAction] = []
-        if state.canSave {
-            actions.append(AvailableAction("save", summary: "保存ボタンを押す") { _ in
-                memoEdit.send(.saveTapped)
-            })
-        }
-        actions.append(AvailableAction("close", summary: "閉じるボタンを押す（変更があれば破棄の確認を出す）") { _ in
-            memoEdit.send(.closeTapped)
-        })
-        if state.canDismiss {
-            actions.append(AvailableAction("dismiss", summary: "シートを下へスワイプして閉じる") { _ in
-                dismiss()
             })
         }
         return actions

@@ -48,3 +48,12 @@ public enum HouseworkState: CaseIterable, Identifiable, Codable, Sendable {
     }
 
 }
+
+public extension HouseworkState {
+
+    /// 家事ボードのタブ・ページャーに出す状態（「やらない」はボードから除いているので出さない）
+    static var pageableCases: [HouseworkState] {
+        [.incomplete, .completed]
+    }
+
+}

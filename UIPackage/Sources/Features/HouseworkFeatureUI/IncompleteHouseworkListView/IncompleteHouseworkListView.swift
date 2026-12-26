@@ -75,7 +75,6 @@ private extension IncompleteHouseworkListView {
         HouseBoardListRow(
             houseworkItem: item.originalItem,
             // 未完了の家事には担当者もありがとうも無いので、完了リスト向けの表示は渡さない
-            completionInfo: nil,
             showsCompleteButton: item.state == .incomplete,
             // 未完了の家事だけを並べる画面なので、出せるアクションは状態だけで決まる
             showsMoreButton: !HouseworkQuickAction.actions(for: item.state).isEmpty,
