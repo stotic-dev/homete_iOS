@@ -246,6 +246,7 @@ public extension Scenario {
         .p2pRegistration, .p2pRegistrationFollower, .p2pRegistrationPartnerCancels, .p2pRegistrationPartnerLeaves,
         .p2pRegistrationSendFails, .p2pRegistrationJoinFails,
         .houseworkBoardEmpty, .incompleteHouseworkListEmpty, .thanksTodayEmpty, .thanksPastEmpty,
+        .templateLoadFailsOnce, .templateSaveFailsOnce,
     ]
 
     static func named(_ name: String) -> Scenario? {

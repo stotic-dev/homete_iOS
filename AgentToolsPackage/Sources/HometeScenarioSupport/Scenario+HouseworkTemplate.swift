@@ -19,19 +19,27 @@ public struct HouseworkTemplateSetup: Sendable {
     public var editors: [HouseworkTemplateEditor]
     /// 自分が最初に保存しようとしたときに、先に他のメンバーが保存する内容
     public var partnerSave: FixtureHouseworkTemplateBackend.PartnerSave?
+    /// 最初から数えて、テンプレートの一覧の取得を失敗させる回数
+    public var loadFailures: Int
+    /// 最初から数えて、テンプレートの保存を失敗させる回数
+    public var saveFailures: Int
 
     public init(
         hasTemplate: Bool,
         days: [HouseworkTemplateDay] = [],
         monthlyItems: [HouseworkTemplateMonthlyItem] = [],
         editors: [HouseworkTemplateEditor] = [],
-        partnerSave: FixtureHouseworkTemplateBackend.PartnerSave? = nil
+        partnerSave: FixtureHouseworkTemplateBackend.PartnerSave? = nil,
+        loadFailures: Int = 0,
+        saveFailures: Int = 0
     ) {
         self.hasTemplate = hasTemplate
         self.days = days
         self.monthlyItems = monthlyItems
         self.editors = editors
         self.partnerSave = partnerSave
+        self.loadFailures = loadFailures
+        self.saveFailures = saveFailures
     }
 
 }
@@ -79,6 +87,26 @@ public extension Scenario {
         ))
     )
 
+    static let templateLoadFailsOnce = Scenario(
+        name: "template-load-fails-once",
+        summary: "template-weeklyと同じ。最初のテンプレートの取得だけ失敗し、読み込めなかった画面を出す",
+        root: .houseworkTemplate({
+            var setup = weeklySetup
+            setup.loadFailures = 1
+            return setup
+        }())
+    )
+
+    static let templateSaveFailsOnce = Scenario(
+        name: "template-save-fails-once",
+        summary: "template-weeklyと同じ。最初の保存だけ失敗する",
+        root: .houseworkTemplate({
+            var setup = weeklySetup
+            setup.saveFailures = 1
+            return setup
+        }())
+    )
+
 }
 
 extension Scenario {
@@ -93,7 +121,9 @@ extension Scenario {
             monthlyItems: setup.monthlyItems,
             version: setup.hasTemplate ? 1 : 0,
             editors: setup.editors,
-            partnerSave: setup.partnerSave
+            partnerSave: setup.partnerSave,
+            loadFailures: setup.loadFailures,
+            saveFailures: setup.saveFailures
         )
         let listStore = HouseworkTemplateListStore(
             houseworkTemplateClient: backend.client,
