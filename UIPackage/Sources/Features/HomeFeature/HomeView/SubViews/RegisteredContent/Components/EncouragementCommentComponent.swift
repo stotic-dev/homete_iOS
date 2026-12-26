@@ -48,6 +48,10 @@ struct EncouragementCommentComponent: View {
         .onAppear {
             viewModel.send(.appeared)
         }
+        // 別のタブ・pushした先へ移ったら、隠れている間に生成を終えても出したことにしない
+        .onDisappear {
+            viewModel.send(.disappeared)
+        }
         // アプリに戻ってきたときも、ホームが出たものとして扱う
         .onChange(of: scenePhase) { _, newValue in
             switch newValue {

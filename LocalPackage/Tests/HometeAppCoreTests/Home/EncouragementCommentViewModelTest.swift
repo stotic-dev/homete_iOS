@@ -177,6 +177,63 @@ struct EncouragementCommentViewModelTest {
         #expect(events.value == [])
     }
 
+    @Test("ホームを出したままコメントを生成し終えると、生成したコメントの種類を分析イベントで送る")
+    func updateCommentWhileVisibleLogsShown() async {
+        // Arrange
+
+        let events = TestBox<[AnalyticsEvent]>(value: [])
+        let viewModel = makeGeneratingViewModel(analyticsClient: .init(log: { events.value.append($0) }))
+        viewModel.send(.appeared)
+
+        // Act
+
+        await viewModel.updateComment()
+
+        // Assert
+
+        #expect(events.value == [.encouragementComment(.shown(kind: .selfPraise, step: .dashboard))])
+    }
+
+    @Test("コメントの生成中にホームから離れると、生成を終えてもコメントは出すが、出したと分析イベントを送らない")
+    func updateCommentAfterDisappearedDoesNotLog() async {
+        // Arrange
+
+        let events = TestBox<[AnalyticsEvent]>(value: [])
+        let viewModel = makeGeneratingViewModel(analyticsClient: .init(log: { events.value.append($0) }))
+        viewModel.send(.appeared)
+        viewModel.send(.disappeared)
+
+        // Act
+
+        await viewModel.updateComment()
+
+        // Assert
+
+        #expect(viewModel.comment == .init(text: Self.generatedText, kind: .selfPraise, source: .generated))
+        #expect(events.value == [])
+    }
+
+    @Test("コメントの決め直しがキャンセルされると、生成を終えても出したと分析イベントを送らない")
+    func cancelledUpdateCommentDoesNotLog() async {
+        // Arrange
+
+        let events = TestBox<[AnalyticsEvent]>(value: [])
+        let viewModel = makeGeneratingViewModel(analyticsClient: .init(log: { events.value.append($0) }))
+        viewModel.send(.appeared)
+        let update = Task {
+            await viewModel.updateComment()
+        }
+
+        // Act
+
+        update.cancel()
+        await update.value
+
+        // Assert
+
+        #expect(events.value == [])
+    }
+
     @Test("ありがとうの促しを押すと、分析イベントを送る")
     func thanksTappedLogs() {
         // Arrange
@@ -246,6 +303,29 @@ private extension EncouragementCommentViewModelTest {
     /// 自分が終えた家事に、はなこさんから今日ありがとうが届いている
     var receivedThanks: ReceivedThanksSummary {
         .init(count: 1, senderNames: ["はなこ"], latestSentAt: thanksSentAt)
+    }
+
+    nonisolated static let generatedText = "今日も洗い物と洗濯、おつかれさまです。3日続けて家事をしていて、すてきですね"
+
+    /// 自分が今日終えた家事（ありがとうは届いていない）があり、ねぎらいのコメントを生成して出す
+    func makeGeneratingViewModel(analyticsClient: AnalyticsClient) -> EncouragementCommentViewModel {
+        let item = HouseworkItem.makeForTest(id: 1, indexedDate: today, state: .completed, executorId: "own")
+        let houseworkListStore = HouseworkListStore(items: [
+            .init(items: [item], metaData: .init(indexedDate: .init(value: today))),
+        ])
+        let encouragementCommentStore = EncouragementCommentStore(
+            houseworkManager: .init(houseworkClient: .previewValue, allItems: [item], fetchedRange: today ... now),
+            encouragementCommentClient: .init { _ in Self.generatedText },
+            cacheClient: .previewValue
+        )
+        return EncouragementCommentViewModel(
+            context: .init(now: now, template: nil, members: members, account: account),
+            houseworkListStore: houseworkListStore,
+            encouragementCommentStore: encouragementCommentStore,
+            displayRecordClient: .previewValue,
+            analyticsClient: analyticsClient,
+            calendar: .japanese
+        )
     }
 
     func makeViewModel(

@@ -44,6 +44,8 @@ public final class EncouragementCommentViewModel {
         case contextChanged(Context)
         /// ホームが出た（タブの切り替え・push先からの戻りを含む）
         case appeared
+        /// ホームが隠れた（別のタブ・pushした先へ移った）。隠れている間は、出した回として数えず、分析イベントも送らない
+        case disappeared
         /// アプリがバックグラウンドに入った
         case enteredBackground
         /// アプリが前面に戻った。権限などのOSのダイアログを閉じたときにも届く
@@ -93,6 +95,8 @@ public final class EncouragementCommentViewModel {
     var receivedThanksCountedAppearance: Int?
     /// 過去の促しを出した回として数えた、ホームが出た回の通し番号。表示中に上限に達しても消さないために使う
     var pastThanksPromptCountedAppearance: Int?
+    /// カードを画面に出しているか。出していない間に表示が変わっても、数えたり分析イベントを送ったりしない
+    @ObservationIgnored var isVisible = false
     /// アプリがバックグラウンドに入ったか。復帰したときだけホームが出た回として数えるために使う
     @ObservationIgnored private var hasEnteredBackground = false
     /// 最後に「出した」と分析イベントを送ったコメントの種類
@@ -173,10 +177,14 @@ public final class EncouragementCommentViewModel {
             applyDisplay()
 
         case .appeared:
+            isVisible = true
             appearance += 1
             // ホームが出るたびに、出しているコメントの種類を送り直す
             needsLogShownKinds = true
             applyDisplay()
+
+        case .disappeared:
+            isVisible = false
 
         case .enteredBackground:
             hasEnteredBackground = true
@@ -199,7 +207,8 @@ public final class EncouragementCommentViewModel {
     /// 最新の家事の実施状況で、ねぎらいのコメントを決め直す
     ///
     /// `commentUpdateTrigger`が変わるたびに、Viewのタスクから呼ぶ。生成はStoreがViewのタスクから切り離して走らせるので、
-    /// 途中でタスクがキャンセルされても生成と保存は最後まで行われる
+    /// 途中でタスクがキャンセルされても生成と保存は最後まで行われる。
+    /// キャンセルされたとき（ホームから離れた・決め直しが始まった）は、生成を終えても出した回として数えず、分析イベントも送らない
     public func updateComment() async {
         await encouragementCommentStore.update(
             ownUserId: context.account.id,
@@ -208,6 +217,7 @@ public final class EncouragementCommentViewModel {
             now: context.now,
             calendar: calendar
         )
+        guard !Task.isCancelled else { return }
         applyDisplay()
     }
 
