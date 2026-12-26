@@ -60,11 +60,11 @@ public struct HouseworkDetailItemListContent: View {
             }
             if !executors.isEmpty {
                 SectionCard(.localized("担当者")) {
-                    ForEach(Array(executors.enumerated()), id: \.element.userId) { index, executor in
+                    ForEach(Array(executors.enumerated()), id: \.element.executor.userId) { index, executor in
                         if index > 0 {
                             Divider()
                         }
-                        executorRow(executor)
+                        executorRow(executor.executor, member: executor.member)
                     }
                 }
             }
@@ -86,8 +86,10 @@ public struct HouseworkDetailItemListContent: View {
 private extension HouseworkDetailItemListContent {
 
     /// グループのメンバーの担当者（グループを抜けたメンバーは名前が分からないため出さない）
-    var executors: [HouseworkExecutor] {
-        item.executors.filter { cohabitantMemberList.userName($0.userId) != nil }
+    var executors: [(executor: HouseworkExecutor, member: CohabitantMember)] {
+        item.executors.compactMap { executor in
+            cohabitantMemberList.member(executor.userId).map { (executor, $0) }
+        }
     }
 
     /// 完了した家事の頑張り度。上乗せしたときはポイントの内訳を添える（例: `がんばった（10pt → 12pt）`）
@@ -124,17 +126,27 @@ private extension HouseworkDetailItemListContent {
             .foregroundStyle(.textSecondary)
     }
 
-    func executorRow(_ executor: HouseworkExecutor) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: .space16) {
-            Text(cohabitantMemberList.userName(executor.userId) ?? "")
-                .font(with: .body)
-                .foregroundStyle(.textPrimary)
+    /// 担当者のプロフィール画像と名前。画像が未登録の人は既定のアイコンを出す
+    func executorRow(_ executor: HouseworkExecutor, member: CohabitantMember) -> some View {
+        HStack(spacing: .space16) {
+            HStack(spacing: .space8) {
+                StoredProfileIcon(storagePath: member.profileImageStoragePath, diameter: Self.executorIconDiameter)
+                    .accessibilityHidden(true)
+                Text(member.userName)
+                    .font(with: .body)
+                    .foregroundStyle(.textPrimary)
+            }
             Spacer(minLength: .zero)
             if let shareLabel = executorShareLabel(executor) {
                 valueText(shareLabel)
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// 担当者のプロフィール画像の直径。名前の文字（`body`）と並べて浮かない大きさ
+    static var executorIconDiameter: CGFloat {
+        28
     }
 
     func thanksMessageRow(_ thanksMessage: HouseworkThanksMessage) -> some View {
@@ -256,6 +268,49 @@ private extension HouseworkDetailItemListContent {
             state: .completed,
             executorId: "test",
             effort: .hard,
+            executedAt: .distantPast
+        )
+    )
+    .padding()
+    .setupEnvironmentForPreview()
+}
+
+#Preview("HouseworkDetailItemListContent_プロフィール画像あり", traits: .sizeThatFitsLayout) {
+    HouseworkDetailItemListContent(
+        cohabitantMemberList: .init(
+            value: [.init(id: "own", userName: "たいち", profileImageStoragePath: "Account/own/ProfileImages/a.jpg")],
+            ownId: "own"
+        ),
+        item: .makeForPreview(
+            title: "洗濯",
+            point: 10,
+            state: .completed,
+            executorId: "own",
+            executedAt: .distantPast
+        )
+    )
+    .padding()
+    .setupEnvironmentForPreview()
+}
+
+// 画像を登録している人としていない人で担当した家事は、登録していない人だけ既定のアイコンになる
+#Preview("HouseworkDetailItemListContent_複数人で担当_プロフィール画像あり", traits: .sizeThatFitsLayout) {
+    HouseworkDetailItemListContent(
+        cohabitantMemberList: .init(
+            value: [
+                .init(id: "own", userName: "たいち", profileImageStoragePath: "Account/own/ProfileImages/a.jpg"),
+                .init(id: "partner", userName: "はなこ"),
+            ],
+            ownId: "own"
+        ),
+        item: .makeForPreview(
+            title: "洗濯",
+            point: 10,
+            state: .completed,
+            executors: [
+                .init(userId: "own", percentage: 60, point: 6),
+                .init(userId: "partner", percentage: 40, point: 4),
+            ],
             executedAt: .distantPast
         )
     )
