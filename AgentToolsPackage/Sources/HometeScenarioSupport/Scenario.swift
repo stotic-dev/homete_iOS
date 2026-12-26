@@ -57,6 +57,8 @@ public struct Scenario: Sendable {
         case inquiry(InquirySetup)
         /// 招待リンクからグループに参加する画面を開く元の画面。参加の画面を開いた状態から始める
         case cohabitantJoin(CohabitantJoinSetup)
+        /// 近くの相手とP2Pで登録する画面を開く元の画面。登録の画面を開いた状態から始める
+        case cohabitantRegistration(P2PRegistrationSetup)
 
     }
 
@@ -126,8 +128,9 @@ public struct Scenario: Sendable {
             // 問い合わせのClient（Functions）はfixture（`FixtureInquiryBackend`）にしか向けていない
             return true
 
-        // 招待のClient（Functions）はfixture（`FixtureCohabitantInvitationBackend`）にしか向けていない
-        case .cohabitantJoin:
+        // 招待のClient（Functions）はfixture（`FixtureCohabitantInvitationBackend`）にしか向けていない。
+        // P2P登録の近くの相手の端末も、fixture（`FixtureP2PBackend`）が演じる
+        case .cohabitantJoin, .cohabitantRegistration:
             return true
 
         default:
@@ -280,6 +283,8 @@ public extension Scenario {
         .onboarding, .onboardingApple, .onboardingFails,
         .cohabitantJoin, .cohabitantJoinAlreadyMember, .cohabitantJoinExpired, .cohabitantJoinFails,
         .dashboardThanksReceived,
+        .p2pRegistration, .p2pRegistrationFollower, .p2pRegistrationPartnerCancels, .p2pRegistrationPartnerLeaves,
+        .p2pRegistrationSendFails, .p2pRegistrationJoinFails,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -364,6 +369,9 @@ private extension Scenario {
 
         case let .cohabitantJoin(setup):
             return makeCohabitantJoinRoot(setup, tasks: tasks)
+
+        case let .cohabitantRegistration(setup):
+            return makeCohabitantRegistrationRoot(setup, tasks: tasks)
         }
     }
 

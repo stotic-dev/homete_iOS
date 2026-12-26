@@ -106,6 +106,12 @@ struct ScenarioBackendTests {
         "join-expired": [.fixture],
         "join-fails": [.fixture],
         "dashboard-thanks-received": [.fixture, .emulator],
+        "p2p-registration": [.fixture],
+        "p2p-registration-follower": [.fixture],
+        "p2p-registration-partner-cancels": [.fixture],
+        "p2p-registration-partner-leaves": [.fixture],
+        "p2p-registration-send-fails": [.fixture],
+        "p2p-registration-join-fails": [.fixture],
     ]
 
 }

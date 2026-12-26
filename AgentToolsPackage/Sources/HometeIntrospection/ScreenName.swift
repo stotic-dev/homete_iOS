@@ -130,5 +130,11 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case cohabitantJoinHost
     /// 招待リンクからグループに参加する画面
     case cohabitantJoin
+    /// 近くの相手とP2Pで登録する画面を開く元の画面の代役
+    case cohabitantRegistrationHost
+    /// 近くの相手とP2Pで登録する画面
+    case cohabitantRegistration
+    /// P2Pで登録する画面から出す、招待リンクの共有シート
+    case cohabitantRegistrationShareSheet
 
 }
