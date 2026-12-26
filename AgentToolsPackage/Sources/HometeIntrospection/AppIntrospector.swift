@@ -44,14 +44,6 @@ public final class AppIntrospector {
         case let .houseworkDetail(host):
             return houseworkDetailSnapshot(host, availableActions: actions)
 
-        case let .contribution(summary, calendar):
-            return AppSnapshot(
-                currentScreen: currentScreen,
-                availableActions: actions,
-                contributionSummary: ContributionSummarySnapshot(summary),
-                contributionAnalytics: summary.analytics.map { ContributionAnalyticsSnapshot($0, calendar: calendar) }
-            )
-
         case let .profileSetting(profileSetting, accountStore):
             return AppSnapshot(
                 currentScreen: currentScreen,
@@ -64,6 +56,9 @@ public final class AppIntrospector {
 
         case let .registerHousework(host):
             return registerHouseworkSnapshot(host, actions: actions)
+
+        case let .dashboard(dashboard, calendar):
+            return dashboardSnapshot(dashboard, calendar: calendar, actions: actions)
         }
     }
 
@@ -74,6 +69,7 @@ public final class AppIntrospector {
                 .union(Self.houseworkTemplateActionNames)
                 .union(Self.frequentHouseworkActionNames)
                 .union(Self.registerHouseworkActionNames)
+                .union(Self.dashboardActionNames)
             if knownNames.contains(request.action) {
                 throw IntrospectionError(
                     code: .actionNotAvailable,
@@ -144,9 +140,6 @@ extension AppIntrospector {
         case let .houseworkDetail(host):
             houseworkDetailScreen(host)
 
-        case let .contribution(summary, _):
-            summary.analytics == nil ? .contributionSummary : .contributionAnalytics
-
         case let .profileSetting(profileSetting, _):
             profileSetting.state.cropping == nil ? .profileSetting : .profileImageCrop
 
@@ -155,6 +148,9 @@ extension AppIntrospector {
 
         case let .registerHousework(host):
             registerHouseworkScreen(host)
+
+        case let .dashboard(dashboard, _):
+            dashboardScreen(dashboard)
         }
     }
 
@@ -182,9 +178,6 @@ extension AppIntrospector {
         case let .houseworkTemplate(template):
             return houseworkTemplateActions(template)
 
-        case let .contribution(summary, _):
-            return contributionActions(summary)
-
         case let .profileSetting(profileSetting, _):
             return profileSettingActions(profileSetting)
 
@@ -193,6 +186,9 @@ extension AppIntrospector {
 
         case let .registerHousework(host):
             return registerHouseworkActions(host)
+
+        case let .dashboard(dashboard, _):
+            return dashboardActions(dashboard)
         }
     }
 

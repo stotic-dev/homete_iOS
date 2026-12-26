@@ -37,8 +37,6 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case houseworkImagePicker
     /// 家事詳細の画像の欄から開く、画像の拡大表示（消す操作はCLIでは動かせない）
     case houseworkImageViewer
-    /// ダッシュボードの貢献度のサマリーカード
-    case contributionSummary
     /// 貢献度の分析画面（家事の記録）
     case contributionAnalytics
     /// プロフィール設定
@@ -57,6 +55,8 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case registerHouseworkHost
     /// 家事の登録シート
     case registerHousework
+    /// ダッシュボード（グループに所属しているとき）
+    case dashboard
 
 }
 
@@ -65,7 +65,7 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
 
     /// 一番上に出ている画面
     public var currentScreen: ScreenName
-    /// 一番下が「今日の家事」でなければ`nil`
+    /// 一番下が「今日の家事」・ダッシュボードでなければ`nil`
     public var todayHousework: TodayHouseworkSnapshot?
     /// 完了にするシートを出していなければ`nil`
     public var houseworkComplete: HouseworkCompleteSnapshot?
@@ -77,7 +77,7 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var houseworkDetailHost: HouseworkDetailHostSnapshot?
     /// 家事詳細を開いていなければ`nil`
     public var houseworkDetail: HouseworkDetailSnapshot?
-    /// 一番下が貢献度のサマリーカードでなければ`nil`
+    /// 一番下がダッシュボードでなければ`nil`
     public var contributionSummary: ContributionSummarySnapshot?
     /// 貢献度の分析画面を出していなければ`nil`
     public var contributionAnalytics: ContributionAnalyticsSnapshot?
@@ -97,6 +97,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var registerHouseworkHost: RegisterHouseworkHostSnapshot?
     /// 家事の登録シートを出していなければ`nil`
     public var registerHousework: RegisterHouseworkSnapshot?
+    /// 一番下がダッシュボードでなければ`nil`
+    public var dashboard: DashboardSnapshot?
+    /// 一番下がダッシュボードでなければ`nil`
+    public var pastIncompleteHousework: PastIncompleteHouseworkSnapshot?
 
     public init(
         currentScreen: ScreenName,
@@ -115,7 +119,9 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         frequentHousework: FrequentHouseworkManagementSnapshot? = nil,
         houseworkAddHelper: HouseworkAddHelperSnapshot? = nil,
         registerHouseworkHost: RegisterHouseworkHostSnapshot? = nil,
-        registerHousework: RegisterHouseworkSnapshot? = nil
+        registerHousework: RegisterHouseworkSnapshot? = nil,
+        dashboard: DashboardSnapshot? = nil,
+        pastIncompleteHousework: PastIncompleteHouseworkSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -134,6 +140,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.houseworkAddHelper = houseworkAddHelper
         self.registerHouseworkHost = registerHouseworkHost
         self.registerHousework = registerHousework
+        self.dashboard = dashboard
+        self.pastIncompleteHousework = pastIncompleteHousework
     }
 
 }

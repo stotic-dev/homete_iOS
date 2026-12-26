@@ -26,9 +26,6 @@ public struct Scenario: Sendable {
 
         /// 家事詳細を開く元の画面。家事の一覧にある`houseworkId`の家事の詳細を開いた状態から始める
         case houseworkDetail(houseworkId: String, isPremium: Bool)
-        /// ダッシュボードの貢献度のサマリーカード
-        /// - Parameter isPremium: プレミアムプランを購読中か。閲覧できる期間と広告の表示が変わる
-        case contribution(isPremium: Bool)
         /// 設定画面から開くプロフィール設定
         /// - Parameters:
         ///   - profileImageStoragePath: 登録してあるプロフィール画像の保存先。未登録なら`nil`
@@ -38,6 +35,8 @@ public struct Scenario: Sendable {
         case frequentHousework(FrequentHouseworkSetup)
         /// 家事の登録シートを開く元の画面。いつもの家事の購読を始めて、シートを閉じた状態から始める
         case registerHousework(RegisterHouseworkSetup)
+        /// ダッシュボード。グループを購読し、読み込みを終えた状態から始める
+        case dashboard(DashboardSetup)
 
     }
 
@@ -85,6 +84,11 @@ public struct Scenario: Sendable {
         switch root {
         case .houseworkTemplate, .profileSetting, .frequentHousework, .registerHousework:
             return true
+
+        // グループの購読はどの向き先でもfixture（`FixtureCohabitantBackend`）なので、失敗の注入もfixtureでしか確かめない
+        case let .dashboard(setup) where setup.cohabitantLoadFailures > 0:
+            return true
+
         default:
             return false
         }
@@ -306,6 +310,7 @@ public extension Scenario {
         .contributionPremium, .frequentNone, .frequentRegistered, .frequentLimit, .frequentSaveFailsOnce,
         .frequentLoadFails, .register, .registerFrequentLimit, .registerFailsOnce, .registerFrequentSaveFails,
         .profile, .profileWithImage, .profileSaveFails,
+        .dashboard, .dashboardPremium, .dashboardLoadFailsOnce,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -376,14 +381,6 @@ private extension Scenario {
                 tasks: tasks
             )
 
-        case let .contribution(isPremium):
-            return makeContributionRoot(
-                isPremium: isPremium,
-                houseworkManager: houseworkManager,
-                calendar: calendar,
-                tasks: tasks
-            )
-
         case let .profileSetting(profileImageStoragePath, _):
             let accountStore = AccountStore(
                 accountInfoClient: profileBackend.accountInfoClient,
@@ -404,6 +401,15 @@ private extension Scenario {
 
         case let .registerHousework(setup):
             return makeRegisterHouseworkRoot(setup, store: houseworkListStore, tasks: tasks, lifetime: lifetime)
+
+        case let .dashboard(setup):
+            return makeDashboardRoot(
+                setup,
+                houseworkListStore: houseworkListStore,
+                houseworkManager: houseworkManager,
+                calendar: calendar,
+                tasks: tasks
+            )
         }
     }
 
