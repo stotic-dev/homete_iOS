@@ -5,6 +5,7 @@
 
 #if DEBUG
 
+import HometeAppCore
 import HometeDomain
 import HometeDomainUI
 import HometeUI
@@ -15,39 +16,39 @@ import SwiftUI
 /// - Note: DEBUGビルド限定。本番ビルドには含まれない
 struct DebugMenuView: View {
 
-    @Environment(\.routeResolver) var router
-    @Environment(\.appDependencies.debugAuthClient) var debugAuthClient
-    @Environment(\.appDependencies.appReviewStateClient) var appReviewStateClient
-    @Environment(\.appDependencies.screenTutorialStateClient) var screenTutorialStateClient
-    @Environment(\.appDependencies.houseworkEntryHistoryClient) var houseworkEntryHistoryClient
-    @Environment(\.appDependencies.debugLocalDataClient) var debugLocalDataClient
-    @Environment(\.appDependencies.debugLiveActivityClient) var debugLiveActivityClient
+    @Environment(\.appDependencies) var appDependencies
     @Environment(AccountAuthStore.self) var accountAuthStore
     /// 設定画面はタブの画面から開くため、通常は必ず注入されている
     @Environment(RegistrationTutorialStore.self) var registrationTutorialStore: RegistrationTutorialStore?
 
-    @State var isShowOnboarding = false
-    @State var isShowPaywall = false
-    @State var isShowCohabitantRegistration = false
-    @State var isShowRevokeResult = false
-    @State var revokeResultMessage = ""
-    @State var appReviewState: AppReviewState?
-    @State var isPresentedResetConfirmAlert = false
-    @State var resetFailureMessage: String?
-    @State var liveActivityFailureMessage: String?
-    @LoadingState var loadingState
+    var body: some View {
+        DebugMenuContentView(viewModel: DebugMenuViewModel(dependencies: .init(
+            appDependencies: appDependencies,
+            deleteAccount: { [accountAuthStore] in try await accountAuthStore.deleteAccount() },
+            startRegistrationTutorial: { [registrationTutorialStore] in await registrationTutorialStore?.start() },
+            now: { .now }
+        )))
+    }
+
+}
+
+/// ViewModelを持ち、デバッグメニューを描く
+private struct DebugMenuContentView: View {
+
+    @Environment(\.routeResolver) var router
+    @State var viewModel: DebugMenuViewModel
 
     var body: some View {
         List {
             Section(.localized("オンボーディング")) {
                 Button(.localized("アカウント登録からPaywallまでを表示")) {
-                    isShowOnboarding = true
+                    viewModel.send(.coverTapped(.onboarding))
                 }
                 Text("ダミーのアカウント・購読情報で動作します。実際のアカウント情報や購読状態は変更されません。", bundle: #bundle)
                     .font(with: .caption)
                     .foregroundStyle(.textSecondary)
                 Button(.localized("退会して、はじめから試す"), role: .destructive) {
-                    isPresentedResetConfirmAlert = true
+                    viewModel.send(.resetAllDataTapped)
                 }
                 Text("""
                 退会して、サーバーと端末に残したデータをすべて消します。2人以下のグループに参加していれば、グループごと消えます。\
@@ -60,7 +61,7 @@ struct DebugMenuView: View {
             }
             Section(.localized("同居人の登録")) {
                 Button(.localized("P2P登録を試す")) {
-                    isShowCohabitantRegistration = true
+                    viewModel.send(.coverTapped(.cohabitantRegistration))
                 }
                 Text("複数の端末でこの画面を開くと、実際のP2P通信で登録を最後まで試せます。グループの作成と同居人IDの保存はモックのため、今のグループや登録状態は変わりません。", bundle: #bundle)
                     .font(with: .caption)
@@ -68,15 +69,13 @@ struct DebugMenuView: View {
             }
             Section(.localized("チュートリアル")) {
                 Button(.localized("グループ登録直後のチュートリアルを表示")) {
-                    Task {
-                        await registrationTutorialStore?.start()
-                    }
+                    viewModel.send(.registrationTutorialTapped)
                 }
                 Text("設定画面を閉じると、タブの画面に重ねて表示されます。最後まで見るか閉じるまで、アプリを起動し直しても表示されます。", bundle: #bundle)
                     .font(with: .caption)
                     .foregroundStyle(.textSecondary)
                 Button(.localized("画面ごとのチュートリアルの記録を消す"), role: .destructive) {
-                    resetScreenTutorials()
+                    viewModel.send(.resetScreenTutorialsTapped)
                 }
                 Text("家事登録シートと家事テンプレート画面を次に開いたときに、チュートリアルがもう一度表示されます。", bundle: #bundle)
                     .font(with: .caption)
@@ -84,12 +83,10 @@ struct DebugMenuView: View {
             }
             Section(.localized("Live Activity")) {
                 Button(.localized("ありがとうを促すLive Activityを開始")) {
-                    startLiveActivity()
+                    viewModel.send(.startLiveActivityTapped)
                 }
                 Button(.localized("表示中のLive Activityを終了"), role: .destructive) {
-                    Task {
-                        await debugLiveActivityClient.endAll()
-                    }
+                    viewModel.send(.endLiveActivityTapped)
                 }
                 Text("""
                 本番では21:00にサーバーから開始されるLive Activityを、この端末だけで開始します。\
@@ -101,22 +98,22 @@ struct DebugMenuView: View {
             }
             Section(.localized("課金")) {
                 Button(.localized("Paywallを表示")) {
-                    isShowPaywall = true
+                    viewModel.send(.coverTapped(.paywall))
                 }
             }
             Section(.localized("アプリ評価")) {
                 appReviewStateContent
                 Button(.localized("課金で出せる状態にする")) {
-                    prepareAppReview(.purchase)
+                    viewModel.send(.prepareAppReviewTapped(.purchase))
                 }
                 Button(.localized("ありがとう10回で出せる状態にする")) {
-                    prepareAppReview(.thanksCount)
+                    viewModel.send(.prepareAppReviewTapped(.thanksCount))
                 }
                 Button(.localized("使い始めて2週間後のありがとうで出せる状態にする")) {
-                    prepareAppReview(.thanksAfterTwoWeeks)
+                    viewModel.send(.prepareAppReviewTapped(.thanksAfterTwoWeeks))
                 }
                 Button(.localized("記録をリセット"), role: .destructive) {
-                    resetAppReviewState()
+                    viewModel.send(.resetAppReviewTapped)
                 }
                 Text("""
                 状態を整えた後、無料プランから課金するか、同居人からありがとうを受け取ると、評価ダイアログが出ます。\
@@ -129,10 +126,10 @@ struct DebugMenuView: View {
             }
             Section(.localized("ログイン情報の失効")) {
                 Button(.localized("失効させる（アプリはこのまま）")) {
-                    Task { await revokeRefreshTokens() }
+                    viewModel.send(.revokeTapped)
                 }
                 Button(.localized("失効させて、すぐにトークンを取り直す")) {
-                    Task { await revokeRefreshTokensAndRefresh() }
+                    viewModel.send(.revokeAndRefreshTapped)
                 }
                 Text("""
                 サーバー側で自分のログイン情報を失効させます。STG環境限定で、本番では動きません。
@@ -146,84 +143,55 @@ struct DebugMenuView: View {
                 .foregroundStyle(.textSecondary)
             }
         }
-        .alert(.localized("退会して、すべてのデータを消しますか？"), isPresented: $isPresentedResetConfirmAlert) {
+        .alert(.localized("退会して、すべてのデータを消しますか？"), isPresented: isPresentingAlert(.resetConfirm)) {
             Button(.localized("消す"), role: .destructive) {
-                loadingState.task {
-                    await resetAllData()
-                }
+                viewModel.send(.resetConfirmed)
             }
         } message: {
             Text("消したデータは元に戻せません。", bundle: #bundle)
         }
-        .alert(.localized("データを消せませんでした"), isPresented: isPresentingResetFailure) {
+        .alert(.localized("データを消せませんでした"), isPresented: isPresenting(resetFailureMessage)) {
             Button("OK") {}
         } message: {
             Text(resetFailureMessage ?? "")
         }
-        .alert(.localized("Live Activityを開始できませんでした"), isPresented: isPresentingLiveActivityFailure) {
+        .alert(.localized("Live Activityを開始できませんでした"), isPresented: isPresenting(liveActivityFailureMessage)) {
             Button("OK") {}
         } message: {
             Text(liveActivityFailureMessage ?? "")
         }
-        .fullScreenLoadingIndicator(loadingState)
-        .alert(.localized("ログイン情報の失効"), isPresented: $isShowRevokeResult) {
+        .fullScreenLoadingIndicator(isLoading: viewModel.state.isResetting)
+        .alert(.localized("ログイン情報の失効"), isPresented: isPresenting(revokeResultMessage)) {
             Button("OK") {}
         } message: {
-            Text(revokeResultMessage)
+            Text(revokeResultMessage ?? "")
         }
         .navigationTitle(.localized("デバッグメニュー"))
         .inlineNavigationBarTitleDisplayMode()
         .softTopScrollEdgeEffect()
-        .fullScreenCoverOnIOS(isPresented: $isShowOnboarding) {
+        .fullScreenCoverOnIOS(isPresented: isPresentingCover(.onboarding)) {
             router.resolve(.debugOnboarding)
         }
-        .fullScreenCoverOnIOS(isPresented: $isShowPaywall) {
+        .fullScreenCoverOnIOS(isPresented: isPresentingCover(.paywall)) {
             router.resolve(.paywall(step: nil))
         }
-        .fullScreenCoverOnIOS(isPresented: $isShowCohabitantRegistration) {
+        .fullScreenCoverOnIOS(isPresented: isPresentingCover(.cohabitantRegistration)) {
             router.resolve(.debugCohabitantRegistration)
         }
         .onAppear {
-            appReviewState = appReviewStateClient.load()
+            viewModel.send(.appeared)
         }
-    }
-
-}
-
-// MARK: - Live Activity
-
-private extension DebugMenuView {
-
-    func startLiveActivity() {
-        Task {
-            do {
-                try await debugLiveActivityClient.start()
-            } catch {
-                liveActivityFailureMessage = "\(error)"
-            }
-        }
-    }
-
-    var isPresentingLiveActivityFailure: Binding<Bool> {
-        .init(
-            get: { liveActivityFailureMessage != nil },
-            set: { isPresenting in
-                if !isPresenting {
-                    liveActivityFailureMessage = nil
-                }
-            }
-        )
     }
 
 }
 
 // MARK: - アプリ評価
 
-private extension DebugMenuView {
+private extension DebugMenuContentView {
 
     @ViewBuilder
     var appReviewStateContent: some View {
-        if let appReviewState {
+        if let appReviewState = viewModel.state.appReviewState {
             LabeledContent {
                 Text("\(appReviewState.receivedThanksCount)回", bundle: #bundle)
             } label: {
@@ -264,99 +232,65 @@ private extension DebugMenuView {
             : labels.map { $0.resolved() }.joined(separator: "、")
     }
 
-    func prepareAppReview(_ trigger: AppReviewTrigger) {
-        var policy = AppReviewPolicy(savedState: appReviewStateClient.load(), now: .now)
-        policy.makeReadyForDebug(trigger, now: .now)
-        saveAppReviewState(policy.state)
-    }
-
-    func resetAppReviewState() {
-        saveAppReviewState(AppReviewPolicy(savedState: nil, now: .now).state)
-    }
-
-    func saveAppReviewState(_ state: AppReviewState) {
-        appReviewStateClient.save(state)
-        appReviewState = state
-    }
-
-    func resetScreenTutorials() {
-        Task {
-            for screen in ScreenTutorial.allCases {
-                await screenTutorialStateClient.saveHasSeen(screen, false)
-            }
-        }
-    }
-
 }
 
 // MARK: - プレゼンテーションロジック
 
-private extension DebugMenuView {
+private extension DebugMenuContentView {
 
-    var isPresentingResetFailure: Binding<Bool> {
+    var resetFailureMessage: String? {
+        guard case let .resetFailed(message) = viewModel.state.alert else { return nil }
+        return message
+    }
+
+    var liveActivityFailureMessage: String? {
+        guard case let .liveActivityFailed(message) = viewModel.state.alert else { return nil }
+        return message
+    }
+
+    var revokeResultMessage: String? {
+        guard case let .revokeResult(result) = viewModel.state.alert else { return nil }
+        return switch result {
+        case .revoked:
+            "失効させました。アプリを終了して起動し直すと、起動直後の自動サインアウトを再現できます。"
+
+        case let .revokeFailed(message):
+            "失効に失敗しました: \(message)"
+
+        case .refreshSucceeded:
+            "トークンの取り直しが成功してしまいました。失効が反映されていない可能性があります。"
+
+        case .refreshFailed:
+            "失効させ、トークンの取り直しに失敗しました。ログイン画面に戻ります。"
+        }
+    }
+
+    func isPresentingAlert(_ alert: DebugMenuViewModel.Alert) -> Binding<Bool> {
+        isPresenting(viewModel.state.alert == alert ? alert : nil)
+    }
+
+    /// `value`があるあいだアラートを出し、閉じたら`alertDismissed`を送る
+    func isPresenting(_ value: (some Any)?) -> Binding<Bool> {
         .init(
-            get: { resetFailureMessage != nil },
+            get: { value != nil },
             set: { isPresenting in
                 if !isPresenting {
-                    resetFailureMessage = nil
+                    viewModel.send(.alertDismissed)
                 }
             }
         )
     }
 
-    /// 退会してから、端末に残したデータを消す
-    /// - Note: 退会に失敗したら端末のデータは残す。消してしまうと、アカウントが残ったまま端末の記録だけが無くなる。
-    ///         退会するとサインアウトして説明画面に戻るが、この画面が閉じた後も最後まで消す
-    func resetAllData() async {
-        do {
-            try await accountAuthStore.deleteAccount()
-        } catch {
-            resetFailureMessage = "\(error)"
-            return
-        }
-        do {
-            try await houseworkEntryHistoryClient.save(.init(items: []))
-        } catch {
-            print("failed to remove housework entry history: \(error)")
-        }
-        await debugLocalDataClient.removeAll()
-    }
-
-    /// サーバー側でログイン情報を失効させる
-    /// - Note: 失効させただけではクライアントは気付かない。次にトークンを取り直すタイミング
-    ///         （多くはアプリの起動時）にFirebase Authが自動サインアウトする
-    func revokeRefreshTokens() async {
-        do {
-            try await debugAuthClient.revokeOwnRefreshTokens()
-            showResult("失効させました。アプリを終了して起動し直すと、起動直後の自動サインアウトを再現できます。")
-        } catch {
-            showResult("失効に失敗しました: \(error)")
-        }
-    }
-
-    /// ログイン情報を失効させた直後にトークンを取り直し、その場で自動サインアウトさせる
-    func revokeRefreshTokensAndRefresh() async {
-        do {
-            try await debugAuthClient.revokeOwnRefreshTokens()
-        } catch {
-            showResult("失効に失敗しました: \(error)")
-            return
-        }
-
-        do {
-            try await debugAuthClient.refreshIdToken()
-            // 失効済みなら更新は失敗するはずなので、成功した場合は失効が効いていない
-            showResult("トークンの取り直しが成功してしまいました。失効が反映されていない可能性があります。")
-        } catch {
-            showResult("失効させ、トークンの取り直しに失敗しました。ログイン画面に戻ります。")
-        }
-    }
-
-    func showResult(_ message: String) {
-        revokeResultMessage = message
-        isShowRevokeResult = true
+    func isPresentingCover(_ cover: DebugMenuViewModel.Cover) -> Binding<Bool> {
+        .init(
+            get: { viewModel.state.cover == cover },
+            set: { isPresenting in
+                if !isPresenting {
+                    viewModel.send(.coverDismissed)
+                }
+            }
+        )
     }
 
 }
-
 #endif

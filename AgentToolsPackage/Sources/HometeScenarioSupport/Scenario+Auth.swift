@@ -14,6 +14,8 @@ public enum AuthScenarioRoot: Sendable {
     case welcome(WelcomeSetup)
     /// アカウント連携の画面を開く元の画面。連携の画面を出した状態から始める
     case accountLink(AccountLinkSetup)
+    /// アカウント登録直後のオンボーディング。ニックネームの登録から始める
+    case onboarding(OnboardingSetup)
 
 }
 
@@ -107,6 +109,9 @@ extension Scenario {
 
         case let .accountLink(setup):
             .auth(makeAccountLinkRoot(setup, tasks: tasks, lifetime: lifetime))
+
+        case let .onboarding(setup):
+            .auth(makeOnboardingRoot(setup, tasks: tasks, lifetime: lifetime))
         }
     }
 
@@ -152,6 +157,11 @@ private extension Scenario {
         host.openAccountLink()
         return .accountLink(host)
     }
+
+}
+
+/// オンボーディングのシナリオでも使う
+extension Scenario {
 
     /// 認証状態のリスナーは終わらないので、環境を手放すときに止める
     @MainActor

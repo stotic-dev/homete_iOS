@@ -88,5 +88,33 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case subscriptionManagement
     /// サブスクリプション管理から全画面で出したプランの一覧（中身はペイウォールのシナリオで動かす）
     case subscriptionManagementPaywall
+    /// 設定画面（メニュー）。確認のアラートもここで出す
+    case setting
+    /// 設定画面からpushで開いた画面（中身は設定画面のViewModelが持たない）
+    case settingPushed
+    /// 設定画面から全画面で出した画面（家事テンプレート・いつもの家事・ペイウォール）
+    case settingFullScreen
+    /// 設定画面から出したシート（招待の共有・Apple連携・プロフィール設定）
+    case settingSheet
+    /// 通知設定（通知が許可されているときの設定）
+    case settingNotification
+    /// 通知設定の、通知の許可の案内
+    case settingNotificationGuide
+    /// オンボーディングのニックネームの登録
+    case onboardingRegistration
+    /// オンボーディングのパートナー登録
+    case partnerRegistration
+    /// パートナー登録から出す、OSの共有シート（代役）
+    case onboardingShareSheet
+    /// パートナー登録から出す、P2Pでの登録画面（代役）
+    case onboardingCohabitantRegistration
+    /// パートナー登録から出す、招待への参加確認（代役）
+    case onboardingCohabitantJoin
+    /// オンボーディングのプレミアムプランの特典の説明
+    case premiumIntroduction
+    /// 特典の説明から出す、Paywall（代役）
+    case onboardingPaywall
+    /// オンボーディングのプッシュ通知の案内
+    case onboardingNotificationPermission
 
 }

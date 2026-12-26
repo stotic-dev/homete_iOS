@@ -61,7 +61,7 @@ public struct AccountLinkScreen: View {
 ///
 /// - Note: `onDisappear`でViewModelを閉じない。上に別の画面が全画面で重なっただけでも呼ばれ、戻ってきても操作を受け付けなくなるため。
 ///         ViewModelは画面を破棄したときに`@State`ごと手放す
-private struct AccountLinkContent: View {
+struct AccountLinkContent: View {
 
     @State var viewModel: AccountLinkViewModel
 
