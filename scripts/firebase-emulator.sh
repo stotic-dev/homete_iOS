@@ -8,7 +8,7 @@
 # 設定（firebase.json・ルール・Functions）はhomete_backendのものを使う。場所は HOMETE_BACKEND_DIR（既定はこのリポジトリの隣の
 # ../homete_backend）。homete_backendのファイルは書き換えない。FunctionsはビルドしたJS（functions/lib）を読むので、
 # homete_backendで先に `npm run build` を済ませておく。ログとPIDはこのworktreeの Build/firebase-emulator/ に置く。
-# プロジェクトIDは demo-homete（本物のプロジェクトにつながらない）。
+# プロジェクトIDは demo-homete（本物のプロジェクトにつながらない）。Googleの認証情報は見せずに起動する。
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
@@ -67,10 +67,31 @@ start() {
 
     mkdir -p "$STATE_DIR"
     : > "${LOG_FILE}"
+    # Googleの認証情報を見せずに起動する。見えると、Functionsがエミュレートしていないサービス（Storageなど）へ
+    # 本番のGoogle APIを叩きに行く（ADR-0081）。探しに行く場所はそれぞれ空にする:
+    # - GOOGLE_APPLICATION_CREDENTIALS・FIREBASE_TOKEN は外す
+    # - gcloudのADC（~/.config/gcloud/application_default_credentials.json）は、google-auth-libraryが CLOUDSDK_CONFIG を見ずに
+    #   $HOME/.config/gcloud を探すので、HOME ごと空のフォルダにする。firebase-toolsのログイン情報
+    #   （~/.config/configstore/firebase-tools.json）も同じく隠れる
+    # - GCEのメタデータサーバー（169.254.169.254）は、認証情報が無いときの最後の探し先。Macからは届かず、トリガーが
+    #   60秒のタイムアウトまで止まるので、何も待ち受けていないローカルのポートに向けてすぐ失敗させる
+    # ダウンロード済みのエミュレーター（~/.cache/firebase/emulators）は FIREBASE_EMULATORS_PATH で本来の場所を渡す
+    local isolated_home="$STATE_DIR/no-credentials-home"
+    rm -rf "${isolated_home}"
+    mkdir -p "$isolated_home/.config/gcloud"
+    local emulators_path="${FIREBASE_EMULATORS_PATH:-$HOME/.cache/firebase/emulators}"
     # firestore-debug.log などはカレントディレクトリに書かれるので、homete_backendではなくここで起動する
     (
         cd "$STATE_DIR"
-        nohup firebase emulators:start --only auth,firestore,functions --project "${PROJECT_ID}" --config "${config}" \
+        nohup env -u GOOGLE_APPLICATION_CREDENTIALS -u FIREBASE_TOKEN \
+            HOME="${isolated_home}" \
+            XDG_CONFIG_HOME="$isolated_home/.config" \
+            CLOUDSDK_CONFIG="$isolated_home/.config/gcloud" \
+            FIREBASE_EMULATORS_PATH="${emulators_path}" \
+            METADATA_SERVER_DETECTION=none \
+            GCE_METADATA_IP=127.0.0.1:9 \
+            GCE_METADATA_HOST=127.0.0.1:9 \
+            firebase emulators:start --only auth,firestore,functions --project "${PROJECT_ID}" --config "${config}" \
             >> "${LOG_FILE}" 2>&1 &
         echo $! > "${PID_FILE}"
     )
@@ -92,6 +113,11 @@ start() {
         sleep 2
         waited=$((waited + 2))
     done
+    if grep -q "Application Default Credentials detected" "${LOG_FILE}"; then
+        echo "error: エミュレーターがGoogleの認証情報を見つけた。本番のGoogle APIへ通信しないよう、止める。ログ: ${LOG_FILE}" >&2
+        stop
+        exit 1
+    fi
     echo "エミュレーターを使えるようになった（Auth 9099・Firestore 8080・Functions 5001、プロジェクト ${PROJECT_ID}）"
 }
 
