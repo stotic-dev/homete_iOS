@@ -146,7 +146,7 @@ printf '%s\n' \
 | `contributionAnalytics` | `removeAds`（広告を出しているときだけ） | `.removeAdsTapped` |
 | `contributionAnalytics` | `back` | `ContributionSummaryViewModel.Action.analyticsDismissed`（戻る） |
 | `contributionAnalytics` | `closePaywall`（ペイウォールを出している間だけ。ほかの操作は並ばない） | `.paywallDismissed` |
-| `profileSetting` | `inputUserName`（`name`。入力欄の内容を置き換える。保存している途中も並ぶ） | `ProfileSettingViewModel.Action.userNameChanged` |
+| `profileSetting` | `inputUserName`（`name`。入力欄の内容を置き換える。保存している途中は並ばない） | `ProfileSettingViewModel.Action.userNameChanged` |
 | `profileSetting` | `pickImage` / `pickUnreadableImage`（写真の読み込み・切り抜き・保存をしていないときだけ。前者は横400×縦300の写真を選んで範囲を決める画面を出し、後者は読み込めない写真を選ぶ） | `.imagePicked` |
 | `profileSetting` | `save`（変更があり、ユーザー名がアカウント登録と同じ規則を満たし、写真の準備・保存をしていないときだけ。変えたユーザー名と切り抜いた画像をまとめて保存し、保存できたらシートを閉じる） | `.saveTapped` |
 | `profileSetting` | `close` / `dismiss`（保存している途中は並ばない。変更があれば閉じずに破棄の確認を出す） | `.closeTapped` / `.dismissAttempted`（変更が無いときの `dismiss` は `.closeTapped`） |
