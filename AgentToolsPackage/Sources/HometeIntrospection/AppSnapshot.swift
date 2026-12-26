@@ -61,6 +61,10 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case thanksTargetList
     /// 過去のありがとう漏れの一覧
     case pastThanksTargetList
+    /// ペイウォールを開く元の画面（代役）
+    case paywallHost
+    /// ペイウォール
+    case paywall
     /// 家事ボード
     case houseworkBoard
     /// 家事ボードから開く、家事の登録のシート（中身はCLIでは動かせない）
@@ -113,6 +117,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var thanksTargetList: ThanksTargetListSnapshot?
     /// ありがとうの一覧からメッセージを添えるシートを出していなければ`nil`
     public var houseworkThanks: HouseworkThanksSnapshot?
+    /// 一番下がペイウォールを開く元の画面でなければ`nil`
+    public var paywallHost: PaywallHostSnapshot?
+    /// ペイウォールを出していなければ`nil`
+    public var paywall: PaywallSnapshot?
     /// 一番下が家事ボードでなければ`nil`
     public var houseworkBoard: HouseworkBoardSnapshot?
     /// 一番下が今日の未完了の家事の一覧でなければ`nil`
@@ -138,6 +146,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         registerHousework: RegisterHouseworkSnapshot? = nil,
         thanksTargetList: ThanksTargetListSnapshot? = nil,
         houseworkThanks: HouseworkThanksSnapshot? = nil,
+        paywallHost: PaywallHostSnapshot? = nil,
+        paywall: PaywallSnapshot? = nil,
         houseworkBoard: HouseworkBoardSnapshot? = nil,
         incompleteHouseworkList: IncompleteHouseworkListSnapshot? = nil
     ) {
@@ -160,6 +170,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.registerHousework = registerHousework
         self.thanksTargetList = thanksTargetList
         self.houseworkThanks = houseworkThanks
+        self.paywallHost = paywallHost
+        self.paywall = paywall
         self.houseworkBoard = houseworkBoard
         self.incompleteHouseworkList = incompleteHouseworkList
     }

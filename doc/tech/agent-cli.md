@@ -16,7 +16,7 @@
 
 見た目（レイアウト・文言）は確かめられない。それはVRTとシミュレーターで確かめる（`swift-code-verification`・`simulator-e2e-check` スキル）。
 
-いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・手伝った人を足すシート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、貢献度のサマリーカードと分析画面、家事の登録シート（と、そこから開くメモの編集シート）、設定画面から開くプロフィール設定のシート（と、写真を選ぶと出る範囲を決める画面）、ありがとうを伝えられる家事の一覧（今日・過去）と、そこから開くメッセージを添えるシート。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
+いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・手伝った人を足すシート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、貢献度のサマリーカードと分析画面、家事の登録シート（と、そこから開くメモの編集シート）、設定画面から開くプロフィール設定のシート（と、写真を選ぶと出る範囲を決める画面）、ありがとうを伝えられる家事の一覧（今日・過去）と、そこから開くメッセージを添えるシート、ペイウォール。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
 
 一番下の画面はシナリオで決まる。メモの編集シートは家事・テンプレート・いつもの家事のどこからでも開く共通のシートなので、開く元の画面は代役（`FixtureMemoEditHost`。画面名 `memoEditHost`）にしている。代役は、保存されたメモを自分のメモにして `memoEditHost.memo` に出すことと、シートを開き直すことだけをする。
 
@@ -183,6 +183,9 @@ printf '%s\n' \
 | `thanksTargetList`・`pastThanksTargetList` | `sendThanks`（`id`。まだ送っていない家事だけ） / `openThanks`（`id`） / `startSelecting`（まだ送っていない家事があるときだけ） / `dismissError`（エラーが出ているときだけ。ほかの操作は並ばない） | `ThanksTargetListViewModel.Action.heartTapped` / `.rowTapped` / `.selectingChanged(true)` / `.errorDismissed` |
 | `thanksTargetList`・`pastThanksTargetList`（複数選択モード） | `select` / `deselect`（`id`） / `sendBulkThanks`（選んだ家事に、まだ送っていない家事があるときだけ） / `stopSelecting` | `.selectionChanged` / `.bulkThanksTapped` / `.selectingChanged(false)` |
 | `houseworkThanks` | `inputMessage`（`message`） / `send`（送れるメッセージのときだけ） / `dismiss` / `dismissError`（エラーが出ているときだけ。ほかの操作は並ばない） | `HouseworkThanksViewModel.Action.messageChanged` / `.sendTapped` / `.dismissed`、`ThanksTargetListViewModel.Action.thanksDismissed`＋`.thanksDisappeared` / `.errorDismissed` |
+| `paywallHost` | `openPaywall` | 代役が`PaywallViewModel`を作り、`.appeared`を送る |
+| `paywall` | `selectPackage`（`id`。契約中のプランは選べない） / `purchase`（プランを選んでいるときだけ） / `restore`（プランの一覧を出しているときだけ） / `close` | `PaywallViewModel.Action.packageSelected` / `.purchaseTapped` / `.restoreTapped` / `.closeTapped` |
+| `paywall` | `retry`（取得に失敗したときだけ） / `closeAlert`（アラートが出ているときだけ。ほかの操作は並ばない） | `.retryTapped` / `.alertDismissed` |
 | `houseworkBoard` | `selectDate`（`date`: `yyyy-MM-dd`。`houseworkBoard.dates` のどれか） / `selectTab`（`tab`: `incomplete`・`completed`） | `HouseworkBoardViewModel.Action.dateSelected` / `.stateSelected` |
 | `houseworkBoard` | `openCalendar` / `showPremium`（保存期間の案内を出しているときだけ） / `openTemplate` / `add` / `startSelecting` | `.yearMonthTapped` / `.storageLimitTapped` / `.houseworkTemplateTapped` / `.addTapped` / `.selectingChanged(true)` |
 | `houseworkBoard` | `complete`（`id`。未完了の家事があるときだけ） / `sendThanks`（`id`。ハートが出ている完了の家事だけ） / `menu`（`id`・`action`: その行の `menuActions` のどれか） | `.completeTapped` / `.thanksTapped` / `.menuActionSelected` |
@@ -194,6 +197,8 @@ printf '%s\n' \
 | `houseworkRegister`・`houseworkThanks`・`houseworkAddHelper`（家事ボードから開いたとき） | `dismiss` | `.sheetDismissed` と `.sheetDisappeared` |
 | `houseworkComplete`（家事ボード・未完了の家事の一覧から開いたとき） | `houseworkComplete` と同じ。`dismiss` だけ送り先が変わる | `HouseworkBoardViewModel.Action.completionDismissed` / `IncompleteHouseworkListViewModel.Action.completionDismissed` |
 | `incompleteHouseworkList` | `complete`（`id`） / `menu`（`id`・`action`）（家事があるときだけ） | `IncompleteHouseworkListViewModel.Action.completeTapped` / `.menuActionSelected` |
+
+ペイウォールは全画面で出すので、下へのスワイプで閉じる操作は無い。購入・復元の途中は全画面の通信中の表示で、操作が並ばない。iOSでペイウォールの前に出す`PaywallGate`（匿名のときのApple連携、購入者をアカウントに結び付ける準備）はCLIには無く、準備が済んだ状態から始める。StoreKitとの境界の`PurchaseClient`はfixture（`FixturePurchaseBackend`）で、購入・復元の結果はシナリオで決める。
 
 家事の登録シートで画像を添える操作は、CLIにはまだ無い（`RegisterHouseworkViewModelTest`で確かめている）。登録・画像の読み込みの途中は、iOSの全画面の通信中の表示と同じく操作が並ばない。
 
@@ -242,6 +247,13 @@ printf '%s\n' \
 | `thanks-today` | ありがとうを伝えられる今日の家事の一覧。パートナーが料理 `cooking`（まだ送っていない）・洗濯 `laundry`（ありがとうだけ送った）を終えている。自分が終えた掃除は並ばない |
 | `thanks-past` | 過去のありがとう漏れの一覧。昨日にパートナーが買い物 `shopping`・ゴミ出し `trash`、2日前に風呂掃除 `bath` を終えている（どれもまだ送っていない） |
 | `thanks-fails-once` | `thanks-today` と同じ。最初の書き込みだけ失敗する |
+| `paywall` | ペイウォールを開いた状態（無料プラン）。月額 `$rc_monthly`（¥300）・年額 `$rc_annual`（¥3,000）を並べる。購入はできるが、復元できる購入は無い |
+| `paywall-cancel` | `paywall` と同じ。購入の確認でキャンセルする |
+| `paywall-pending` | `paywall` と同じ。購入が承認待ちになる |
+| `paywall-fails` | `paywall` と同じ。購入も復元も失敗する |
+| `paywall-restorable` | `paywall` と同じ。年額の購入を復元できる |
+| `paywall-load-fails-once` | `paywall` と同じ。最初のプランの取得だけ失敗する |
+| `paywall-plan-change` | `paywall` と同じ。年額を契約中で、プランを変えるために開く（年額は選べない） |
 | `board` | 家事ボード。`today` と同じ今日の家事3件と、昨日の未完了のゴミ出し `trash-yesterday`（無料プラン。日付の一覧の先頭に保存期間の案内を出す） |
 | `board-postpone-same-title` | `board` と同じ。明日にも洗濯 `laundry-tomorrow` があり、今日の洗濯を明日へまわすと確認のアラートを出す |
 | `board-write-fails-once` | `board` と同じ。最初の書き込みだけ失敗する |
