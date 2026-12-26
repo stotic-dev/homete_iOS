@@ -34,6 +34,10 @@ public final class AgentSession {
         case contribution(ContributionSummaryViewModel, calendar: Calendar)
         /// いつもの家事の管理画面
         case frequentHousework(FrequentHouseworkManagementViewModel)
+        /// ありがとうを伝えられる今日の家事の一覧（ダッシュボードはまだViewModelになっていないため、開く元の代役は置かない）
+        case thanksTargetList(TodayThanksTargetListViewModel, calendar: Calendar)
+        /// 過去のありがとう漏れの一覧（開く元の代役は置かない）
+        case pastThanksTargetList(PastThanksTargetListViewModel, calendar: Calendar)
 
     }
 

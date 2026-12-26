@@ -53,6 +53,12 @@ public final class AppIntrospector {
 
         case let .frequentHousework(management):
             return frequentHouseworkSnapshot(management, actions: actions)
+
+        case let .thanksTargetList(list, calendar):
+            return thanksTargetListSnapshot(list, calendar: calendar)
+
+        case let .pastThanksTargetList(list, calendar):
+            return thanksTargetListSnapshot(list, calendar: calendar)
         }
     }
 
@@ -62,6 +68,7 @@ public final class AppIntrospector {
             let knownNames = Self.allActionNames
                 .union(Self.houseworkTemplateActionNames)
                 .union(Self.frequentHouseworkActionNames)
+                .union(Self.thanksTargetListActionNames)
             if knownNames.contains(request.action) {
                 throw IntrospectionError(
                     code: .actionNotAvailable,
@@ -84,6 +91,17 @@ public final class AppIntrospector {
     /// ViewModelが始めた非同期の処理がすべて終わるまで待つ
     public func settle() async {
         await session.settle()
+        // シートの中で送って閉じたときは、送り終わってから閉じきる（iOSの`onDismiss`）
+        switch session.root {
+        case let .thanksTargetList(list, _):
+            thanksSheetDisappearedIfNeeded(list)
+
+        case let .pastThanksTargetList(list, _):
+            thanksSheetDisappearedIfNeeded(list)
+
+        default:
+            break
+        }
     }
 
 }
@@ -135,6 +153,12 @@ extension AppIntrospector {
 
         case let .frequentHousework(management):
             frequentHouseworkScreen(management)
+
+        case let .thanksTargetList(list, _):
+            thanksTargetListScreen(list, screen: .thanksTargetList)
+
+        case let .pastThanksTargetList(list, _):
+            thanksTargetListScreen(list, screen: .pastThanksTargetList)
         }
     }
 
@@ -167,6 +191,12 @@ extension AppIntrospector {
 
         case let .frequentHousework(management):
             return frequentHouseworkActions(management)
+
+        case let .thanksTargetList(list, _):
+            return thanksTargetListActions(list)
+
+        case let .pastThanksTargetList(list, _):
+            return thanksTargetListActions(list)
         }
     }
 

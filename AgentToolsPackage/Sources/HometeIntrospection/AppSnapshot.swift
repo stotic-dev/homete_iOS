@@ -27,7 +27,7 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case houseworkDetailHost
     /// 家事詳細
     case houseworkDetail
-    /// 家事詳細から開く、ありがとうを伝えるシート（中身はCLIでは動かせない）
+    /// ありがとうを伝えるシート（ありがとうの一覧から開いたときだけ中身を動かせる。家事詳細から開いたものは閉じるだけ）
     case houseworkThanks
     /// 家事詳細から開く、手伝った人を足すシート
     case houseworkAddHelper
@@ -49,6 +49,10 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case frequentHouseworkEdit
     /// テンプレートの家事をいつもの家事に取り込むシート
     case frequentHouseworkImport
+    /// ありがとうを伝えられる今日の家事の一覧
+    case thanksTargetList
+    /// 過去のありがとう漏れの一覧
+    case pastThanksTargetList
 
 }
 
@@ -83,6 +87,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var frequentHousework: FrequentHouseworkManagementSnapshot?
     /// 手伝った人を足すシートを出していなければ`nil`
     public var houseworkAddHelper: HouseworkAddHelperSnapshot?
+    /// 一番下がありがとうの一覧（今日・過去）でなければ`nil`
+    public var thanksTargetList: ThanksTargetListSnapshot?
+    /// ありがとうの一覧からメッセージを添えるシートを出していなければ`nil`
+    public var houseworkThanks: HouseworkThanksSnapshot?
 
     public init(
         currentScreen: ScreenName,
@@ -98,7 +106,9 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         contributionSummary: ContributionSummarySnapshot? = nil,
         contributionAnalytics: ContributionAnalyticsSnapshot? = nil,
         frequentHousework: FrequentHouseworkManagementSnapshot? = nil,
-        houseworkAddHelper: HouseworkAddHelperSnapshot? = nil
+        houseworkAddHelper: HouseworkAddHelperSnapshot? = nil,
+        thanksTargetList: ThanksTargetListSnapshot? = nil,
+        houseworkThanks: HouseworkThanksSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -114,6 +124,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.houseworkTemplateItemEdit = houseworkTemplateItemEdit
         self.frequentHousework = frequentHousework
         self.houseworkAddHelper = houseworkAddHelper
+        self.thanksTargetList = thanksTargetList
+        self.houseworkThanks = houseworkThanks
     }
 
 }

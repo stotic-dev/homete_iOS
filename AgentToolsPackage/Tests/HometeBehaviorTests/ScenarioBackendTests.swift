@@ -41,6 +41,9 @@ struct ScenarioBackendTests {
             "frequent-limit": [.fixture],
             "frequent-save-fails-once": [.fixture],
             "frequent-load-fails": [.fixture],
+            "thanks-today": [.fixture, .emulator],
+            "thanks-past": [.fixture, .emulator],
+            "thanks-fails-once": [.fixture],
         ]
         #expect(actual == expected)
     }
