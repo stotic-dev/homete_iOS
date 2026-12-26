@@ -17,17 +17,25 @@ public extension RegisterHouseworkViewModel {
         /// 同居人グループに未所属などで用意されていない場合は`nil`。いつもの家事に保存しない
         public let frequentHouseworkStore: FrequentHouseworkStore?
         public let houseworkEntryHistoryClient: HouseworkEntryHistoryClient
+        /// 選んだ画像を読み込み、上げられる大きさに縮小・圧縮する。画像IDはViewModelが振り直す
+        public let loadImages: @Sendable (_ originals: [@Sendable () async -> Data?]) async throws
+            -> [HouseworkImageUpload]
 
+        /// - Parameter loadImages: iOS・CLIでは`HouseworkImageUpload.loadForUpload(_:)`を渡す。
+        ///   テストでは、縮小した後のデータを決まった値にするために差し替える
         public init(
             houseworkListStore: HouseworkListStore,
             houseworkTemplateListStore: HouseworkTemplateListStore?,
             frequentHouseworkStore: FrequentHouseworkStore?,
-            houseworkEntryHistoryClient: HouseworkEntryHistoryClient
+            houseworkEntryHistoryClient: HouseworkEntryHistoryClient,
+            loadImages: @escaping @Sendable (_ originals: [@Sendable () async -> Data?]) async throws
+                -> [HouseworkImageUpload]
         ) {
             self.houseworkListStore = houseworkListStore
             self.houseworkTemplateListStore = houseworkTemplateListStore
             self.frequentHouseworkStore = frequentHouseworkStore
             self.houseworkEntryHistoryClient = houseworkEntryHistoryClient
+            self.loadImages = loadImages
         }
 
     }
@@ -120,10 +128,10 @@ extension RegisterHouseworkViewModel {
     func startLoadingImages(_ originals: [@Sendable () async -> Data?]) {
         // 縮小は呼び出し元のアクターの外で行うため、IDは先にここで作っておき、読み込めた画像に順に振る
         let imageIds = originals.map { _ in makeId() }
-        tasks.run {
+        tasks.run { [loadImages = dependencies.loadImages] in
             let result: Result<[HouseworkImageUpload], any Error>
             do {
-                let uploads = try await HouseworkImageUpload.loadForUpload(originals)
+                let uploads = try await loadImages(originals)
                 result = .success(zip(imageIds, uploads).map { HouseworkImageUpload(id: $0, data: $1.data) })
             } catch {
                 result = .failure(error)

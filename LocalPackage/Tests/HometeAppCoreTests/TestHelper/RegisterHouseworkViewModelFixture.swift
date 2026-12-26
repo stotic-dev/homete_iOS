@@ -36,6 +36,16 @@ struct RegisterHouseworkViewModelFixture {
         .init(items: [.makeForPreview(id: "bath", title: "風呂掃除")])
     }
 
+    static let loadImagesWithoutResizing: @Sendable ([@Sendable () async -> Data?]) async throws
+        -> [HouseworkImageUpload] = { originals in
+            var uploads: [HouseworkImageUpload] = []
+            for load in originals {
+                guard let data = await load() else { continue }
+                uploads.append(.init(id: "", data: data))
+            }
+            return uploads
+        }
+
     func makeViewModel(
         frequentHouseworkContext: FrequentHouseworkContext = .init(),
         isPremium: Bool = false,
@@ -43,6 +53,7 @@ struct RegisterHouseworkViewModelFixture {
         houseworkClient: HouseworkClient = .previewValue,
         frequentClient: FrequentHouseworkClient = .previewValue,
         historyClient: HouseworkEntryHistoryClient = .init(),
+        loadImages: (@Sendable ([@Sendable () async -> Data?]) async throws -> [HouseworkImageUpload])? = nil,
         onFinish: @escaping @MainActor (RegisterHouseworkViewModel.Outcome) -> Void = { _ in }
     ) -> RegisterHouseworkViewModel {
         let idCount = idCount
@@ -74,7 +85,9 @@ struct RegisterHouseworkViewModelFixture {
                         return "frequent-\(frequentIdCount.value)"
                     }
                 ),
-                houseworkEntryHistoryClient: historyClient
+                houseworkEntryHistoryClient: historyClient,
+                // 既定では縮小せず、読み込めたデータをそのまま添える
+                loadImages: loadImages ?? Self.loadImagesWithoutResizing
             ),
             calendar: .japanese,
             makeId: {

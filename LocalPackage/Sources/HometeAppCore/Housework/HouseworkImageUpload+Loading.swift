@@ -6,7 +6,7 @@
 import Foundation
 import HometeDomain
 
-extension HouseworkImageUpload {
+public extension HouseworkImageUpload {
 
     /// 選んだ画像を読み込み、上げられる大きさに縮小・圧縮する
     ///
