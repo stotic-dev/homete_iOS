@@ -117,6 +117,8 @@ private struct IncompleteHouseworkListLoader: View {
             ),
             onSelectItem: onSelectItem
         )
+        // グループが変わるとAppTabViewがStoreを作り直す。ViewModelは@Stateで最初のStoreを持ち続けるため、画面ごと作り直す
+        .id(ObjectIdentifier(houseworkListStore))
     }
 
 }

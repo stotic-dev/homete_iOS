@@ -247,6 +247,9 @@ private struct HouseworkBoardLoader: View {
                 ),
                 houseworkTemplateListStore: houseworkTemplateListStore
             )
+            // グループが変わるとAppTabViewがStoreを作り直す（家事テンプレートのStoreも同時に）。
+            // ViewModelは@Stateで最初のStoreを持ち続けるため、Storeが変わったら画面ごと作り直す
+            .id(ObjectIdentifier(houseworkListStore))
             // pushした家事詳細やシートからも使うため、画面の外から渡す
             .environment(houseworkListStore)
             .environment(houseworkTemplateListStore)
