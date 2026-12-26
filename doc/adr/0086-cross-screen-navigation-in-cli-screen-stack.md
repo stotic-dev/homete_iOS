@@ -89,9 +89,7 @@ pushの並びは`HometeUI`の`AppNavigationPath`と、Featureの中のRoute（`R
 * 選んでいるタブをもう一度押したとき、iOSはそのタブの画面を一番上まで戻す。CLIではまだ再現しないので、選んでいないタブだけを受け付ける（`selectAppTab`）
 * タブの中身が全画面・シート・アラート・確認を出している間は、iOSではタブバーを押せないので、タブの操作（`selectAppTab`・`openJoin`）を並べない。
   覆っているかは、戻れるか（`canGoBack`）と同じく画面自身が答える（`AgentSession.Root.coversTabBar`）。pushした画面があれば一番上の画面が答え、答えない画面は覆っているとみなす
-* タブを切り替えたときは、iOSの`TabView`が送る`onDisappear`・`onAppear`（と`.task`のやり直し）にあたる処理を、隠れるタブ・出るタブの中身へ伝える（`AgentSession.Root.tabVisibilityChanged`）。
-  戻れるか・タブバーを覆っているかと同じく、重ねた画面があれば一番上の画面が受け取る。ダッシュボードは、自分の中で分析画面・完了にするシート・全画面を出していないときだけ励ましのカードへ伝え、
-  家事ボードは一番上に出ているときに戻るとボードへ`.appeared`を送る。初めて選んだタブは、作るときに出たときと同じ処理を始める
+* 見えている画面の変化で表示のライフサイクルを伝える。各画面が今見えている出入りを受け取るViewModel（`AgentSession.Root.visibleLifecycles`）を答え、`AppIntrospector`が操作の後と処理を待ち終えた後に前と比べて、見えなくなったものに`disappeared`、見えるようになったものに`appeared`を1か所で送る。タブ・push・全画面・分析画面のどれでも同じで、pushした画面・全画面の下は隠れ、シートの下は見えたまま（iOSの`onDisappear`と同じ）
 
 ### 招待リンクの参加画面は`fullScreen`の層にする
 
