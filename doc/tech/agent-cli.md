@@ -23,16 +23,16 @@
 | 画面 | シナリオ | 始めたときの `currentScreen` | そこから開ける画面 |
 |---|---|---|---|
 | 今日の家事 | `empty`・`today`・`complete-fails-once`・`completed-by-partner`・`template-registered-by-partner` | `todayHousework` | `houseworkComplete` |
-| ダッシュボード（今日の家事・貢献度のサマリーカード・励ましのカード・やり残している家事） | `dashboard*`・`contribution*` | `dashboard` | `houseworkComplete`・`contributionAnalytics`。pushで `thanksTargetList`・`pastThanksTargetList`・`incompleteHouseworkList`・`houseworkDetail` |
+| ダッシュボード（今日の家事・貢献度のサマリーカード・励ましのカード・やり残している家事） | `dashboard*`・`contribution*` | `dashboard` | `houseworkComplete`・`contributionAnalytics`。pushで `thanksTargetList`（その上に `pastThanksTargetList`）・`incompleteHouseworkList`（その上に `houseworkDetail`）・`houseworkDetail` |
 | 家事ボード | `board*` | `houseworkBoard` | `houseworkRegister`・`houseworkBoardDatePicker`・`houseworkComplete`・`houseworkThanks`・`houseworkAddHelper`。pushで `houseworkDetail` |
-| 今日の未完了の家事の一覧 | `incomplete-list*` | `incompleteHouseworkList` | `houseworkComplete`。pushで `houseworkDetail` |
+| 今日の未完了の家事の一覧 | `incomplete-list*` | `incompleteHouseworkList` | `houseworkComplete`（家事詳細は、ダッシュボードからpushで開いたときだけ開ける） |
 | 家事詳細（代役 `houseworkDetailHost` から開く） | `detail*` | `houseworkDetail` | `houseworkComplete`・`houseworkMemoEdit`・`houseworkAddHelper`・`houseworkPostponeDatePicker`・`houseworkThanks`・`houseworkImagePicker`・`houseworkImageViewer` |
 | ありがとうを伝えられる家事の一覧（今日・過去） | `thanks-today*`・`thanks-fails-once`・`thanks-past*` | `thanksTargetList`・`pastThanksTargetList` | `houseworkThanks` |
 | 家事メモの編集シート（代役 `memoEditHost` から開く） | `memo-*` | `houseworkMemoEdit` | なし |
 | 家事の登録シート（代役 `registerHouseworkHost` から開く） | `register*` | `registerHouseworkHost` | `registerHousework`・`houseworkMemoEdit` |
 | 家事テンプレート | `template-none`・`template-weekly`・`template-other-editor`・`template-conflict`・`template-load-fails-once`・`template-save-fails-once` | `houseworkTemplate` | `houseworkTemplateDetail`・`houseworkTemplateItemEdit`・`houseworkMemoEdit` |
 | いつもの家事の管理 | `frequent-*` | `frequentHouseworkManagement` | `frequentHouseworkCategory`・`frequentHouseworkEdit`・`frequentHouseworkImport`・`houseworkMemoEdit` |
-| 設定 | `setting`・`setting-anonymous`・`setting-premium`・`setting-invitation-fails` | `setting` | `settingInvitationShare`。pushで `settingNotification`（`settingNotificationGuide`）・`subscriptionManagement`・`inquiryList`（`inquiryDetail`）・`debugMenu`・`licenseList`・`licenseDetail`。全画面で `houseworkTemplate`・`frequentHouseworkManagement`・`paywall`。シートで `accountLink`・`profileSetting` |
+| 設定 | `setting`・`setting-anonymous`・`setting-premium`・`setting-invitation-fails` | `setting` | `settingInvitationShare`。pushで `settingNotification`（`settingNotificationGuide`）・`subscriptionManagement`（プレミアムプランのとき）・`inquiryList`（`inquiryDetail`）・`debugMenu`・`licenseList`（その上に `licenseDetail`）。全画面で `houseworkTemplate`・`frequentHouseworkManagement`・`paywall`（無料プランのとき）。シートで `profileSetting`・`accountLink`（Apple連携していないとき） |
 | 通知設定 | `setting-notification*` | `settingNotification`・`settingNotificationGuide` | なし |
 | プロフィール設定 | `profile*` | `profileSetting` | `profileImageCrop` |
 | お問い合わせ | `inquiries*` | `inquiryList` | `inquiryCreation`・`inquiryDetail` |
@@ -45,7 +45,8 @@
 | アカウント登録直後のオンボーディング | `onboarding*` | `onboardingRegistration` | `partnerRegistration`・`onboardingShareSheet`・`onboardingCohabitantRegistration`・`onboardingCohabitantJoin`・`accountLink`・`onboardingNotificationPermission`・`premiumIntroduction`・`onboardingPaywall` |
 | 招待リンクからグループに参加する画面（代役 `cohabitantJoinHost` から開く） | `join*` | `cohabitantJoin` | なし |
 | 同居人の登録（P2P。代役 `cohabitantRegistrationHost` から開く） | `p2p-registration*` | `cohabitantRegistration` | `cohabitantRegistrationShareSheet` |
-| 起動（`AppLaunchViewModel`） | `launch-*` | `launching` から、ログインの状態に応じて `welcome`・`onboardingRegistration`・`launchHome`・`launchAccountLink`・`launchForceUpdate`・`launchMaintenance` | なし（行き先の中身は、それぞれの画面のシナリオで動かす） |
+| 起動（`AppLaunchViewModel`） | `launch-*` | `launching` から、ログインの状態に応じて `welcome`・`onboardingRegistration`・ホーム・`launchAccountLink`・`launchForceUpdate`・`launchMaintenance` | 説明画面・オンボーディングは、それぞれの画面と同じ操作で進める。案内・Apple連携の中身は、それぞれの画面のシナリオで動かす |
+| ホーム（タブ。`AppTabViewModel`） | `launch-logged-in`・`launch-thanks-received`・`launch-not-joined` | 選んでいるタブの中身（`dashboard`）。グループに入っていなければ `launchHome` | `selectAppTab` で `dashboard`・`houseworkBoard` を切り替え、その中でダッシュボード・家事ボードと同じ画面を開ける。`openJoin` で `cohabitantJoin` を全画面で重ねる |
 
 `*` は、その名前で始まるシナリオすべて。
 
@@ -593,6 +594,18 @@ iOSで設定画面と同じ実体を使うもの（アカウント・認証・�
 ```json
 "screenStack": [{"screen": "setting", "presentation": "root"}, {"screen": "paywall", "presentation": "fullScreen"}]
 ```
+
+起動してホームに入ると（`launch-logged-in` など）、選んでいるタブの中身が `screenStack` の一番下になる。タブは層にせず、選んでいるタブはスナップショットの `appTab`（`selectedTab`）に出す。
+タブの中身は初めて選んだときに作って持ち続けるので、タブを切り替えても、pushした画面やシートはそのまま残る。
+タブの中身が全画面・シート・アラート・確認を出している間は、iOSではタブバーを押せないので、`selectAppTab`・`openJoin` を並べない（`AgentSession.Root.coversTabBar`）。
+招待リンクの参加画面は、アプリの外から届くできごととして `openJoin` で開き、タブの画面ごと覆う `fullScreen` の層で重ねる。
+
+```json
+"screenStack": [{"screen": "houseworkBoard", "presentation": "root"}, {"screen": "cohabitantJoin", "presentation": "fullScreen"}]
+```
+
+画面の表示のライフサイクル（iOSの `onAppear`・`onDisappear`）は、見えている画面の変化から伝える。各画面が、今見えているときに出入りを受け取るViewModelを答え（`AgentSession.Root.visibleLifecycles`）、`AppIntrospector` が操作の後と処理を待ち終えた後に前と比べて、見えなくなったものに `disappeared`、見えるようになったものに `appeared` を送る。
+タブ・push・全画面・分析画面のどれでも同じで、pushした画面・全画面の下は隠れ、シートの下は見えたまま（iOSと同じ）。届いたありがとうを1日3回まで出す数え方（`launch-thanks-received`）は、これで「ダッシュボードが出た回」を数えている。
 
 ## 画面・操作・シナリオを足す
 
