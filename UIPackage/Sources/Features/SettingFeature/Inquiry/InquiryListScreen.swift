@@ -3,8 +3,9 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
+import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import SettingFeatureUI
 import SwiftUI
@@ -15,7 +16,7 @@ import SwiftUI
 struct InquiryListScreen: View {
 
     @Environment(InquiryListStore.self) var inquiryListStore
-    @Environment(\.settingNavigationPath) var navigationPath
+    @Environment(\.pushSettingDestination) var pushDestination
 
     @State var isShowCreation = false
 
@@ -23,7 +24,7 @@ struct InquiryListScreen: View {
         InquiryListView(
             state: inquiryListStore.state,
             onTapCreate: { isShowCreation = true },
-            onTapInquiry: { inquiry in navigationPath.push(.inquiryDetail(inquiryId: inquiry.id)) },
+            onTapInquiry: { inquiry in pushDestination(.inquiryDetail(inquiryId: inquiry.id)) },
             onReachEnd: { loadMore() },
             onRefresh: { await inquiryListStore.refresh() },
             onTapRetry: { refresh() }
@@ -61,7 +62,7 @@ private extension InquiryListScreen {
     /// 作った問い合わせを一覧に足し、続けてやりとりできるよう詳細を開く
     func createdInquiry(_ inquiry: Inquiry) {
         inquiryListStore.apply(inquiry)
-        navigationPath.push(.inquiryDetail(inquiryId: inquiry.id))
+        pushDestination(.inquiryDetail(inquiryId: inquiry.id))
     }
 
 }

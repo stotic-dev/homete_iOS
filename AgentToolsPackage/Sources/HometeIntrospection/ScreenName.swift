@@ -3,6 +3,7 @@
 //  AgentToolsPackage
 //
 
+/// CLIが返す、今の一番手前の画面の名前
 public enum ScreenName: String, Codable, Equatable, Sendable {
 
     /// ダッシュボードの「今日の家事」
@@ -75,6 +76,14 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case announcementList
     /// お知らせの詳細
     case announcementDetail
+    /// ログイン前の説明画面
+    case welcome
+    /// 説明画面からシートで出す、Apple IDでのログイン
+    case login
+    /// アカウント連携の画面を開く元の画面（代役）
+    case accountLinkHost
+    /// 匿名のアカウントをAppleアカウントと連携する画面
+    case accountLink
     /// 招待リンクからグループに参加する画面を開く元の画面の代役
     case cohabitantJoinHost
     /// 招待リンクからグループに参加する画面

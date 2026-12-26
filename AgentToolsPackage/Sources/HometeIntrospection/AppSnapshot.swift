@@ -66,6 +66,16 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var announcementList: AnnouncementListSnapshot?
     /// お知らせの詳細を開いていなければ`nil`
     public var announcementDetail: AnnouncementDetailSnapshot?
+    /// 一番下が説明画面かアカウント連携の画面を開く元の画面でなければ`nil`
+    public var auth: AuthSnapshot?
+    /// 一番下が説明画面でなければ`nil`
+    public var welcome: WelcomeSnapshot?
+    /// ログインのシートを出していなければ`nil`
+    public var login: LoginSnapshot?
+    /// 一番下がアカウント連携の画面を開く元の画面でなければ`nil`
+    public var accountLinkHost: AccountLinkHostSnapshot?
+    /// アカウント連携の画面を出していなければ`nil`
+    public var accountLink: AccountLinkSnapshot?
     /// 一番下が参加の画面を開く元の画面でなければ`nil`
     public var cohabitantJoinHost: CohabitantJoinHostSnapshot?
     /// 参加の画面を出していなければ`nil`
@@ -100,6 +110,11 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         announcementListHost: AnnouncementListHostSnapshot? = nil,
         announcementList: AnnouncementListSnapshot? = nil,
         announcementDetail: AnnouncementDetailSnapshot? = nil,
+        auth: AuthSnapshot? = nil,
+        welcome: WelcomeSnapshot? = nil,
+        login: LoginSnapshot? = nil,
+        accountLinkHost: AccountLinkHostSnapshot? = nil,
+        accountLink: AccountLinkSnapshot? = nil,
         cohabitantJoinHost: CohabitantJoinHostSnapshot? = nil,
         cohabitantJoin: CohabitantJoinSnapshot? = nil
     ) {
@@ -131,6 +146,11 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.announcementListHost = announcementListHost
         self.announcementList = announcementList
         self.announcementDetail = announcementDetail
+        self.auth = auth
+        self.welcome = welcome
+        self.login = login
+        self.accountLinkHost = accountLinkHost
+        self.accountLink = accountLink
         self.cohabitantJoinHost = cohabitantJoinHost
         self.cohabitantJoin = cohabitantJoin
     }
@@ -246,22 +266,6 @@ public struct HouseworkCompleteSnapshot: Codable, Equatable, Sendable {
             completedPoint: state.completedPoint,
             error: state.error.map(SnapshotName.error)
         )
-    }
-
-}
-
-public struct ActionDescriptor: Codable, Equatable, Sendable {
-
-    /// `ActionRequest.action`に渡す名前
-    public var name: String
-    /// 必要な引数の名前。値はすべて文字列で渡す
-    public var arguments: [String]
-    public var summary: String
-
-    public init(name: String, summary: String, arguments: [String] = []) {
-        self.name = name
-        self.arguments = arguments
-        self.summary = summary
     }
 
 }

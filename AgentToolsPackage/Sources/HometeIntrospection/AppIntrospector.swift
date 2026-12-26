@@ -75,6 +75,9 @@ public final class AppIntrospector {
         case let .announcementList(host):
             return announcementSnapshot(host, actions: actions)
 
+        case let .auth(root):
+            return authSnapshot(root, actions: actions)
+
         case let .cohabitantJoin(host):
             return cohabitantJoinSnapshot(host, actions: actions)
         }
@@ -155,7 +158,7 @@ extension AppIntrospector {
         "cancelCrop",
         "showAnalytics", "selectPeriodType", "showPreviousPeriod", "showNextPeriod", "showLatestAchievedPeriod",
         "removeAds", "back",
-    ]).union(houseworkDetailActionNames)
+    ]).union(houseworkDetailActionNames).union(authActionNames)
 
     var currentScreen: ScreenName {
         switch session.root {
@@ -197,6 +200,9 @@ extension AppIntrospector {
 
         case let .announcementList(host):
             announcementScreen(host)
+
+        case let .auth(root):
+            authScreen(root)
 
         case let .cohabitantJoin(host):
             cohabitantJoinScreen(host)
@@ -243,6 +249,9 @@ extension AppIntrospector {
 
         case let .announcementList(host):
             announcementActions(host)
+
+        case let .auth(root):
+            authActions(root)
 
         case let .cohabitantJoin(host):
             cohabitantJoinActions(host)
