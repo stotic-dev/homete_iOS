@@ -16,7 +16,7 @@
 
 見た目（レイアウト・文言）は確かめられない。それはVRTとシミュレーターで確かめる（`swift-code-verification`・`simulator-e2e-check` スキル）。
 
-いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、貢献度のサマリーカードと分析画面。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
+いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・手伝った人を足すシート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、貢献度のサマリーカードと分析画面。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
 
 一番下の画面はシナリオで決まる。メモの編集シートは家事・テンプレート・いつもの家事のどこからでも開く共通のシートなので、開く元の画面は代役（`FixtureMemoEditHost`。画面名 `memoEditHost`）にしている。代役は、保存されたメモを自分のメモにして `memoEditHost.memo` に出すことと、シートを開き直すことだけをする。
 
@@ -126,7 +126,11 @@ printf '%s\n' \
 | `houseworkDetail` | `dismissError`（エラーが出ているときだけ） | `.errorDismissed` |
 | `houseworkPostponeDatePicker` | `selectPostponeDate`（`date`: `yyyy-MM-dd`。`houseworkDetail.postponeDateRange` の範囲で、今の日以外） | `.postponeDateSelected` と、カレンダーが閉じきった `.sheetDisappeared` |
 | `houseworkPostponeDatePicker` | `close` / `dismiss` | `.sheetDismissed` と `.sheetDisappeared` |
-| `houseworkThanks`・`houseworkAddHelper` | `dismiss` | `.sheetDismissed` と `.sheetDisappeared` |
+| `houseworkThanks` | `dismiss` | `.sheetDismissed` と `.sheetDisappeared` |
+| `houseworkAddHelper` | `toggleMember`（`userId`。もともとの担当者は外せない） | `HouseworkAddHelperViewModel.Action.memberToggled` |
+| `houseworkAddHelper` | `save`（担当者が変わり、配分を確定できるときだけ） / `close` | `.saveTapped` / `.closeTapped` |
+| `houseworkAddHelper` | `dismiss` | `HouseworkDetailViewModel.Action.addHelperDismissed`（シートを下へスワイプ） |
+| `houseworkAddHelper` | `dismissError`（エラーが出ているときだけ。ほかの操作は並ばない） | `.errorDismissed` |
 | `houseworkComplete`・`houseworkMemoEdit`（家事詳細から開いたとき） | 上と同じ。`dismiss` だけ送り先が変わる | `HouseworkDetailViewModel.Action.completionDismissed` / `.memoEditDismissed` |
 | `houseworkDetail` | `addImage`（`source`: `library`・`camera`。プレミアムプランで画像を足せる未完了の家事だけ） | `HouseworkDetailImageViewModel.Action.addTapped` |
 | `houseworkDetail` | `showPremium`（無料プランの未完了の家事だけ） | `.premiumTapped` |
@@ -227,6 +231,7 @@ printf '%s\n' \
 - エミュレーターのREST API（InfraPackageの `HometeEmulatorSupport`）。ホストはFirebaseの標準の環境変数（`FIRESTORE_EMULATOR_HOST`・`FIREBASE_AUTH_EMULATOR_HOST`）と `FIREBASE_FUNCTIONS_EMULATOR_HOST` から読む
 - エミュレーターに向けたFirebaseの構成（InfraPackageの `HometeEmulatorClients`）。`EmulatorFirebase.configure()` が `demo-homete` の `FirebaseApp` を作ってAuth・Firestore・Functionsを向け、ダミーのApp Checkのトークンを付ける。`signIn(uid:)` は署名の無いカスタムトークンでサインインする
 - エミュレーターに向けたシナリオの環境（AgentToolsPackageの `HometeScenarioEmulator`）。`Scenario.makeEmulatorEnvironment(storage:firebase:)` がシードを入れて本人（`own`）でサインインし、本物のClientで `AgentSession` を作る
+  - グループのIDはシナリオを始めるたびに変える（`fixture-cohabitant-<UUID>`、`Scenario.inCohabitant(_:)`）。前のシナリオの家事で動いているトリガー（`sethouseworkexpiredat` のトランザクションなど）が、同じパスに書く次のシードとぶつかって `Transaction lock timeout` になるため。画面の出力（JSON）にグループのIDは出ないので、fixtureと同じ出力になる。メンバー・家事のIDは変えない
 - `AgentSession.settle()` は、エミュレーターでは書き込みがサーバーに届くまで（`EmulatorFirebase.waitForSync`）も待つ。操作のあと非同期に進む変化は `AgentSession.waitUntil(timeout:_:)` で条件が満たされるまで待つ
 - シナリオの環境は、fixtureでもエミュレーターでもFirestoreを購読しない。`completed-by-partner` のように、サーバーより古い画面から始めるシナリオがあるため。サーバー側だけで起きた変化（パートナーの操作・Functionsが書いたドキュメント）は画面に届かないので、確かめるときは `driver.serverItems()` でサーバーを読む。画面で確かめたいシナリオを足すときは、購読と、環境を手放すときの解除を足す
 

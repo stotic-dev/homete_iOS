@@ -64,11 +64,9 @@ public struct HouseworkDetailScreen: View {
                 )
             }
         )
-        .sheet(
-            isPresented: isPresented(.addHelper),
-            onDismiss: { viewModel.send(.sheetDisappeared(.addHelper)) },
-            content: { HouseworkAddHelperSheet(item: viewModel.state.item, step: .detail) }
-        )
+        .sheet(item: addHelper) { addHelper in
+            HouseworkAddHelperSheet(viewModel: addHelper)
+        }
         // 確認のアラートを出すことがあるため、カレンダーが閉じきってからまわす
         .sheet(
             isPresented: isPresented(.postponeDatePicker),
@@ -128,7 +126,19 @@ private extension HouseworkDetailScreen {
         )
     }
 
-    /// ありがとう・手伝った人の追加・カレンダーのシートの表示状態。閉じ始めたことをViewModelへ伝える
+    /// 手伝った人を足すシートの表示状態。下へのスワイプで閉じたこともViewModelへ伝える
+    var addHelper: Binding<HouseworkAddHelperViewModel?> {
+        .init(
+            get: { viewModel.addHelper },
+            set: { newValue in
+                if newValue == nil {
+                    viewModel.send(.addHelperDismissed)
+                }
+            }
+        )
+    }
+
+    /// ありがとう・カレンダーのシートの表示状態。閉じ始めたことをViewModelへ伝える
     func isPresented(_ sheet: HouseworkDetailViewModel.Sheet) -> Binding<Bool> {
         .init(
             get: { viewModel.state.presentedSheet == sheet },

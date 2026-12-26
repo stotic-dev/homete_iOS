@@ -138,7 +138,16 @@ struct IncompleteHouseworkListViewModelTest {
 
         // Assert
 
-        #expect(viewModel.summary.incompleteItems == [])
+        // 1月2日の家事は無い
+        let expected = TodayHouseworkSummary(
+            allItems: [],
+            incompleteItems: [],
+            progress: 0,
+            displayState: .empty,
+            displayIncompleteItems: [],
+            hasMoreIncomplete: false
+        )
+        #expect(viewModel.summary == expected)
     }
 
     // MARK: - Helper

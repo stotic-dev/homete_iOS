@@ -31,7 +31,8 @@ extension AppIntrospector {
             houseworkComplete: detail?.completion.map(HouseworkCompleteSnapshot.init),
             houseworkMemoEdit: detail?.memoEdit.map(HouseworkMemoEditSnapshot.init),
             houseworkDetailHost: HouseworkDetailHostSnapshot(host),
-            houseworkDetail: detail.map { HouseworkDetailSnapshot($0, host: host) }
+            houseworkDetail: detail.map { HouseworkDetailSnapshot($0, host: host) },
+            houseworkAddHelper: detail?.addHelper.map(HouseworkAddHelperSnapshot.init)
         )
     }
 
@@ -43,12 +44,12 @@ extension AppIntrospector {
         if detail.memoEdit != nil {
             return .houseworkMemoEdit
         }
+        if detail.addHelper != nil {
+            return .houseworkAddHelper
+        }
         switch detail.state.presentedSheet {
         case .thanks:
             return .houseworkThanks
-
-        case .addHelper:
-            return .houseworkAddHelper
 
         case .postponeDatePicker:
             return .houseworkPostponeDatePicker
@@ -71,6 +72,9 @@ extension AppIntrospector {
         }
         if let memoEdit = detail.memoEdit {
             return memoEditActions(memoEdit) { detail.send(.memoEditDismissed) }
+        }
+        if let addHelper = detail.addHelper {
+            return addHelperActions(addHelper) { detail.send(.addHelperDismissed) }
         }
         if let sheet = detail.state.presentedSheet {
             return detailSheetActions(sheet, detail: detail, host: host)
@@ -95,7 +99,7 @@ extension AppIntrospector {
 
 private extension AppIntrospector {
 
-    /// ありがとう・手伝った人の追加・カレンダーのシートの操作
+    /// ありがとう・カレンダーのシートの操作
     ///
     /// iOSではシートを閉じ始めた後、閉じきると`sheetDisappeared`が届くので、続けて送る
     func detailSheetActions(

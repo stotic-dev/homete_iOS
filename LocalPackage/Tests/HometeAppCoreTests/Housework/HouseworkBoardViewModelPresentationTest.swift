@@ -309,4 +309,24 @@ extension HouseworkBoardViewModelPresentationTest.PendingRouteCase {
         #expect(fixture.pendingRouteStore.pendingRoute == .houseworkComplete(houseworkTitle: "洗濯"))
     }
 
+    @Test("カレンダーで選んでいる日を選び直して閉じると、待っていた完了にするシートを出す")
+    func pendingCompleteOpensAfterDatePickerClosedWithSameDate() {
+        // Arrange
+
+        let fixture = HouseworkBoardViewModelFixture()
+        let viewModel = fixture.makeViewModel()
+        viewModel.send(.yearMonthTapped)
+        fixture.pendingRouteStore.store(.houseworkComplete(houseworkTitle: "洗濯"))
+        viewModel.send(.pendingRouteChanged)
+
+        // Act
+
+        viewModel.send(.datePickerDateSelected(fixture.today))
+
+        // Assert
+
+        #expect(viewModel.state == .init(dateList: fixture.dateList()))
+        #expect(viewModel.completion?.item == HouseworkBoardItem(originalItem: fixture.laundry, isRegistered: true))
+    }
+
 }

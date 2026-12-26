@@ -3,6 +3,7 @@
 //  AgentToolsPackage
 //
 
+import Foundation
 import HometeDomain
 import HometeEmulatorClients
 import HometeScenarioSupport
@@ -26,10 +27,13 @@ public extension Scenario {
         firebase: EmulatorFirebase
     ) async throws -> ScenarioEnvironment {
         precondition(supports(.emulator), "シナリオ\(name)はfixtureでしか動かせない（失敗を注入している）")
-        try await makeSeed().apply(to: firebase.environment)
+        // グループのIDはシナリオを始めるたびに変える。前のシナリオの家事・グループで動いているトリガー（家事を作ったときの
+        // `sethouseworkexpiredat`のトランザクションなど）が、次のシナリオのシードとぶつからないようにする
+        let scenario = inCohabitant("\(Self.cohabitantId)-\(UUID().uuidString)")
+        try await scenario.makeSeed().apply(to: firebase.environment)
         try await firebase.signIn(uid: Self.account.id)
-        let server = EmulatorScenarioServer(firebase: firebase, cohabitantId: Self.cohabitantId)
-        return try await makeEnvironment(
+        let server = EmulatorScenarioServer(firebase: firebase, cohabitantId: scenario.ownCohabitantId)
+        return try await scenario.makeEnvironment(
             storage: storage,
             clients: .init(
                 houseworkClient: firebase.houseworkClient,
