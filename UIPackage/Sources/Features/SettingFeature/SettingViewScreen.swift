@@ -12,100 +12,148 @@ import HometeUI
 import SettingFeatureUI
 import SwiftUI
 
+/// 設定画面
+///
+/// 状態と判断は`SettingViewModel`にあり（doc/adr/0072）、ここでは状態を読んで`send(_:)`するだけにする。
 public struct SettingViewScreen: View {
 
     @Environment(\.routeResolver) var router
     @Environment(\.scenePhase) var scenePhase
+    @Environment(\.loginContext) var loginContext
+    @Environment(\.cohabitantMembers) var cohabitantMembers
+    @Environment(\.dismiss) var dismiss
+    @Environment(SubscriptionStore.self) var subscriptionStore
     @Environment(PendingRouteStore.self) var pendingRouteStore
-    @Environment(AccountStore.self) var accountStore
-    @Environment(CohabitantStore.self) var cohabitantStore
-    @Environment(\.appDependencies.profileImageUseCase) var profileImageUseCase
 
-    @State var navigationPath = AppNavigationPath<SettingRoute>()
-    @State var isShowHouseworkTemplate = false
-    @State var isShowFrequentHousework = false
-    /// プロフィール設定のシートに出しているViewModel。出していなければ`nil`
-    @State var profileSetting: ProfileSettingViewModel?
-    /// 導線のバッジと問い合わせの一覧で同じ状態を使う
-    @State var inquiryListStore: InquiryListStore
+    @State var viewModel: SettingViewModel
 
     public static func make() -> some View {
         DependenciesInjectLayer {
-            SettingViewScreen(inquiryListStore: .init(inquiryClient: $0.inquiryClient))
+            SettingViewScreenLoader(inquiryListStore: .init(inquiryClient: $0.inquiryClient))
         }
-    }
-
-    init(inquiryListStore: InquiryListStore) {
-        _inquiryListStore = State(initialValue: inquiryListStore)
     }
 
     public var body: some View {
-        NavigationStack(path: $navigationPath.path) {
-            SettingMenuScreen(
-                isShowHouseworkTemplate: $isShowHouseworkTemplate,
-                isShowFrequentHousework: $isShowFrequentHousework,
-                onTapProfile: { showProfileSetting() }
-            )
-            .navigationDestination(for: SettingRoute.self) { route in
-                navigationHandler(route)
-            }
+        NavigationStack(path: path) {
+            menu
+                .navigationDestination(for: SettingDestination.self) { destination in
+                    navigationHandler(destination)
+                }
         }
-        // pushした画面にも届くよう、NavigationStackの外から渡す。
-        // ルートのViewに付けると遷移先には届かず、遷移先からのpushが既定値の別のパスに積まれて何も起きない
-        .environment(\.settingNavigationPath, navigationPath)
-        .environment(inquiryListStore)
-        .task {
-            // 導線に未読のバッジを出すため、設定画面を開いたら取得する
-            await inquiryListStore.refresh()
+        // pushした画面にも届くよう、NavigationStackの外から渡す
+        .environment(\.pushSettingDestination) { destination in
+            viewModel.send(.pathChanged(viewModel.state.path + [destination]))
         }
         .task {
-            // 同居人が変えた名前・プロフィール画像を出すため、設定画面を開いたら取り直す
-            await cohabitantStore.refreshMemberProfiles()
+            viewModel.send(.appeared)
         }
         .onChange(of: scenePhase) { _, newPhase in
             guard newPhase == .active else { return }
-            Task {
-                await inquiryListStore.refresh()
-            }
+            viewModel.send(.becameActive)
         }
         .onChange(of: pendingRouteStore.pendingRoute, initial: true) {
-            openPendingInquiryDetail()
+            viewModel.send(.pendingRouteChanged)
+        }
+        .onChange(of: context) {
+            viewModel.send(.contextChanged(context))
+        }
+        .onChange(of: state.isDismissed) { _, isDismissed in
+            if isDismissed {
+                dismiss()
+            }
         }
         // NavigationStackの中で出すと、出した画面がシートを出した直後に作り直されて
         // `@State`ごと初期化され、追加・編集のシートがすぐ閉じてしまう。NavigationStackの外から出す
-        .fullScreenCoverOnIOS(isPresented: $isShowHouseworkTemplate) {
+        .fullScreenCoverOnIOS(isPresented: isPresentedFullScreen(.houseworkTemplate)) {
             router.resolve(.houseworkTemplate)
         }
-        .fullScreenCoverOnIOS(isPresented: $isShowFrequentHousework) {
+        .fullScreenCoverOnIOS(isPresented: isPresentedFullScreen(.frequentHousework)) {
             router.resolve(.frequentHouseworkManagement)
         }
-        .sheet(item: $profileSetting) { viewModel in
-            ProfileSettingScreen(viewModel: viewModel)
+        .sheet(item: profileSetting) { profileSetting in
+            ProfileSettingScreen(viewModel: profileSetting)
         }
     }
 
 }
 
+// MARK: - UI定義
+
 private extension SettingViewScreen {
 
+    var state: SettingViewModel.State {
+        viewModel.state
+    }
+
+    var menu: some View {
+        SettingView(
+            userName: loginContext.account.userName,
+            profileImageStoragePath: loginContext.account.profileImageStoragePath,
+            plan: subscriptionStore.plan,
+            otherMembers: cohabitantMembers.others,
+            menuGroups: viewModel.menuGroups,
+            unreadInquiryCount: viewModel.unreadInquiryCount,
+            isAnonymous: loginContext.isAnonymous,
+            profileIcon: { storagePath, diameter in
+                ProfileImageComponent(storagePath: storagePath, diameter: diameter)
+            },
+            onTapProfile: { viewModel.send(.profileTapped) },
+            onTapMenuItem: { viewModel.send(.menuItemTapped($0)) },
+            onTapAccountLink: { viewModel.send(.accountLinkTapped) },
+            onTapLogout: { viewModel.send(.logoutTapped) },
+            onTapAccountDeletion: { viewModel.send(.accountDeletionTapped) },
+            onTapClose: { viewModel.send(.closeTapped) }
+        )
+        .shareSheet(
+            item: sharingInvitation,
+            text: CohabitantInvitation.shareMessage,
+            url: \.url,
+            onFinish: { invitation, isCompleted in
+                viewModel.send(.shareFinished(invitation, isCompleted: isCompleted))
+            }
+        )
+        .sheet(isPresented: isPresentedAccountLink) {
+            router.resolve(.accountLink(entry: .setting))
+        }
+        .commonError(content: errorContent)
+        .fullScreenLoadingIndicator(LoadingStateStore(isLoading: state.isProcessing))
+        .alert(.localized("ログアウトしますか？"), isPresented: isPresentedAlert(.logoutConfirm)) {
+            Button(.localized("ログアウト"), role: .destructive) {
+                viewModel.send(.logoutConfirmed)
+            }
+        }
+        .alert(.localized("退会しますか？"), isPresented: isPresentedAlert(.accountDeletionConfirm)) {
+            accountDeletionAlertActions(plan: subscriptionStore.plan)
+        } message: {
+            Text(accountDeletionAlertMessage(plan: subscriptionStore.plan))
+        }
+        .fullScreenCoverOnIOS(
+            isPresented: isPresentedFullScreen(.paywall),
+            content: { router.resolve(.paywall(step: .setting)) }
+        )
+        .trackScreenView(.setting)
+    }
+
     @ViewBuilder
-    func navigationHandler(_ route: SettingRoute) -> some View {
-        switch route {
+    func navigationHandler(_ destination: SettingDestination) -> some View {
+        switch destination {
         case .licenseList:
             LicenseListView { license in
-                navigationPath.push(.licenseDetail(license))
+                viewModel.send(.licenseTapped(id: license.id))
             }
             .trackScreenView(.licenseList)
 
-        case let .licenseDetail(license):
-            LicenseDetailView(license: license)
-                .trackScreenView(.licenseDetail)
+        case let .licenseDetail(licenseId):
+            if let license = OSSLicense.all.first(where: { $0.id == licenseId }) {
+                LicenseDetailView(license: license)
+                    .trackScreenView(.licenseDetail)
+            }
 
         case .subscriptionManagement:
             SubscriptionManagementScreen()
 
-        case .notificationPermission:
-            SettingNotificationScreen()
+        case .notification:
+            SettingNotificationScreen.make()
 
         case .inquiryList:
             InquiryListScreen()
@@ -120,132 +168,16 @@ private extension SettingViewScreen {
         }
     }
 
-    func showProfileSetting() {
-        profileSetting = ProfileSettingViewModel(
-            accountStore: accountStore,
-            useCase: profileImageUseCase,
-            cropImage: { source, crop in
-                try await ProfileImageProcessor.makeUploadData(from: source, crop: crop)
-            }
-        )
-    }
-
-    /// 通知から開く問い合わせがあれば、その詳細画面を開く
-    /// - Note: 別の画面を開いていても、問い合わせの一覧と詳細だけが積まれた状態にする。詳細から戻ると一覧が見える。
-    ///         家事テンプレートなどのフルスクリーンカバーは閉じず、その裏に詳細画面を積む。
-    ///         削除された・別のアカウントの問い合わせだった場合は、詳細画面が見つからないと表示する
-    func openPendingInquiryDetail() {
-        guard let inquiryId = pendingRouteStore.takeInquiryDetailId() else { return }
-        navigationPath.path = [.inquiryList, .inquiryDetail(inquiryId: inquiryId)]
-    }
-
-}
-
-struct SettingMenuScreen: View {
-
-    @Environment(AccountStore.self) var accountStore
-    @Environment(AccountAuthStore.self) var accountAuthStore
-    @Environment(SubscriptionStore.self) var subscriptionStore
-    @Environment(SentInvitationStore.self) var sentInvitationStore
-    @Environment(InquiryListStore.self) var inquiryListStore
-    @Environment(\.loginContext) var loginContext
-    @Environment(\.cohabitantMembers) var cohabitantMembers
-    @Environment(\.routeResolver) var router
-    @Environment(\.dismiss) var dismiss
-    @Environment(\.openURL) var openURL
-    @Environment(\.settingNavigationPath) var navigationPath
-    @Environment(\.appDependencies.cohabitantInvitationClient) var cohabitantInvitationClient
-    @Environment(\.appDependencies.analyticsClient) var analyticsClient
-    @Environment(\.appDependencies.thanksLiveActivityUseCase) var thanksLiveActivityUseCase
-    @LoadingState var loadingState
-    @CommonError var errorContent
-
-    @State var isPresentedLogoutConfirmAlert = false
-    @State var isPresentedAccountDeletionConfirmAlert = false
-    @Binding var isShowHouseworkTemplate: Bool
-    @Binding var isShowFrequentHousework: Bool
-    /// プロフィールの行を押したとき。シートはNavigationStackの外（`SettingViewScreen`）から出す
-    let onTapProfile: () -> Void
-    @State var sharingInvitation: CohabitantInvitation?
-    @State var isShowPaywall = false
-    @State var isShowAccountLink = false
-
-    var body: some View {
-        SettingView(
-            userName: loginContext.account.userName,
-            profileImageStoragePath: loginContext.account.profileImageStoragePath,
-            plan: subscriptionStore.plan,
-            otherMembers: cohabitantMembers.others,
-            menuGroups: menuGroups,
-            unreadInquiryCount: inquiryListStore.state.unreadCount,
-            isAnonymous: loginContext.isAnonymous,
-            profileIcon: { storagePath, diameter in
-                ProfileImageComponent(storagePath: storagePath, diameter: diameter)
-            },
-            onTapProfile: { onTapProfile() },
-            onTapMenuItem: tappedSettingMenuItem,
-            onTapAccountLink: { tappedAccountLinkButton() },
-            onTapLogout: { tappedLogoutRowButton() },
-            onTapAccountDeletion: { tappedAccountDeletionRowButton() },
-            onTapClose: { dismiss() }
-        )
-        .shareSheet(
-            item: $sharingInvitation,
-            text: CohabitantInvitation.shareMessage,
-            url: \.url,
-            onFinish: { invitation, isCompleted in
-                finishedShareSheet(invitation, isCompleted: isCompleted)
-            }
-        )
-        .sheet(isPresented: $isShowAccountLink) {
-            router.resolve(.accountLink(entry: .setting))
-        }
-        .commonError(content: $errorContent)
-        .fullScreenLoadingIndicator(loadingState)
-        .alert(.localized("ログアウトしますか？"), isPresented: $isPresentedLogoutConfirmAlert) {
-            Button(.localized("ログアウト"), role: .destructive) {
-                loadingState.task {
-                    await tappedLogoutAlertOkButton()
-                }
-            }
-        }
-        .alert(.localized("退会しますか？"), isPresented: $isPresentedAccountDeletionConfirmAlert) {
-            accountDeletionAlertActions(plan: subscriptionStore.plan)
-        } message: {
-            Text(accountDeletionAlertMessage(plan: subscriptionStore.plan))
-        }
-        .fullScreenCoverOnIOS(
-            isPresented: $isShowPaywall,
-            content: { router.resolve(.paywall(step: .setting)) }
-        )
-        .trackScreenView(.setting)
-    }
-
-}
-
-// MARK: - 表示内容
-
-private extension SettingMenuScreen {
-
-    var menuGroups: [SettingMenuGroup] {
-        SettingMenuGroup.make(from: SettingMenuItem.displayItems(
-            isRegisteredGroup: loginContext.hasCohabitant,
-            isAvailableInvitationLink: CohabitantInvitationLink.isAvailable
-        ))
-    }
-
     /// 自動更新中の場合は、退会だけでは課金が止まらないため解約導線を併せて提示する
     @ViewBuilder
     func accountDeletionAlertActions(plan: SubscriptionPlan) -> some View {
         if plan.willAutoRenew {
             Button(.localized("解約手続きへ")) {
-                tappedManageSubscriptionInDeletionAlert()
+                viewModel.send(.manageSubscriptionInDeletionTapped)
             }
         }
         Button(.localized("退会する"), role: .destructive) {
-            loadingState.task {
-                await tappedAccountDeletionAlertOkButton()
-            }
+            viewModel.send(.accountDeletionConfirmed)
         }
     }
 
@@ -265,117 +197,160 @@ private extension SettingMenuScreen {
 
 }
 
-// MARK: プレゼンテーションロジック
+// MARK: - 状態とのつなぎ
 
-private extension SettingMenuScreen {
+private extension SettingViewScreen {
 
-    func tappedSettingMenuItem(_ item: SettingMenuItem) {
-        switch item {
-        case .taskTemplate:
-            isShowHouseworkTemplate = true
+    var context: SettingViewModel.Context {
+        .init(
+            account: loginContext.account,
+            isAnonymous: loginContext.isAnonymous,
+            plan: subscriptionStore.plan,
+            isInvitationLinkAvailable: CohabitantInvitationLink.isAvailable
+        )
+    }
 
-        case .frequentHousework:
-            isShowFrequentHousework = true
+    var path: Binding<[SettingDestination]> {
+        .init(
+            get: { viewModel.state.path },
+            set: { viewModel.send(.pathChanged($0)) }
+        )
+    }
 
-        case .notificationPermission:
-            navigationPath.push(.notificationPermission)
-
-        case .memberInvitation:
-            loadingState.task {
-                await tappedMemberInvitationItem()
+    var profileSetting: Binding<ProfileSettingViewModel?> {
+        .init(
+            get: { viewModel.profileSetting },
+            set: { newValue in
+                if newValue == nil {
+                    viewModel.send(.profileSettingDismissed)
+                }
             }
-
-        case .premiumPlan:
-            tappedPremiumPlanItem()
-
-        case .inquiry:
-            navigationPath.push(.inquiryList)
-
-        case .termsOfService:
-            openExternalPage(Constants.termsOfServiceURLString)
-
-        case .privacyPolicy:
-            openExternalPage(Constants.privacyPolicyURLString)
-
-        case .license:
-            navigationPath.push(.licenseList)
-
-        #if DEBUG
-        case .debugMenu:
-            navigationPath.push(.debugMenu)
-        #endif
-        }
+        )
     }
 
-    /// 規約などのページを外部のブラウザで開く
-    func openExternalPage(_ urlString: String) {
-        guard let url = URL(string: urlString) else { return }
-        openURL(url)
+    var sharingInvitation: Binding<CohabitantInvitation?> {
+        .init(
+            get: { viewModel.state.sharingInvitation },
+            set: { newValue in
+                if newValue == nil {
+                    viewModel.send(.shareDismissed)
+                }
+            }
+        )
     }
 
-    /// 招待リンクを発行して共有シートを開く
-    func tappedMemberInvitationItem() async {
-        do {
-            let invitation = try await cohabitantInvitationClient.issue()
-            sharingInvitation = invitation
-            analyticsClient.log(.cohabitantInvitation(.issued(screen: .setting, isSuccess: true)))
-        } catch {
-            errorContent = .init(error: error)
-            analyticsClient.log(.cohabitantInvitation(.issued(screen: .setting, isSuccess: false)))
-        }
+    var isPresentedAccountLink: Binding<Bool> {
+        .init(
+            get: { viewModel.state.isPresentedAccountLink },
+            set: { isPresented in
+                if !isPresented {
+                    viewModel.send(.accountLinkDismissed)
+                }
+            }
+        )
     }
 
-    func tappedPremiumPlanItem() {
-        switch subscriptionStore.plan {
-        case .free:
-            isShowPaywall = true
-
-        case .subscription:
-            navigationPath.push(.subscriptionManagement)
-        }
+    func isPresentedAlert(_ alert: SettingViewModel.Alert) -> Binding<Bool> {
+        .init(
+            get: { viewModel.state.alert == alert },
+            set: { isPresented in
+                if !isPresented, viewModel.state.alert == alert {
+                    viewModel.send(.alertDismissed)
+                }
+            }
+        )
     }
 
-    /// 匿名のまま招待を送ると、相手が参加した時点でApple連携の画面から先に進めなくなる。
-    /// 共有を終えたその場で連携してもらう
-    func finishedShareSheet(_ invitation: CohabitantInvitation, isCompleted: Bool) {
-        guard isCompleted else { return }
-        Task {
-            await sentInvitationStore.save(invitation, accountId: loginContext.account.id)
-        }
-        if loginContext.isAnonymous {
-            isShowAccountLink = true
-        }
+    func isPresentedFullScreen(_ fullScreen: SettingViewModel.FullScreen) -> Binding<Bool> {
+        .init(
+            get: { viewModel.state.fullScreen == fullScreen },
+            set: { isPresented in
+                if !isPresented, viewModel.state.fullScreen == fullScreen {
+                    viewModel.send(.fullScreenDismissed)
+                }
+            }
+        )
     }
 
-    func tappedAccountLinkButton() {
-        isShowAccountLink = true
+    var errorContent: Binding<DomainErrorAlertContent> {
+        .init(
+            get: { .init(isPresenting: state.error != nil, error: state.error) },
+            set: { newValue in
+                if !newValue.isPresenting {
+                    viewModel.send(.errorDismissed)
+                }
+            }
+        )
     }
 
-    func tappedLogoutRowButton() {
-        isPresentedLogoutConfirmAlert = true
+}
+
+/// 環境の値から`SettingViewModel`を作って、`SettingViewScreen`に渡す
+private struct SettingViewScreenLoader: View {
+
+    @Environment(\.loginContext) var loginContext
+    @Environment(\.openURL) var openURL
+    @Environment(SubscriptionStore.self) var subscriptionStore
+    @Environment(AccountStore.self) var accountStore
+    @Environment(AccountAuthStore.self) var accountAuthStore
+    @Environment(CohabitantStore.self) var cohabitantStore
+    @Environment(SentInvitationStore.self) var sentInvitationStore
+    @Environment(PendingRouteStore.self) var pendingRouteStore
+    @Environment(\.appDependencies) var appDependencies
+
+    /// 導線のバッジと問い合わせの一覧で同じ状態を使う
+    @State var inquiryListStore: InquiryListStore
+
+    init(inquiryListStore: InquiryListStore) {
+        _inquiryListStore = State(initialValue: inquiryListStore)
     }
 
-    func tappedLogoutAlertOkButton() async {
-        // ルールで本人しか消せないため、サインアウトする前にLive Activityのトークンを消す
-        await thanksLiveActivityUseCase.prepareForLogOut(now: .now)
-        accountAuthStore.logOut()
+    var body: some View {
+        SettingViewScreen(viewModel: .init(
+            context: .init(
+                account: loginContext.account,
+                isAnonymous: loginContext.isAnonymous,
+                plan: subscriptionStore.plan,
+                isInvitationLinkAvailable: CohabitantInvitationLink.isAvailable
+            ),
+            inquiryListStore: inquiryListStore,
+            cohabitantStore: cohabitantStore,
+            sentInvitationStore: sentInvitationStore,
+            accountAuthStore: accountAuthStore,
+            pendingRouteStore: pendingRouteStore,
+            dependencies: dependencies,
+            tasks: TaskTracker()
+        ))
+        .environment(inquiryListStore)
     }
 
-    func tappedAccountDeletionRowButton() {
-        isPresentedAccountDeletionConfirmAlert = true
-    }
-
-    func tappedManageSubscriptionInDeletionAlert() {
-        navigationPath.push(.subscriptionManagement)
-    }
-
-    func tappedAccountDeletionAlertOkButton() async {
-        do {
-            try await accountAuthStore.deleteAccount()
-        } catch {
-            // TODO: エラーハンドリング
-            print("occurred error: \(error)")
-        }
+    var dependencies: SettingViewModel.Dependencies {
+        let accountStore = accountStore
+        let profileImageUseCase = appDependencies.profileImageUseCase
+        let openURL = openURL
+        return .init(
+            cohabitantInvitationClient: appDependencies.cohabitantInvitationClient,
+            analyticsClient: appDependencies.analyticsClient,
+            thanksLiveActivityUseCase: appDependencies.thanksLiveActivityUseCase,
+            makeProfileSetting: {
+                ProfileSettingViewModel(
+                    accountStore: accountStore,
+                    useCase: profileImageUseCase,
+                    cropImage: { source, crop in
+                        try await ProfileImageProcessor.makeUploadData(from: source, crop: crop)
+                    }
+                )
+            },
+            openExternalPage: { page in
+                let urlString = switch page {
+                case .termsOfService: Constants.termsOfServiceURLString
+                case .privacyPolicy: Constants.privacyPolicyURLString
+                }
+                guard let url = URL(string: urlString) else { return }
+                openURL(url)
+            },
+            now: { .now }
+        )
     }
 
 }
