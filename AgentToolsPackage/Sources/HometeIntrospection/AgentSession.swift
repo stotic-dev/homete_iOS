@@ -40,6 +40,8 @@ public final class AgentSession {
         case registerHousework(any RegisterHouseworkHosting)
         /// ありがとうを伝えられる家事の一覧（今日・過去）。開く元の代役は置かない
         case thanksTargetList(ThanksTargetListRoot, calendar: Calendar)
+        /// ペイウォールを開く元の画面
+        case paywall(any PaywallHosting)
 
     }
 

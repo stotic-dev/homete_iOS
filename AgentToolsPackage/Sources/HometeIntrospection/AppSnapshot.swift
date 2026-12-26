@@ -61,6 +61,10 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case thanksTargetList
     /// 過去のありがとう漏れの一覧
     case pastThanksTargetList
+    /// ペイウォールを開く元の画面（代役）
+    case paywallHost
+    /// ペイウォール
+    case paywall
 
 }
 
@@ -105,6 +109,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var thanksTargetList: ThanksTargetListSnapshot?
     /// ありがとうの一覧からメッセージを添えるシートを出していなければ`nil`
     public var houseworkThanks: HouseworkThanksSnapshot?
+    /// 一番下がペイウォールを開く元の画面でなければ`nil`
+    public var paywallHost: PaywallHostSnapshot?
+    /// ペイウォールを出していなければ`nil`
+    public var paywall: PaywallSnapshot?
 
     public init(
         currentScreen: ScreenName,
@@ -125,7 +133,9 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         registerHouseworkHost: RegisterHouseworkHostSnapshot? = nil,
         registerHousework: RegisterHouseworkSnapshot? = nil,
         thanksTargetList: ThanksTargetListSnapshot? = nil,
-        houseworkThanks: HouseworkThanksSnapshot? = nil
+        houseworkThanks: HouseworkThanksSnapshot? = nil,
+        paywallHost: PaywallHostSnapshot? = nil,
+        paywall: PaywallSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -146,6 +156,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.registerHousework = registerHousework
         self.thanksTargetList = thanksTargetList
         self.houseworkThanks = houseworkThanks
+        self.paywallHost = paywallHost
+        self.paywall = paywall
     }
 
 }
