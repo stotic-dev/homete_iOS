@@ -24,14 +24,19 @@ public final class FixtureHouseworkDetailHost: HouseworkDetailHosting {
     public var didClose: (@MainActor () -> Void)?
 
     private let context: HouseworkDetailViewModel.Context
+    /// 開く元の画面の行から渡された家事。未登録のテンプレートの家事は家事の一覧に無いので、これから詳細を作る
+    private let openingItem: HouseworkBoardItem?
     private let houseworkListStore: HouseworkListStore
     private let now: Date
     private let tasks: TaskTracker
     private var addedMemoItemCount = 0
     private var addedImageCount = 0
 
+    /// - Parameter openingItem: 開く元の画面の行から渡された家事（iOSの`HouseworkDetailLoader`が受け取るもの）。
+    ///   `nil`なら、家事の一覧にある`houseworkId`の家事を開く
     public init(
         houseworkId: String,
+        openingItem: HouseworkBoardItem?,
         context: HouseworkDetailViewModel.Context,
         houseworkListStore: HouseworkListStore,
         now: Date,
@@ -39,6 +44,7 @@ public final class FixtureHouseworkDetailHost: HouseworkDetailHosting {
         tasks: TaskTracker
     ) {
         self.houseworkId = houseworkId
+        self.openingItem = openingItem
         self.context = context
         self.houseworkListStore = houseworkListStore
         self.now = now
@@ -62,10 +68,12 @@ public final class FixtureHouseworkDetailHost: HouseworkDetailHosting {
     }
 
     public func openDetail() {
-        guard detail == nil, let storedItem else { return }
+        guard detail == nil,
+              let item = openingItem ?? storedItem.map({ HouseworkBoardItem(originalItem: $0, isRegistered: true) })
+        else { return }
         lastOutcome = nil
         detail = HouseworkDetailViewModel(
-            item: .init(originalItem: storedItem, isRegistered: true),
+            item: item,
             context: context,
             houseworkListStore: houseworkListStore,
             makeMemoItemId: { [weak self] in

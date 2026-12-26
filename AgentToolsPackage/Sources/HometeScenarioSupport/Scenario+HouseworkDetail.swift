@@ -75,18 +75,20 @@ extension Scenario {
         isPremium: Bool,
         _ dependencies: ScenarioRootDependencies
     ) -> AgentSession.Root {
-        .houseworkDetail(makeHouseworkDetailHost(houseworkId: houseworkId, isPremium: isPremium, dependencies))
+        .houseworkDetail(
+            makeHouseworkDetailHost(houseworkId: houseworkId, openingItem: nil, isPremium: isPremium, dependencies)
+        )
     }
 
     /// 開く元の画面からpushで開いた家事詳細。詳細を閉じたら`pop`で開く元の画面の並びから外す
     @MainActor
     func makePushedHouseworkDetail(
-        houseworkId: String,
+        _ item: HouseworkBoardItem,
         isPremium: Bool,
         _ dependencies: ScenarioRootDependencies,
         pop: @escaping @MainActor () -> Void
     ) -> PushedScreen {
-        let host = makeHouseworkDetailHost(houseworkId: houseworkId, isPremium: isPremium, dependencies)
+        let host = makeHouseworkDetailHost(houseworkId: item.id, openingItem: item, isPremium: isPremium, dependencies)
         host.didClose = pop
         return PushedScreen(root: .houseworkDetail(host), screen: .houseworkDetail)
     }
@@ -94,6 +96,7 @@ extension Scenario {
     @MainActor
     func makeHouseworkDetailHost(
         houseworkId: String,
+        openingItem: HouseworkBoardItem?,
         isPremium: Bool,
         _ dependencies: ScenarioRootDependencies
     ) -> FixtureHouseworkDetailHost {
@@ -102,6 +105,7 @@ extension Scenario {
         let tasks = dependencies.tasks
         let host = FixtureHouseworkDetailHost(
             houseworkId: houseworkId,
+            openingItem: openingItem,
             context: .init(
                 account: ownAccount,
                 members: Self.members,

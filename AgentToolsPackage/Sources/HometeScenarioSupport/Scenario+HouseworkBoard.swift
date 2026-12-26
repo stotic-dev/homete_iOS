@@ -119,7 +119,7 @@ extension Scenario {
         )
         board.send(.appeared)
         return .houseworkBoard(board, calendar: calendar) { item, pop in
-            makePushedHouseworkDetail(houseworkId: item.id, isPremium: setup.isPremium, dependencies, pop: pop)
+            makePushedHouseworkDetail(item, isPremium: setup.isPremium, dependencies, pop: pop)
         }
     }
 

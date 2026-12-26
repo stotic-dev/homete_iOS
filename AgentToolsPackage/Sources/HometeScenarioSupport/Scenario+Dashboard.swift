@@ -194,7 +194,7 @@ extension Scenario {
             )
 
         case let .houseworkDetail(item):
-            makePushedHouseworkDetail(houseworkId: item.id, isPremium: isPremium, dependencies, pop: pop)
+            makePushedHouseworkDetail(item, isPremium: isPremium, dependencies, pop: pop)
         }
     }
 

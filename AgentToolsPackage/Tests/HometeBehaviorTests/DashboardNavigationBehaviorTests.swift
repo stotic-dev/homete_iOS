@@ -174,4 +174,48 @@ struct DashboardNavigationBehaviorTests {
         #expect(driver.snapshot == expected)
     }
 
+    @Test("家事ボードで未登録のテンプレートの家事の行を押すと、渡した家事から詳細を作ってボードの上に重ねる")
+    func openTemplateItemDetailFromBoard() async throws {
+        // Arrange
+
+        let driver = try await settledBoardDriver(.houseworkBoardTemplate)
+
+        // Act
+
+        try await driver.performAndSettle("openDetail", ["id": "template-bath-20260101"])
+
+        // Assert
+
+        let bath = HouseworkDetailItemSnapshot(
+            id: "template-bath-20260101",
+            title: "風呂掃除",
+            point: 15,
+            state: "incomplete"
+        )
+        var expected = AppSnapshot(
+            currentScreen: .houseworkDetail,
+            availableActions: [
+                ActionDescriptor(name: "complete", summary: "「完了にする」を押す（完了にするシートを出す）"),
+                ActionDescriptor(name: "postpone", summary: "「別の日にまわす…」を押す（まわす日を選ぶカレンダーを出す）"),
+                ActionDescriptor(name: "remove", summary: "「やらない」を押す"),
+                ActionDescriptor(name: "editMemo", summary: "メモの「編集」を押す（メモの編集シートを出す）"),
+                ActionDescriptor(name: "showPremium", summary: "画像の欄の追加ボタンを押す（ペイウォールを出す）"),
+                ActionDescriptor(name: "back", summary: "戻るボタンを押す（家事詳細を閉じる）"),
+            ],
+            // 未登録のテンプレートの家事は家事の一覧に無いので、代役の欄には出ない
+            houseworkDetailHost: .init(housework: nil),
+            houseworkDetail: .init(
+                housework: bath,
+                image: HouseworkDetailImageSnapshot(addState: "premiumRequired"),
+                primaryAction: "complete",
+                menuActions: ["postpone", "remove"]
+            )
+        )
+        expected.screenStack = [
+            ScreenLayer(screen: .houseworkBoard, presentation: .root),
+            ScreenLayer(screen: .houseworkDetail, presentation: .push),
+        ]
+        #expect(driver.snapshot == expected)
+    }
+
 }
