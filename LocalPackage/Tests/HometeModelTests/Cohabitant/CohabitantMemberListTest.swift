@@ -33,4 +33,38 @@ struct CohabitantMemberListTest {
         ])
     }
 
+    @Test(
+        "ユーザーIDのメンバーを、プロフィール画像の保存先ごと返す。グループにいないユーザーならnilを返す",
+        arguments: [
+            (
+                "partner",
+                CohabitantMember?.some (.init(
+                    id: "partner",
+                    userName: "はなこ",
+                    profileImageStoragePath: "Account/partner/ProfileImages/a.jpg"
+                ))
+            ),
+            ("left", nil),
+        ]
+    )
+    func member(id: String, expected: CohabitantMember?) {
+        // Arrange
+
+        let list = CohabitantMemberList(
+            value: [
+                .init(id: "own", userName: "たいち"),
+                .init(id: "partner", userName: "はなこ", profileImageStoragePath: "Account/partner/ProfileImages/a.jpg"),
+            ],
+            ownId: "own"
+        )
+
+        // Act
+
+        let actual = list.member(id)
+
+        // Assert
+
+        #expect(actual == expected)
+    }
+
 }

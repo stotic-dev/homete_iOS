@@ -37,8 +37,6 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case houseworkImagePicker
     /// 家事詳細の画像の欄から開く、画像の拡大表示
     case houseworkImageViewer
-    /// ダッシュボードの貢献度のサマリーカード
-    case contributionSummary
     /// 貢献度の分析画面（家事の記録）
     case contributionAnalytics
     /// プロフィール設定
@@ -73,6 +71,8 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case houseworkBoardDatePicker
     /// 今日の未完了の家事の一覧
     case incompleteHouseworkList
+    /// ダッシュボード（グループに所属しているとき）
+    case dashboard
     /// お知らせの一覧を開く元の画面（ベル）の代役
     case announcementListHost
     /// お知らせの一覧
@@ -87,7 +87,7 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
 
     /// 一番上に出ている画面
     public var currentScreen: ScreenName
-    /// 一番下が「今日の家事」でなければ`nil`
+    /// 一番下が「今日の家事」・ダッシュボードでなければ`nil`
     public var todayHousework: TodayHouseworkSnapshot?
     /// 完了にするシートを出していなければ`nil`
     public var houseworkComplete: HouseworkCompleteSnapshot?
@@ -99,7 +99,7 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var houseworkDetailHost: HouseworkDetailHostSnapshot?
     /// 家事詳細を開いていなければ`nil`
     public var houseworkDetail: HouseworkDetailSnapshot?
-    /// 一番下が貢献度のサマリーカードでなければ`nil`
+    /// 一番下がダッシュボードでなければ`nil`
     public var contributionSummary: ContributionSummarySnapshot?
     /// 貢献度の分析画面を出していなければ`nil`
     public var contributionAnalytics: ContributionAnalyticsSnapshot?
@@ -131,6 +131,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var houseworkBoard: HouseworkBoardSnapshot?
     /// 一番下が今日の未完了の家事の一覧でなければ`nil`
     public var incompleteHouseworkList: IncompleteHouseworkListSnapshot?
+    /// 一番下がダッシュボードでなければ`nil`
+    public var dashboard: DashboardSnapshot?
+    /// 一番下がダッシュボードでなければ`nil`
+    public var pastIncompleteHousework: PastIncompleteHouseworkSnapshot?
     /// 一番下がお知らせの一覧を開く元の画面でなければ`nil`
     public var announcementListHost: AnnouncementListHostSnapshot?
     /// お知らせの一覧を出していなければ`nil`
@@ -162,6 +166,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         paywall: PaywallSnapshot? = nil,
         houseworkBoard: HouseworkBoardSnapshot? = nil,
         incompleteHouseworkList: IncompleteHouseworkListSnapshot? = nil,
+        dashboard: DashboardSnapshot? = nil,
+        pastIncompleteHousework: PastIncompleteHouseworkSnapshot? = nil,
         announcementListHost: AnnouncementListHostSnapshot? = nil,
         announcementList: AnnouncementListSnapshot? = nil,
         announcementDetail: AnnouncementDetailSnapshot? = nil
@@ -189,6 +195,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.paywall = paywall
         self.houseworkBoard = houseworkBoard
         self.incompleteHouseworkList = incompleteHouseworkList
+        self.dashboard = dashboard
+        self.pastIncompleteHousework = pastIncompleteHousework
         self.announcementListHost = announcementListHost
         self.announcementList = announcementList
         self.announcementDetail = announcementDetail

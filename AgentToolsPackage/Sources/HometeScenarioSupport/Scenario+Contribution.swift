@@ -12,47 +12,17 @@ public extension Scenario {
 
     static let contribution = Scenario(
         name: "contribution",
-        summary: "貢献度のサマリーカード。今日・40日前・半年前に記録がある（無料プラン）",
-        root: .contribution(isPremium: false),
+        summary: "ダッシュボードの貢献度のサマリーカード。今日・40日前・半年前に記録がある（無料プラン）",
+        root: .dashboard(.init()),
         items: contributionItems
     )
 
     static let contributionPremium = Scenario(
         name: "contribution-premium",
         summary: "contributionと同じ。プレミアムプランを購読中",
-        root: .contribution(isPremium: true),
+        root: .dashboard(.init(isPremium: true)),
         items: contributionItems
     )
-
-}
-
-extension Scenario {
-
-    /// 貢献度のサマリーカードを一番下の画面にする。iOSでカードが出たときと同じく、集計を始めた状態から始める
-    @MainActor
-    func makeContributionRoot(
-        isPremium: Bool,
-        houseworkManager: HouseworkManager,
-        calendar: Calendar,
-        tasks: TaskTracker
-    ) -> AgentSession.Root {
-        let summary = ContributionSummaryViewModel(
-            context: .init(
-                now: Self.now,
-                members: Self.members,
-                account: ownAccount,
-                isPremium: isPremium,
-                isAdsEnabled: true
-            ),
-            contributionStore: ContributionStore(houseworkManager: houseworkManager, calendar: calendar),
-            analyticsClient: .init(),
-            intentDonationClient: .init(),
-            calendar: calendar,
-            tasks: tasks
-        )
-        summary.send(.contributionChanged)
-        return .contribution(summary, calendar: calendar)
-    }
 
 }
 

@@ -42,6 +42,8 @@ public struct HouseworkBoardTutorialView: View {
                 selectedHouseworkIDs: .constant([]),
                 houseworkBoardList: houseworkBoardList,
                 members: HouseworkTutorialSample.members,
+                // サンプルの担当者は画像を登録していないので、既定のアイコンを出す
+                profileIcon: { _, diameter in ProfileIcon(image: nil, diameter: diameter) },
                 ownUserId: HouseworkTutorialSample.members.ownId,
                 loadFailure: nil,
                 onTapRetry: {},

@@ -12,10 +12,12 @@ import SwiftUI
 
 /// 家事の詳細画面
 /// - Note: 操作・シート・メモの保存は`HouseworkDetailScreen`が受け持ち、画像の欄を差し込む
-public struct HouseworkDetailView<ImageSection: View>: View {
+public struct HouseworkDetailView<ImageSection: View, ProfileIconContent: View>: View {
 
     let item: HouseworkBoardItem
     let cohabitantMemberList: CohabitantMemberList
+    /// プロフィール画像の保存先から表示する画像。読み込みはロジックを持つ側（`HouseworkFeature`）が行う
+    let profileIcon: (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
     /// ナビゲーションバーに単独のボタンとして出すアクション
     let primaryAction: HouseworkDetailAction?
     /// 「その他」のメニューに入れるアクション
@@ -32,6 +34,7 @@ public struct HouseworkDetailView<ImageSection: View>: View {
     public init(
         item: HouseworkBoardItem,
         cohabitantMemberList: CohabitantMemberList,
+        @ViewBuilder profileIcon: @escaping (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent,
         primaryAction: HouseworkDetailAction?,
         menuActions: [HouseworkDetailAction],
         isSavingMemoCheck: Bool = false,
@@ -43,6 +46,7 @@ public struct HouseworkDetailView<ImageSection: View>: View {
     ) {
         self.item = item
         self.cohabitantMemberList = cohabitantMemberList
+        self.profileIcon = profileIcon
         self.primaryAction = primaryAction
         self.menuActions = menuActions
         self.isSavingMemoCheck = isSavingMemoCheck
@@ -76,6 +80,7 @@ private extension HouseworkDetailView {
             VStack(spacing: .space24) {
                 HouseworkDetailItemListContent(
                     cohabitantMemberList: cohabitantMemberList,
+                    profileIcon: profileIcon,
                     item: item,
                     thanksMessages: HouseworkThanksMessage.make(item: item, memberList: cohabitantMemberList)
                 )
@@ -135,6 +140,7 @@ private extension HouseworkDetailView {
         HouseworkDetailView(
             item: item,
             cohabitantMemberList: members,
+            profileIcon: ProfileIcon.preview,
             primaryAction: actions.first(where: \.isPrimary),
             menuActions: actions.filter { !$0.isPrimary },
             onTapAction: { _ in },
@@ -181,6 +187,7 @@ private extension HouseworkDetailView {
         HouseworkDetailView(
             item: item,
             cohabitantMemberList: members,
+            profileIcon: ProfileIcon.preview,
             primaryAction: actions.first(where: \.isPrimary),
             menuActions: actions.filter { !$0.isPrimary },
             onTapAction: { _ in },
@@ -223,6 +230,7 @@ private extension HouseworkDetailView {
         HouseworkDetailView(
             item: item,
             cohabitantMemberList: members,
+            profileIcon: ProfileIcon.preview,
             primaryAction: actions.first(where: \.isPrimary),
             menuActions: actions.filter { !$0.isPrimary },
             onTapAction: { _ in },
@@ -240,6 +248,7 @@ private extension HouseworkDetailView {
         HouseworkDetailView(
             item: .makeForPreview(title: "洗濯", point: 10),
             cohabitantMemberList: .init(value: [], ownId: ""),
+            profileIcon: ProfileIcon.preview,
             primaryAction: .complete,
             menuActions: [],
             isLoading: true,

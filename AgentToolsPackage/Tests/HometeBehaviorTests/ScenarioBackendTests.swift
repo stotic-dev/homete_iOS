@@ -9,7 +9,7 @@ import Testing
 /// シナリオごとに動かせる外部依存の向き先
 struct ScenarioBackendTests {
 
-    @Test("書き込みの失敗を注入するシナリオと家事テンプレート・いつもの家事・家事登録・プロフィール設定の画面のシナリオはfixtureだけ、それ以外はfixtureとエミュレーターの両方で動く")
+    @Test("書き込み・グループの購読の失敗を注入するシナリオと家事テンプレート・いつもの家事・家事登録・プロフィール設定の画面のシナリオはfixtureだけ、それ以外はfixtureとエミュレーターの両方で動く")
     func supportedBackendsPerScenario() {
         // Act
 
@@ -68,6 +68,9 @@ struct ScenarioBackendTests {
         "board-write-fails-once": [.fixture],
         "board-template": [.fixture, .emulator],
         "incomplete-list": [.fixture, .emulator],
+        "dashboard": [.fixture, .emulator],
+        "dashboard-premium": [.fixture, .emulator],
+        "dashboard-load-fails-once": [.fixture],
         "announcements": [.fixture],
         "announcements-empty": [.fixture],
         "announcements-load-fails": [.fixture],

@@ -40,8 +40,8 @@ struct ContributionBehaviorTests {
 
         // Assert
 
-        let expected = AppSnapshot(
-            currentScreen: .contributionSummary,
+        let expected = contributionDashboard(
+            currentScreen: .dashboard,
             availableActions: contributionSummaryActions,
             contributionSummary: thisMonthSummary
         )
@@ -61,7 +61,7 @@ struct ContributionBehaviorTests {
 
         // Assert
 
-        let expected = AppSnapshot(
+        let expected = contributionDashboard(
             currentScreen: .contributionAnalytics,
             availableActions: contributionAnalyticsActions(isLatestPeriod: true, isShowAd: true),
             contributionSummary: thisMonthSummary,
@@ -92,7 +92,7 @@ struct ContributionBehaviorTests {
 
         // Assert
 
-        let expected = AppSnapshot(
+        let expected = contributionDashboard(
             currentScreen: .contributionAnalytics,
             availableActions: contributionAnalyticsActions(isLatestPeriod: false, isShowAd: true),
             contributionSummary: thisMonthSummary,
@@ -136,7 +136,7 @@ struct ContributionBehaviorTests {
 
         // Assert
 
-        #expect(emptyMonth == AppSnapshot(
+        #expect(emptyMonth == contributionDashboard(
             currentScreen: .contributionAnalytics,
             availableActions: contributionAnalyticsActions(
                 isLatestPeriod: false,
@@ -154,7 +154,7 @@ struct ContributionBehaviorTests {
                 analytics: emptyAnalytics
             )
         ))
-        #expect(driver.snapshot == AppSnapshot(
+        #expect(driver.snapshot == contributionDashboard(
             currentScreen: .contributionAnalytics,
             availableActions: contributionAnalyticsActions(isLatestPeriod: true, isShowAd: true),
             contributionSummary: thisMonthSummary,
@@ -187,7 +187,7 @@ struct ContributionBehaviorTests {
 
         // Assert
 
-        let expected = AppSnapshot(
+        let expected = contributionDashboard(
             currentScreen: .contributionAnalytics,
             availableActions: [ActionDescriptor(name: "closePaywall", summary: "ペイウォールを閉じる")],
             contributionSummary: thisMonthSummary,
@@ -220,7 +220,7 @@ struct ContributionBehaviorTests {
 
         // Assert
 
-        let expected = AppSnapshot(
+        let expected = contributionDashboard(
             currentScreen: .contributionAnalytics,
             availableActions: contributionAnalyticsActions(isLatestPeriod: true, isShowAd: false),
             contributionSummary: thisMonthSummary,
@@ -242,7 +242,8 @@ struct ContributionBehaviorTests {
                         .init(rank: 2, userId: "partner", total: 2),
                     ]
                 )
-            )
+            ),
+            isPremium: true
         )
         #expect(driver.snapshot == expected)
     }
@@ -261,8 +262,8 @@ struct ContributionBehaviorTests {
 
         // Assert
 
-        let expected = AppSnapshot(
-            currentScreen: .contributionSummary,
+        let expected = contributionDashboard(
+            currentScreen: .dashboard,
             availableActions: contributionSummaryActions,
             contributionSummary: thisMonthSummary
         )
@@ -294,10 +295,37 @@ struct ContributionBehaviorTests {
 
 }
 
-/// 貢献度のサマリーカードで、今月の記録があるときに実行できる操作
+/// ダッシュボードで、今月の記録があり、今日の家事をすべて終えているときに実行できる操作（無料プラン・テンプレート無し）
 private let contributionSummaryActions = [
+    ActionDescriptor(name: "removeAds", summary: "広告の下の「広告を消す」を押す（ペイウォールを出す）"),
+    ActionDescriptor(
+        name: "openHouseworkTemplate",
+        summary: "家事テンプレートを勧めるバナーを押す（家事テンプレートの画面を出す）"
+    ),
     ActionDescriptor(name: "showAnalytics", summary: "「もっと詳しく見る」を押す（分析画面を出す）"),
 ]
+
+/// 貢献度のシナリオの、ダッシュボードの状態
+///
+/// 今日の家事（洗濯・料理）はどちらも終えていて、やり残している家事は無い（今日より前は読み込まずに始める）
+/// - Parameter isPremium: プレミアムプランのシナリオか。プレミアムでは広告を出さない
+private func contributionDashboard(
+    currentScreen: ScreenName,
+    availableActions: [ActionDescriptor],
+    contributionSummary: ContributionSummarySnapshot,
+    contributionAnalytics: ContributionAnalyticsSnapshot? = nil,
+    isPremium: Bool = false
+) -> AppSnapshot {
+    AppSnapshot(
+        currentScreen: currentScreen,
+        availableActions: availableActions,
+        todayHousework: .init(incomplete: [], completedCount: 2, totalCount: 2),
+        contributionSummary: contributionSummary,
+        contributionAnalytics: contributionAnalytics,
+        dashboard: .init(showsAdvertisement: !isPremium, showsTemplateBanner: true),
+        pastIncompleteHousework: .init(sections: [])
+    )
+}
 
 /// 貢献度の分析画面で、ペイウォールを出していないときに実行できる操作
 /// - Parameters:
