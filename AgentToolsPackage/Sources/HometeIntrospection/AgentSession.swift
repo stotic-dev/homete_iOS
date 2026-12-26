@@ -74,6 +74,8 @@ public final class AgentSession {
         case menu(any SettingHosting)
         /// 設定画面の「通知設定」
         case notification(any SettingNotificationHosting)
+        /// 設定画面のデバッグメニュー（DEBUGビルドでだけ設定画面に並ぶ）
+        case debugMenu(any DebugMenuHosting)
 
     }
 

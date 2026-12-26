@@ -96,5 +96,9 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case settingNotification
     /// 通知設定の、通知の許可の案内
     case settingNotificationGuide
+    /// 設定画面のデバッグメニュー
+    case debugMenu
+    /// デバッグメニューから全画面で出した画面（オンボーディング・P2P登録・Paywall）
+    case debugMenuFullScreen
 
 }

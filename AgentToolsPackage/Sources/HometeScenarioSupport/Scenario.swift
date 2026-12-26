@@ -260,7 +260,7 @@ public extension Scenario {
         .accountLink, .accountLinkRequired, .accountLinkInUse, .accountLinkFails,
         .setting, .settingAnonymous, .settingPremium, .settingInvitationFails,
         .settingNotification, .settingNotificationLiveActivityOff, .settingNotificationNotDetermined,
-        .settingNotificationDenied,
+        .settingNotificationDenied, .debugMenu, .debugMenuFails,
     ]
 
     static func named(_ name: String) -> Scenario? {
