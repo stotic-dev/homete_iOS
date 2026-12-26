@@ -87,6 +87,15 @@ extension Scenario {
     /// iOSと同じく、Storeの初期設定（アプリの起動時）が済んでから画面を出す
     @MainActor
     func makeHouseworkTemplateRoot(_ setup: HouseworkTemplateSetup, tasks: TaskTracker) -> AgentSession.Root {
+        .houseworkTemplate(makeHouseworkTemplateViewModel(setup, tasks: tasks))
+    }
+
+    /// 設定画面から全画面で出すときも使う
+    @MainActor
+    func makeHouseworkTemplateViewModel(
+        _ setup: HouseworkTemplateSetup,
+        tasks: TaskTracker
+    ) -> HouseworkTemplateViewModel {
         let backend = FixtureHouseworkTemplateBackend(
             templates: setup.hasTemplate ? [.init(templateId: Self.templateId, name: "default")] : [],
             days: setup.days,
@@ -114,7 +123,7 @@ extension Scenario {
             try? await listStore.configure(cohabitantId: Self.account.cohabitantId ?? "")
             viewModel.send(.appeared)
         }
-        return .houseworkTemplate(viewModel)
+        return viewModel
     }
 
 }
