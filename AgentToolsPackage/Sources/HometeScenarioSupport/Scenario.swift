@@ -48,6 +48,8 @@ public struct Scenario: Sendable {
     /// サーバーに保存されている家事。画面（`items`）より新しい状態から始めるときだけ渡す
     private let serverItems: (@Sendable (_ today: Date) -> [HouseworkItem])?
     private let writeFailures: Int
+    /// 本人が入っているグループのID。エミュレーターではシナリオを始めるたびに変える（`inCohabitant(_:)`）
+    public internal(set) var ownCohabitantId = Scenario.cohabitantId
 
     public init(
         name: String,
@@ -171,7 +173,7 @@ public struct Scenario: Sendable {
                     itemsAtStart: serverItemsAtStart,
                     houseworkManager: houseworkManager,
                     calendar: calendar,
-                    cohabitantId: Self.cohabitantId
+                    cohabitantId: ownCohabitantId
                 ).refreshIfChanged
             ),
             lifetime: lifetime
@@ -348,7 +350,7 @@ private extension Scenario {
         switch root {
         case .today:
             return .today(TodayHouseworkViewModel(
-                context: .init(now: Self.now, template: template, members: Self.members, account: Self.account),
+                context: .init(now: Self.now, template: template, members: Self.members, account: ownAccount),
                 houseworkListStore: houseworkListStore,
                 calendar: calendar,
                 tasks: tasks
@@ -363,7 +365,7 @@ private extension Scenario {
             return makeHouseworkTemplateRoot(setup, tasks: tasks)
 
         case let .houseworkDetail(houseworkId, isPremium):
-            return Self.makeHouseworkDetailRoot(
+            return makeHouseworkDetailRoot(
                 houseworkId: houseworkId,
                 isPremium: isPremium,
                 houseworkListStore: houseworkListStore,
@@ -372,7 +374,7 @@ private extension Scenario {
             )
 
         case let .contribution(isPremium):
-            return Self.makeContributionRoot(
+            return makeContributionRoot(
                 isPremium: isPremium,
                 houseworkManager: houseworkManager,
                 calendar: calendar,

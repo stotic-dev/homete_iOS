@@ -222,6 +222,7 @@ printf '%s\n' \
 - エミュレーターのREST API（InfraPackageの `HometeEmulatorSupport`）。ホストはFirebaseの標準の環境変数（`FIRESTORE_EMULATOR_HOST`・`FIREBASE_AUTH_EMULATOR_HOST`）と `FIREBASE_FUNCTIONS_EMULATOR_HOST` から読む
 - エミュレーターに向けたFirebaseの構成（InfraPackageの `HometeEmulatorClients`）。`EmulatorFirebase.configure()` が `demo-homete` の `FirebaseApp` を作ってAuth・Firestore・Functionsを向け、ダミーのApp Checkのトークンを付ける。`signIn(uid:)` は署名の無いカスタムトークンでサインインする
 - エミュレーターに向けたシナリオの環境（AgentToolsPackageの `HometeScenarioEmulator`）。`Scenario.makeEmulatorEnvironment(storage:firebase:)` がシードを入れて本人（`own`）でサインインし、本物のClientで `AgentSession` を作る
+  - グループのIDはシナリオを始めるたびに変える（`fixture-cohabitant-<UUID>`、`Scenario.inCohabitant(_:)`）。前のシナリオの家事で動いているトリガー（`sethouseworkexpiredat` のトランザクションなど）が、同じパスに書く次のシードとぶつかって `Transaction lock timeout` になるため。画面の出力（JSON）にグループのIDは出ないので、fixtureと同じ出力になる。メンバー・家事のIDは変えない
 - `AgentSession.settle()` は、エミュレーターでは書き込みがサーバーに届くまで（`EmulatorFirebase.waitForSync`）も待つ。操作のあと非同期に進む変化は `AgentSession.waitUntil(timeout:_:)` で条件が満たされるまで待つ
 - シナリオの環境は、fixtureでもエミュレーターでもFirestoreを購読しない。`completed-by-partner` のように、サーバーより古い画面から始めるシナリオがあるため。サーバー側だけで起きた変化（パートナーの操作・Functionsが書いたドキュメント）は画面に届かないので、確かめるときは `driver.serverItems()` でサーバーを読む。画面で確かめたいシナリオを足すときは、購読と、環境を手放すときの解除を足す
 

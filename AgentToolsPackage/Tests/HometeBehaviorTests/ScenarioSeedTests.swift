@@ -22,6 +22,17 @@ struct ScenarioSeedTests {
         #expect(actual == ExpectedSeed.completedByPartner)
     }
 
+    @Test("別のグループに入れたシナリオでは、アカウント・グループ・家事をそのグループのIDで入れる")
+    func seedInOtherCohabitant() throws {
+        // Act
+
+        let actual = try Scenario.completedByPartner.inCohabitant("other-cohabitant").makeSeed()
+
+        // Assert
+
+        #expect(actual == ExpectedSeed.completedByPartner(cohabitantId: "other-cohabitant"))
+    }
+
 }
 
 /// 起動しているエミュレーターにシードを入れる
@@ -67,48 +78,53 @@ private enum ExpectedSeed {
     /// シナリオの現在日時（2026/1/1 12:00 JST）の0時
     static let today = Date(timeIntervalSince1970: 1_767_193_200)
 
-    static let completedByPartner = ScenarioSeed(
-        users: [.init(uid: "own", displayName: "たいち"), .init(uid: "partner", displayName: "はなこ")],
-        documents: [
-            .init(path: "Account/own", fields: [
-                "id": .string("own"),
-                "userName": .string("たいち"),
-                "cohabitantId": .string("fixture-cohabitant"),
-                "isPremium": .boolean(false),
-            ]),
-            .init(path: "Account/partner", fields: [
-                "id": .string("partner"),
-                "userName": .string("はなこ"),
-                "cohabitantId": .string("fixture-cohabitant"),
-                "isPremium": .boolean(false),
-            ]),
-            .init(path: "Cohabitant/fixture-cohabitant", fields: [
-                "id": .string("fixture-cohabitant"),
-                "members": .array([.string("own"), .string("partner")]),
-            ]),
-            .init(path: "Cohabitant/fixture-cohabitant/Houseworks/laundry", fields: housework(
-                id: "laundry",
-                title: "洗濯",
-                point: 10,
-                createdOrder: 0,
-                completedBy: "partner"
-            )),
-            .init(path: "Cohabitant/fixture-cohabitant/Houseworks/cleaning", fields: housework(
-                id: "cleaning",
-                title: "掃除",
-                point: 20,
-                createdOrder: 1,
-                completedBy: nil
-            )),
-            .init(path: "Cohabitant/fixture-cohabitant/Houseworks/cooking", fields: housework(
-                id: "cooking",
-                title: "料理",
-                point: 30,
-                createdOrder: 2,
-                completedBy: "partner"
-            )),
-        ]
-    )
+    static let completedByPartner = completedByPartner(cohabitantId: "fixture-cohabitant")
+
+    /// `cohabitantId`のグループに入れた`completed-by-partner`のシード
+    static func completedByPartner(cohabitantId: String) -> ScenarioSeed {
+        ScenarioSeed(
+            users: [.init(uid: "own", displayName: "たいち"), .init(uid: "partner", displayName: "はなこ")],
+            documents: [
+                .init(path: "Account/own", fields: [
+                    "id": .string("own"),
+                    "userName": .string("たいち"),
+                    "cohabitantId": .string(cohabitantId),
+                    "isPremium": .boolean(false),
+                ]),
+                .init(path: "Account/partner", fields: [
+                    "id": .string("partner"),
+                    "userName": .string("はなこ"),
+                    "cohabitantId": .string(cohabitantId),
+                    "isPremium": .boolean(false),
+                ]),
+                .init(path: "Cohabitant/\(cohabitantId)", fields: [
+                    "id": .string(cohabitantId),
+                    "members": .array([.string("own"), .string("partner")]),
+                ]),
+                .init(path: "Cohabitant/\(cohabitantId)/Houseworks/laundry", fields: housework(
+                    id: "laundry",
+                    title: "洗濯",
+                    point: 10,
+                    createdOrder: 0,
+                    completedBy: "partner"
+                )),
+                .init(path: "Cohabitant/\(cohabitantId)/Houseworks/cleaning", fields: housework(
+                    id: "cleaning",
+                    title: "掃除",
+                    point: 20,
+                    createdOrder: 1,
+                    completedBy: nil
+                )),
+                .init(path: "Cohabitant/\(cohabitantId)/Houseworks/cooking", fields: housework(
+                    id: "cooking",
+                    title: "料理",
+                    point: 30,
+                    createdOrder: 2,
+                    completedBy: "partner"
+                )),
+            ]
+        )
+    }
 
     /// 家事のドキュメントのフィールド。完了済みなら、担当者1人が満額を受け取り、今日の0時に完了した形
     static func housework(

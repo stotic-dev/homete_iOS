@@ -70,7 +70,7 @@ public extension Scenario {
 extension Scenario {
 
     @MainActor
-    static func makeHouseworkDetailRoot(
+    func makeHouseworkDetailRoot(
         houseworkId: String,
         isPremium: Bool,
         houseworkListStore: HouseworkListStore,
@@ -80,13 +80,13 @@ extension Scenario {
         let host = FixtureHouseworkDetailHost(
             houseworkId: houseworkId,
             context: .init(
-                account: account,
-                members: members,
+                account: ownAccount,
+                members: Self.members,
                 isPremium: isPremium,
                 templateContext: .init(metadata: nil, houseworkTemplate: [])
             ),
             houseworkListStore: houseworkListStore,
-            now: now,
+            now: Self.now,
             calendar: calendar,
             tasks: tasks
         )
