@@ -59,6 +59,8 @@ public struct Scenario: Sendable {
         case cohabitantJoin(CohabitantJoinSetup)
         /// アプリの一番下（RootView）。起動の状態から、どの画面に入るかを決める
         case appLaunch(AppLaunchSetup)
+        /// 近くの相手とP2Pで登録する画面を開く元の画面。登録の画面を開いた状態から始める
+        case cohabitantRegistration(P2PRegistrationSetup)
 
     }
 
@@ -241,6 +243,8 @@ public extension Scenario {
         .launchForceUpdate, .launchMaintenance,
         .houseworkDetailFailsOnce, .houseworkDetailCompletedFailsOnce, .houseworkDetailImagesFailsOnce,
         .incompleteHouseworkListFailsOnce,
+        .p2pRegistration, .p2pRegistrationFollower, .p2pRegistrationPartnerCancels, .p2pRegistrationPartnerLeaves,
+        .p2pRegistrationSendFails, .p2pRegistrationJoinFails,
     ]
 
     static func named(_ name: String) -> Scenario? {
@@ -328,6 +332,9 @@ private extension Scenario {
 
         case let .appLaunch(setup):
             return makeAppLaunchRoot(setup, tasks: tasks, lifetime: lifetime)
+
+        case let .cohabitantRegistration(setup):
+            return makeCohabitantRegistrationRoot(setup, tasks: tasks)
         }
     }
 

@@ -108,7 +108,13 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var cohabitantJoin: CohabitantJoinSnapshot?
     /// 一番下がアプリの一番下（RootView）でなければ`nil`
     public var appLaunch: AppLaunchSnapshot?
+    /// 一番下がP2Pで登録する画面を開く元の画面でなければ`nil`
+    public var cohabitantRegistrationHost: CohabitantRegistrationHostSnapshot?
+    /// P2Pで登録する画面を出していなければ`nil`
+    public var cohabitantRegistration: CohabitantRegistrationSnapshot?
 
+    // 画面ごとの状態を代入するだけなので、画面が増えるほど長くなる（関数の長さの警告は、この初期化では止める）
+    // swiftlint:disable:next function_body_length
     public init(
         currentScreen: ScreenName,
         availableActions: [ActionDescriptor],
@@ -158,7 +164,9 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         onboardingNotification: OnboardingNotificationSnapshot? = nil,
         cohabitantJoinHost: CohabitantJoinHostSnapshot? = nil,
         cohabitantJoin: CohabitantJoinSnapshot? = nil,
-        appLaunch: AppLaunchSnapshot? = nil
+        appLaunch: AppLaunchSnapshot? = nil,
+        cohabitantRegistrationHost: CohabitantRegistrationHostSnapshot? = nil,
+        cohabitantRegistration: CohabitantRegistrationSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -209,6 +217,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.cohabitantJoinHost = cohabitantJoinHost
         self.cohabitantJoin = cohabitantJoin
         self.appLaunch = appLaunch
+        self.cohabitantRegistrationHost = cohabitantRegistrationHost
+        self.cohabitantRegistration = cohabitantRegistration
     }
 
 }

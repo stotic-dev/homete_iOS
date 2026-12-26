@@ -241,6 +241,9 @@ printf '%s\n' \
 | `onboardingNotificationPermission` | `enableNotification` / `skipNotification`（処理中は並ばない） | `OnboardingNotificationGuideViewModel.Action.enableTapped` / `.skipTapped` |
 | `premiumIntroduction` | `showPaywall` / `skipPremium` | `PremiumIntroductionViewModel.Action.showPaywallTapped` / `.skipTapped` |
 | `onboardingPaywall` | `closePaywall` | `.paywallClosed` → `.paywallDismissed` |
+| `cohabitantRegistrationHost` | `openRegistration` | 代役が`CohabitantRegistrationViewModel`を作り、`.appeared`を送る。落ち着いた後、相手を探す画面の表示・非表示（`.scanningAppeared` / `.scanningDisappeared`）と、閉じることになったときの`.disappeared`を代役が送る |
+| `cohabitantRegistration` | 相手がいなければ `invite`、いれば `startRegistration` / `cancelStartRegistration`（「登録を開始する」の確認で「OK」・「キャンセル」。確定する前だけ）、`tick`（登録を終える前。相手の端末の送り直しも進める） / `close`（完了の画面では `finish`）。アラートを出しているときは `closeAlert`、エラーのときは `dismissError`、終了の確認では `confirmClose` / `continueRegistration` だけ。通信中は何も並ばない（全画面で出すので `dismiss` は無い） | `.inviteTapped` / `.membersConfirmed(isOK:)` / `.tick` / `.closeTapped` / `.completionCloseTapped` / `.registrationAlertDismissed` / `.errorDismissed` / `.cancelConfirmed` / `.cancelConfirmDismissed` |
+| `cohabitantRegistrationShareSheet` | `finishShare`（`completed`: `true`・`false`） | `.shareSheetClosed` → `.shareSheetFinished` |
 
 Sign in with Appleのシートは出さず、閉じたときの結果を `signInWithApple` の `result` で渡す（`success` なら決まったサインインの情報）。認証との境界の`AccountAuthClient`はfixture（`FixtureAuthBackend`）で、サインインすると認証状態のリスナーへ新しい認証を流す。サインインに成功しても、iOSのようにRootViewが起動状態（launching → login → loggedIn）を切り替えて画面を差し替えることはしない（AppRootはCLIの対象外）。通信中の表示のまま、`auth`（`AccountAuthStore.currentAuth`）が変わったことで確かめる。アカウントを取得できなかったときのエラー（RootViewから届く`accountLoadFailure`）もCLIには無く、`WelcomeViewModelTest`で確かめている。アカウント連携の画面を開く元は代役で、閉じるボタンはiOSで閉じられる場所（やることリスト・設定・Paywallの前）から開いたときだけ出る。
 
@@ -358,6 +361,12 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `detail-completed-fails-once` | `detail-completed` と同じ。最初の書き込みだけ失敗する（手伝った人の保存で、シートにエラーを出す） |
 | `detail-images-fails-once` | `detail-images` と同じ。最初の書き込みだけ失敗する（画像を添える・消すときに、画像の欄・拡大表示にエラーを出す） |
 | `incomplete-list-fails-once` | `incomplete-list` と同じ。最初の書き込みだけ失敗する（行のメニューの操作で、一覧にエラーを出す） |
+| `p2p-registration` | 近くの相手とP2Pで登録する画面を開いた状態。相手の端末はfixture（`FixtureP2PBackend`）が状態機械をもう1つ動かして演じ、探し始めるとはなこさん（`はなこ_partner`）が見つかってつながる。登録を開始すると相手も開始し、自分がリーダーになる。`tick`で役割を送り合うと、招待の受け渡しと相手の参加を経て、自分のアカウントにグループのID `p2p-cohabitant` が入る |
+| `p2p-registration-follower` | `p2p-registration` と同じ。相手があいこさん（`あいこ_partner`）で、相手がリーダーになり、自分は相手の招待で参加する |
+| `p2p-registration-partner-cancels` | `p2p-registration` と同じ。登録を開始すると、相手は確認でキャンセルする |
+| `p2p-registration-partner-leaves` | `p2p-registration` と同じ。登録を開始すると、相手との接続が切れる |
+| `p2p-registration-send-fails` | `p2p-registration` と同じ。相手への送信が失敗し、接続が切れる |
+| `p2p-registration-join-fails` | `p2p-registration-follower` と同じ。相手の招待でグループに参加しようとすると失敗する |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 
