@@ -46,6 +46,26 @@ struct AppTabVisibilityBehaviorTests {
         #expect(driver.snapshot == thanksReceivedHome(receivedThanks: nil))
     }
 
+    @Test("分析画面を出したままタブを3回往復してから戻っても、カードは隠れていたので数えず、届いたありがとうを出す")
+    func roundTripsOverAnalyticsDoNotCount() async throws {
+        // Arrange
+
+        let driver = try await settledDriver(roundTrips: 0)
+        try await driver.performAndSettle("showAnalytics")
+        for _ in 0 ..< 3 {
+            try await driver.performAndSettle("selectAppTab", ["tab": "homework"])
+            try await driver.performAndSettle("selectAppTab", ["tab": "dashboard"])
+        }
+
+        // Act
+
+        try await driver.performAndSettle("back")
+
+        // Assert
+
+        #expect(driver.snapshot == thanksReceivedHome(receivedThanks: .init(count: 1, senderNames: ["はなこ"])))
+    }
+
 }
 
 private extension AppTabVisibilityBehaviorTests {

@@ -361,8 +361,9 @@ public extension AgentSession.Root {
                 coversTabBar: { introspector in
                     board.completion != nil || board.state.sheet != nil || introspector.boardModalActions(board) != nil
                 },
-                // iOSは家事のタブに戻るたびに`.task`で`.appeared`を送る（購読中なら購読し直さない）
-                tabVisibilityChanged: { isVisible in
+                // 家事ボードが一番上に出ているときに戻ると、`.task`で`.appeared`を送る（購読中なら購読し直さない）。
+                // iOSの`.task`は詳細をpushしたままでもやり直すが、購読中は何もしないので、詳細を出しているときは送らなくても変わらない
+                tabVisibilityChanged: { _, isVisible in
                     guard isVisible else { return }
                     board.send(.appeared)
                 }

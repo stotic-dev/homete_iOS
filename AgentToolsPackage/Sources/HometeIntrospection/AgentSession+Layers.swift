@@ -77,8 +77,10 @@ extension AgentSession.Root {
                 guard top.presentation == .push else { return true }
                 return top.root.coversTabBar?(introspector) ?? true
             },
-            // 重ねた画面があっても、一番下の画面が自分で決める（iOSでも、タブの中身の`.task`はpushした画面があってもやり直す）
-            tabVisibilityChanged: base.tabVisibilityChanged
+            // 一番上の画面だけが出入りを受け取る（下の画面は隠れたまま）
+            tabVisibilityChanged: { introspector, isVisible in
+                (overlays().last?.root ?? base).tabVisibilityChanged?(introspector, isVisible)
+            }
         )
     }
 

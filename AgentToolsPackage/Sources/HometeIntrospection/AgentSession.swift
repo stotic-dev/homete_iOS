@@ -45,8 +45,9 @@ public final class AgentSession {
         /// タブの中身にしたとき、タブを切り替えて出た（`true`）・隠れた（`false`）ときの処理（doc/adr/0086）
         ///
         /// iOSの`TabView`は、タブを切り替えると隠れるタブの中身に`onDisappear`を、出るタブの中身に`onAppear`を送り、`.task`をやり直す。
-        /// pushした画面があるかで送る相手が変わる（pushした画面の下の`onAppear`は呼ばれない）ので、受け取った画面が決める
-        let tabVisibilityChanged: (@MainActor (_ isVisible: Bool) -> Void)?
+        /// 届くのは一番上に出ている画面だけなので、重ねた画面があれば一番上の画面が受け取る。受け取った画面も、自分の上に
+        /// 分析画面・シートなどを出していれば、隠れているものへは送らない
+        let tabVisibilityChanged: (@MainActor (AppIntrospector, _ isVisible: Bool) -> Void)?
 
         init(
             screen: @escaping @MainActor (AppIntrospector) -> ScreenName,
@@ -55,7 +56,7 @@ public final class AgentSession {
             didSettle: (@MainActor (AppIntrospector) -> Void)? = nil,
             canGoBack: (@MainActor (AppIntrospector) -> Bool)? = nil,
             coversTabBar: (@MainActor (AppIntrospector) -> Bool)? = nil,
-            tabVisibilityChanged: (@MainActor (_ isVisible: Bool) -> Void)? = nil
+            tabVisibilityChanged: (@MainActor (AppIntrospector, _ isVisible: Bool) -> Void)? = nil
         ) {
             self.screen = screen
             self.snapshot = snapshot

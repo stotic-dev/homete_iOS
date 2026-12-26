@@ -74,9 +74,9 @@ private extension AppIntrospector {
             let leaving = host.tabRoot(tab.state.selectedTab)
             let returning = host.madeTabRoot(other)
             tab.send(.tabSelected(other))
-            leaving.tabVisibilityChanged?(false)
+            leaving.tabVisibilityChanged?(self, false)
             if let returning {
-                returning.tabVisibilityChanged?(true)
+                returning.tabVisibilityChanged?(self, true)
             } else {
                 // 初めて選んだタブの中身は、ここで作って読み込みを始める（操作の後の`settle()`で待てるように）。
                 // 作るときに、出たときと同じ処理を始める

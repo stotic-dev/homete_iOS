@@ -46,6 +46,11 @@ extension AppIntrospector {
         return .dashboard
     }
 
+    /// ダッシュボードの中で、分析画面・完了にするシート・全画面を重ねずに、ダッシュボードそのものを出しているか
+    func isDashboardOnTop(_ dashboard: DashboardViewModel) -> Bool {
+        dashboardScreen(dashboard) == .dashboard && !dashboard.coversTabBar
+    }
+
     /// - Parameter navigation: ダッシュボードからpushで開く画面の並び。iOSでは各コンポーネントが積む
     func dashboardActions(
         _ dashboard: DashboardViewModel,
@@ -223,10 +228,10 @@ public extension AgentSession.Root {
                 snapshot: { $0.dashboardSnapshot(dashboard, calendar: calendar, actions: $1) },
                 actions: { $0.dashboardActions(dashboard, navigation: navigation) },
                 coversTabBar: { _ in dashboard.coversTabBar },
-                // 励ましのカードはダッシュボードの中にあるので、pushした画面を出したまま切り替えたときは出入りしない
-                // （pushしたときに`.disappeared`、戻ったときに`.appeared`を送っている）
-                tabVisibilityChanged: { isVisible in
-                    guard navigation.path.isEmpty else { return }
+                // 励ましのカードが見えているとき（ダッシュボードそのものが一番上に出ているとき）だけ出入りを伝える。
+                // pushした画面は重ねた層が受け取り、分析画面・完了にするシート・全画面はダッシュボードの中で出しているので、ここで見分ける
+                tabVisibilityChanged: { introspector, isVisible in
+                    guard introspector.isDashboardOnTop(dashboard) else { return }
                     dashboard.encouragement.send(isVisible ? .appeared : .disappeared)
                 }
             ),
