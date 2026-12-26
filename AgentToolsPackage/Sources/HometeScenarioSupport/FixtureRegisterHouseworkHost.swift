@@ -61,7 +61,8 @@ public final class FixtureRegisterHouseworkHost: RegisterHouseworkHosting {
                 houseworkListStore: houseworkListStore,
                 houseworkTemplateListStore: nil,
                 frequentHouseworkStore: frequentHouseworkStore,
-                houseworkEntryHistoryClient: houseworkEntryHistoryClient
+                houseworkEntryHistoryClient: houseworkEntryHistoryClient,
+                loadImages: { try await HouseworkImageUpload.loadForUpload($0) }
             ),
             calendar: Scenario.calendar,
             makeId: { [weak self] in
