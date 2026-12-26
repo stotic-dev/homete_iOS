@@ -96,7 +96,8 @@ private extension FixtureInquiryBackend {
                 remainingListFailures -= 1
                 throw DomainError.noNetwork
             }
-            let page = Self.page(inquiries, cursor: cursor)
+            // 本番のサーバーと同じく、更新の新しい順に並べてから切り出す
+            let page = Self.page(inquiries.sorted { $0.updatedAt > $1.updatedAt }, cursor: cursor)
             return InquiryListPage(
                 inquiries: page.items,
                 nextCursor: page.nextCursor,

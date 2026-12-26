@@ -202,6 +202,26 @@ struct InquiryBehaviorTests {
         #expect(driver.snapshot == Expected.listScreen(Expected.readList))
     }
 
+    @Test("送信してから一覧に戻ると、取り直した一覧でも送った問い合わせが先頭に並ぶ")
+    func backToListAfterSending() async throws {
+        // Arrange
+
+        let driver = try await settledInquiryDriver(.inquiries)
+        try await driver.performAndSettle("openInquiry", ["id": "usage"])
+        try driver.perform("inputBody", ["body": "追加です"])
+        try await driver.performAndSettle("submit")
+
+        // Act
+
+        try await driver.performAndSettle("back")
+
+        // Assert
+
+        #expect(driver.snapshot == Expected.listScreen(
+            .init(inquiries: [Expected.usage, Expected.bugReport], unreadCount: 1)
+        ))
+    }
+
     // MARK: - 作成
 
     @Test("作成ボタンを押すと、入力の空の、問い合わせを作るシートを出す")
