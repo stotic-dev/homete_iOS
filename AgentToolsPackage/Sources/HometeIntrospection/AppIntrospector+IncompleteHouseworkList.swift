@@ -115,11 +115,27 @@ extension AppIntrospector {
 public extension AgentSession.Root {
 
     /// 今日の未完了の家事の一覧（ダッシュボードの「もっと見る」からpushで開く）
-    static func incompleteHouseworkList(_ list: IncompleteHouseworkListViewModel, calendar: Calendar) -> Self {
+    /// - Parameter openDetail: 家事の行を押して家事詳細をpushする処理。一覧を一番下に出すとき（開く元の画面が無いとき）は`nil`で、行を押す操作を並べない
+    static func incompleteHouseworkList(
+        _ list: IncompleteHouseworkListViewModel,
+        calendar: Calendar,
+        openDetail: (@MainActor (HouseworkBoardItem) -> Void)? = nil
+    ) -> Self {
         Self(
             screen: { _ in list.completion == nil ? .incompleteHouseworkList : .houseworkComplete },
             snapshot: { $0.incompleteHouseworkListSnapshot(list, calendar: calendar, actions: $1) },
-            actions: { $0.incompleteHouseworkListActions(list) },
+            actions: { introspector in
+                let actions = introspector.incompleteHouseworkListActions(list)
+                guard let openDetail,
+                      list.completion == nil,
+                      introspector.quickActionModalActions(list.quickActions) == nil else { return actions }
+                return actions + AppIntrospector.openHouseworkDetailActions(
+                    "openHouseworkDetail",
+                    summary: "家事の行を押す（家事詳細を開く）",
+                    items: list.summary.incompleteItems,
+                    open: openDetail
+                )
+            },
             // 完了にするシート・まわす確認・エラーのアラートを出している間は戻れない
             canGoBack: { list.completion == nil && $0.quickActionModalActions(list.quickActions) == nil }
         )

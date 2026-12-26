@@ -114,4 +114,41 @@ struct PushedScreenBackBehaviorTests {
         #expect(driver.snapshot == expected)
     }
 
+    @Test("家事ボードから開いた家事詳細で、まわす確認のアラートを出している間は、戻る操作を並べない")
+    func pushedDetailPostponeConfirmationHidesBack() async throws {
+        // Arrange
+
+        let driver = try await settledBoardDriver(.houseworkBoardPostponeSameTitle)
+        try await driver.performAndSettle("openDetail", ["id": "laundry"])
+        try driver.perform("postpone")
+
+        // Act
+
+        try await driver.performAndSettle("selectPostponeDate", ["date": "2026-01-02"])
+
+        // Assert
+
+        let laundry = HouseworkDetailItemSnapshot(id: "laundry", title: "洗濯", point: 10, state: "incomplete")
+        var expected = AppSnapshot(
+            currentScreen: .houseworkDetail,
+            availableActions: [
+                ActionDescriptor(name: "confirmPostpone", summary: "確認のアラートで「まわす」「まとめる」を押す"),
+                ActionDescriptor(name: "cancelPostpone", summary: "確認のアラートで「キャンセル」を押す"),
+            ],
+            houseworkDetailHost: .init(housework: laundry),
+            houseworkDetail: .init(
+                housework: laundry,
+                image: HouseworkDetailImageSnapshot(addState: "premiumRequired"),
+                primaryAction: "complete",
+                menuActions: ["postpone", "remove"],
+                postponeConfirmation: .init(destination: "2026-01-02", reason: "sameTitle")
+            )
+        )
+        expected.screenStack = [
+            ScreenLayer(screen: .houseworkBoard, presentation: .root),
+            ScreenLayer(screen: .houseworkDetail, presentation: .push),
+        ]
+        #expect(driver.snapshot == expected)
+    }
+
 }

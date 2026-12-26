@@ -244,12 +244,32 @@ private extension AppIntrospector {
                 board.send(.thanksTapped(id: id))
             })
         }
+        actions += boardOpenDetailActions(board, ids: items.map(\.id))
         if items.contains(where: { !board.menuActions(for: $0).isEmpty }) {
             actions.append(menuAction(items: items, menuActions: board.menuActions(for:)) { action, id in
                 board.send(.menuActionSelected(action, id: id))
             })
         }
         return actions
+    }
+
+    /// 家事の行を押す（家事詳細をボードの上に重ねる）。行が並んでいるときだけ並べる
+    func boardOpenDetailActions(_ board: HouseworkBoardViewModel, ids: [String]) -> [AvailableAction] {
+        guard !ids.isEmpty else { return [] }
+        let idSet = Set(ids)
+        return [
+            AvailableAction(
+                "openDetail",
+                summary: "家事の行を押す（家事詳細を開く）",
+                arguments: ["id"]
+            ) { arguments throws(IntrospectionError) in
+                let id = arguments["id", default: ""]
+                guard idSet.contains(id) else {
+                    throw IntrospectionError(code: .invalidArguments, message: "id \(id) の家事は並んでいません")
+                }
+                board.send(.itemTapped(id: id))
+            },
+        ]
     }
 
     func boardSelectingActions(_ board: HouseworkBoardViewModel) -> [AvailableAction] {
@@ -323,13 +343,25 @@ private extension AppIntrospector {
 @MainActor
 public extension AgentSession.Root {
 
-    /// 家事ボード
-    /// - Parameter calendar: 日付を`yyyy-MM-dd`で読み書きするのに使う
-    static func houseworkBoard(_ board: HouseworkBoardViewModel, calendar: Calendar) -> Self {
-        Self(
-            screen: { $0.houseworkBoardScreen(board) },
-            snapshot: { $0.houseworkBoardSnapshot(board, calendar: calendar, actions: $1) },
-            actions: { $0.houseworkBoardActions(board, calendar: calendar) }
+    /// 家事ボード。家事の行から開く家事詳細は、ボードの上に重ねる（doc/adr/0086）
+    /// - Parameters:
+    ///   - calendar: 日付を`yyyy-MM-dd`で読み書きするのに使う
+    ///   - detail: pushした家事から家事詳細を作る（iOSの`navigationDestination`）
+    static func houseworkBoard(
+        _ board: HouseworkBoardViewModel,
+        calendar: Calendar,
+        detail: @escaping PushDestination<HouseworkBoardItem>
+    ) -> Self {
+        .pushing(
+            onto: Self(
+                screen: { $0.houseworkBoardScreen(board) },
+                snapshot: { $0.houseworkBoardSnapshot(board, calendar: calendar, actions: $1) },
+                actions: { $0.houseworkBoardActions(board, calendar: calendar) }
+            ),
+            path: { board.state.detailPath },
+            // iOSでは戻るボタンで`NavigationStack`がpathを縮め、ViewModelへ伝える
+            pop: { board.send(.detailPathChanged(Array(board.state.detailPath.dropLast()))) },
+            destination: detail
         )
     }
 

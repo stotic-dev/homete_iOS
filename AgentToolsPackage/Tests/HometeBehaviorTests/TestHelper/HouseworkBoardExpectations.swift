@@ -110,7 +110,13 @@ func freePlanBoard(
 ///   - complete: 未完了の家事が並んでいるか
 ///   - sendThanks: ハートを押せる家事が並んでいるか
 ///   - menu: メニューを出せる家事が並んでいるか
-func boardDefaultActions(complete: Bool = true, sendThanks: Bool = false, menu: Bool = true) -> [ActionDescriptor] {
+///   - openDetail: 家事が1件でも並んでいるか（行を押して家事詳細を開ける）
+func boardDefaultActions(
+    complete: Bool = true,
+    sendThanks: Bool = false,
+    menu: Bool = true,
+    openDetail: Bool = true
+) -> [ActionDescriptor] {
     var actions = boardHeaderActions + [
         ActionDescriptor(name: "startSelecting", summary: "「選択」を押す（複数選択のモードに入る）"),
         ActionDescriptor(name: "openTemplate", summary: "家事テンプレートのボタンを押す"),
@@ -130,11 +136,16 @@ func boardDefaultActions(complete: Bool = true, sendThanks: Bool = false, menu: 
             arguments: ["id"]
         ))
     }
+    if openDetail {
+        actions.append(boardOpenDetailAction)
+    }
     if menu {
         actions.append(boardMenuAction)
     }
     return actions
 }
+
+let boardOpenDetailAction = ActionDescriptor(name: "openDetail", summary: "家事の行を押す（家事詳細を開く）", arguments: ["id"])
 
 /// 日付の見出し・タブの操作（無料プラン）。選択モードでも並ぶ
 let boardHeaderActions = [

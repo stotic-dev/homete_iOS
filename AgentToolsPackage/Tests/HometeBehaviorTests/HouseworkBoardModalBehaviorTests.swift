@@ -28,7 +28,7 @@ struct HouseworkBoardModalBehaviorTests {
 
         let expected = AppSnapshot(
             currentScreen: .houseworkBoard,
-            availableActions: boardDefaultActions(complete: false, menu: false),
+            availableActions: boardDefaultActions(complete: false, menu: false, openDetail: false),
             houseworkBoard: freePlanBoard(
                 items: [],
                 bulkCompletionCount: 1,

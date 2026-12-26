@@ -12,7 +12,8 @@ extension AppIntrospector {
 
     static let dashboardActionNames: Set<String> = [
         "retry", "openHouseworkTemplate", "closeHouseworkTemplate", "completePast", "scrollToEnd",
-        "openThanksPrompt", "openPastThanksPrompt", "showMoreIncomplete",
+        "openThanksPrompt", "openPastThanksPrompt", "showMoreIncomplete", "openHouseworkDetail",
+        "openPastHouseworkDetail",
     ]
 
     func dashboardSnapshot(
@@ -92,11 +93,15 @@ extension AppIntrospector {
         }
         return encouragementActions(dashboard.encouragement)
             + thanksPromptActions(dashboard.encouragement, push: push)
-            + todayActions(dashboard.today)
-            + showMoreIncompleteActions(dashboard.today, push: push)
+            + todaySectionActions(dashboard.today, push: push)
             + dashboardContentActions(dashboard)
             + contributionActions(dashboard.contributionSummary)
             + pastIncompleteActions(dashboard.pastIncomplete)
+            + Self.openHouseworkDetailActions(
+                "openPastHouseworkDetail",
+                summary: "やり残している家事の行を押す（家事詳細を開く）",
+                items: dashboard.pastIncomplete.list.sections.flatMap(\.items)
+            ) { push(.houseworkDetail($0)) }
     }
 
 }
@@ -149,6 +154,20 @@ private extension AppIntrospector {
         }
     }
 
+    /// 今日の家事の「完了にする」・行・「もっと表示する」
+    func todaySectionActions(
+        _ today: TodayHouseworkViewModel,
+        push: @escaping @MainActor (DashboardRoute) -> Void
+    ) -> [AvailableAction] {
+        todayActions(today)
+            + Self.openHouseworkDetailActions(
+                "openHouseworkDetail",
+                summary: "今日の家事の行を押す（家事詳細を開く）",
+                items: today.summary.displayIncompleteItems
+            ) { push(.houseworkDetail($0)) }
+            + showMoreIncompleteActions(today, push: push)
+    }
+
     /// 今日の家事の「もっと表示する」。並べきれない未完了の家事があるときだけ出る
     func showMoreIncompleteActions(
         _ today: TodayHouseworkViewModel,
@@ -196,7 +215,7 @@ public extension AgentSession.Root {
         _ dashboard: DashboardViewModel,
         calendar: Calendar,
         navigation: ScreenNavigationPath<DashboardRoute>,
-        destination: @escaping @MainActor (DashboardRoute) -> PushedScreen
+        destination: @escaping PushDestination<DashboardRoute>
     ) -> Self {
         .pushing(
             onto: Self(
