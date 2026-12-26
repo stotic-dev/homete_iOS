@@ -186,7 +186,7 @@ printf '%s\n' \
 | `houseworkBoard` | `selectDate`（`date`: `yyyy-MM-dd`。`houseworkBoard.dates` のどれか） / `selectTab`（`tab`: `incomplete`・`completed`） | `HouseworkBoardViewModel.Action.dateSelected` / `.stateSelected` |
 | `houseworkBoard` | `openCalendar` / `showPremium`（保存期間の案内を出しているときだけ） / `openTemplate` / `add` / `startSelecting` | `.yearMonthTapped` / `.storageLimitTapped` / `.houseworkTemplateTapped` / `.addTapped` / `.selectingChanged(true)` |
 | `houseworkBoard` | `complete`（`id`。未完了の家事があるときだけ） / `sendThanks`（`id`。ハートが出ている完了の家事だけ） / `menu`（`id`・`action`: その行の `menuActions` のどれか） | `.completeTapped` / `.thanksTapped` / `.menuActionSelected` |
-| `houseworkBoard` | `stopSelecting` / `toggleSelection`（`id`。選べる家事だけ） / `bulk`（`action`: `houseworkBoard.bulkActions` のどれか）（選択モードの間だけ。`add` も並ぶ） | `.selectingChanged(false)` / `.selectionChanged` / `.bulkActionTapped` |
+| `houseworkBoard` | `stopSelecting` / `toggleSelection`（`id`。選べる家事だけ） / `bulk`（`action`: `houseworkBoard.bulkActions` のどれか）（選択モードの間だけ。`startSelecting`・`openTemplate` と行の操作の代わりに並ぶ。日付・タブ・カレンダーの操作と `add` はそのまま並ぶ） | `.selectingChanged(false)` / `.selectionChanged` / `.bulkActionTapped` |
 | `houseworkBoard` | `retry`（読み込みに失敗したときだけ。ほかの操作は並ばない） | `.retryTapped` |
 | `houseworkBoard`・`incompleteHouseworkList` | `confirmPostpone` / `cancelPostpone`（まわす前の確認を出している間だけ） / `dismissError`（エラーが出ているときだけ）（ほかの操作は並ばない） | `HouseworkQuickActionViewModel.Action.postponeConfirmed` / `.postponeConfirmationDismissed` / `.errorDismissed`（ボードの書き込みのエラーは `HouseworkBoardViewModel.Action.errorDismissed`） |
 | `houseworkBoard` | `closePaywall` / `closeTemplate`（ペイウォール・家事テンプレートを全画面で出している間だけ。ほかの操作は並ばない） | `.fullScreenDismissed` |

@@ -72,10 +72,12 @@ extension AppIntrospector {
                 AvailableAction("retry", summary: "「再読み込み」を押す") { _ in board.send(.retryTapped) },
             ]
         }
+        // 選択モードでも日付の見出しとタブは出たままなので、差し替えるのはナビゲーションバーと行の操作だけ
+        let headerActions = boardHeaderActions(board, calendar: calendar)
         if board.state.isSelecting {
-            return boardSelectingActions(board)
+            return headerActions + boardSelectingActions(board)
         }
-        return boardDefaultActions(board, calendar: calendar) + boardRowActions(board)
+        return headerActions + boardDefaultActions(board) + boardRowActions(board)
     }
 
 }
@@ -152,7 +154,8 @@ private extension AppIntrospector {
     // swiftlint:enable discouraged_optional_collection
 
     /// 選択モードでないときの、日付の一覧・タブ・ナビゲーションバー・追加ボタン
-    func boardDefaultActions(_ board: HouseworkBoardViewModel, calendar: Calendar) -> [AvailableAction] {
+    /// 日付の見出し・タブの操作。選択モードでも並ぶ
+    func boardHeaderActions(_ board: HouseworkBoardViewModel, calendar: Calendar) -> [AvailableAction] {
         let dateList = board.state.dateList
         var actions = [
             AvailableAction(
@@ -185,7 +188,12 @@ private extension AppIntrospector {
                 board.send(.storageLimitTapped)
             })
         }
-        actions += [
+        return actions
+    }
+
+    /// 選択モードでないときのナビゲーションバー・追加ボタンの操作
+    func boardDefaultActions(_ board: HouseworkBoardViewModel) -> [AvailableAction] {
+        [
             AvailableAction("startSelecting", summary: "「選択」を押す（複数選択のモードに入る）") { _ in
                 board.send(.selectingChanged(true))
             },
@@ -196,7 +204,6 @@ private extension AppIntrospector {
                 board.send(.addTapped)
             },
         ]
-        return actions
     }
 
     /// 家事の行の「完了にする」・ハート・メニュー。押せる行があるときだけ並べる

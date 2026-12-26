@@ -111,15 +111,7 @@ func freePlanBoard(
 ///   - sendThanks: ハートを押せる家事が並んでいるか
 ///   - menu: メニューを出せる家事が並んでいるか
 func boardDefaultActions(complete: Bool = true, sendThanks: Bool = false, menu: Bool = true) -> [ActionDescriptor] {
-    var actions = [
-        ActionDescriptor(
-            name: "selectDate",
-            summary: "日付の一覧で日を押す（yyyy-MM-dd。houseworkBoard.dates のどれか）",
-            arguments: ["date"]
-        ),
-        ActionDescriptor(name: "selectTab", summary: "タブを切り替える（incomplete・completed）", arguments: ["tab"]),
-        ActionDescriptor(name: "openCalendar", summary: "年月ラベルを押す（日付を選ぶカレンダーを出す）"),
-        ActionDescriptor(name: "showPremium", summary: "日付の一覧の「上限を増やす」を押す"),
+    var actions = boardHeaderActions + [
         ActionDescriptor(name: "startSelecting", summary: "「選択」を押す（複数選択のモードに入る）"),
         ActionDescriptor(name: "openTemplate", summary: "家事テンプレートのボタンを押す"),
         boardAddAction,
@@ -143,6 +135,18 @@ func boardDefaultActions(complete: Bool = true, sendThanks: Bool = false, menu: 
     }
     return actions
 }
+
+/// 日付の見出し・タブの操作（無料プラン）。選択モードでも並ぶ
+let boardHeaderActions = [
+    ActionDescriptor(
+        name: "selectDate",
+        summary: "日付の一覧で日を押す（yyyy-MM-dd。houseworkBoard.dates のどれか）",
+        arguments: ["date"]
+    ),
+    ActionDescriptor(name: "selectTab", summary: "タブを切り替える（incomplete・completed）", arguments: ["tab"]),
+    ActionDescriptor(name: "openCalendar", summary: "年月ラベルを押す（日付を選ぶカレンダーを出す）"),
+    ActionDescriptor(name: "showPremium", summary: "日付の一覧の「上限を増やす」を押す"),
+]
 
 let boardAddAction = ActionDescriptor(name: "add", summary: "追加ボタンを押す（家事の登録のシートを出す）")
 

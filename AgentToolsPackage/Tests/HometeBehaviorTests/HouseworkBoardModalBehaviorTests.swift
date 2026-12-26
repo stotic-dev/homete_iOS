@@ -53,7 +53,7 @@ struct HouseworkBoardModalBehaviorTests {
 
         let expected = AppSnapshot(
             currentScreen: .houseworkBoard,
-            availableActions: [
+            availableActions: boardHeaderActions + [
                 ActionDescriptor(name: "stopSelecting", summary: "左上の閉じるボタンを押す（複数選択のモードを抜ける）"),
                 ActionDescriptor(
                     name: "toggleSelection",
@@ -72,6 +72,28 @@ struct HouseworkBoardModalBehaviorTests {
                 selectedIds: ["laundry"],
                 bulkActions: ["complete", "remove"]
             )
+        )
+        #expect(driver.snapshot == expected)
+    }
+
+    @Test("選択モードでもタブを切り替えられ、切り替えると選択モードを抜ける")
+    func selectTabWhileSelecting() async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver(.houseworkBoard)
+        try driver.perform("startSelecting")
+        try driver.perform("toggleSelection", ["id": "laundry"])
+
+        // Act
+
+        try await driver.performAndSettle("selectTab", ["tab": "completed"])
+
+        // Assert
+
+        let expected = AppSnapshot(
+            currentScreen: .houseworkBoard,
+            availableActions: boardDefaultActions(complete: false, sendThanks: true),
+            houseworkBoard: freePlanBoard(selectedTab: "completed", items: [boardCooking()])
         )
         #expect(driver.snapshot == expected)
     }
