@@ -211,6 +211,7 @@ printf '%s\n' \
 | `dashboard` | `openThanksPrompt` / `openPastThanksPrompt`（励ましのカードの先頭が、ありがとうの促し・過去のありがとうの促しのときだけ） / `showMoreIncomplete`（今日の家事に並べきれない未完了の家事があるときだけ）。押すと、ダッシュボードの上にありがとうの一覧（今日・過去）・今日の未完了の家事の一覧を重ねる（下の「画面をまたぐpush」） | `EncouragementCommentViewModel.Action.thanksTapped` / `.pastThanksTapped` のあと、`ScreenNavigationPath.push` |
 | `dashboard` | `openHouseworkDetail`（`id`。今日の家事に並んでいる未完了の家事） / `openPastHouseworkDetail`（`id`。やり残している家事）。押すと、ダッシュボードの上に家事詳細を重ねる | `ScreenNavigationPath.push(.houseworkDetail)` |
 | `incompleteHouseworkList`（ダッシュボードから開いたとき） | `openHouseworkDetail`（`id`）。押すと、さらに家事詳細を重ねる | `ScreenNavigationPath.push(.houseworkDetail)` |
+| `thanksTargetList`（ダッシュボードから開いたとき） | `openPastList`（シート・エラー・複数選択モードでないときだけ）。押すと、さらに過去のありがとう漏れの一覧を重ねる | `ScreenNavigationPath.push(.pastThanksTargetList)` |
 | `houseworkBoard` | `openDetail`（`id`。表示中のタブに家事が並んでいるときだけ）。押すと、家事ボードの上に家事詳細を重ねる | `HouseworkBoardViewModel.Action.itemTapped` |
 | pushで重ねた画面（`screenStack` があるとき） | 重ねた画面の操作に加えて `back`（その画面がシート・アラートを出していないときだけ） | `ScreenNavigationPath.pop` |
 | `setting` | `tapMenu`（`item`: `setting.menuItems` のどれか） / `openProfile` / `linkAccount`（匿名のときだけ） / `logout` / `deleteAccount` / `close` | `SettingViewModel.Action.menuItemTapped` / `.profileTapped` / `.accountLinkTapped` / `.logoutTapped` / `.accountDeletionTapped` / `.closeTapped` |

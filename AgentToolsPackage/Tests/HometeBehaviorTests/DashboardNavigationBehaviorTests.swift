@@ -36,6 +36,7 @@ struct DashboardNavigationBehaviorTests {
                 ),
                 ActionDescriptor(name: "openThanks", summary: "家事の行を押す（メッセージを添えるシートを出す）", arguments: ["id"]),
                 ActionDescriptor(name: "startSelecting", summary: "「選択」を押す（複数選択モードに入る）"),
+                ActionDescriptor(name: "openPastList", summary: "「昨日までの家事を見る」を押す（過去のありがとう漏れの一覧を開く）"),
                 ActionDescriptor(name: "back", summary: "戻るボタンを押す（pushした画面を閉じる）"),
             ],
             thanksTargetList: ThanksTargetListSnapshot(
@@ -46,6 +47,33 @@ struct DashboardNavigationBehaviorTests {
         expected.screenStack = [
             ScreenLayer(screen: .dashboard, presentation: .root),
             ScreenLayer(screen: .thanksTargetList, presentation: .push),
+        ]
+        #expect(driver.snapshot == expected)
+    }
+
+    @Test("今日の一覧で「昨日までの家事を見る」を押すと、さらに過去の一覧を重ねる")
+    func openPastListPushesPastThanksTargetList() async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver(.dashboard)
+        await driver.introspector.settle()
+        try await driver.performAndSettle("openThanksPrompt")
+
+        // Act
+
+        try await driver.performAndSettle("openPastList")
+
+        // Assert
+
+        var expected = AppSnapshot(
+            currentScreen: .pastThanksTargetList,
+            availableActions: [ActionDescriptor(name: "back", summary: "戻るボタンを押す（pushした画面を閉じる）")],
+            thanksTargetList: ThanksTargetListSnapshot(items: [], notSentCount: 0)
+        )
+        expected.screenStack = [
+            ScreenLayer(screen: .dashboard, presentation: .root),
+            ScreenLayer(screen: .thanksTargetList, presentation: .push),
+            ScreenLayer(screen: .pastThanksTargetList, presentation: .push),
         ]
         #expect(driver.snapshot == expected)
     }

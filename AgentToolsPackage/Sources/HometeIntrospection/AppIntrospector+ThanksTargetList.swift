@@ -10,7 +10,7 @@ extension AppIntrospector {
 
     static let thanksTargetListActionNames: Set<String> = [
         "sendThanks", "openThanks", "startSelecting", "stopSelecting", "select", "deselect", "sendBulkThanks",
-        "inputMessage", "send",
+        "inputMessage", "send", "openPastList",
     ]
 
     func thanksTargetListSnapshot(_ root: AgentSession.ThanksTargetListRoot, calendar: Calendar) -> AppSnapshot {
@@ -193,11 +193,32 @@ extension AppIntrospector {
 public extension AgentSession.Root {
 
     /// ありがとうを伝えられる家事の一覧（今日・過去）。開く元の代役は置かない
-    static func thanksTargetList(_ list: AgentSession.ThanksTargetListRoot, calendar: Calendar) -> Self {
+    /// - Parameter openPastList: 今日の一覧の「昨日までの家事を見る」で、過去の一覧をpushする処理。
+    ///   一覧を一番下に出すとき（開く元の画面が無いとき）は`nil`で、押す操作を並べない
+    static func thanksTargetList(
+        _ list: AgentSession.ThanksTargetListRoot,
+        calendar: Calendar,
+        openPastList: (@MainActor () -> Void)? = nil
+    ) -> Self {
         Self(
             screen: { $0.thanksTargetListScreen(list) },
             snapshot: { introspector, _ in introspector.thanksTargetListSnapshot(list, calendar: calendar) },
-            actions: { $0.thanksTargetListActions(list) },
+            actions: { introspector in
+                let actions = introspector.thanksTargetListActions(list)
+                guard let openPastList,
+                      case let .today(today) = list,
+                      today.thanks == nil,
+                      today.state.error == nil,
+                      !today.state.isSelecting else { return actions }
+                return actions + [
+                    AppIntrospector.AvailableAction(
+                        "openPastList",
+                        summary: "「昨日までの家事を見る」を押す（過去のありがとう漏れの一覧を開く）"
+                    ) { _ in
+                        openPastList()
+                    },
+                ]
+            },
             didSettle: { $0.thanksSheetDisappearedIfNeeded(list) }
         )
     }

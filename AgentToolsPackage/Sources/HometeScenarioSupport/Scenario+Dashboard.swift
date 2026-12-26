@@ -187,7 +187,8 @@ extension Scenario {
                     route == .pastThanksTargetList,
                     store: dependencies.houseworkListStore,
                     manager: dependencies.houseworkManager,
-                    tasks: dependencies.tasks
+                    tasks: dependencies.tasks,
+                    openPastList: { push(.pastThanksTargetList) }
                 ),
                 screen: route == .pastThanksTargetList ? .pastThanksTargetList : .thanksTargetList
             )
