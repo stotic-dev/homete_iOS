@@ -88,11 +88,15 @@ private extension HouseworkAddHelperView {
         state: .completed,
         executorId: "own"
     )
+    let members = CohabitantMemberList(
+        value: [.init(id: "own", userName: "たいち"), .init(id: "partner", userName: "はなこ")],
+        ownId: "own"
+    )
     NavigationStack {
         HouseworkAddHelperView(
-            selectableMembers: [.init(id: "own", userName: "たいち"), .init(id: "partner", userName: "はなこ")],
+            selectableMembers: members.value,
             allocation: .constant(.forAddingExecutors(
-                memberIds: ["own", "partner"],
+                memberIds: members.value.map(\.id),
                 executors: item.executors,
                 earnedPoint: item.earnedPoint
             )),
@@ -114,15 +118,20 @@ private extension HouseworkAddHelperView {
             .init(userId: "partner", percentage: 50, point: 5),
         ]
     )
+    // メンバー一覧の並び順（自分が先頭）は`CohabitantMemberList`が決める
+    let members = CohabitantMemberList(
+        value: [
+            .init(id: "own", userName: "たいち"),
+            .init(id: "partner", userName: "はなこ"),
+            .init(id: "child", userName: "じろう"),
+        ],
+        ownId: "own"
+    )
     NavigationStack {
         HouseworkAddHelperView(
-            selectableMembers: [
-                .init(id: "own", userName: "たいち"),
-                .init(id: "partner", userName: "はなこ"),
-                .init(id: "child", userName: "じろう"),
-            ],
+            selectableMembers: members.value,
             allocation: .constant(.forAddingExecutors(
-                memberIds: ["own", "partner", "child"],
+                memberIds: members.value.map(\.id),
                 executors: item.executors,
                 earnedPoint: item.earnedPoint
             )),
