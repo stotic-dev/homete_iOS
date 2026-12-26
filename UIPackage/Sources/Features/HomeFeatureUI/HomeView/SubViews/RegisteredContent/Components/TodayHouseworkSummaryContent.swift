@@ -6,7 +6,6 @@
 import HometeModel
 import HometeUI
 import HouseworkFeatureUI
-import HouseworkFeatureUI
 import SwiftUI
 
 /// 「今日の家事サマリー」のUI
@@ -198,7 +197,6 @@ private extension TodayHouseworkSummaryContent {
         HouseBoardListRow(
             houseworkItem: item.originalItem,
             // 未完了の家事には担当者もありがとうも無いので、完了リスト向けの表示は渡さない
-            completionInfo: nil,
             showsCompleteButton: item.state == .incomplete,
             // 未完了の家事だけを並べる画面で、未完了には必ず「完了にする」「やらない」が出る
             showsMoreButton: true,

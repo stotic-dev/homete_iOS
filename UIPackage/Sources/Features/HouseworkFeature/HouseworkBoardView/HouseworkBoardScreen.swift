@@ -88,6 +88,11 @@ private extension HouseworkBoardScreen {
                 selectedHouseworkIDs: selectedHouseworkIDs,
                 houseworkBoardList: viewModel.boardList,
                 members: members,
+                profileIcon: { storagePath, diameter in
+                    ProfileImageLoader(storagePath: storagePath, diameter: diameter) { image in
+                        ProfileIcon(image: image, diameter: diameter)
+                    }
+                },
                 ownUserId: account.id,
                 loadFailure: viewModel.loadFailure,
                 pastIncompleteDates: viewModel.pastIncompleteDates,
