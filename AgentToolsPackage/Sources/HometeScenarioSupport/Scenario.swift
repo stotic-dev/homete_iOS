@@ -267,6 +267,7 @@ public extension Scenario {
         .setting, .settingAnonymous, .settingPremium, .settingInvitationFails,
         .settingNotification, .settingNotificationLiveActivityOff, .settingNotificationNotDetermined,
         .settingNotificationDenied,
+        .onboarding, .onboardingApple, .onboardingFails,
         .cohabitantJoin, .cohabitantJoinAlreadyMember, .cohabitantJoinExpired, .cohabitantJoinFails,
     ]
 
