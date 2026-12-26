@@ -24,20 +24,15 @@ struct TodayHouseworkSummaryComponent: View {
 
     @Environment(\.now) var now
     @Environment(\.calendar) var calendar
-    @Environment(\.houseworkTemplateContext) var templateContext
     @Environment(\.registeredContentNavigationPath) var navigationPath
     @Environment(\.cohabitantMembers) var members
-    @Environment(\.loginContext.account) var account
 
-    @State var viewModel: TodayHouseworkViewModel
+    /// ダッシュボードのViewModel（`DashboardViewModel.today`）。画面の外から決まる値はダッシュボードが渡す
+    let viewModel: TodayHouseworkViewModel
     @State var isPresentingRegister = false
     /// クイックアクションの「明日にまわす」で、確認のアラートを出している家事
     @State var postponeConfirmation: HouseworkPostponeConfirmation?
     @CommonError var commonError
-
-    static func make() -> some View {
-        TodayHouseworkSummaryLoader()
-    }
 
     var body: some View {
         TodayHouseworkSummaryContent(
@@ -74,9 +69,6 @@ struct TodayHouseworkSummaryComponent: View {
         .sheet(item: completion) { completion in
             HouseworkCompleteSheet(viewModel: completion)
         }
-        .onChange(of: context) { _, context in
-            viewModel.send(.contextChanged(context))
-        }
         .houseworkPostponeConfirmation(
             $postponeConfirmation,
             step: .dashboard,
@@ -89,16 +81,6 @@ struct TodayHouseworkSummaryComponent: View {
 
 private extension TodayHouseworkSummaryComponent {
 
-    /// 一覧を組み立てるのに使う、画面の外から決まる値
-    var context: TodayHouseworkViewModel.Context {
-        .init(
-            now: now,
-            template: templateContext.templateOfDay(by: now, calendar: calendar),
-            members: members,
-            account: account
-        )
-    }
-
     /// 完了にするシートの表示状態。下へのスワイプで閉じたこともViewModelへ伝える
     var completion: Binding<HouseworkCompleteViewModel?> {
         .init(
@@ -109,31 +91,6 @@ private extension TodayHouseworkSummaryComponent {
                 }
             }
         )
-    }
-
-}
-
-/// 環境の値から`TodayHouseworkViewModel`を作って、`TodayHouseworkSummaryComponent`に渡す
-private struct TodayHouseworkSummaryLoader: View {
-
-    @Environment(HouseworkListStore.self) var houseworkListStore
-    @Environment(\.now) var now
-    @Environment(\.calendar) var calendar
-    @Environment(\.houseworkTemplateContext) var templateContext
-    @Environment(\.cohabitantMembers) var members
-    @Environment(\.loginContext.account) var account
-
-    var body: some View {
-        TodayHouseworkSummaryComponent(viewModel: .init(
-            context: .init(
-                now: now,
-                template: templateContext.templateOfDay(by: now, calendar: calendar),
-                members: members,
-                account: account
-            ),
-            houseworkListStore: houseworkListStore,
-            calendar: calendar
-        ))
     }
 
 }
