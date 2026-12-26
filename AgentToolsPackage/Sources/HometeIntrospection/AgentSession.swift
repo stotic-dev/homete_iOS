@@ -52,6 +52,8 @@ public final class AgentSession {
         case announcementList(any AnnouncementListHosting)
         /// ログイン前の説明画面と、アカウント連携の画面
         case auth(AuthRoot)
+        /// 招待リンクからグループに参加する画面を開く元の画面
+        case cohabitantJoin(any CohabitantJoinHosting)
 
     }
 
@@ -74,6 +76,8 @@ public final class AgentSession {
         case menu(any SettingHosting)
         /// 設定画面の「通知設定」
         case notification(any SettingNotificationHosting)
+        /// 設定画面のデバッグメニュー（DEBUGビルドでだけ設定画面に並ぶ）
+        case debugMenu(any DebugMenuHosting)
 
     }
 
@@ -84,6 +88,8 @@ public final class AgentSession {
         case welcome(WelcomeViewModel, AccountAuthStore)
         /// アカウント連携の画面を開く元の画面
         case accountLink(any AccountLinkHosting)
+        /// アカウント登録直後のオンボーディング
+        case onboarding(OnboardingSession)
 
     }
 
