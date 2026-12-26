@@ -50,6 +50,8 @@ public final class AnnouncementListViewModel {
         case detailDismissed
         /// 閉じるボタンを押した
         case closeTapped
+        /// 一覧が消えた（下へスワイプして閉じたときも含む）
+        case disappeared
 
     }
 
@@ -62,7 +64,7 @@ public final class AnnouncementListViewModel {
     }
 
     public private(set) var state = State()
-    /// 閉じるボタンで、一覧を出している親へ閉じたことを伝えたか
+    /// 一覧を閉じたか（閉じるボタン・スワイプのどちらでも）。閉じたあとに届いたお知らせは既読にしない
     public private(set) var isClosed = false
 
     @ObservationIgnored private let announcementStore: AnnouncementStore
@@ -143,6 +145,10 @@ private extension AnnouncementListViewModel {
             let onClose = onClose
             self.onClose = nil
             onClose?()
+
+        case .disappeared:
+            isClosed = true
+            onClose = nil
         }
     }
 
@@ -153,7 +159,10 @@ private extension AnnouncementListViewModel {
     }
 
     /// 見えている未読を覚えてから、一覧を既読にする
+    ///
+    /// 既読にするのは一覧を出している間だけ。取得中に閉じたあとに届いたお知らせは、見ていないので未読のまま残す
     func applyAnnouncements() {
+        guard !isClosed else { return }
         // 既読にすると判定が変わるため、既読にする前に見ておく
         let unreadIds = announcementStore.state.announcements.filter(announcementStore.isUnread).map(\.id)
         state.unreadIds.formUnion(unreadIds)

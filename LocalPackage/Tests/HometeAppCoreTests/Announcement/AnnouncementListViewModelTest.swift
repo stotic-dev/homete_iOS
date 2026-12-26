@@ -176,6 +176,50 @@ struct AnnouncementListViewModelTest {
         #expect(readIds.value == ["older", "newer"])
     }
 
+    @Test("取得中に閉じるボタンで閉じると、閉じたあとに届いたお知らせは既読にしない")
+    func closeTappedWhileRefreshingDoesNotMarkRead() async {
+        // Arrange
+
+        let readIds = TestBox<[String]>(value: [])
+        let store = makeStore(announcements: [newer], readIds: readIds)
+        let viewModel = makeViewModel(store: store)
+        viewModel.send(.appeared)
+
+        // Act
+
+        viewModel.send(.closeTapped)
+        await tasks.waitUntilIdle()
+
+        // Assert
+
+        #expect(readIds.value == [])
+        #expect(viewModel.state == .init())
+    }
+
+    @Test("取得中に一覧が消える（スワイプで閉じる）と、閉じたあとに届いたお知らせは既読にせず、親へも伝えない")
+    func disappearedWhileRefreshingDoesNotMarkRead() async {
+        // Arrange
+
+        let readIds = TestBox<[String]>(value: [])
+        let closeCount = TestBox(value: 0)
+        let viewModel = AnnouncementListViewModel(
+            announcementStore: makeStore(announcements: [newer], readIds: readIds),
+            tasks: tasks,
+            onClose: { closeCount.value += 1 }
+        )
+        viewModel.send(.appeared)
+
+        // Act
+
+        viewModel.send(.disappeared)
+        await tasks.waitUntilIdle()
+
+        // Assert
+
+        #expect(readIds.value == [])
+        #expect(closeCount.value == 0)
+    }
+
     @Test("閉じるボタンを押すと、一覧を出している親へ1回だけ伝える")
     func closeTappedNotifiesOnce() {
         // Arrange

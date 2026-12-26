@@ -42,6 +42,10 @@ struct AnnouncementListScreen: View {
         .task {
             viewModel.send(.appeared)
         }
+        // 下へスワイプして閉じたあとに取得が終わっても、既読にしない
+        .onDisappear {
+            viewModel.send(.disappeared)
+        }
         // 開いている間に新しいお知らせが届いたら、それも既読にする
         .onChange(of: announcementStore.state.announcements) {
             viewModel.send(.announcementsChanged)
