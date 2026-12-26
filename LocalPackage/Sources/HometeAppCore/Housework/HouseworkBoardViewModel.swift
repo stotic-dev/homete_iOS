@@ -192,12 +192,17 @@ private extension HouseworkBoardViewModel {
         self.context = context
         if context.storagePolicy != oldValue.storagePolicy {
             // プランが確定・変化したら、選べる日の範囲を組み直す
+            let selectedDate = state.dateList.selectedDate
             state.dateList = .init(
                 anchorDate: context.now,
-                selectedDate: state.dateList.selectedDate,
+                selectedDate: selectedDate,
                 calendar: calendar,
                 storagePolicy: context.storagePolicy
             )
+            // 選べる範囲から外れた日は範囲の端に寄るので、購読する期間もその日に合わせる
+            if state.dateList.selectedDate != selectedDate {
+                focusSubscription(on: state.dateList.selectedDate)
+            }
         }
         // 繰り返しを設定した登録やテンプレートの編集は家事の一覧には現れないため、テンプレートの変化でも組み直す
         if context.templateContext != oldValue.templateContext || context.storagePolicy != oldValue.storagePolicy {

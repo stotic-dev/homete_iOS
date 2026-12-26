@@ -93,6 +93,30 @@ extension HouseworkBoardViewModelTest.BoardCase {
         #expect(viewModel.state == .init(dateList: fixture.dateList(storagePolicy: .free)))
     }
 
+    @Test("無料プランに変わって選んでいた日が選べなくなると、選べる最も古い日に寄せ、その日まで購読する期間を寄せる")
+    func storagePolicyChangedClampsSelectedDate() async {
+        // Arrange
+
+        let fixture = HouseworkBoardViewModelFixture()
+        let viewModel = fixture.makeViewModel()
+        let longAgo = Date.previewDate(year: 2025, month: 11, day: 1)
+        viewModel.send(.dateSelected(longAgo))
+        await fixture.tasks.waitUntilIdle()
+
+        // Act
+
+        viewModel.send(.contextChanged(fixture.context(storagePolicy: .free)))
+        await fixture.tasks.waitUntilIdle()
+
+        // Assert
+
+        // 無料プランで選べるのは今日（2026年1月1日）から30日前まで
+        let oldestSelectableDate = Date.previewDate(year: 2025, month: 12, day: 2)
+        let expectedDateList = fixture.dateList(selectedDate: oldestSelectableDate, storagePolicy: .free)
+        #expect(viewModel.state == .init(dateList: expectedDateList))
+        #expect(fixture.subscriptionCalls.value == [.focus(longAgo), .focus(oldestSelectableDate)])
+    }
+
     @Test("家事の一覧が変わると、選んだ日の家事を並べ直す")
     func storedItemsChanged() async {
         // Arrange
