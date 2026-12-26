@@ -10,7 +10,7 @@ import HometeDomain
 
 extension AppIntrospector {
 
-    static let cohabitantJoinActionNames: Set<String> = ["openJoin", "join", "close", "dismiss"]
+    static let cohabitantJoinActionNames: Set<String> = ["openJoin", "join", "close"]
 
     func cohabitantJoinScreen(_ host: any CohabitantJoinHosting) -> ScreenName {
         host.join == nil ? .cohabitantJoinHost : .cohabitantJoin
@@ -26,7 +26,8 @@ extension AppIntrospector {
     }
 
     /// iOSの`CohabitantJoinContent`と同じく、閉じる操作（ナビゲーションバーの閉じるボタン・「あとで」・「はじめる」など）は
-    /// どの状態にもある。参加の確認を出しているときだけ「参加する」を押せ、参加している途中はスワイプで閉じられない
+    /// どの状態にもある。参加の確認を出しているときだけ「参加する」を押せる。
+    /// iOSでは参加の画面を`fullScreenCover`で出すので、下へスワイプして閉じる操作は並べない（ペイウォールと同じ）
     func cohabitantJoinActions(_ host: any CohabitantJoinHosting) -> [AvailableAction] {
         guard let join = host.join else {
             return [
@@ -44,11 +45,6 @@ extension AppIntrospector {
         actions.append(AvailableAction("close", summary: "閉じる（閉じるボタン・「あとで」・参加を終えたあとのボタン）") { _ in
             join.send(.closeTapped)
         })
-        if join.state != .processing {
-            actions.append(AvailableAction("dismiss", summary: "シートを下へスワイプして閉じる") { _ in
-                host.dismissJoin()
-            })
-        }
         return actions
     }
 

@@ -6,10 +6,10 @@
 import HometeAppCore
 import HometeDomain
 
-/// 招待リンクからグループに参加する画面（シート）を開く元の画面の代役
+/// 招待リンクからグループに参加する画面（全画面）を開く元の画面の代役
 ///
-/// iOSでは、招待リンクを開くと`AppTabView`（オンボーディング中なら`PartnerRegistrationScreen`）がシートを出す。
-/// どちらもまだViewModelになっていないので、CLI・行動テストでは代役がシートを出す・閉じることを受け持つ（実装は`HometeScenarioSupport`）
+/// iOSでは、招待リンクを開くと`AppTabView`（オンボーディング中なら`PartnerRegistrationScreen`）が全画面で出す。
+/// どちらもまだViewModelになっていないので、CLI・行動テストでは代役が参加の画面を出す・閉じることを受け持つ（実装は`HometeScenarioSupport`）
 @MainActor
 public protocol CohabitantJoinHosting: AnyObject {
 
@@ -20,7 +20,5 @@ public protocol CohabitantJoinHosting: AnyObject {
 
     /// 招待リンクを開いて、参加の画面を出す
     func openJoin()
-    /// 参加の画面を下へスワイプして閉じる
-    func dismissJoin()
 
 }

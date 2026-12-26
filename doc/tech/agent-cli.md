@@ -207,7 +207,7 @@ printf '%s\n' \
 | `announcementList` | `openAnnouncement`（`id`。お知らせがあるときだけ） / `refresh`（お知らせがあるか、取得済みで空のとき） / `retry`（取得に失敗し、まだ取得できていないときだけ） / `close` / `dismiss` | `AnnouncementListViewModel.Action.announcementTapped` / `.refreshPulled` / `.retryTapped` / `.closeTapped`、代役が`.disappeared`を送ってシートを閉じる |
 | `announcementDetail` | `back`（リンクを開く操作はブラウザに任せるので並べない） | `.detailDismissed` |
 | `cohabitantJoinHost` | `openJoin` | 代役が`CohabitantJoinViewModel`を作り、招待の概要を取得する（`appear()`） |
-| `cohabitantJoin` | `join`（参加の確認を出しているときだけ） / `close`（どの状態でも。閉じるボタン・「あとで」・参加を終えたあとのボタン） / `dismiss`（参加している途中は無い） | `CohabitantJoinViewModel.Action.joinTapped` / `.closeTapped`、代役がシートを閉じる |
+| `cohabitantJoin` | `join`（参加の確認を出しているときだけ） / `close`（どの状態でも。閉じるボタン・「あとで」・参加を終えたあとのボタン）（全画面で出すので、下へスワイプして閉じる `dismiss` は無い） | `CohabitantJoinViewModel.Action.joinTapped` / `.closeTapped` |
 
 ペイウォールは全画面で出すので、下へのスワイプで閉じる操作は無い。購入・復元の途中は全画面の通信中の表示で、操作が並ばない。iOSでペイウォールの前に出す`PaywallGate`（匿名のときのApple連携、購入者をアカウントに結び付ける準備）はCLIには無く、準備が済んだ状態から始める。StoreKitとの境界の`PurchaseClient`はfixture（`FixturePurchaseBackend`）で、購入・復元の結果はシナリオで決める。
 

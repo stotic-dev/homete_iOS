@@ -52,7 +52,7 @@ struct CohabitantJoinBehaviorTests {
         #expect(driver.snapshot == expected)
     }
 
-    @Test("参加している途中は、スワイプで閉じる操作を並べない")
+    @Test("参加している途中も、閉じるボタンだけで閉じられる")
     func joinInProgress() async throws {
         // Arrange
 
@@ -167,8 +167,9 @@ private extension CohabitantJoinBehaviorTests {
         ActionDescriptor(name: "close", summary: "閉じる（閉じるボタン・「あとで」・参加を終えたあとのボタン）")
     }
 
+    /// 参加の画面は全画面で出すので、下へスワイプして閉じる操作は無い
     var closeActions: [ActionDescriptor] {
-        [closeAction, ActionDescriptor(name: "dismiss", summary: "シートを下へスワイプして閉じる")]
+        [closeAction]
     }
 
     /// iOSでシートが出たときに招待の概要を取得するのと同じく、取得を終えてから始める

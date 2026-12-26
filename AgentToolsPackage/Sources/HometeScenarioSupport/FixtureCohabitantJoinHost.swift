@@ -50,8 +50,4 @@ public final class FixtureCohabitantJoinHost: CohabitantJoinHosting {
         }
     }
 
-    public func dismissJoin() {
-        join = nil
-    }
-
 }
