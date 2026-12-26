@@ -88,9 +88,9 @@ extension Scenario {
 
 }
 
-private extension Scenario {
+extension Scenario {
 
-    /// - Note: アカウントの購読は、fixtureではすぐ終わる（`AccountInfoClient`の既定）
+    /// - Note: アカウントの購読は、fixtureではすぐ終わる（`AccountInfoClient`の既定）。アプリの一番下のシナリオでも使う
     @MainActor
     func makeOnboardingDependencies(
         _ setup: OnboardingSetup,
@@ -98,17 +98,35 @@ private extension Scenario {
     ) -> OnboardingDependencies {
         let accountStore = AccountStore()
         let sentInvitationStore = SentInvitationStore()
+        return makeOnboardingDependencies(
+            setup,
+            stores: .init(
+                accountAuthStore: accountAuthStore,
+                accountStore: accountStore,
+                sentInvitationStore: sentInvitationStore,
+                pendingInvitationStore: PendingInvitationStore(),
+                authSubscriptionSyncUseCase: AuthSubscriptionSyncUseCase(
+                    accountStore: accountStore,
+                    cohabitantStore: CohabitantStore(),
+                    subscriptionStore: SubscriptionStore(),
+                    houseworkManager: HouseworkManager(houseworkClient: .previewValue),
+                    sentInvitationStore: sentInvitationStore
+                )
+            )
+        )
+    }
+
+    /// - Parameter stores: iOSでアプリの一番下と共有しているStore。アプリの一番下のシナリオは、自分のものを渡す
+    @MainActor
+    func makeOnboardingDependencies(
+        _ setup: OnboardingSetup,
+        stores: OnboardingSharedStores
+    ) -> OnboardingDependencies {
         let pastedURL = setup.hasPasteboardInvitation
             ? CohabitantInvitationLink.url(token: Self.pastedInvitationToken)
             : nil
         return OnboardingDependencies(
-            authSubscriptionSyncUseCase: AuthSubscriptionSyncUseCase(
-                accountStore: accountStore,
-                cohabitantStore: CohabitantStore(),
-                subscriptionStore: SubscriptionStore(),
-                houseworkManager: HouseworkManager(houseworkClient: .previewValue),
-                sentInvitationStore: sentInvitationStore
-            ),
+            authSubscriptionSyncUseCase: stores.authSubscriptionSyncUseCase,
             notificationPermissionUseCase: NotificationPermissionUseCase(
                 notificationPermissionClient: .init(
                     requestAuthorization: { true },
@@ -137,11 +155,24 @@ private extension Scenario {
                 readURL: { .init(url: pastedURL, changeCount: 1) }
             ),
             isInvitationAvailable: true,
-            accountStore: accountStore,
-            accountAuthStore: accountAuthStore,
-            pendingInvitationStore: PendingInvitationStore(),
-            sentInvitationStore: sentInvitationStore
+            accountStore: stores.accountStore,
+            accountAuthStore: stores.accountAuthStore,
+            pendingInvitationStore: stores.pendingInvitationStore,
+            sentInvitationStore: stores.sentInvitationStore
         )
     }
+
+}
+
+/// iOSで、オンボーディングとアプリの一番下（RootView）が共有しているStore
+@MainActor
+struct OnboardingSharedStores {
+
+    let accountAuthStore: AccountAuthStore
+    let accountStore: AccountStore
+    let sentInvitationStore: SentInvitationStore
+    /// 招待リンクから開いたときに保持するトークン。iOSでは説明画面とも共有している
+    let pendingInvitationStore: PendingInvitationStore
+    let authSubscriptionSyncUseCase: AuthSubscriptionSyncUseCase
 
 }

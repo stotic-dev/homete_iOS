@@ -221,6 +221,7 @@ printf '%s\n' \
 | `announcementDetail` | `back`（リンクを開く操作はブラウザに任せるので並べない） | `.detailDismissed` |
 | `cohabitantJoinHost` | `openJoin` | 代役が`CohabitantJoinViewModel`を作り、招待の概要を取得する（`appear()`） |
 | `cohabitantJoin` | `join`（参加の確認を出しているときだけ） / `close`（どの状態でも。閉じるボタン・「あとで」・参加を終えたあとのボタン）（全画面で出すので、下へスワイプして閉じる `dismiss` は無い） | `CohabitantJoinViewModel.Action.joinTapped` / `.closeTapped` |
+| `launchMaintenance`・`launchForceUpdate`・`launching`・`launchHome`・`launchAccountLink`（アプリの一番下） | なし（案内・ホーム・Apple連携の画面の中身は、それぞれのシナリオで動かす）。説明画面・オンボーディングに入っているときは、`welcome`・`login`・オンボーディングの各画面の操作をそのまま並べ、`appLaunch` に入った画面を添える | iOSのRootViewの `onChange` と同じく、代役が認証・アカウントの変化を `AppLaunchViewModel.Action.authChanged` / `.accountChanged` で渡す。オンボーディングを終えると `.launchStateRequested` |
 | `welcome` | `start` / `openLogin` | `WelcomeViewModel.Action.startTapped` / `.existingAccountTapped` |
 | `login` | `signInWithApple`（`result`: `success`・`canceled`・`failed`） / `dismiss` | `LoginViewModel.Action.signInWithAppleFinished` / `WelcomeViewModel.Action.loginDismissed` |
 | `accountLinkHost` | `openAccountLink`（匿名のときだけ） | 代役が`AccountLinkViewModel`を作る |
@@ -346,6 +347,13 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `join-already-member` | `join` と同じ画面。開いたのは自分のグループの招待リンクで、参加してもすでにメンバーになっている |
 | `join-expired` | 招待リンクの有効期限が切れていて、招待の概要を取得できない（参加ボタンを押す前に失敗を出す） |
 | `join-fails` | `join` と同じ画面。参加しようとすると、すでに別のグループに入っていて参加できない |
+| `launch-signed-out` | サインインしていない状態で起動し、説明画面に入る。`start`（匿名）でオンボーディングに、Apple IDでログインすると登録済みの `own` でホームに入る |
+| `launch-logged-in` | Apple IDでサインイン済みで、グループに入っているアカウント `own` がある状態で起動し、ホームに入る |
+| `launch-not-registered` | 匿名でサインイン済みで、アカウントをまだ登録していない状態で起動し、オンボーディングに入る。全ステップを終えるとホームに入る |
+| `launch-account-link-required` | 匿名のままグループに参加しているアカウント `anonymous` で起動し、全画面のApple連携の画面に入る |
+| `launch-account-load-fails` | Apple IDでサインイン済みだが、最初のアカウントの取得だけ失敗する状態で起動する。サインアウトして、失敗を添えた説明画面に戻る。ログインし直すとホームに入る |
+| `launch-force-update` | `launch-logged-in` と同じ。強制アップデートが必要で、ホームの代わりに案内を出す |
+| `launch-maintenance` | `launch-force-update` と同じ。メンテナンス中でもあり、強制アップデートより優先してメンテナンスの案内を出す |
 | `detail-fails-once` | `detail` と同じ。最初の書き込みだけ失敗する（「やらない」・メモのチェック・メモの保存などで、詳細にエラーを出す） |
 | `detail-completed-fails-once` | `detail-completed` と同じ。最初の書き込みだけ失敗する（手伝った人の保存で、シートにエラーを出す） |
 | `detail-images-fails-once` | `detail-images` と同じ。最初の書き込みだけ失敗する（画像を添える・消すときに、画像の欄・拡大表示にエラーを出す） |

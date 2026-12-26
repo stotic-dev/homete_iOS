@@ -24,14 +24,18 @@ public final class CohabitantRegistrationStore {
     private let cohabitantInvitationClient: CohabitantInvitationClient
     private let analyticsClient: AnalyticsClient
     private let accountStore: AccountStore
+    private let runTask: CohabitantRegistrationTaskRunner
 
+    /// - Parameter runTask: 招待の発行・参加・アカウントの取り直しを走らせる。
+    ///   CLI・行動テストが終わりを待てるよう、画面のViewModelは追跡付きで走らせる。nilなら`Task`で走らせる
     public init(
         myPeerID: CohabitantRegistrationPeerID,
         messageSender: any CohabitantRegistrationMessageSender,
         cohabitantInvitationClient: CohabitantInvitationClient = .previewValue,
         analyticsClient: AnalyticsClient = .previewValue,
         accountStore: AccountStore = .init(),
-        initialState: CohabitantRegistrationState = .init()
+        initialState: CohabitantRegistrationState = .init(),
+        runTask: CohabitantRegistrationTaskRunner? = nil
     ) {
         stateMachine = .init(myPeerID: myPeerID)
         state = initialState
@@ -39,6 +43,9 @@ public final class CohabitantRegistrationStore {
         self.cohabitantInvitationClient = cohabitantInvitationClient
         self.analyticsClient = analyticsClient
         self.accountStore = accountStore
+        self.runTask = runTask ?? { operation in
+            Task { await operation() }
+        }
     }
 
     /// イベントを状態機械へ流し、要求された外部I/Oを実行する
@@ -63,35 +70,35 @@ private extension CohabitantRegistrationStore {
             }
 
         case .issueInvitation:
-            Task {
+            runTask {
                 do {
-                    let invitation = try await cohabitantInvitationClient.issue()
-                    send(.invitationIssued(token: invitation.token))
+                    let invitation = try await self.cohabitantInvitationClient.issue()
+                    self.send(.invitationIssued(token: invitation.token))
                 } catch {
-                    send(.invitationIssueFailed)
+                    self.send(.invitationIssueFailed)
                 }
             }
 
         case let .joinCohabitant(invitationToken):
-            Task {
+            runTask { [accountStore] in
                 do {
-                    let result = try await cohabitantInvitationClient.join(invitationToken)
+                    let result = try await self.cohabitantInvitationClient.join(invitationToken)
                     // サーバ側でアカウントの更新まで済んでいるため、オンメモリの状態だけ揃える
                     accountStore.applyCohabitantId(result.cohabitantId)
-                    send(.cohabitantJoined)
+                    self.send(.cohabitantJoined)
                 } catch {
-                    send(.cohabitantJoinFailed)
+                    self.send(.cohabitantJoinFailed)
                 }
             }
 
         case .reloadAccount:
-            Task {
+            runTask { [accountStore] in
                 // フォロワーの参加でサーバ側がグループIDを書き込んでいるので、完了を表示する前に取り込んでおく。
                 // 全フォロワーから完了が届いた時点でグループは確定しているため、取り直しに失敗しても
                 // 失敗扱いにはしない（失敗にするとフォロワーは完了を待ったまま取り残される）。
                 // 取り込めなかった分は自分のアカウントの購読（AccountStore.startObservingIfNeeded）で反映される
                 try? await accountStore.reload()
-                send(.cohabitantJoined)
+                self.send(.cohabitantJoined)
             }
 
         case let .log(action):
@@ -100,3 +107,8 @@ private extension CohabitantRegistrationStore {
     }
 
 }
+
+/// 登録の非同期の処理を走らせる
+public typealias CohabitantRegistrationTaskRunner = @MainActor (
+    _ operation: @escaping @MainActor () async -> Void
+) -> Void

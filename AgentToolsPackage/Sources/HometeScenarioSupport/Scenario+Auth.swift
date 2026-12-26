@@ -166,6 +166,15 @@ extension Scenario {
     /// 認証状態のリスナーは終わらないので、環境を手放すときに止める
     @MainActor
     func makeAccountAuthStore(_ setup: AuthSetup, lifetime: ScenarioLifetime) -> AccountAuthStore {
+        makeAccountAuth(setup, lifetime: lifetime).store
+    }
+
+    /// 認証のStoreと、その裏のバックエンド。バックエンドのClientを、本番と同じく認証のStore以外にも渡すときに使う
+    @MainActor
+    func makeAccountAuth(
+        _ setup: AuthSetup,
+        lifetime: ScenarioLifetime
+    ) -> (store: AccountAuthStore, backend: FixtureAuthBackend) {
         let backend = FixtureAuthBackend(setup: setup)
         let store = AccountAuthStore(
             accountAuthClient: backend.client,
@@ -175,7 +184,7 @@ extension Scenario {
         lifetime.onTearDown {
             backend.finish()
         }
-        return store
+        return (store, backend)
     }
 
 }

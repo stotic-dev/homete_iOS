@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import HometeAppCore
 import HometeDomain
 
 /// ログイン前と、アカウント連携のシナリオで決める認証の結果
@@ -59,9 +60,26 @@ final class FixtureAuthBackend: @unchecked Sendable {
     }
 
     var client: AccountAuthClient {
+        makeClient(signOut: { self.publish(nil) })
+    }
+
+    /// 認証のStore以外（起動の状態のStore）に渡すClient。本番と同じ実体（このバックエンド）を使う
+    ///
+    /// 認証のStoreはサインアウトを自分のリスナーで後から受け取るため、届くまでを追跡に載せ、行動テストの`settle()`が待てるようにする。
+    /// - Note: 起動の状態のStoreはメインアクターから呼ぶ
+    func signOutTrackingClient(_ tasks: TaskTracker) -> AccountAuthClient {
+        makeClient(signOut: {
+            self.publish(nil)
+            MainActor.assumeIsolated {
+                tasks.run { await self.waitUntilApplied(nil) }
+            }
+        })
+    }
+
+    private func makeClient(signOut: @escaping @Sendable () -> Void) -> AccountAuthClient {
         AccountAuthClient(
             signIn: { _, _ in try await self.signIn(.init(id: Self.appleAccountId)) },
-            signOut: { self.publish(nil) },
+            signOut: signOut,
             makeListener: { self.makeListener() },
             currentAuth: { self.setup.currentAuth },
             signInAnonymously: { try await self.signIn(.init(id: Self.anonymousAccountId, isAnonymous: true)) },
@@ -95,12 +113,16 @@ private extension FixtureAuthBackend {
             throw DomainError.noNetwork
         }
         publish(result)
-        if let appliedAuth = lock.withLock({ appliedAuth }) {
-            while await appliedAuth() != result {
-                await Task.yield()
-            }
-        }
+        await waitUntilApplied(result)
         return result
+    }
+
+    /// 結び付けたStoreに認証が届くまで待つ
+    func waitUntilApplied(_ result: AccountAuthResult?) async {
+        guard let appliedAuth = lock.withLock({ appliedAuth }) else { return }
+        while await appliedAuth() != result {
+            await Task.yield()
+        }
     }
 
     func link() throws -> AccountAuthResult {
