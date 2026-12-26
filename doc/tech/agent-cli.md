@@ -16,7 +16,7 @@
 
 見た目（レイアウト・文言）は確かめられない。それはVRTとシミュレーターで確かめる（`swift-code-verification`・`simulator-e2e-check` スキル）。
 
-いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・手伝った人を足すシート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、ダッシュボード（今日の家事・貢献度のサマリーカード・やり残している家事と、そこから開く完了にするシート・貢献度の分析画面）、家事の登録シート（と、そこから開くメモの編集シート）、設定画面から開くプロフィール設定のシート（と、写真を選ぶと出る範囲を決める画面）、ありがとうを伝えられる家事の一覧（今日・過去）と、そこから開くメッセージを添えるシート、ペイウォール。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
+いまCLIから動かせる画面は、ダッシュボードの「今日の家事」と「完了にするシート」、家事メモの編集シート、家事詳細（と、そこから開く完了にするシート・メモの編集シート・手伝った人を足すシート・まわす日のカレンダー・画像を選ぶ画面・画像の拡大表示）、ダッシュボード（今日の家事・貢献度のサマリーカード・やり残している家事と、そこから開く完了にするシート・貢献度の分析画面）、家事の登録シート（と、そこから開くメモの編集シート）、設定画面から開くプロフィール設定のシート（と、写真を選ぶと出る範囲を決める画面）、ありがとうを伝えられる家事の一覧（今日・過去）と、そこから開くメッセージを添えるシート、ペイウォール、ログイン前の説明画面と、そこからシートで出すApple IDでのログイン、アカウント連携の画面。ほかの画面は、ViewModelにしたときに足す（下の「画面・操作・シナリオを足す」）。
 
 一番下の画面はシナリオで決まる。メモの編集シートは家事・テンプレート・いつもの家事のどこからでも開く共通のシートなので、開く元の画面は代役（`FixtureMemoEditHost`。画面名 `memoEditHost`）にしている。代役は、保存されたメモを自分のメモにして `memoEditHost.memo` に出すことと、シートを開き直すことだけをする。
 
@@ -203,6 +203,14 @@ printf '%s\n' \
 | `dashboard` | `closePaywall` / `closeHouseworkTemplate`（ペイウォール・家事テンプレートの画面を出している間だけ。ほかの操作は並ばない。テンプレートの画面の中は動かせない） | `.paywallDismissed` / `.houseworkTemplateDismissed` |
 | `dashboard` | `retry`（読み込みに失敗したときだけ。ほかの操作は並ばない。読み込み中は何も並ばない） | `.retryTapped` |
 | `dashboard` | `completePast`（`id`。やり残している家事があるときだけ。シートの操作は `houseworkComplete` と同じ） / `scrollToEnd`（同じ。プレミアムなら、さらに前の家事を読み込む） | `PastIncompleteHouseworkViewModel.Action.completeTapped` / `.endAppeared` |
+| `welcome` | `start` / `openLogin` | `WelcomeViewModel.Action.startTapped` / `.existingAccountTapped` |
+| `login` | `signInWithApple`（`result`: `success`・`canceled`・`failed`） / `dismiss` | `LoginViewModel.Action.signInWithAppleFinished` / `WelcomeViewModel.Action.loginDismissed` |
+| `accountLinkHost` | `openAccountLink`（匿名のときだけ） | 代役が`AccountLinkViewModel`を作る |
+| `accountLink` | `signInWithApple`（`result`は`login`と同じ） / `close`（閉じられる画面のときだけ） | `AccountLinkViewModel.Action.signInWithAppleFinished` / `.closeTapped` |
+| `accountLink` | `switchAccount` / `cancelSwitch`（すでに使われているAppleアカウントの確認を出しているときだけ。ほかの操作は並ばない） | `.switchToExistingAccountTapped` / `.cancelSwitchingTapped` |
+| `welcome`・`login`・`accountLink` | `dismissError`（エラーを出しているときだけ。ほかの操作は並ばない） | `.errorDismissed` |
+
+Sign in with Appleのシートは出さず、閉じたときの結果を `signInWithApple` の `result` で渡す（`success` なら決まったサインインの情報）。認証との境界の`AccountAuthClient`はfixture（`FixtureAuthBackend`）で、サインインすると認証状態のリスナーへ新しい認証を流す。サインインに成功しても、iOSのようにRootViewが起動状態（launching → login → loggedIn）を切り替えて画面を差し替えることはしない（AppRootはCLIの対象外）。通信中の表示のまま、`auth`（`AccountAuthStore.currentAuth`）が変わったことで確かめる。アカウントを取得できなかったときのエラー（RootViewから届く`accountLoadFailure`）もCLIには無く、`WelcomeViewModelTest`で確かめている。アカウント連携の画面を開く元は代役で、閉じるボタンはiOSで閉じられる場所（やることリスト・設定・Paywallの前）から開いたときだけ出る。
 
 ペイウォールは全画面で出すので、下へのスワイプで閉じる操作は無い。購入・復元の途中は全画面の通信中の表示で、操作が並ばない。iOSでペイウォールの前に出す`PaywallGate`（匿名のときのApple連携、購入者をアカウントに結び付ける準備）はCLIには無く、準備が済んだ状態から始める。StoreKitとの境界の`PurchaseClient`はfixture（`FixturePurchaseBackend`）で、購入・復元の結果はシナリオで決める。
 
@@ -268,6 +276,13 @@ printf '%s\n' \
 | `dashboard` | ダッシュボード。今日の未完了の洗濯 `laundry`（10pt）とパートナーが完了にした料理 `cooking`（30pt）、昨日のやり残しのゴミ出し `trash`（5pt）、4ヶ月前のやり残しの窓拭き `window`（15pt）。今日より前は3ヶ月分を読み込んだ状態から始めるので、窓拭きはまだ出ない（無料プラン・テンプレート無し） |
 | `dashboard-premium` | `dashboard` と同じ。プレミアムプランを購読中で、テンプレートを登録している。やり残しの末尾までスクロールすると窓拭きを読み込む |
 | `dashboard-load-fails-once` | `dashboard` と同じ。最初のグループの購読だけ失敗し、読み込みに失敗した画面から始まる |
+| `welcome` | ログイン前の説明画面（招待なし）。匿名で始めても（`anonymous`）、Apple IDでログインしても（`own`）サインインできる |
+| `welcome-invited` | `welcome` と同じ。招待リンクを開いてから起動していて、はなこからの招待を案内する |
+| `welcome-fails` | `welcome` と同じ。匿名でのサインインもApple IDでのログインも失敗する |
+| `account-link` | 設定から開いたアカウント連携の画面（閉じられる）。匿名（`anonymous`）で使っていて、連携できる |
+| `account-link-required` | 匿名のままグループに参加していて、全画面で連携を求められる（閉じられない） |
+| `account-link-in-use` | `account-link` と同じ。Appleアカウントがすでに別のアカウント（`existing`）で使われていて、切り替えるかを確認する |
+| `account-link-fails` | `account-link` と同じ。連携に失敗する |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 
