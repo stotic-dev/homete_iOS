@@ -255,7 +255,7 @@ public struct HouseworkDetailImageSnapshot: Codable, Equatable, Sendable {
             remainingCount: viewModel.remainingCount,
             deletableImageIds: viewModel.deletableIds.sorted(),
             pickSource: state.pickSource.map(SnapshotName.imagePickSource),
-            viewerImageId: state.viewerImageId,
+            viewerImageId: viewModel.viewer?.state.selectedId,
             isPresentedPaywall: state.isPresentedPaywall,
             isUploading: state.isUploading,
             imageError: state.imageError.map(SnapshotName.imageError),

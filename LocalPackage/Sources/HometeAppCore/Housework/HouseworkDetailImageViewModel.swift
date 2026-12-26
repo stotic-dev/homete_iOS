@@ -10,14 +10,15 @@ import Observation
 /// 家事詳細の画像の欄の状態と操作（追加・拡大表示・削除と、無料プランのプレミアムプランへの案内）
 ///
 /// `HouseworkDetailViewModel`が子として持ち、表示している家事とプランを渡す（doc/adr/0078）。
-/// 拡大表示の画面（`HouseworkImageViewerScreen`）は、消す前の確認と通信中・エラーの表示をまだ自分で持つため、
-/// 消す処理だけを`deleteImage(_:)`で渡す。
+/// 拡大表示は子のViewModel（`viewer`）として持ち、表示している家事の画像と消せる画像を、変わるたびに渡す。
 @MainActor
 @Observable
 public final class HouseworkDetailImageViewModel {
 
     public private(set) var state: State
     public private(set) var context: Context
+    /// 出している、拡大表示の画面
+    public private(set) var viewer: HouseworkImageViewerViewModel?
     /// 親が閉じたか。以降に届いた操作・非同期の結果は捨てる
     public private(set) var isClosed = false
 
@@ -64,7 +65,7 @@ public final class HouseworkDetailImageViewModel {
         update(.action(action))
     }
 
-    /// 画像を1枚消す。拡大表示の画面が、消す前の確認で了承されたときに呼ぶ
+    /// 画像を1枚消す。拡大表示の画面（`viewer`）が、消す前の確認で了承されたときに呼ぶ
     /// - Throws: 消せない画像なら`HouseworkImageError.notDeletable`。失敗の表示は拡大表示の画面が受け持つ
     public func deleteImage(_ image: HouseworkImage) async throws {
         guard !isClosed, let cohabitantId = context.account.cohabitantId else { return }
@@ -81,6 +82,7 @@ public final class HouseworkDetailImageViewModel {
     /// 親が閉じたときに呼ぶ
     func close() {
         isClosed = true
+        closeViewer()
     }
 
 }
@@ -114,8 +116,6 @@ public extension HouseworkDetailImageViewModel {
         public var item: HouseworkBoardItem
         /// 出している、画像を選ぶ画面（フォトライブラリ・カメラ）
         public var pickSource: HouseworkImagePickSource?
-        /// 拡大表示の画面で最初に出す画像。出していなければ`nil`
-        public var viewerImageId: HouseworkImage.ID?
         /// プレミアムプランの案内（ペイウォール）を出しているか
         public var isPresentedPaywall: Bool
         /// 選んだ画像を縮小して上げている途中か。途中は詳細画面と同じ全画面の通信中の表示を出す
@@ -128,7 +128,6 @@ public extension HouseworkDetailImageViewModel {
         public init(
             item: HouseworkBoardItem,
             pickSource: HouseworkImagePickSource? = nil,
-            viewerImageId: HouseworkImage.ID? = nil,
             isPresentedPaywall: Bool = false,
             isUploading: Bool = false,
             imageError: HouseworkImageError? = nil,
@@ -136,7 +135,6 @@ public extension HouseworkDetailImageViewModel {
         ) {
             self.item = item
             self.pickSource = pickSource
-            self.viewerImageId = viewerImageId
             self.isPresentedPaywall = isPresentedPaywall
             self.isUploading = isUploading
             self.imageError = imageError
@@ -198,9 +196,11 @@ extension HouseworkDetailImageViewModel {
 
         case let .itemChanged(item):
             state.item = item
+            viewer?.update(.imagesChanged(images, deletableIds: deletableIds))
 
         case let .contextChanged(context):
             self.context = context
+            viewer?.update(.imagesChanged(images, deletableIds: deletableIds))
 
         case let .uploadFinished(result):
             state.isUploading = false
@@ -231,11 +231,11 @@ private extension HouseworkDetailImageViewModel {
             state.isPresentedPaywall = false
 
         case let .imageTapped(imageId):
-            guard images.contains(where: { $0.id == imageId }) else { return }
-            state.viewerImageId = imageId
+            guard viewer == nil, images.contains(where: { $0.id == imageId }) else { return }
+            presentViewer(initialId: imageId)
 
         case .viewerDismissed:
-            state.viewerImageId = nil
+            closeViewer()
 
         case .imageErrorDismissed:
             state.imageError = nil
@@ -295,6 +295,26 @@ private extension HouseworkDetailImageViewModel {
             }
             self.update(.uploadFinished(result))
         }
+    }
+
+    func presentViewer(initialId: HouseworkImage.ID) {
+        viewer = HouseworkImageViewerViewModel(
+            images: images,
+            initialId: initialId,
+            deletableIds: deletableIds,
+            tasks: tasks,
+            delete: { [weak self] image in
+                try await self?.deleteImage(image)
+            },
+            onFinish: { [weak self] in
+                self?.closeViewer()
+            }
+        )
+    }
+
+    func closeViewer() {
+        viewer?.close()
+        viewer = nil
     }
 
     func handleError(_ error: any Error) {

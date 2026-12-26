@@ -22,7 +22,7 @@ extension AppIntrospector {
         if image.state.pickSource != nil {
             return .houseworkImagePicker
         }
-        if image.state.viewerImageId != nil {
+        if image.viewer != nil {
             return .houseworkImageViewer
         }
         return nil
@@ -37,10 +37,10 @@ extension AppIntrospector {
         if let source = state.pickSource {
             return imagePickerActions(source, image: image, host: host)
         }
-        if state.viewerImageId != nil {
+        if let viewer = image.viewer {
             return [
                 AvailableAction("close", summary: "拡大表示の閉じるボタンを押す") { _ in
-                    image.send(.viewerDismissed)
+                    viewer.send(.closeTapped)
                 },
             ]
         }
