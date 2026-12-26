@@ -3,64 +3,58 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
 import FrequentHouseworkFeatureUI
+import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import SwiftUI
 
 /// いつもの家事のカテゴリ管理画面（管理画面からpushで開く）
+///
+/// 状態と判断は`FrequentHouseworkCategoryViewModel`にあり、ここでは状態を読んで`send(_:)`するだけにする
 struct FrequentHouseworkCategoryScreen: View {
 
-    @Environment(\.frequentHouseworkContext) var context
-    @Environment(\.loginContext.cohabitantId) var cohabitantId
-    @Environment(FrequentHouseworkStore.self) var store: FrequentHouseworkStore?
-
-    @LoadingState var loadingState
-    @CommonError var commonErrorContent
-
-    @State var editTarget: FrequentHouseworkCategoryEditTarget?
-    @State var editingName = ""
-    @State var deleteTarget: FrequentHouseworkCustomCategory?
+    let viewModel: FrequentHouseworkCategoryViewModel
 
     var body: some View {
         FrequentHouseworkCategoryView(
-            customCategories: context.sortedCustomCategories,
-            onTapAdd: { presentEdit(.create) },
-            onTapCategory: { category in presentEdit(.rename(category)) },
-            onDelete: { category in deleteTarget = category },
-            onMove: { orderedIds in reorderCategories(orderedIds) }
+            customCategories: viewModel.customCategories,
+            onTapAdd: { viewModel.send(.addTapped) },
+            onTapCategory: { viewModel.send(.categoryTapped(id: $0.id)) },
+            onDelete: { viewModel.send(.deleteTapped(id: $0.id)) },
+            onMove: { viewModel.send(.categoriesMoved(orderedIds: $0)) }
         )
         .alert(
-            editTarget?.title ?? "",
-            isPresented: isPresentingEdit,
-            presenting: editTarget
+            state.editTarget?.title ?? "",
+            isPresented: isPresentedEdit,
+            presenting: state.editTarget
         ) { target in
-            TextField(text: $editingName) {
+            TextField(text: editingName) {
                 Text("カテゴリの名前", bundle: #bundle)
             }
             Button(.localized("キャンセル"), role: .cancel) {}
             Button(target.confirmLabel) {
-                confirmedEdit(target)
+                viewModel.send(.nameConfirmed(target))
             }
-            .disabled(!nameValidation.isValid)
+            .disabled(!viewModel.nameValidation.isValid)
         } message: { _ in
             Text(nameValidationMessage)
         }
         .alert(
             .localized("このカテゴリを削除しますか？"),
-            isPresented: isPresentingDelete,
-            presenting: deleteTarget
+            isPresented: isPresentedDelete,
+            presenting: state.deleteTarget
         ) { category in
             Button(.localized("削除"), role: .destructive) {
-                deleteCategory(category)
+                viewModel.send(.deleteConfirmed(category))
             }
             Button(.localized("キャンセル"), role: .cancel) {}
         } message: { _ in
             Text("このカテゴリのいつもの家事は「その他」に表示されます。", bundle: #bundle)
         }
-        .commonError(content: $commonErrorContent)
-        .fullScreenLoadingIndicator(loadingState)
+        .commonError(content: errorContent)
+        .fullScreenLoadingIndicator(LoadingStateStore(isLoading: state.isSaving))
         .trackScreenView(.frequentHouseworkCategory)
     }
 
@@ -70,38 +64,43 @@ struct FrequentHouseworkCategoryScreen: View {
 
 private extension FrequentHouseworkCategoryScreen {
 
-    /// 名前を入力するアラートの表示状態
-    /// - Note: `alert(_:isPresented:presenting:)`は`Bool`を求めるため、対象の有無をそのまま表示状態として扱う
-    var isPresentingEdit: Binding<Bool> {
+    var state: FrequentHouseworkCategoryViewModel.State {
+        viewModel.state
+    }
+
+    var editingName: Binding<String> {
         .init(
-            get: { editTarget != nil },
+            get: { state.editingName },
+            set: { viewModel.send(.nameChanged($0)) }
+        )
+    }
+
+    /// 名前を入力するアラートの表示状態
+    var isPresentedEdit: Binding<Bool> {
+        .init(
+            get: { state.editTarget != nil },
             set: { isPresenting in
                 if !isPresenting {
-                    editTarget = nil
+                    viewModel.send(.nameAlertDismissed)
                 }
             }
         )
     }
 
     /// 削除を確認するアラートの表示状態
-    var isPresentingDelete: Binding<Bool> {
+    var isPresentedDelete: Binding<Bool> {
         .init(
-            get: { deleteTarget != nil },
+            get: { state.deleteTarget != nil },
             set: { isPresenting in
                 if !isPresenting {
-                    deleteTarget = nil
+                    viewModel.send(.deleteAlertDismissed)
                 }
             }
         )
     }
 
-    /// 入力中の名前が決定できるかどうか
-    var nameValidation: FrequentHouseworkContext.CategoryNameValidation {
-        context.validateCategoryName(editingName, excludingId: editTarget?.editingId)
-    }
-
     var nameValidationMessage: LocalizedStringResource {
-        switch nameValidation {
+        switch viewModel.nameValidation {
         case .valid, .emptyName:
             .localized("いつもの家事をまとめる名前を入力してください。")
 
@@ -110,56 +109,15 @@ private extension FrequentHouseworkCategoryScreen {
         }
     }
 
-}
-
-// MARK: - プレゼンテーションロジック
-
-private extension FrequentHouseworkCategoryScreen {
-
-    func presentEdit(_ target: FrequentHouseworkCategoryEditTarget) {
-        editingName = target.initialName
-        editTarget = target
-    }
-
-    func confirmedEdit(_ target: FrequentHouseworkCategoryEditTarget) {
-        // 読み込み前・リスナーが止まった後の一覧で判定すると、名前の重複をすり抜けてしまう
-        guard let store, store.loadState == .loaded, let cohabitantId else { return }
-        let name = editingName
-        loadingState.task {
-            do {
-                switch target {
-                case .create:
-                    try await store.addCategory(name: name, cohabitantId: cohabitantId)
-
-                case let .rename(category):
-                    try await store.renameCategory(id: category.id, name: name, cohabitantId: cohabitantId)
+    var errorContent: Binding<DomainErrorAlertContent> {
+        .init(
+            get: { .init(isPresenting: state.error != nil, error: state.error) },
+            set: { newValue in
+                if !newValue.isPresenting {
+                    viewModel.send(.errorDismissed)
                 }
-            } catch {
-                commonErrorContent = .init(error: error)
             }
-        }
-    }
-
-    func deleteCategory(_ category: FrequentHouseworkCustomCategory) {
-        guard let store, let cohabitantId else { return }
-        Task {
-            do {
-                try await store.deleteCategory(id: category.id, cohabitantId: cohabitantId)
-            } catch {
-                commonErrorContent = .init(error: error)
-            }
-        }
-    }
-
-    func reorderCategories(_ orderedIds: [String]) {
-        guard let store, let cohabitantId else { return }
-        Task {
-            do {
-                try await store.reorderCategories(orderedIds, cohabitantId: cohabitantId)
-            } catch {
-                commonErrorContent = .init(error: error)
-            }
-        }
+        )
     }
 
 }
