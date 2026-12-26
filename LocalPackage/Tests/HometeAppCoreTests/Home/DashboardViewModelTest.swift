@@ -73,7 +73,7 @@ struct DashboardViewModelTest {
         let cohabitantStore = await makeFailedCohabitantStore()
         let viewModel = makeViewModel(
             cohabitantStore: cohabitantStore,
-            resubscribe: { resubscribeCount.value += 1 }
+            resubscribe: { _ in resubscribeCount.value += 1 }
         )
         viewModel.send(.loadStateChanged)
 
@@ -86,6 +86,39 @@ struct DashboardViewModelTest {
 
         #expect(viewModel.state == .init(loadFailure: .other, isLoading: false))
         #expect(resubscribeCount.value == 1)
+    }
+
+    @Test("画面を出したままプランが変わってから「再読み込み」を押すと、押した時点のプランで購読し直す")
+    func retryTappedResubscribesWithLatestContext() async {
+        // Arrange
+
+        let resubscribedContexts = TestBox<[DashboardViewModel.Context]>(value: [])
+        let cohabitantStore = await makeFailedCohabitantStore()
+        let viewModel = makeViewModel(
+            cohabitantStore: cohabitantStore,
+            isPremium: true,
+            resubscribe: { resubscribedContexts.value.append($0) }
+        )
+        let freeContext = DashboardViewModel.Context(
+            now: today,
+            template: nil,
+            hasTemplate: false,
+            members: members,
+            account: account,
+            isPremium: false,
+            isAdsEnabled: true
+        )
+        viewModel.send(.contextChanged(freeContext))
+        await tasks.waitUntilIdle()
+
+        // Act
+
+        viewModel.send(.retryTapped)
+        await tasks.waitUntilIdle()
+
+        // Assert
+
+        #expect(resubscribedContexts.value == [freeContext])
     }
 
     @Test("広告の「広告を消す」を押すと、ペイウォールを出し、押したことを送る")
@@ -239,7 +272,7 @@ private extension DashboardViewModelTest {
         hasTemplate: Bool = false,
         isPremium: Bool = false,
         isAdsEnabled: Bool = true,
-        resubscribe: @escaping @MainActor () async -> Void = {}
+        resubscribe: @escaping @MainActor (DashboardViewModel.Context) async -> Void = { _ in }
     ) -> DashboardViewModel {
         DashboardViewModel(
             context: .init(
