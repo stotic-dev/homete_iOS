@@ -32,6 +32,8 @@ public struct AppDependencies: Sendable {
     public let appReviewStateClient: AppReviewStateClient
     public let registrationTutorialStateClient: RegistrationTutorialStateClient
     public let screenTutorialStateClient: ScreenTutorialStateClient
+    /// ダッシュボードの励ましのカードに、届いたありがとう・過去の促しを出した記録
+    public let encouragementDisplayRecordClient: EncouragementDisplayRecordClient
     public let pasteboardClient: PasteboardClient
     public let dailyCompletionReminderClient: DailyCompletionReminderClient
     public let remoteConfigClient: RemoteConfigClient
@@ -91,6 +93,7 @@ public struct AppDependencies: Sendable {
         appReviewStateClient: AppReviewStateClient = .previewValue,
         registrationTutorialStateClient: RegistrationTutorialStateClient = .previewValue,
         screenTutorialStateClient: ScreenTutorialStateClient = .previewValue,
+        encouragementDisplayRecordClient: EncouragementDisplayRecordClient = .previewValue,
         pasteboardClient: PasteboardClient = .previewValue,
         dailyCompletionReminderClient: DailyCompletionReminderClient = .previewValue,
         remoteConfigClient: RemoteConfigClient = .previewValue,
@@ -131,6 +134,7 @@ public struct AppDependencies: Sendable {
         self.appReviewStateClient = appReviewStateClient
         self.registrationTutorialStateClient = registrationTutorialStateClient
         self.screenTutorialStateClient = screenTutorialStateClient
+        self.encouragementDisplayRecordClient = encouragementDisplayRecordClient
         self.pasteboardClient = pasteboardClient
         self.dailyCompletionReminderClient = dailyCompletionReminderClient
         self.remoteConfigClient = remoteConfigClient

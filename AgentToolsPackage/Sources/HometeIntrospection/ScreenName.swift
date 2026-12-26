@@ -90,6 +90,10 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case inquiryCreation
     /// 問い合わせの詳細（一覧からpushで開く）
     case inquiryDetail
+    /// サブスクリプション管理
+    case subscriptionManagement
+    /// サブスクリプション管理から全画面で出したプランの一覧（中身はペイウォールのシナリオで動かす）
+    case subscriptionManagementPaywall
     /// 設定画面（メニュー）。確認のアラートもここで出す
     case setting
     /// 設定画面からpushで開いた画面（中身は設定画面のViewModelが持たない）
