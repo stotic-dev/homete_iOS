@@ -238,7 +238,7 @@ struct ProfileSettingViewModelTest {
 
         let actual = SaveOutcome(
             savingAvailability: savingAvailability,
-            state: viewModel.state,
+            availability: Availability(viewModel.state),
             account: accountStore.account,
             uploads: uploads.value
         )
@@ -254,7 +254,12 @@ struct ProfileSettingViewModelTest {
                 canPickImage: false,
                 canClose: false
             ),
-            state: .init(userName: .init(value: "はなこ"), savedUserName: "はなこ", isFinished: true),
+            availability: .init(
+                state: .init(userName: .init(value: "はなこ"), savedUserName: "はなこ", isFinished: true),
+                canSave: false,
+                canPickImage: true,
+                canClose: true
+            ),
             account: makeAccount(userName: "はなこ", profileImageStoragePath: newPath),
             uploads: [croppedJPEG]
         ))
@@ -281,13 +286,18 @@ struct ProfileSettingViewModelTest {
 
         let actual = SaveOutcome(
             savingAvailability: nil,
-            state: viewModel.state,
+            availability: Availability(viewModel.state),
             account: accountStore.account,
             uploads: Array(repeating: croppedJPEG, count: uploadCount.value)
         )
         #expect(actual == SaveOutcome(
             savingAvailability: nil,
-            state: .init(userName: .init(value: "はなこ"), savedUserName: "はなこ", isFinished: true),
+            availability: .init(
+                state: .init(userName: .init(value: "はなこ"), savedUserName: "はなこ", isFinished: true),
+                canSave: false,
+                canPickImage: true,
+                canClose: true
+            ),
             account: makeAccount(userName: "はなこ"),
             uploads: []
         ))
@@ -297,10 +307,9 @@ struct ProfileSettingViewModelTest {
     func saveImageOnly() async {
         // Arrange
 
-        let writeCount = TestBox(value: 0)
         let uploads = TestBox(value: [Data]())
         let accountStore = makeAccountStore(
-            accountInfoClient: .init(updateUserName: { _, _ in writeCount.value += 1 })
+            accountInfoClient: .init(updateUserName: { _, _ in Issue.record("ユーザー名は書かない") })
         )
         let viewModel = makeViewModel(
             accountStore: accountStore,
@@ -317,17 +326,21 @@ struct ProfileSettingViewModelTest {
 
         let actual = SaveOutcome(
             savingAvailability: nil,
-            state: viewModel.state,
+            availability: Availability(viewModel.state),
             account: accountStore.account,
             uploads: uploads.value
         )
         #expect(actual == SaveOutcome(
             savingAvailability: nil,
-            state: .init(userName: .init(value: "たいち"), savedUserName: "たいち", isFinished: true),
+            availability: .init(
+                state: .init(userName: .init(value: "たいち"), savedUserName: "たいち", isFinished: true),
+                canSave: false,
+                canPickImage: true,
+                canClose: true
+            ),
             account: makeAccount(profileImageStoragePath: newPath),
             uploads: [croppedJPEG]
         ))
-        #expect(writeCount.value == 0)
     }
 
     @Test("ユーザー名を保存できなかったら、画像は上げずに失敗を出し、入力とプレビューを残してシートを閉じない")
@@ -354,22 +367,26 @@ struct ProfileSettingViewModelTest {
 
         let actual = SaveOutcome(
             savingAvailability: nil,
-            state: viewModel.state,
+            availability: Availability(viewModel.state),
             account: accountStore.account,
             uploads: Array(repeating: croppedJPEG, count: uploadCount.value)
         )
         #expect(actual == SaveOutcome(
             savingAvailability: nil,
-            state: .init(
-                userName: .init(value: "はなこ"),
-                savedUserName: "たいち",
-                pendingImage: .init(data: croppedJPEG),
-                error: .userNameSaveFailed
+            availability: .init(
+                state: .init(
+                    userName: .init(value: "はなこ"),
+                    savedUserName: "たいち",
+                    pendingImage: .init(data: croppedJPEG),
+                    error: .userNameSaveFailed
+                ),
+                canSave: true,
+                canPickImage: true,
+                canClose: true
             ),
             account: makeAccount(),
             uploads: []
         ))
-        #expect(viewModel.state.canSave)
     }
 
     @Test("画像を保存できなかったら、保存できたユーザー名は反映し、失敗を出してプレビューを残し、画像だけ保存し直せる")
@@ -393,24 +410,26 @@ struct ProfileSettingViewModelTest {
 
         let actual = SaveOutcome(
             savingAvailability: nil,
-            state: viewModel.state,
+            availability: Availability(viewModel.state),
             account: accountStore.account,
             uploads: []
         )
         #expect(actual == SaveOutcome(
             savingAvailability: nil,
-            state: .init(
-                userName: .init(value: "はなこ"),
-                savedUserName: "はなこ",
-                pendingImage: .init(data: croppedJPEG),
-                error: .imageSaveFailed
+            availability: .init(
+                state: .init(
+                    userName: .init(value: "はなこ"),
+                    savedUserName: "はなこ",
+                    pendingImage: .init(data: croppedJPEG),
+                    error: .imageSaveFailed
+                ),
+                canSave: true,
+                canPickImage: true,
+                canClose: true
             ),
             account: makeAccount(userName: "はなこ"),
             uploads: []
         ))
-        // ユーザー名は保存できたので、次の保存では画像だけを上げる
-        let retry: [Bool] = [viewModel.state.hasUserNameChanges, viewModel.state.canSave]
-        #expect(retry == [false, true])
     }
 
     @Test("保存している間に入力したユーザー名・選んだ写真・押した保存・閉じる操作は受け付けない")
@@ -485,7 +504,7 @@ extension ProfileSettingViewModelTest {
     struct SaveOutcome: Equatable {
 
         let savingAvailability: Availability?
-        let state: ProfileSettingViewModel.State
+        let availability: Availability
         let account: Account?
         let uploads: [Data]
 

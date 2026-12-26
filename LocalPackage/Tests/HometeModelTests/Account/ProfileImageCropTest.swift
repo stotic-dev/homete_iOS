@@ -16,8 +16,12 @@ struct ProfileImageCropTest {
 
         // Assert
 
-        let frame: [Double] = [actual.side, actual.originX, actual.originY]
-        #expect(frame == [300, 50, 0])
+        #expect(CropOutcome(actual) == CropOutcome(
+            crop: ProfileImageCrop(imageWidth: 400, imageHeight: 300, zoom: 1, centerX: 200, centerY: 150),
+            side: 300,
+            originX: 50,
+            originY: 0
+        ))
     }
 
     @Test("拡大すると、枠の中心を保ったまま枠が小さくなる")
@@ -28,23 +32,32 @@ struct ProfileImageCropTest {
 
         // Assert
 
-        #expect(actual == ProfileImageCrop(imageWidth: 400, imageHeight: 300, zoom: 2, centerX: 200, centerY: 150))
-        let frame: [Double] = [actual.side, actual.originX, actual.originY]
-        #expect(frame == [150, 125, 75])
+        #expect(CropOutcome(actual) == CropOutcome(
+            crop: ProfileImageCrop(imageWidth: 400, imageHeight: 300, zoom: 2, centerX: 200, centerY: 150),
+            side: 150,
+            originX: 125,
+            originY: 75
+        ))
     }
 
     @Test(
         "拡大率は、枠が短辺いっぱいの1倍から上限までに丸める",
         arguments: [(0.5, 1.0), (100.0, ProfileImageCrop.maxZoom)] as [(Double, Double)]
     )
-    func zoomClamped(factor: Double, expected: Double) {
+    func zoomClamped(factor: Double, expectedZoom: Double) {
         // Act
 
         let actual = ProfileImageCrop(imageWidth: 400, imageHeight: 300).zoomed(by: factor)
 
         // Assert
 
-        #expect(actual.zoom == expected)
+        #expect(actual == ProfileImageCrop(
+            imageWidth: 400,
+            imageHeight: 300,
+            zoom: expectedZoom,
+            centerX: 200,
+            centerY: 150
+        ))
     }
 
     @Test("動かすと、画像からはみ出さないところで止める")
@@ -75,6 +88,31 @@ struct ProfileImageCropTest {
         // Assert
 
         #expect(actual == ProfileImageCrop(imageWidth: 400, imageHeight: 300, zoom: 1, centerX: 250, centerY: 150))
+    }
+
+}
+
+private extension ProfileImageCropTest {
+
+    /// 範囲と、そこから求めた枠の大きさ・位置
+    struct CropOutcome: Equatable {
+
+        let crop: ProfileImageCrop
+        let side: Double
+        let originX: Double
+        let originY: Double
+
+        init(crop: ProfileImageCrop, side: Double, originX: Double, originY: Double) {
+            self.crop = crop
+            self.side = side
+            self.originX = originX
+            self.originY = originY
+        }
+
+        init(_ crop: ProfileImageCrop) {
+            self.init(crop: crop, side: crop.side, originX: crop.originX, originY: crop.originY)
+        }
+
     }
 
 }

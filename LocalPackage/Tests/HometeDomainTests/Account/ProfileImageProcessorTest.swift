@@ -14,6 +14,14 @@ import UniformTypeIdentifiers
 struct ProfileImageProcessorTest {
 
     /// 書き出した画像のうち、検証したい性質
+    struct SourceOutcome: Equatable {
+
+        let data: Data
+        let width: Int
+        let height: Int
+
+    }
+
     struct ImageSummary: Equatable {
 
         let typeIdentifier: String
@@ -31,7 +39,7 @@ struct ProfileImageProcessorTest {
 
     }
 
-    @Test("選んだ写真は、範囲を決める画像として長辺2,048pxまでの大きさで読む")
+    @Test("選んだ写真は元のデータのまま持ち、範囲を決める画像は長辺2,048pxまでの大きさで読む")
     func makeSource_resizesToSourceMaxPixelSize() async throws {
         // Arrange
 
@@ -43,8 +51,9 @@ struct ProfileImageProcessorTest {
 
         // Assert
 
-        let size: [Int] = [actual.width, actual.height]
-        #expect(size == [2048, 1536])
+        // `ProfileImageSource`の等しさは選んだ写真ごとのIDで決まるので、IDのほかの中身を比べる
+        let source = SourceOutcome(data: actual.data, width: actual.width, height: actual.height)
+        #expect(source == SourceOutcome(data: data, width: 2048, height: 1536))
     }
 
     @Test(

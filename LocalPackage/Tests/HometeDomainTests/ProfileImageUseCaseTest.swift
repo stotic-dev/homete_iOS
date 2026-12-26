@@ -104,7 +104,7 @@ struct ProfileImageUseCaseTest {
 
         // Assert
 
-        #expect(operations.value.isEmpty)
+        #expect(operations.value == [])
     }
 
 }

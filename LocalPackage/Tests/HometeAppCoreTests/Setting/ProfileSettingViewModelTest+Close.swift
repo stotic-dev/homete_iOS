@@ -81,7 +81,10 @@ extension ProfileSettingViewModelTest {
 
         // Assert
 
-        #expect(viewModel.state.canDismissInteractively == expected)
+        #expect(DismissOutcome(viewModel.state) == DismissOutcome(
+            state: .init(userName: .init(value: input), savedUserName: "たいち"),
+            canDismissInteractively: expected
+        ))
     }
 
     @Test("破棄の確認で「破棄して閉じる」を押すと、何も保存せずにシートを閉じる")
@@ -135,6 +138,27 @@ extension ProfileSettingViewModelTest {
         // Assert
 
         #expect(viewModel.state == .init(userName: .init(value: "たいち"), savedUserName: "たいち"))
+    }
+
+}
+
+private extension ProfileSettingViewModelTest {
+
+    /// 入力した後の状態と、下へのスワイプでそのまま閉じられるか
+    struct DismissOutcome: Equatable {
+
+        let state: ProfileSettingViewModel.State
+        let canDismissInteractively: Bool
+
+        init(state: ProfileSettingViewModel.State, canDismissInteractively: Bool) {
+            self.state = state
+            self.canDismissInteractively = canDismissInteractively
+        }
+
+        init(_ state: ProfileSettingViewModel.State) {
+            self.init(state: state, canDismissInteractively: state.canDismissInteractively)
+        }
+
     }
 
 }
