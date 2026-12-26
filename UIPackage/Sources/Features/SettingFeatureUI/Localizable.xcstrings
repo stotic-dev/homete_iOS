@@ -332,6 +332,46 @@
         }
       }
     },
+    "プロフィールを編集" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit Profile"
+          }
+        }
+      }
+    },
+    "プロフィール画像" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile photo"
+          }
+        }
+      }
+    },
+    "プロフィール画像を変更" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Profile Photo"
+          }
+        }
+      }
+    },
+    "プロフィール設定" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile"
+          }
+        }
+      }
+    },
     "メッセージは1時間に30件まで送れます。時間をおいて、もう一度お試しください。" : {
       "localizations" : {
         "en" : {
@@ -362,12 +402,12 @@
         }
       }
     },
-    "ユーザー名:" : {
+    "ユーザー名" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Username:"
+            "value" : "Username"
           }
         }
       }
@@ -442,12 +482,32 @@
         }
       }
     },
+    "位置と大きさを調整" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move and Scale"
+          }
+        }
+      }
+    },
     "使い方" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "How to Use"
+          }
+        }
+      }
+    },
+    "保存" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
           }
         }
       }
@@ -508,6 +568,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tell us what’s wrong and what you were doing at the time, in as much detail as you can"
+          }
+        }
+      }
+    },
+    "完了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
           }
         }
       }

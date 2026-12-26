@@ -9,7 +9,7 @@ import Testing
 /// シナリオごとに動かせる外部依存の向き先
 struct ScenarioBackendTests {
 
-    @Test("書き込みの失敗を注入するシナリオと家事テンプレート・いつもの家事の画面のシナリオはfixtureだけ、それ以外はfixtureとエミュレーターの両方で動く")
+    @Test("書き込みの失敗を注入するシナリオと家事テンプレート・いつもの家事・家事登録・プロフィール設定の画面のシナリオはfixtureだけ、それ以外はfixtureとエミュレーターの両方で動く")
     func supportedBackendsPerScenario() {
         // Act
 
@@ -36,11 +36,21 @@ struct ScenarioBackendTests {
             "detail-images": [.fixture, .emulator],
             "contribution": [.fixture, .emulator],
             "contribution-premium": [.fixture, .emulator],
+            "profile": [.fixture],
+            "profile-with-image": [.fixture],
+            "profile-save-fails": [.fixture],
             "frequent-none": [.fixture],
             "frequent-registered": [.fixture],
             "frequent-limit": [.fixture],
             "frequent-save-fails-once": [.fixture],
             "frequent-load-fails": [.fixture],
+            "register": [.fixture],
+            "register-frequent-limit": [.fixture],
+            "register-fails-once": [.fixture],
+            "register-frequent-save-fails": [.fixture],
+            "thanks-today": [.fixture, .emulator],
+            "thanks-past": [.fixture, .emulator],
+            "thanks-fails-once": [.fixture],
             "board": [.fixture, .emulator],
             "board-postpone-same-title": [.fixture, .emulator],
             "board-write-fails-once": [.fixture],

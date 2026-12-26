@@ -27,7 +27,9 @@ public struct CohabitantMemberList: Sendable, Equatable {
         self.ownId = ownId
     }
 
+    /// メンバーを足す。同じユーザーIDのメンバーがいれば、名前・プロフィール画像を取り直したものに差し替える
     public mutating func insert(_ element: CohabitantMember) {
+        _value = _value.filter { $0.id != element.id }
         _value.insert(element)
     }
 

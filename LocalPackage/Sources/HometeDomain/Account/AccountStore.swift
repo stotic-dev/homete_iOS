@@ -54,6 +54,20 @@ public final class AccountStore {
         return newAccount
     }
 
+    /// 自分のユーザー名を変える
+    /// - Note: ユーザー名のフィールドだけを書く。保持しているアカウントが購読の反映前で古くても、
+    ///         サーバー側で変わった`cohabitantId`・`isPremium`などを古い値で書き戻さない
+    /// - Throws: 書き込みに失敗した場合。保持しているアカウントは変えない。
+    ///           アカウントを保持していない場合は`DomainError.accountNotFound`
+    public func updateUserName(_ userName: UserName) async throws {
+        guard let accountId = account?.id else { throw DomainError.accountNotFound }
+        try await accountInfoClient.updateUserName(accountId, userName.value)
+        // 書いている間にサインアウトして別のアカウントに切り替わっていたら、そのアカウントには反映しない
+        guard let account, account.id == accountId else { return }
+        // 書いている間に購読で変わったほかのフィールドを残すため、書き終えた時点のアカウントの名前だけを差し替える
+        self.account = account.replacingUserName(userName.value)
+    }
+
     /// FCMトークンをログイン中のアカウントに紐づけて保存する
     /// - Note: トークンはAccount本体に持たないため、保持しているアカウント情報は変わらない
     public func registerFcmToken(_ fcmToken: String) async {
@@ -121,8 +135,19 @@ public final class AccountStore {
             id: account.id,
             userName: account.userName,
             cohabitantId: cohabitantId,
-            isPremium: account.isPremium
+            isPremium: account.isPremium,
+            profileImageStoragePath: account.profileImageStoragePath
         )
+    }
+
+    /// 保持しているアカウント情報のプロフィール画像の保存先のみを差し替える
+    /// - Note: 保存先は`ProfileImageUseCase`が書き込み済み。購読の反映を待たずに、保存した画像を画面に出すため
+    /// - Parameter accountId: 保存先を書き込んだアカウント。保存している間に別のアカウントへ切り替わっていたら反映しない
+    public func applyProfileImageStoragePath(_ storagePath: String, accountId: String) {
+        guard let account,
+              account.id == accountId,
+              account.profileImageStoragePath != storagePath else { return }
+        self.account = account.replacingProfileImageStoragePath(storagePath)
     }
 
 }

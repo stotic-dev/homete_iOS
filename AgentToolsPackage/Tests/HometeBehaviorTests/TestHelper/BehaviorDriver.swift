@@ -66,6 +66,10 @@ struct BehaviorDriver {
         await environment.tearDown()
     }
 
+    var profileBackend: FixtureProfileBackend {
+        environment.profileBackend
+    }
+
     /// サーバーに保存されている家事（fixtureなら手元の家事、エミュレーターならFirestoreから読んだ家事）
     func serverItems() async throws -> [HouseworkItem] {
         try await environment.server.houseworkItems()

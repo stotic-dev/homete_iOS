@@ -27,7 +27,7 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case houseworkDetailHost
     /// 家事詳細
     case houseworkDetail
-    /// 家事詳細から開く、ありがとうを伝えるシート（中身はCLIでは動かせない）
+    /// ありがとうを伝えるシート（ありがとうの一覧から開いたときだけ中身を動かせる。家事詳細から開いたものは閉じるだけ）
     case houseworkThanks
     /// 家事詳細から開く、手伝った人を足すシート
     case houseworkAddHelper
@@ -35,12 +35,16 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case houseworkPostponeDatePicker
     /// 家事詳細の画像の欄から開く、画像を選ぶ画面（フォトライブラリ・カメラ）
     case houseworkImagePicker
-    /// 家事詳細の画像の欄から開く、画像の拡大表示（消す操作はCLIでは動かせない）
+    /// 家事詳細の画像の欄から開く、画像の拡大表示
     case houseworkImageViewer
     /// ダッシュボードの貢献度のサマリーカード
     case contributionSummary
     /// 貢献度の分析画面（家事の記録）
     case contributionAnalytics
+    /// プロフィール設定
+    case profileSetting
+    /// プロフィール画像にする範囲を決める画面（プロフィール設定で写真を選ぶと出る）
+    case profileImageCrop
     /// いつもの家事の管理画面
     case frequentHouseworkManagement
     /// いつもの家事のカテゴリ管理（管理画面からpushで開く）
@@ -49,6 +53,14 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case frequentHouseworkEdit
     /// テンプレートの家事をいつもの家事に取り込むシート
     case frequentHouseworkImport
+    /// 家事の登録シートを開く元の画面（代役）
+    case registerHouseworkHost
+    /// 家事の登録シート
+    case registerHousework
+    /// ありがとうを伝えられる今日の家事の一覧
+    case thanksTargetList
+    /// 過去のありがとう漏れの一覧
+    case pastThanksTargetList
     /// 家事ボード
     case houseworkBoard
     /// 家事ボードから開く、家事の登録のシート（中身はCLIでは動かせない）
@@ -81,6 +93,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var contributionSummary: ContributionSummarySnapshot?
     /// 貢献度の分析画面を出していなければ`nil`
     public var contributionAnalytics: ContributionAnalyticsSnapshot?
+    /// 一番下がプロフィール設定でなければ`nil`
+    public var profileSetting: ProfileSettingSnapshot?
     /// 今の画面で実行できる操作
     public var availableActions: [ActionDescriptor]
     /// 一番下が家事テンプレートの画面でなければ`nil`
@@ -91,6 +105,14 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var frequentHousework: FrequentHouseworkManagementSnapshot?
     /// 手伝った人を足すシートを出していなければ`nil`
     public var houseworkAddHelper: HouseworkAddHelperSnapshot?
+    /// 一番下が家事の登録シートを開く元の画面でなければ`nil`
+    public var registerHouseworkHost: RegisterHouseworkHostSnapshot?
+    /// 家事の登録シートを出していなければ`nil`
+    public var registerHousework: RegisterHouseworkSnapshot?
+    /// 一番下がありがとうの一覧（今日・過去）でなければ`nil`
+    public var thanksTargetList: ThanksTargetListSnapshot?
+    /// ありがとうの一覧からメッセージを添えるシートを出していなければ`nil`
+    public var houseworkThanks: HouseworkThanksSnapshot?
     /// 一番下が家事ボードでなければ`nil`
     public var houseworkBoard: HouseworkBoardSnapshot?
     /// 一番下が今日の未完了の家事の一覧でなければ`nil`
@@ -109,8 +131,13 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         houseworkDetail: HouseworkDetailSnapshot? = nil,
         contributionSummary: ContributionSummarySnapshot? = nil,
         contributionAnalytics: ContributionAnalyticsSnapshot? = nil,
+        profileSetting: ProfileSettingSnapshot? = nil,
         frequentHousework: FrequentHouseworkManagementSnapshot? = nil,
         houseworkAddHelper: HouseworkAddHelperSnapshot? = nil,
+        registerHouseworkHost: RegisterHouseworkHostSnapshot? = nil,
+        registerHousework: RegisterHouseworkSnapshot? = nil,
+        thanksTargetList: ThanksTargetListSnapshot? = nil,
+        houseworkThanks: HouseworkThanksSnapshot? = nil,
         houseworkBoard: HouseworkBoardSnapshot? = nil,
         incompleteHouseworkList: IncompleteHouseworkListSnapshot? = nil
     ) {
@@ -123,11 +150,16 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.houseworkDetail = houseworkDetail
         self.contributionSummary = contributionSummary
         self.contributionAnalytics = contributionAnalytics
+        self.profileSetting = profileSetting
         self.availableActions = availableActions
         self.houseworkTemplate = houseworkTemplate
         self.houseworkTemplateItemEdit = houseworkTemplateItemEdit
         self.frequentHousework = frequentHousework
         self.houseworkAddHelper = houseworkAddHelper
+        self.registerHouseworkHost = registerHouseworkHost
+        self.registerHousework = registerHousework
+        self.thanksTargetList = thanksTargetList
+        self.houseworkThanks = houseworkThanks
         self.houseworkBoard = houseworkBoard
         self.incompleteHouseworkList = incompleteHouseworkList
     }

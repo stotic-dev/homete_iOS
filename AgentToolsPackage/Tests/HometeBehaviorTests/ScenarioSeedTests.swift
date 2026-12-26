@@ -43,7 +43,7 @@ struct ScenarioSeedEmulatorTests {
 
     private let environment = EmulatorEnvironment.current
 
-    @Test("シードを入れると書いたとおりに読め、別のシナリオのシードを入れると前のシナリオの家事は消える")
+    @Test("シードを入れると、書いたものにFunctionsが保持期限を付けた形で読め、別のシナリオのシードを入れると前のシナリオの家事は消える")
     func applySeedReplacesPreviousScenario() async throws {
         // Arrange
 
@@ -61,7 +61,7 @@ struct ScenarioSeedEmulatorTests {
 
         // Assert
 
-        #expect(written == ExpectedSeed.completedByPartner.documents)
+        #expect(written == ExpectedSeed.completedByPartnerWithExpiredAt)
         let laundryAfterEmpty = try await firestore.document(at: "Cohabitant/fixture-cohabitant/Houseworks/laundry")
         #expect(laundryAfterEmpty == nil)
         try await firestore.clear()
@@ -79,6 +79,18 @@ private enum ExpectedSeed {
     static let today = Date(timeIntervalSince1970: 1_767_193_200)
 
     static let completedByPartner = completedByPartner(cohabitantId: "fixture-cohabitant")
+
+    /// シナリオの家事の日付（2026/1/1）から1年後。無料プランのグループで、家事の日付が登録日時より前なので、
+    /// Functions（`sethouseworkexpiredat`）は家事の日付を起点にする
+    static let expiredAt = Date(timeIntervalSince1970: 1_798_729_200)
+
+    /// `completed-by-partner`のシードを入れ、Functionsが家事に保持期限を付けた後のドキュメント
+    static let completedByPartnerWithExpiredAt: [EmulatorDocument] = completedByPartner.documents.map { document in
+        guard document.path.contains("/Houseworks/") else { return document }
+        var fields = document.fields
+        fields["expiredAt"] = .timestamp(expiredAt)
+        return EmulatorDocument(path: document.path, fields: fields)
+    }
 
     /// `cohabitantId`のグループに入れた`completed-by-partner`のシード
     static func completedByPartner(cohabitantId: String) -> ScenarioSeed {

@@ -5,21 +5,24 @@
 //  Created by 佐藤汰一 on 2025/09/04.
 //
 
-import HometeDomainUI
 import ContributionFeature
 import HomeFeatureUI
 import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeModel
 import HometeUI
 import HouseworkFeature
 import HouseworkFeatureUI
 import SwiftUI
 
+/// グループに所属しているときのダッシュボード
+///
+/// 購読の状態・家事テンプレートとペイウォールを出すか・子の画面の状態は`DashboardViewModel`が持ち（doc/adr/0072）、
+/// ここでは画面遷移と、子のViewModelを各コンポーネントへ渡すことを受け持つ。見た目は`DashboardContent`に任せる。
 struct RegisteredContent: View {
 
     @Environment(\.adComponentResolver) var adComponentResolver
-    @Environment(\.appDependencies.analyticsClient) var analyticsClient
     @Environment(CohabitantStore.self) var cohabiantStore
     @Environment(ContributionStore.self) var contributionStore
     @Environment(HouseworkListStore.self) var houseworkListstore
@@ -27,61 +30,67 @@ struct RegisteredContent: View {
     @Environment(\.isAdsEnabled) var isAdsEnabled
     @Environment(\.routeResolver) var router
     @Environment(\.registeredContentNavigationPath) var navigationPath
-    @Environment(\.houseworkTemplateContext.hasTemplate) var hasTemplate
+    @Environment(\.houseworkTemplateContext) var templateContext
+    @Environment(\.cohabitantMembers) var members
+    @Environment(\.loginContext.account) var account
+    @Environment(\.now) var now
+    @Environment(\.calendar) var calendar
 
-    @State var isShowHouseworkTemplate = false
-    @State var isShowPaywall = false
-    @State var loadFailure: DomainError?
+    @State var viewModel: DashboardViewModel
 
     @LoadingState var loadingState
 
-    let onRetry: () async -> Void
+    /// - Parameter onRetry: 「再読み込み」で、渡した時点の日付・アカウント・プランでグループと家事を購読し直す処理
+    static func make(onRetry: @escaping @MainActor (DashboardViewModel.Context) async -> Void) -> some View {
+        RegisteredContentLoader(onRetry: onRetry)
+    }
 
     var body: some View {
         DashboardContent(
-            loadFailure: loadFailure,
-            showsAdvertisement: AdDisplayPolicy.shouldShowAds(
-                isPremium: subscriptionStore.isPremium,
-                isEnabled: isAdsEnabled
-            ),
-            isLoading: loadingState.isLoading,
-            showsTemplateBanner: !hasTemplate,
-            onTapRetry: {
-                Task { await retry() }
-            },
-            onTapRemoveAdsPromotion: { tappedRemoveAdsPromotionLink() },
-            onTapTemplateBanner: { isShowHouseworkTemplate = true },
+            loadFailure: viewModel.state.loadFailure,
+            showsAdvertisement: viewModel.showsAdvertisement,
+            isLoading: viewModel.state.isLoading,
+            showsTemplateBanner: viewModel.showsTemplateBanner,
+            onTapRetry: { viewModel.send(.retryTapped) },
+            onTapRemoveAdsPromotion: { viewModel.send(.removeAdsPromotionTapped) },
+            onTapTemplateBanner: { viewModel.send(.templateBannerTapped) },
             encouragementComment: {
                 EncouragementCommentComponent.make()
             },
             todaySummary: {
-                TodayHouseworkSummaryComponent.make()
+                TodayHouseworkSummaryComponent(viewModel: viewModel.today)
             },
             advertisement: {
                 adComponentResolver.resolve(.banner(.dashboardTop))
             },
             contributionSummary: {
-                ContributionSummaryComponent.make()
+                ContributionSummaryComponent(viewModel: viewModel.contributionSummary)
             },
             pastIncompleteHousework: {
-                PastIncompleteHouseworkComponent.make()
+                PastIncompleteHouseworkComponent(viewModel: viewModel.pastIncomplete)
             }
         )
-        .fullScreenCoverOnIOS(isPresented: $isShowHouseworkTemplate) {
+        .fullScreenCoverOnIOS(isPresented: isShowingHouseworkTemplate) {
             router.resolve(.houseworkTemplate)
         }
         .fullScreenCoverOnIOS(
-            isPresented: $isShowPaywall,
+            isPresented: isShowingPaywall,
             content: { router.resolve(.paywall(step: .dashboardAd)) }
         )
+        .onChange(of: context) { _, context in
+            viewModel.send(.contextChanged(context))
+        }
         .onChange(of: contributionStore.loadState) {
-            onChangeStoreLoadState()
+            viewModel.send(.loadStateChanged)
         }
         .onChange(of: cohabiantStore.loadState) {
-            onChangeStoreLoadState()
+            viewModel.send(.loadStateChanged)
         }
         .onChange(of: houseworkListstore.loadState) {
-            onChangeStoreLoadState()
+            viewModel.send(.loadStateChanged)
+        }
+        .onChange(of: viewModel.state.isLoading, initial: true) { _, isLoading in
+            loadingState.isLoading = isLoading
         }
         .navigationDestination(for: RegisteredContentRoute.self) { route in
             navigationHandler(route)
@@ -125,42 +134,106 @@ private extension RegisteredContent {
 
 private extension RegisteredContent {
 
-    /// 再購読を実行し、完了時点のStoreの状態で表示を組み直す
-    ///
-    /// - Note: 同じエラーが再発した場合は`loadState`が変化せず`onChange`が発火しないため、
-    ///         完了後に明示的に状態を反映する。
-    func retry() async {
-        loadingState.isLoading = true
-        await onRetry()
-        onChangeStoreLoadState()
+    /// ダッシュボードの表示に使う、画面の外から決まる値
+    var context: DashboardViewModel.Context {
+        .make(
+            now: now,
+            calendar: calendar,
+            templateContext: templateContext,
+            members: members,
+            account: account,
+            isPremium: subscriptionStore.isPremium,
+            isAdsEnabled: isAdsEnabled
+        )
     }
 
-    /// ダッシュボードが依存する全Storeの購読状態
-    var loadStates: [ListenerLoadState] {
-        [contributionStore.loadState, cohabiantStore.loadState, houseworkListstore.loadState]
+    /// 家事テンプレートの画面の表示状態。閉じたこともViewModelへ伝える
+    var isShowingHouseworkTemplate: Binding<Bool> {
+        .init(
+            get: { viewModel.state.isShowingHouseworkTemplate },
+            set: { isShowing in
+                if !isShowing {
+                    viewModel.send(.houseworkTemplateDismissed)
+                }
+            }
+        )
     }
 
-    func onChangeStoreLoadState() {
-        // どれかが失敗していれば、ローディングは解除してエラー表示に倒す
-        let failure = loadStates.compactMap { state -> DomainError? in
-            guard case let .failed(error) = state else { return nil }
-            return error
-        }.first
-
-        if let failure {
-            loadFailure = failure
-            loadingState.isLoading = false
-            return
-        }
-
-        loadFailure = nil
-        // Storeの初回ロード完了まで、ローディング画面を表示する
-        loadingState.isLoading = loadStates.contains { $0 != .loaded }
+    /// ペイウォールの表示状態。閉じたこともViewModelへ伝える
+    var isShowingPaywall: Binding<Bool> {
+        .init(
+            get: { viewModel.state.isShowingPaywall },
+            set: { isShowing in
+                if !isShowing {
+                    viewModel.send(.paywallDismissed)
+                }
+            }
+        )
     }
 
-    func tappedRemoveAdsPromotionLink() {
-        analyticsClient.log(.advertisement(step: .dashboard))
-        isShowPaywall = true
+}
+
+private extension DashboardViewModel.Context {
+
+    static func make( // swiftlint:disable:this function_parameter_count
+        now: Date,
+        calendar: Calendar,
+        templateContext: HouseworkTemplateContext,
+        members: CohabitantMemberList,
+        account: Account,
+        isPremium: Bool,
+        isAdsEnabled: Bool
+    ) -> Self {
+        .init(
+            now: now,
+            template: templateContext.templateOfDay(by: now, calendar: calendar),
+            hasTemplate: templateContext.hasTemplate,
+            members: members,
+            account: account,
+            isPremium: isPremium,
+            isAdsEnabled: isAdsEnabled
+        )
+    }
+
+}
+
+/// 環境の値から`DashboardViewModel`を作って、`RegisteredContent`に渡す
+private struct RegisteredContentLoader: View {
+
+    @Environment(CohabitantStore.self) var cohabitantStore
+    @Environment(ContributionStore.self) var contributionStore
+    @Environment(HouseworkListStore.self) var houseworkListStore
+    @Environment(SubscriptionStore.self) var subscriptionStore
+    @Environment(\.isAdsEnabled) var isAdsEnabled
+    @Environment(\.houseworkTemplateContext) var templateContext
+    @Environment(\.cohabitantMembers) var members
+    @Environment(\.loginContext.account) var account
+    @Environment(\.now) var now
+    @Environment(\.calendar) var calendar
+    @Environment(\.appDependencies) var appDependencies
+
+    let onRetry: @MainActor (DashboardViewModel.Context) async -> Void
+
+    var body: some View {
+        RegisteredContent(viewModel: .init(
+            context: .make(
+                now: now,
+                calendar: calendar,
+                templateContext: templateContext,
+                members: members,
+                account: account,
+                isPremium: subscriptionStore.isPremium,
+                isAdsEnabled: isAdsEnabled
+            ),
+            houseworkListStore: houseworkListStore,
+            contributionStore: contributionStore,
+            cohabitantStore: cohabitantStore,
+            analyticsClient: appDependencies.analyticsClient,
+            intentDonationClient: appDependencies.intentDonationClient,
+            calendar: calendar,
+            tasks: TaskTracker(),
+            resubscribe: onRetry
+        ))
     }
 
 }
