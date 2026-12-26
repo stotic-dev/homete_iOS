@@ -55,7 +55,7 @@ struct RegisteredContent: View {
             onTapRemoveAdsPromotion: { viewModel.send(.removeAdsPromotionTapped) },
             onTapTemplateBanner: { viewModel.send(.templateBannerTapped) },
             encouragementComment: {
-                EncouragementCommentComponent.make()
+                EncouragementCommentComponent(viewModel: viewModel.encouragement)
             },
             todaySummary: {
                 TodayHouseworkSummaryComponent(viewModel: viewModel.today)
@@ -203,6 +203,7 @@ private struct RegisteredContentLoader: View {
     @Environment(CohabitantStore.self) var cohabitantStore
     @Environment(ContributionStore.self) var contributionStore
     @Environment(HouseworkListStore.self) var houseworkListStore
+    @Environment(EncouragementCommentStore.self) var encouragementCommentStore
     @Environment(SubscriptionStore.self) var subscriptionStore
     @Environment(\.isAdsEnabled) var isAdsEnabled
     @Environment(\.houseworkTemplateContext) var templateContext
@@ -228,6 +229,8 @@ private struct RegisteredContentLoader: View {
             houseworkListStore: houseworkListStore,
             contributionStore: contributionStore,
             cohabitantStore: cohabitantStore,
+            encouragementCommentStore: encouragementCommentStore,
+            encouragementDisplayRecordClient: appDependencies.encouragementDisplayRecordClient,
             analyticsClient: appDependencies.analyticsClient,
             intentDonationClient: appDependencies.intentDonationClient,
             calendar: calendar,

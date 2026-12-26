@@ -340,7 +340,7 @@ Sign in with Appleのシートをキャンセルしたときは何も送らな�
 
 | 項目 | 内容 |
 |---|---|
-| 実装 | `EncouragementCommentAnalyticsAction`、`EncouragementCommentComponent` |
+| 実装 | `EncouragementCommentAnalyticsAction`、`EncouragementCommentViewModel` |
 
 | パラメータ | 必須 | 値 | 説明 |
 |---|---|---|---|

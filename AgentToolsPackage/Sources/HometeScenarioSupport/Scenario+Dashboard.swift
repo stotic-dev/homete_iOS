@@ -103,6 +103,9 @@ extension Scenario {
             houseworkListStore: houseworkListStore,
             contributionStore: contributionStore,
             cohabitantStore: cohabitantStore,
+            // 励ましのカードはまだCLIから見ないので、コメントは生成しない
+            encouragementCommentStore: .init(comment: nil),
+            encouragementDisplayRecordClient: .previewValue,
             analyticsClient: .init(),
             intentDonationClient: .init(),
             calendar: calendar,
