@@ -67,10 +67,12 @@ private extension ProfileSettingScreen {
                 if let pendingImage = viewModel.state.pendingImage {
                     PendingProfileImageComponent(image: pendingImage, diameter: diameter)
                 } else {
-                    StoredProfileIcon(
+                    ProfileImageLoader(
                         storagePath: accountStore.account?.profileImageStoragePath,
                         diameter: diameter
-                    )
+                    ) { image in
+                        ProfileIcon(image: image, diameter: diameter)
+                    }
                 }
             },
             onTapChangeImage: { tappedChangeImageButton() },
