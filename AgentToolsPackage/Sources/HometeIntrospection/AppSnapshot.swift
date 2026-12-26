@@ -73,6 +73,10 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case incompleteHouseworkList
     /// ダッシュボード（グループに所属しているとき）
     case dashboard
+    /// 招待リンクからグループに参加する画面を開く元の画面の代役
+    case cohabitantJoinHost
+    /// 招待リンクからグループに参加する画面
+    case cohabitantJoin
 
 }
 
@@ -129,6 +133,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var dashboard: DashboardSnapshot?
     /// 一番下がダッシュボードでなければ`nil`
     public var pastIncompleteHousework: PastIncompleteHouseworkSnapshot?
+    /// 一番下が参加の画面を開く元の画面でなければ`nil`
+    public var cohabitantJoinHost: CohabitantJoinHostSnapshot?
+    /// 参加の画面を出していなければ`nil`
+    public var cohabitantJoin: CohabitantJoinSnapshot?
 
     public init(
         currentScreen: ScreenName,
@@ -155,7 +163,9 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         houseworkBoard: HouseworkBoardSnapshot? = nil,
         incompleteHouseworkList: IncompleteHouseworkListSnapshot? = nil,
         dashboard: DashboardSnapshot? = nil,
-        pastIncompleteHousework: PastIncompleteHouseworkSnapshot? = nil
+        pastIncompleteHousework: PastIncompleteHouseworkSnapshot? = nil,
+        cohabitantJoinHost: CohabitantJoinHostSnapshot? = nil,
+        cohabitantJoin: CohabitantJoinSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -182,6 +192,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.incompleteHouseworkList = incompleteHouseworkList
         self.dashboard = dashboard
         self.pastIncompleteHousework = pastIncompleteHousework
+        self.cohabitantJoinHost = cohabitantJoinHost
+        self.cohabitantJoin = cohabitantJoin
     }
 
 }

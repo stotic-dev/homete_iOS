@@ -71,6 +71,10 @@ struct ScenarioBackendTests {
         "dashboard": [.fixture, .emulator],
         "dashboard-premium": [.fixture, .emulator],
         "dashboard-load-fails-once": [.fixture],
+        "join": [.fixture],
+        "join-already-member": [.fixture],
+        "join-expired": [.fixture],
+        "join-fails": [.fixture],
     ]
 
 }
