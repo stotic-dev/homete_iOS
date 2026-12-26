@@ -41,8 +41,9 @@ extension Scenario {
             // 問い合わせのClient（Functions）はfixture（`FixtureInquiryBackend`）にしか向けていない
             return true
 
-        // 招待のClient（Functions）はfixture（`FixtureCohabitantInvitationBackend`）にしか向けていない
-        case .cohabitantJoin:
+        // 招待のClient（Functions）はfixture（`FixtureCohabitantInvitationBackend`）にしか向けていない。
+        // P2P登録の近くの相手の端末も、fixture（`FixtureP2PBackend`）が演じる
+        case .cohabitantJoin, .cohabitantRegistration:
             return true
 
         // 認証（`AccountAuthClient`）とアカウントの取得は、fixtureにしか向けていない

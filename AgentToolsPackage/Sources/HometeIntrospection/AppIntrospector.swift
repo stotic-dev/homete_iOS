@@ -41,6 +41,7 @@ public final class AppIntrospector {
                 .union(Self.inquiryActionNames)
                 .union(Self.subscriptionManagementActionNames)
                 .union(Self.cohabitantJoinActionNames)
+                .union(Self.cohabitantRegistrationActionNames)
             if knownNames.contains(request.action) {
                 throw IntrospectionError(
                     code: .actionNotAvailable,
