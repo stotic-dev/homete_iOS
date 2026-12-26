@@ -62,6 +62,8 @@ public struct AppDependencies: Sendable {
     public let announcementTopicUseCase: AnnouncementTopicUseCase
     /// ありがとうを促すLive Activityのトークンの登録・表示中のものの更新を行うUseCase
     public let thanksLiveActivityUseCase: ThanksLiveActivityUseCase
+    /// 自分のプロフィール画像を登録・差し替えるUseCase
+    public let profileImageUseCase: ProfileImageUseCase
 
     // 依存を受け取って並べるだけの処理で、Clientを足すたびに行数が増えるため、本体の長さは問わない
     // swiftlint:disable:next function_body_length
@@ -165,6 +167,7 @@ public struct AppDependencies: Sendable {
             analyticsClient: analyticsClient,
             dailyCompletionReminderUseCase: dailyCompletionReminderUseCase
         )
+        profileImageUseCase = .init(accountInfoClient: accountInfoClient, imageClient: houseworkImageClient)
     }
 
 }

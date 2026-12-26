@@ -5,6 +5,7 @@
 //  Created by 佐藤汰一 on 2025/08/11.
 //
 
+import HometeAppCore
 import HometeDomain
 import HometeDomainUI
 import HometeUI
@@ -16,10 +17,15 @@ public struct SettingViewScreen: View {
     @Environment(\.routeResolver) var router
     @Environment(\.scenePhase) var scenePhase
     @Environment(PendingRouteStore.self) var pendingRouteStore
+    @Environment(AccountStore.self) var accountStore
+    @Environment(CohabitantStore.self) var cohabitantStore
+    @Environment(\.appDependencies.profileImageUseCase) var profileImageUseCase
 
     @State var navigationPath = AppNavigationPath<SettingRoute>()
     @State var isShowHouseworkTemplate = false
     @State var isShowFrequentHousework = false
+    /// プロフィール設定のシートに出しているViewModel。出していなければ`nil`
+    @State var profileSetting: ProfileSettingViewModel?
     /// 導線のバッジと問い合わせの一覧で同じ状態を使う
     @State var inquiryListStore: InquiryListStore
 
@@ -37,7 +43,8 @@ public struct SettingViewScreen: View {
         NavigationStack(path: $navigationPath.path) {
             SettingMenuScreen(
                 isShowHouseworkTemplate: $isShowHouseworkTemplate,
-                isShowFrequentHousework: $isShowFrequentHousework
+                isShowFrequentHousework: $isShowFrequentHousework,
+                onTapProfile: { showProfileSetting() }
             )
             .navigationDestination(for: SettingRoute.self) { route in
                 navigationHandler(route)
@@ -50,6 +57,10 @@ public struct SettingViewScreen: View {
         .task {
             // 導線に未読のバッジを出すため、設定画面を開いたら取得する
             await inquiryListStore.refresh()
+        }
+        .task {
+            // 同居人が変えた名前・プロフィール画像を出すため、設定画面を開いたら取り直す
+            await cohabitantStore.refreshMemberProfiles()
         }
         .onChange(of: scenePhase) { _, newPhase in
             guard newPhase == .active else { return }
@@ -67,6 +78,9 @@ public struct SettingViewScreen: View {
         }
         .fullScreenCoverOnIOS(isPresented: $isShowFrequentHousework) {
             router.resolve(.frequentHouseworkManagement)
+        }
+        .sheet(item: $profileSetting) { viewModel in
+            ProfileSettingScreen(viewModel: viewModel)
         }
     }
 
@@ -106,6 +120,16 @@ private extension SettingViewScreen {
         }
     }
 
+    func showProfileSetting() {
+        profileSetting = ProfileSettingViewModel(
+            accountStore: accountStore,
+            useCase: profileImageUseCase,
+            cropImage: { source, crop in
+                try await ProfileImageProcessor.makeUploadData(from: source, crop: crop)
+            }
+        )
+    }
+
     /// 通知から開く問い合わせがあれば、その詳細画面を開く
     /// - Note: 別の画面を開いていても、問い合わせの一覧と詳細だけが積まれた状態にする。詳細から戻ると一覧が見える。
     ///         家事テンプレートなどのフルスクリーンカバーは閉じず、その裏に詳細画面を積む。
@@ -140,23 +164,27 @@ struct SettingMenuScreen: View {
     @State var isPresentedAccountDeletionConfirmAlert = false
     @Binding var isShowHouseworkTemplate: Bool
     @Binding var isShowFrequentHousework: Bool
+    /// プロフィールの行を押したとき。シートはNavigationStackの外（`SettingViewScreen`）から出す
+    let onTapProfile: () -> Void
     @State var sharingInvitation: CohabitantInvitation?
     @State var isShowPaywall = false
     @State var isShowAccountLink = false
 
-    init(isShowHouseworkTemplate: Binding<Bool>, isShowFrequentHousework: Binding<Bool>) {
-        _isShowHouseworkTemplate = isShowHouseworkTemplate
-        _isShowFrequentHousework = isShowFrequentHousework
-    }
-
     var body: some View {
         SettingView(
             userName: loginContext.account.userName,
+            profileImageStoragePath: loginContext.account.profileImageStoragePath,
             plan: subscriptionStore.plan,
             otherMembers: cohabitantMembers.others,
             menuGroups: menuGroups,
             unreadInquiryCount: inquiryListStore.state.unreadCount,
             isAnonymous: loginContext.isAnonymous,
+            profileIcon: { storagePath, diameter in
+                ProfileImageLoader(storagePath: storagePath, diameter: diameter) { image in
+                    ProfileIcon(image: image, diameter: diameter)
+                }
+            },
+            onTapProfile: { onTapProfile() },
             onTapMenuItem: tappedSettingMenuItem,
             onTapAccountLink: { tappedAccountLinkButton() },
             onTapLogout: { tappedLogoutRowButton() },

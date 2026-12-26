@@ -14,29 +14,32 @@ import HouseworkTemplateFeatureUI
 import SwiftUI
 
 /// 家事追加・編集モーダル（ハーフモーダル / 新規・編集兼用）
+///
+/// 状態と判断は`HouseworkTemplateItemEditViewModel`にあり、ここでは状態を読んで`send(_:)`するだけにする。
+/// モーダルを出すかと、確定した入力の反映は呼び出し側が持つ
 struct HouseworkTemplateItemEditModalScreen: View {
 
-    @Environment(\.dismiss) var dismiss
     @Environment(SubscriptionStore.self) var subscriptionStore
 
-    @State var memoEdit: HouseworkMemoEditViewModel?
-    @State var input: TemplateItemEditInput = .initial(UUID())
     @FocusState var isShowingKeyboard: Bool
 
-    let mode: HouseworkTemplateEditMode
-    let onConfirm: (TemplateItemEditInput) -> Void
+    let viewModel: HouseworkTemplateItemEditViewModel
 
     var body: some View {
         NavigationStack {
             HouseworkTemplateItemEditView(
-                input: $input,
+                input: state.input,
+                canConfirm: state.canConfirm,
+                mode: state.mode,
                 isShowingKeyboard: _isShowingKeyboard,
-                mode: mode,
-                onTapClose: { dismiss() },
-                onTapMemo: { tappedMemo() },
-                onTapConfirm: { tappedConfirmButton() }
+                onChangeTitle: { viewModel.send(.titleChanged($0)) },
+                onChangePoint: { viewModel.send(.pointChanged($0)) },
+                onChangeRecurrence: { viewModel.send(.recurrenceChanged($0)) },
+                onTapClose: { viewModel.send(.closeTapped) },
+                onTapMemo: { viewModel.send(.memoTapped) },
+                onTapConfirm: { viewModel.send(.confirmTapped) }
             )
-            .houseworkMemoEditSheet($memoEdit)
+            .houseworkMemoEditSheet(memoEdit)
             .trackScreenView(.houseworkTemplateEdit)
         }
         .background {
@@ -50,9 +53,35 @@ struct HouseworkTemplateItemEditModalScreen: View {
             }
         }
         .presentationDetents([.medium, .large])
+        // 次に開くメモの編集シートの上限に使う
+        .onChange(of: subscriptionStore.isPremium) { _, isPremium in
+            viewModel.send(.planChanged(isPremium: isPremium))
+        }
         .onAppear {
             onAppear()
         }
+    }
+
+}
+
+// MARK: - 表示内容
+
+private extension HouseworkTemplateItemEditModalScreen {
+
+    var state: HouseworkTemplateItemEditViewModel.State {
+        viewModel.state
+    }
+
+    /// メモの編集シート。下へスワイプして閉じたことはActionで送り、閉じるかはViewModelが決める
+    var memoEdit: Binding<HouseworkMemoEditViewModel?> {
+        .init(
+            get: { viewModel.memoEdit },
+            set: { newValue in
+                if newValue == nil {
+                    viewModel.send(.memoDismissed)
+                }
+            }
+        )
     }
 
 }
@@ -61,22 +90,9 @@ struct HouseworkTemplateItemEditModalScreen: View {
 
 private extension HouseworkTemplateItemEditModalScreen {
 
-    func tappedMemo() {
-        memoEdit = .make(memo: input.memo, isPremium: subscriptionStore.isPremium) { outcome in
-            memoEdit = nil
-            // すべて消したメモも空のまま残す。旧バージョンのアプリによる上書きを防ぐため（ADR-0034）
-            if case let .saved(memo) = outcome {
-                input.memo = memo
-            }
-        }
-    }
-
     func onAppear() {
-        if case let .edit(before) = mode {
-            // 編集時は元の入力値を表示しておく
-            input = before
-        } else {
-            // 新規作成時はテキストフィールドを最初から表示しておく
+        // 新規作成時はテキストフィールドを最初から表示しておく
+        if state.mode == .create {
             isShowingKeyboard = true
         }
     }
@@ -85,9 +101,39 @@ private extension HouseworkTemplateItemEditModalScreen {
         isShowingKeyboard = false
     }
 
-    func tappedConfirmButton() {
-        onConfirm(input)
-        dismiss()
+}
+
+// MARK: - モーダルの表示
+
+extension View {
+
+    /// テンプレートの家事を追加・編集するモーダルを出す
+    ///
+    /// モーダルを出しているかは、`HouseworkTemplateViewModel`が持つ子のViewModelの有無で決める。
+    /// 下へのスワイプで閉じたら、ViewModelを閉じてから`nil`にする（`nil`にするBindingで、閉じたことをActionとして送る）。
+    /// - Parameter viewModel: 出しているモーダルのViewModel。出していなければ`nil`
+    func houseworkTemplateItemEditSheet(_ viewModel: Binding<HouseworkTemplateItemEditViewModel?>) -> some View {
+        sheet(item: closingOnDismiss(viewModel)) { presented in
+            HouseworkTemplateItemEditModalScreen(viewModel: presented)
+        }
+    }
+
+}
+
+private extension View {
+
+    func closingOnDismiss(
+        _ viewModel: Binding<HouseworkTemplateItemEditViewModel?>
+    ) -> Binding<HouseworkTemplateItemEditViewModel?> {
+        .init(
+            get: { viewModel.wrappedValue },
+            set: { newValue in
+                if newValue == nil {
+                    viewModel.wrappedValue?.close()
+                }
+                viewModel.wrappedValue = newValue
+            }
+        )
     }
 
 }

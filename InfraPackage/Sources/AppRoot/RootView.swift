@@ -22,6 +22,7 @@ public struct RootView: View {
     @Environment(\.scenePhase) var scenePhase
     @Environment(AccountAuthStore.self) var accountAuthStore
     @Environment(AccountStore.self) var accountStore
+    @Environment(CohabitantStore.self) var cohabitantStore
     @Environment(PendingInvitationStore.self) var pendingInvitationStore
     @Environment(PendingRouteStore.self) var pendingRouteStore
     @Environment(LaunchStateStore.self) var launchStateStore
@@ -74,6 +75,9 @@ public struct RootView: View {
         }
         .onChange(of: accountStore.account) {
             launchStateStore.syncAccountChange(accountStore.account)
+            if let account = accountStore.account {
+                cohabitantStore.applyOwnAccount(account)
+            }
         }
         .onChange(of: launchStateStore.launchState) {
             onChangeLaunchState()

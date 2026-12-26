@@ -6,7 +6,6 @@
 import HometeModel
 import HometeUI
 import HouseworkFeatureUI
-import HouseworkFeatureUI
 import SwiftUI
 #if canImport(Prefire)
 import Prefire
@@ -124,7 +123,6 @@ private extension PastIncompleteHouseworkContent {
         HouseBoardListRow(
             houseworkItem: item.originalItem,
             // 未完了の家事には担当者もありがとうも無いので、完了リスト向けの表示は渡さない
-            completionInfo: nil,
             showsCompleteButton: true,
             // 未完了の家事だけを並べるため、必ず「完了にする」「やらない」が出る
             showsMoreButton: true,

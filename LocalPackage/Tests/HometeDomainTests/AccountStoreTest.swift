@@ -119,6 +119,125 @@ struct AccountStoreTest {
         #expect(store.account == expectedAccount)
     }
 
+    @Test("ユーザー名を変えると、ユーザー名のフィールドだけを書き、オンメモリのアカウントの名前も変える")
+    func updateUserName() async throws {
+        // Arrange
+        let initialAccount = Account(
+            id: "testId",
+            userName: "testUser",
+            cohabitantId: "cohabitantId",
+            isPremium: true,
+            profileImageStoragePath: "Account/testId/ProfileImages/a.jpg"
+        )
+        let expectedAccount = Account(
+            id: "testId",
+            userName: "newName",
+            cohabitantId: "cohabitantId",
+            isPremium: true,
+            profileImageStoragePath: "Account/testId/ProfileImages/a.jpg"
+        )
+
+        try await confirmation(expectedCount: 1) { confirmation in
+            let accountInfoClient = AccountInfoClient(
+                insertOrUpdate: { _ in
+                    Issue.record("ドキュメント全体は書かない")
+                },
+                updateUserName: { accountId, userName in
+                    confirmation()
+                    #expect([accountId, userName] == ["testId", "newName"])
+                }
+            )
+            let store = AccountStore(accountInfoClient: accountInfoClient, account: initialAccount)
+
+            // Act
+            try await store.updateUserName(.init(value: "newName"))
+
+            // Assert
+            #expect(store.account == expectedAccount)
+        }
+    }
+
+    @Test("ユーザー名を書いている間に購読でグループが変わっても、オンメモリのアカウントはそのグループのまま名前だけ変える")
+    func updateUserName_accountChangedWhileWriting() async throws {
+        // Arrange
+        let initialAccount = Account(id: "testId", userName: "testUser", cohabitantId: nil)
+        let storeHolder = AccountStoreHolder()
+        let accountInfoClient = AccountInfoClient(updateUserName: { _, _ in
+            await storeHolder.store?.applyCohabitantId("joinedCohabitantId")
+        })
+        let store = AccountStore(accountInfoClient: accountInfoClient, account: initialAccount)
+        storeHolder.store = store
+
+        // Act
+        try await store.updateUserName(.init(value: "newName"))
+
+        // Assert
+        #expect(store.account == Account(id: "testId", userName: "newName", cohabitantId: "joinedCohabitantId"))
+    }
+
+    @Test("ユーザー名を書いている間に別のアカウントへ切り替わったら、切り替わった先のアカウントには名前を反映しない")
+    func updateUserName_signedInAnotherAccountWhileWriting() async throws {
+        // Arrange
+        let anotherAccount = Account(id: "anotherId", userName: "anotherUser", cohabitantId: "anotherCohabitantId")
+        let storeHolder = AccountStoreHolder()
+        let accountInfoClient = AccountInfoClient(
+            fetch: { _ in anotherAccount },
+            updateUserName: { _, _ in
+                // 書いている間にサインアウトして、別のアカウントでサインインする
+                await storeHolder.store?.clear()
+                try await storeHolder.store?.load(.init(id: "anotherId"))
+            }
+        )
+        let store = AccountStore(
+            accountInfoClient: accountInfoClient,
+            account: Account(id: "testId", userName: "testUser", cohabitantId: "cohabitantId")
+        )
+        storeHolder.store = store
+
+        // Act
+        try await store.updateUserName(.init(value: "newName"))
+
+        // Assert
+        #expect(store.account == Account(id: "anotherId", userName: "anotherUser", cohabitantId: "anotherCohabitantId"))
+    }
+
+    @Test("書き込んだアカウントのプロフィール画像の保存先だけを差し替え、別のアカウントの保存先は差し替えない")
+    func applyProfileImageStoragePath() {
+        // Arrange
+        let store = AccountStore(account: Account(id: "testId", userName: "testUser", cohabitantId: "cohabitantId"))
+
+        // Act
+        store.applyProfileImageStoragePath("Account/anotherId/ProfileImages/b.jpg", accountId: "anotherId")
+        store.applyProfileImageStoragePath("Account/testId/ProfileImages/a.jpg", accountId: "testId")
+
+        // Assert
+        #expect(store.account == Account(
+            id: "testId",
+            userName: "testUser",
+            cohabitantId: "cohabitantId",
+            profileImageStoragePath: "Account/testId/ProfileImages/a.jpg"
+        ))
+    }
+
+    @Test("ユーザー名の書き込みに失敗した場合は、エラーを投げ、オンメモリの状態は変えない")
+    func updateUserName_writeFailed() async {
+        // Arrange
+        let initialAccount = Account(id: "testId", userName: "testUser", cohabitantId: nil)
+        let accountInfoClient = AccountInfoClient(updateUserName: { _, _ in
+            throw DomainError.noNetwork
+        })
+        let store = AccountStore(accountInfoClient: accountInfoClient, account: initialAccount)
+
+        // Act
+        let actual = await #expect(throws: DomainError.self) {
+            try await store.updateUserName(.init(value: "newName"))
+        }
+
+        // Assert
+        #expect(actual == .noNetwork)
+        #expect(store.account == initialAccount)
+    }
+
     @Test("FCMトークンをログイン中のアカウントに紐づけて保存し、保持しているアカウント情報は変えない")
     func registerFcmToken() async {
         await confirmation(expectedCount: 1) { confirmation in
@@ -275,5 +394,13 @@ struct AccountStoreTest {
             // Assert: removeSnapshotListenerが呼ばれる（confirmationで検証）
         }
     }
+
+}
+
+/// 書き込みの途中で、テスト対象のStoreを操作するために持つ
+@MainActor
+private final class AccountStoreHolder {
+
+    var store: AccountStore?
 
 }

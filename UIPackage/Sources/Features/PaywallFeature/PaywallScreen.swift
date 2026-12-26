@@ -3,16 +3,16 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
 import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import PaywallFeatureUI
 import SwiftUI
 
 /// プレミアムプランのPaywall
 ///
-/// Storeの生成とプランの取得・購入・復元を担い、見た目は `PaywallView` に状態を渡して描画する。
+/// 状態とプランの取得・購入・復元は`PaywallViewModel`が持ち、このViewはつなぐだけにする。見た目は`PaywallView`が描く。
 /// 表示直後に取得を始めるため、この画面自体はPreview（VRT）の対象にしない（常に取得中の見た目になる）。
 /// - Note: 匿名ユーザーへのApple連携の要求と、購入者をアカウントに結び付ける準備は、呼び出し元（`PaywallGate`）で済ませておく
 public struct PaywallScreen: View {
@@ -20,9 +20,6 @@ public struct PaywallScreen: View {
     @Environment(\.appDependencies.purchaseClient) var purchaseClient
     @Environment(\.appDependencies.errorReportClient) var errorReportClient
     @Environment(SubscriptionStore.self) var subscriptionStore
-    @LoadingState var loadingState
-
-    @State var store: PaywallStore?
 
     /// 購入・復元を結び付けるアカウントのID
     let accountId: String
@@ -34,29 +31,53 @@ public struct PaywallScreen: View {
     }
 
     public var body: some View {
+        PaywallContent(viewModel: .init(
+            accountId: accountId,
+            purchaseClient: purchaseClient,
+            errorReportClient: errorReportClient,
+            subscriptionStore: subscriptionStore,
+            onFinish: { [onClose] in onClose() }
+        ))
+    }
+
+}
+
+/// ViewModelを作って持ち、`PaywallView`へつなぐ
+private struct PaywallContent: View {
+
+    @State var viewModel: PaywallViewModel
+
+    init(viewModel: @autoclosure () -> PaywallViewModel) {
+        _viewModel = State(wrappedValue: viewModel())
+    }
+
+    var body: some View {
         NavigationStack {
             PaywallView(
-                phase: store?.phase ?? .loading,
+                phase: viewModel.state.phase,
                 selectedPackageId: selectedPackageId,
-                subscribedProductIdentifier: store?.subscribedProductIdentifier,
-                onTapPurchase: tappedPurchaseButton,
-                onTapRestore: tappedRestoreButton,
-                onTapRetry: tappedRetryButton,
-                onTapClose: onClose
+                subscribedProductIdentifier: viewModel.subscribedProductIdentifier,
+                onTapPurchase: { viewModel.send(.purchaseTapped) },
+                onTapRestore: { viewModel.send(.restoreTapped) },
+                onTapRetry: { viewModel.send(.retryTapped) },
+                onTapClose: { viewModel.send(.closeTapped) }
             )
         }
-        .fullScreenLoadingIndicator(loadingState)
+        .fullScreenLoadingIndicator(isLoading: viewModel.state.isProcessing)
         .alert(
             alertTitle,
             isPresented: isPresentedAlert,
-            presenting: store?.alert
+            presenting: viewModel.state.alert
         ) { _ in
             Button(.localized("OK")) {}
         } message: { alert in
             Text(alertMessage(alert))
         }
         .task {
-            await setupStoreAndLoad()
+            viewModel.send(.appeared)
+        }
+        .onDisappear {
+            viewModel.close()
         }
     }
 
@@ -64,10 +85,10 @@ public struct PaywallScreen: View {
 
 // MARK: UI定義
 
-private extension PaywallScreen {
+private extension PaywallContent {
 
     var alertTitle: LocalizedStringResource {
-        switch store?.alert {
+        switch viewModel.state.alert {
         case .restoreNotFound, .restoreFailed:
             .localized("購入の復元")
 
@@ -96,57 +117,27 @@ private extension PaywallScreen {
 
 // MARK: プレゼンテーションロジック
 
-private extension PaywallScreen {
+private extension PaywallContent {
 
     var selectedPackageId: Binding<String?> {
         Binding(
-            get: { store?.selectedPackageId },
-            set: { store?.selectedPackageId = $0 }
+            get: { viewModel.state.selectedPackageId },
+            set: { packageId in
+                guard let packageId else { return }
+                viewModel.send(.packageSelected(packageId))
+            }
         )
     }
 
     var isPresentedAlert: Binding<Bool> {
         Binding(
-            get: { store?.alert != nil },
+            get: { viewModel.state.alert != nil },
             set: { isPresented in
                 if !isPresented {
-                    store?.alert = nil
+                    viewModel.send(.alertDismissed)
                 }
             }
         )
-    }
-
-    func setupStoreAndLoad() async {
-        if store == nil {
-            store = .init(
-                accountId: accountId,
-                purchaseClient: purchaseClient,
-                errorReportClient: errorReportClient,
-                subscriptionStore: subscriptionStore
-            )
-        }
-        await store?.load()
-    }
-
-    func tappedPurchaseButton() {
-        guard let store else { return }
-        loadingState.task {
-            await store.purchase()
-        }
-    }
-
-    func tappedRestoreButton() {
-        guard let store else { return }
-        loadingState.task {
-            await store.restore()
-        }
-    }
-
-    func tappedRetryButton() {
-        guard let store else { return }
-        Task {
-            await store.load()
-        }
     }
 
 }

@@ -9,14 +9,18 @@ import HometeModel
 import HometeUI
 import SwiftUI
 
-public struct GroupMemberListView: View {
+public struct GroupMemberListView<Icon: View>: View {
 
     let members: [CohabitantMember]
+    /// メンバーのプロフィール画像。保存先から読み込むため、ロジックを持つ側（`SettingFeature`）が渡す
+    let icon: (CohabitantMember) -> Icon
 
     public init(
-        members: [CohabitantMember]
+        members: [CohabitantMember],
+        @ViewBuilder icon: @escaping (CohabitantMember) -> Icon
     ) {
         self.members = members
+        self.icon = icon
     }
 
     public var body: some View {
@@ -55,7 +59,9 @@ private extension GroupMemberListView {
     var membersContent: some View {
         VStack(spacing: .zero) {
             ForEach(Array(members.enumerated()), id: \.element.id) { index, member in
-                GroupMemberRow(member: member)
+                GroupMemberRow(member: member) {
+                    icon(member)
+                }
                 if index < members.count - 1 {
                     Divider()
                         .padding(.leading, .space16)
@@ -88,18 +94,24 @@ private extension GroupMemberListView {
         .init(id: "user1", userName: "山田太郎"),
         .init(id: "user2", userName: "佐藤花子"),
         .init(id: "user3", userName: "田中次郎"),
-    ])
+    ]) { _ in
+        ProfileIcon(image: nil)
+    }
     .padding(.space16)
 }
 
 #Preview("GroupMemberListView_1件", traits: .sizeThatFitsLayout) {
     GroupMemberListView(members: [
         .init(id: "user1", userName: "山田太郎"),
-    ])
+    ]) { _ in
+        ProfileIcon(image: nil)
+    }
     .padding(.space16)
 }
 
 #Preview("GroupMemberListView_0件", traits: .sizeThatFitsLayout) {
-    GroupMemberListView(members: [])
-        .padding(.space16)
+    GroupMemberListView(members: []) { _ in
+        ProfileIcon(image: nil)
+    }
+    .padding(.space16)
 }

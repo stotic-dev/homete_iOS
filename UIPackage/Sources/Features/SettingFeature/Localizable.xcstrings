@@ -96,6 +96,26 @@
     "データを消せませんでした" : {
       "shouldTranslate" : false
     },
+    "プロフィール画像を保存できませんでした" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't Save Profile Photo"
+          }
+        }
+      }
+    },
+    "ユーザー名を保存できませんでした" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't Save Username"
+          }
+        }
+      }
+    },
     "ログアウト" : {
       "localizations" : {
         "en" : {
@@ -128,6 +148,16 @@
     "使ったきっかけ" : {
       "shouldTranslate" : false
     },
+    "保存していない変更は失われます。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your unsaved changes will be lost."
+          }
+        }
+      }
+    },
     "入力した内容を破棄しますか？" : {
       "localizations" : {
         "en" : {
@@ -138,11 +168,41 @@
         }
       }
     },
+    "写真を読み込めませんでした" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't Load the Photo"
+          }
+        }
+      }
+    },
+    "別の写真を選んでください。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please choose a different photo."
+          }
+        }
+      }
+    },
     "受け取ったありがとう" : {
       "shouldTranslate" : false
     },
     "同居人の登録" : {
       "shouldTranslate" : false
+    },
+    "変更を保存せずに閉じますか？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close Without Saving?"
+          }
+        }
+      }
     },
     "失効させて、すぐにトークンを取り直す" : {
       "shouldTranslate" : false
@@ -188,12 +248,32 @@
     "画面ごとのチュートリアルの記録を消す" : {
       "shouldTranslate" : false
     },
+    "破棄して閉じる" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard and Close"
+          }
+        }
+      }
+    },
     "破棄する" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Discard"
+          }
+        }
+      }
+    },
+    "編集を続ける" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Editing"
           }
         }
       }
@@ -308,6 +388,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn’t Send"
+          }
+        }
+      }
+    },
+    "通信環境の良いところで、もう一度お試しください。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please try again with a better connection."
+          }
+        }
+      }
+    },
+    "通信環境の良いところで、もう一度お試しください。前の画像はそのまま残っています。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please try again with a better connection. Your previous photo hasn't changed."
           }
         }
       }

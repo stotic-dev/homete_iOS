@@ -27,7 +27,9 @@ public struct CohabitantMemberList: Sendable, Equatable {
         self.ownId = ownId
     }
 
+    /// メンバーを足す。同じユーザーIDのメンバーがいれば、名前・プロフィール画像を取り直したものに差し替える
     public mutating func insert(_ element: CohabitantMember) {
+        _value = _value.filter { $0.id != element.id }
         _value.insert(element)
     }
 
@@ -49,7 +51,14 @@ public struct CohabitantMemberList: Sendable, Equatable {
     /// - Parameter id: ユーザーID
     /// - Returns: ユーザー名
     public func userName(_ id: String) -> String? {
-        _value.first { $0.id == id }?.userName
+        member(id)?.userName
+    }
+
+    /// 現在の家族グループの中から指定のユーザーIDのメンバーを取得する
+    /// - Parameter id: ユーザーID
+    /// - Returns: メンバー。グループを抜けたなどで見つからなければ`nil`
+    public func member(_ id: String) -> CohabitantMember? {
+        _value.first { $0.id == id }
     }
 
 }

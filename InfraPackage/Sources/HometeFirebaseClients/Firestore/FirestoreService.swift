@@ -66,6 +66,17 @@ public final actor FirestoreService {
         try await predicate(firestore).setData(encoded, mergeFields: fieldNames)
     }
 
+    /// 1つのフィールドに書く値をエンコードする
+    ///
+    /// `Firestore.Encoder`はマップになる値しかエンコードできず、文字列・数値などを渡すと
+    /// `Top-level String is not allowed`で失敗する。1つのキーのマップに包んでエンコードし、値だけを取り出す
+    private static func encodeFieldValue(_ value: some Encodable) throws -> Any {
+        let wrapped = try Firestore.Encoder().encode([fieldValueKey: value])
+        return wrapped[fieldValueKey] ?? NSNull()
+    }
+
+    private static let fieldValueKey = "value"
+
     /// 既存ドキュメントの1つのフィールドだけを更新する
     ///
     /// ドキュメント全体を上書きしないので、同じドキュメントの別のフィールドを同時に書き換える
@@ -76,7 +87,7 @@ public final actor FirestoreService {
         value: some Encodable & Sendable,
         predicate: (Firestore) -> DocumentReference
     ) async throws {
-        let encoded = try Firestore.Encoder().encode(value)
+        let encoded = try Self.encodeFieldValue(value)
         try await predicate(firestore).updateData([fieldPath: encoded])
     }
 
@@ -171,7 +182,7 @@ public final actor FirestoreService {
     ) async throws {
         let targets = references(firestore)
         guard !targets.isEmpty else { return }
-        let encoded = try Firestore.Encoder().encode(value)
+        let encoded = try Self.encodeFieldValue(value)
         let batch = firestore.batch()
         for reference in targets {
             batch.updateData([fieldPath: encoded], forDocument: reference)

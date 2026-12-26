@@ -3,98 +3,77 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
 import FrequentHouseworkFeatureUI
+import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import SwiftUI
 
 /// いつもの家事の管理画面
+///
+/// 状態と判断は`FrequentHouseworkManagementViewModel`にあり（doc/adr/0072）、ここでは状態を読んで`send(_:)`するだけにする。
 /// - Note: ホームの「おすすめの設定」・設定画面・選ぶ部品の「管理」から、`AppRoute.frequentHouseworkManagement`で開く
 public struct FrequentHouseworkManagementScreen: View {
 
     @Environment(\.dismiss) var dismiss
-    @Environment(\.frequentHouseworkContext) var context
     @Environment(\.houseworkTemplateContext) var templateContext
     @Environment(\.loginContext.cohabitantId) var cohabitantId
     @Environment(\.routeResolver) var router
-    @Environment(FrequentHouseworkStore.self) var store: FrequentHouseworkStore?
     @Environment(SubscriptionStore.self) var subscriptionStore
 
-    @LoadingState var loadingState
-    @CommonError var commonErrorContent
+    @State var viewModel: FrequentHouseworkManagementViewModel
 
-    @State var navigationPath = AppNavigationPath<FrequentHouseworkManagementRoute>()
-    @State var editTarget: FrequentHouseworkEditTarget?
-    @State var isPresentingImport = false
-    @State var isPresentingLimitAlert = false
-    @State var isShowPaywall = false
-
-    public init() {}
-
-    public var body: some View {
-        NavigationStack(path: $navigationPath.path) {
-            FrequentHouseworkManagementView(
-                loadState: store?.loadState ?? .loading,
-                sections: context.sections,
-                unusableItemIds: limitPolicy.unusableItemIds(in: context),
-                limitStatus: limitStatus,
-                onTapClose: { dismiss() },
-                onTapAdd: { tappedAddButton() },
-                onTapManageCategories: { navigationPath.push(.categoryManagement) },
-                onTapImport: canImportFromTemplate ? { isPresentingImport = true } : nil,
-                onTapItem: { item in editTarget = .edit(item) },
-                onDelete: { item in deleteItem(item) },
-                onMove: { orderedIds in reorderItems(orderedIds) },
-                onTapUpgrade: { showPaywall() },
-                onRetry: { retry() }
-            )
-            .navigationDestination(for: FrequentHouseworkManagementRoute.self) { route in
-                navigationHandler(route)
-            }
-        }
-        .sheet(item: $editTarget) { target in
-            FrequentHouseworkEditModal(
-                target: target,
-                context: context,
-                onConfirm: { input in confirmedEdit(input, target: target) },
-                onCreateCategory: { name in try await createCategory(name: name) }
-            )
-        }
-        .sheet(isPresented: $isPresentingImport) {
-            FrequentHouseworkImportScreen()
-        }
-        .alert(
-            .localized("無料プランでは、いつもの家事を\(FrequentHouseworkLimitPolicy.freeLimit)件まで登録できます"),
-            isPresented: $isPresentingLimitAlert
-        ) {
-            Button(.localized("プレミアムプランを見る")) {
-                showPaywall()
-            }
-            Button(.localized("閉じる"), role: .cancel) {}
-        } message: {
-            Text("プレミアムプランにすると、件数を気にせず登録できます。", bundle: #bundle)
-        }
-        .fullScreenCoverOnIOS(
-            isPresented: $isShowPaywall,
-            content: { router.resolve(.paywall(step: .frequentHouseworkLimit)) }
-        )
-        .commonError(content: $commonErrorContent)
-        .fullScreenLoadingIndicator(loadingState)
-        .trackScreenView(.frequentHouseworkManagement)
+    /// いつもの家事の購読はログイン後にアプリが始めるので、Storeができるまでは読み込み中の画面を出す
+    public static func make() -> some View {
+        FrequentHouseworkManagementScreenLoader()
     }
 
-}
-
-// MARK: - 画面遷移
-
-private extension FrequentHouseworkManagementScreen {
-
-    @ViewBuilder
-    func navigationHandler(_ route: FrequentHouseworkManagementRoute) -> some View {
-        switch route {
-        case .categoryManagement:
-            FrequentHouseworkCategoryScreen()
+    public var body: some View {
+        NavigationStack {
+            FrequentHouseworkManagementView(
+                loadState: viewModel.loadState,
+                sections: viewModel.sections,
+                unusableItemIds: viewModel.unusableItemIds,
+                limitStatus: viewModel.limitStatus,
+                onTapClose: { viewModel.send(.closeTapped) },
+                onTapAdd: { viewModel.send(.addTapped) },
+                onTapManageCategories: { viewModel.send(.manageCategoriesTapped) },
+                onTapImport: viewModel.canImportFromTemplate ? { viewModel.send(.importTapped) } : nil,
+                onTapItem: { viewModel.send(.itemTapped(id: $0.id)) },
+                onDelete: { viewModel.send(.deleteTapped(id: $0.id)) },
+                onMove: { viewModel.send(.itemsMoved(orderedIds: $0)) },
+                onTapUpgrade: { viewModel.send(.upgradeTapped) },
+                onRetry: { viewModel.send(.retryTapped) }
+            )
+            .navigationDestination(isPresented: isPresentedCategory) {
+                if let category = viewModel.category {
+                    FrequentHouseworkCategoryScreen(viewModel: category)
+                }
+            }
+        }
+        .frequentHouseworkEditSheet(edit)
+        .sheet(item: importer) { importer in
+            FrequentHouseworkImportScreen(viewModel: importer)
+        }
+        .frequentHouseworkLimitAlert(
+            isPresented: isPresentedLimitAlert,
+            onTapUpgrade: { viewModel.send(.upgradeTapped) }
+        )
+        .fullScreenCoverOnIOS(
+            isPresented: isPresentedPaywall,
+            content: { router.resolve(.paywall(step: .frequentHouseworkLimit)) }
+        )
+        .commonError(content: errorContent)
+        .fullScreenLoadingIndicator(LoadingStateStore(isLoading: state.isSaving))
+        .trackScreenView(.frequentHouseworkManagement)
+        .onChange(of: context) {
+            viewModel.send(.contextChanged(context))
+        }
+        .onChange(of: state.isDismissed) { _, isDismissed in
+            if isDismissed {
+                dismiss()
+            }
         }
     }
 
@@ -104,107 +83,150 @@ private extension FrequentHouseworkManagementScreen {
 
 private extension FrequentHouseworkManagementScreen {
 
-    var limitPolicy: FrequentHouseworkLimitPolicy {
-        .init(isPremium: subscriptionStore.isPremium)
+    var state: FrequentHouseworkManagementViewModel.State {
+        viewModel.state
     }
 
-    var memoLimitPolicy: HouseworkMemoLimitPolicy {
-        .init(isPremium: subscriptionStore.isPremium)
+    var context: FrequentHouseworkManagementViewModel.Context {
+        .init(
+            cohabitantId: cohabitantId,
+            isPremium: subscriptionStore.isPremium,
+            templateDays: templateContext.houseworkTemplate
+        )
     }
 
-    var limitStatus: FrequentHouseworkLimitStatus? {
-        .init(policy: limitPolicy, count: context.items.count)
+    /// 追加・編集のモーダル。下へスワイプして閉じたことはActionで送る
+    var edit: Binding<FrequentHouseworkEditViewModel?> {
+        .init(
+            get: { viewModel.edit },
+            set: { newValue in
+                if newValue == nil {
+                    viewModel.send(.editDismissed)
+                }
+            }
+        )
     }
 
-    /// テンプレートから取り込めるか（取り込む家事がないシートを開かせないため）
-    var canImportFromTemplate: Bool {
-        templateContext.houseworkTemplate.contains { !$0.items.isEmpty }
+    /// 取り込みのシート。下へスワイプして閉じたことはActionで送る
+    var importer: Binding<FrequentHouseworkImportViewModel?> {
+        .init(
+            get: { viewModel.importer },
+            set: { newValue in
+                if newValue == nil {
+                    viewModel.send(.importDismissed)
+                }
+            }
+        )
+    }
+
+    var isPresentedCategory: Binding<Bool> {
+        dismissBinding(isPresented: viewModel.category != nil, onDismiss: .categoryDismissed)
+    }
+
+    var isPresentedLimitAlert: Binding<Bool> {
+        dismissBinding(isPresented: state.isPresentedLimitAlert, onDismiss: .limitAlertDismissed)
+    }
+
+    var isPresentedPaywall: Binding<Bool> {
+        dismissBinding(isPresented: state.isPresentedPaywall, onDismiss: .paywallDismissed)
+    }
+
+    var errorContent: Binding<DomainErrorAlertContent> {
+        .init(
+            get: { .init(isPresenting: state.error != nil, error: state.error) },
+            set: { newValue in
+                if !newValue.isPresenting {
+                    viewModel.send(.errorDismissed)
+                }
+            }
+        )
+    }
+
+    /// 表示を閉じたことをActionで送るBinding
+    func dismissBinding(isPresented: Bool, onDismiss: FrequentHouseworkManagementViewModel.Action) -> Binding<Bool> {
+        .init(
+            get: { isPresented },
+            set: { newValue in
+                if !newValue {
+                    viewModel.send(onDismiss)
+                }
+            }
+        )
     }
 
 }
 
-// MARK: - プレゼンテーションロジック
+// MARK: - 無料プランの上限の案内
 
-private extension FrequentHouseworkManagementScreen {
+extension View {
 
-    func tappedAddButton() {
-        // 読み込み前の空の一覧で判定すると、件数上限や名前の重複をすり抜けてしまう
-        guard store?.loadState == .loaded else { return }
-        guard !limitPolicy.isLimitReached(currentCount: context.items.count) else {
-            store?.logLimitReached(step: .management)
-            isPresentingLimitAlert = true
-            return
-        }
-        editTarget = .create
-    }
-
-    func confirmedEdit(_ input: FrequentHouseworkEditInput, target: FrequentHouseworkEditTarget) {
-        // モーダルを開いている間にリスナーが止まった場合は、古いデータで判定した内容を書き込まない
-        guard let store, store.loadState == .loaded, let cohabitantId else { return }
-        loadingState.task {
-            do {
-                switch target {
-                case .create:
-                    try await store.add(
-                        [input.domainInput],
-                        limitPolicy: limitPolicy,
-                        memoLimitPolicy: memoLimitPolicy,
-                        step: .management,
-                        cohabitantId: cohabitantId
-                    )
-
-                case let .edit(item):
-                    try await store.update(
-                        itemId: item.id,
-                        input: input.domainInput,
-                        memoLimitPolicy: memoLimitPolicy,
-                        cohabitantId: cohabitantId
-                    )
-                }
-            } catch {
-                commonErrorContent = .init(error: error)
+    /// 無料プランでいつもの家事の上限に達したことを案内するアラート
+    /// - Note: 管理画面と取り込みのシートで同じ文言を出す
+    func frequentHouseworkLimitAlert(isPresented: Binding<Bool>, onTapUpgrade: @escaping () -> Void) -> some View {
+        alert(
+            .localized("無料プランでは、いつもの家事を\(FrequentHouseworkLimitPolicy.freeLimit)件まで登録できます"),
+            isPresented: isPresented
+        ) {
+            Button(.localized("プレミアムプランを見る")) {
+                onTapUpgrade()
             }
+            Button(.localized("閉じる"), role: .cancel) {}
+        } message: {
+            Text("プレミアムプランにすると、件数を気にせず登録できます。", bundle: #bundle)
         }
     }
 
-    /// 編集モーダルから開いた「＋ 新しいカテゴリ」でカテゴリを追加する
-    /// - Returns: 追加したカテゴリ。読み込み前・リスナーが止まった後は名前の重複を判定できないため`nil`
-    func createCategory(name: String) async throws -> FrequentHouseworkCustomCategory? {
-        guard let store, store.loadState == .loaded, let cohabitantId else { return nil }
-        return try await store.addCategory(name: name, cohabitantId: cohabitantId)
-    }
+}
 
-    func deleteItem(_ item: FrequentHouseworkItem) {
-        guard let store, let cohabitantId else { return }
-        Task {
-            do {
-                try await store.delete(itemId: item.id, cohabitantId: cohabitantId)
-            } catch {
-                commonErrorContent = .init(error: error)
-            }
+// MARK: - 組み立て
+
+/// Environmentの値とStoreから`FrequentHouseworkManagementViewModel`を作って、画面に渡す
+private struct FrequentHouseworkManagementScreenLoader: View {
+
+    @Environment(\.dismiss) var dismiss
+    @Environment(\.houseworkTemplateContext) var templateContext
+    @Environment(\.loginContext.cohabitantId) var cohabitantId
+    @Environment(FrequentHouseworkStore.self) var store: FrequentHouseworkStore?
+    @Environment(SubscriptionStore.self) var subscriptionStore
+
+    var body: some View {
+        if let store {
+            FrequentHouseworkManagementScreen(
+                viewModel: .init(
+                    context: .init(
+                        cohabitantId: cohabitantId,
+                        isPremium: subscriptionStore.isPremium,
+                        templateDays: templateContext.houseworkTemplate
+                    ),
+                    store: store,
+                    makeMemoItemId: { UUID().uuidString }
+                )
+            )
+        } else {
+            loadingView()
         }
     }
 
-    func reorderItems(_ orderedIds: [String]) {
-        guard let store, let cohabitantId else { return }
-        Task {
-            do {
-                try await store.reorderItems(orderedIds, cohabitantId: cohabitantId)
-            } catch {
-                commonErrorContent = .init(error: error)
-            }
+    /// Storeができるまでの画面。書き込む操作は受け付けない
+    func loadingView() -> some View {
+        NavigationStack {
+            FrequentHouseworkManagementView(
+                loadState: .loading,
+                sections: [],
+                unusableItemIds: [],
+                limitStatus: .init(policy: .init(isPremium: subscriptionStore.isPremium), count: 0),
+                onTapClose: { dismiss() },
+                onTapAdd: {},
+                onTapManageCategories: {},
+                onTapImport: nil,
+                onTapItem: { _ in },
+                onDelete: { _ in },
+                onMove: { _ in },
+                onTapUpgrade: {},
+                onRetry: {}
+            )
         }
-    }
-
-    func retry() {
-        guard let store, let cohabitantId else { return }
-        Task {
-            await store.startObserving(cohabitantId: cohabitantId)
-        }
-    }
-
-    func showPaywall() {
-        isShowPaywall = true
+        .trackScreenView(.frequentHouseworkManagement)
     }
 
 }

@@ -43,8 +43,7 @@ struct HouseworkBoardListTest {
             dailyList: inputList,
             selectedDateTemplate: nil,
             selectedDate: selectTime,
-            calendar: .japanese,
-            uuidGenerator: { UUID() }
+            calendar: .japanese
         )
 
         // Assert
@@ -77,8 +76,7 @@ struct HouseworkBoardListTest {
             dailyList: [.makeForTest(items: [laundry, postponedRecord])],
             selectedDateTemplate: nil,
             selectedDate: selectedDate,
-            calendar: .japanese,
-            uuidGenerator: { UUID() }
+            calendar: .japanese
         )
 
         // Assert
@@ -97,8 +95,7 @@ struct HouseworkBoardListTest {
             dailyList: [.makeForTest(items: inputHouseworkItem)],
             selectedDateTemplate: nil,
             selectedDate: targetDate,
-            calendar: .japanese,
-            uuidGenerator: { UUID() }
+            calendar: .japanese
         )
 
         // Act

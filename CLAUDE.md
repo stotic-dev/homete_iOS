@@ -29,6 +29,14 @@ make test-affected
 make test-behavior
 make run-cli SCENARIO=<名前>   # 標準入力の ls / do <JSON> に標準出力のJSONで答える
 
+# 行動テスト・CLIをFirebase Emulator Suiteに向ける（CIでは流さない。手順は doc/tech/agent-cli.md）
+make emulator-start            # HOMETE_BACKEND_DIR=<homete_backend>（既定は ../homete_backend）
+xq run --sim "iPhone 17" -- make test-behavior-simulator   # iOSシミュレーター
+make test-behavior BACKEND=emulator                         # macOS（Keychainをメモリ上の保存に差し替える）
+make run-cli SCENARIO=<名前> BACKEND=emulator
+make test-emulator-clients                                  # HometeFirebaseClientsのClientを本物のSDK・ルール・Functionsで確かめる（macOS）
+make emulator-stop
+
 # 直接変えたHometeUI・FeatureUIのプレビューだけ、iOS 27.0のiPhone 16でVRTを流す（参照スナップショットは更新しない）
 make snapshot-affected
 
@@ -102,6 +110,8 @@ Domain Models（Codable構造体）
 - `InfraPackage/Sources/HometeFirebaseClients/` - Firestore・Functionsを使うClientの`liveValue`実装と`FirestoreService`・`FunctionsService`（AppRootを通さず使えるよう、広告・RevenueCat・UIに依存させない。[ADR-0081](doc/adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)）
 - `InfraPackage/Sources/HometeInfrastructure/` - それ以外のService（SignInWithApple、Purchase、Advertisement、Messaging、Storage など）
 - `InfraPackage/Sources/HometePersistence/` - 端末内の保存先（GRDBの`AppDatabase`、UserDefaultsだけを使うClientの`liveValue`）。Firebaseに依存させず、Linuxでもビルドできるようにしている（[ADR-0080](doc/adr/0080-split-persistence-target-and-linux-behavior-ci.md)）
+- `InfraPackage/Sources/HometeEmulatorSupport/` - CLI・行動テストをFirebase Emulator Suiteで動かすためのREST APIの道具（消去・シード・ユーザー作成）。Firebase SDKに依存させず、Linuxでもビルドできるようにしている（[ADR-0081](doc/adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)）
+- `InfraPackage/Sources/HometeEmulatorClients/` - `HometeFirebaseClients`のClientをエミュレーターに向ける`EmulatorFirebase`（構成・ダミーのApp Check・サインイン・反映待ち）。Linuxではビルドしない
 - `UIPackage/Sources/HometeResources/` - アセットとSwiftGen生成コード
 - `AgentToolsPackage/` - ViewModelをシミュレーターなしで動かすCLI（`homete-cli`）と行動テスト（[doc/tech/agent-cli.md](doc/tech/agent-cli.md)）
 - `InfraPackage/Sources/AppRoot/` - RootView・AppTabView・依存注入レイヤ
@@ -212,6 +222,8 @@ launching → notLoggedIn → 説明画面（「はじめる」で匿名サイ�
 
 **行動テスト** (`AgentToolsPackage/Tests/HometeBehaviorTests/`):
 - `HometeAppCore`のViewModelを、CLI（`homete-cli`）と同じ入口（`AppIntrospector`）で動かし、一連の振る舞いを確かめる。`make test-behavior`（`make test-affected`の対象外。要否は`make affected`が出す）
+- 同じテストを、`hometeEmulator.xcodeproj`のホストアプリの中でFirebase Emulator Suiteに向けて流せる（`make test-behavior-simulator`。FirebaseAuthがKeychainを使うためホストアプリが要る。[ADR-0081](doc/adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)）
+- macOSでも`make test-behavior BACKEND=emulator`でエミュレーターに向けられる。FirebaseAuthのKeychainを`AgentToolsPackage/KeychainShim`のCのライブラリがメモリ上の保存に差し替える（dyldのinterpose）
 - CI: `.github/workflows/ci_agent_tools.yml`。書き方・CLIの使い方は [doc/tech/agent-cli.md](doc/tech/agent-cli.md)
 
 **スナップショットテスト** (`hometeSnapshotTests/`):
@@ -246,7 +258,7 @@ launching → notLoggedIn → 説明画面（「はじめる」で匿名サイ�
    - `InfraPackage/**`とLocalPackage・UIPackageのソース・マニフェストへの変更でトリガー。`AppRoot`が全Featureに依存するため、LocalPackage・UIPackage側の変更でも追従漏れを確かめる。UIPackageはユニットテストを持たないので、GitHub ActionsでUIのビルドを確かめるのはここ
    - PRでは、変更がInfraPackageのターゲットまで届くときだけビルドする（テストやHometeSnapshotTestSupportだけの変更ではビルドしない）
 
-   **`ci_agent_tools.yml`** - AgentToolsPackageの行動テスト（`make test-behavior`）と、InfraPackageの`HometePersistenceTests`。Ubuntu（Dockerの`swift:6.3-noble`）で流す（[ADR-0080](doc/adr/0080-split-persistence-target-and-linux-behavior-ci.md)）。依存は`Package.linux.resolved`の版で解決する。AgentToolsPackage・LocalPackageのソース・`HometePersistence`・InfraPackageのマニフェスト・ProjectTools・Makefileの変更でトリガー
+   **`ci_agent_tools.yml`** - AgentToolsPackageの行動テスト（`make test-behavior`）と、InfraPackageの`HometePersistenceTests`・`HometeEmulatorSupportTests`。Ubuntu（Dockerの`swift:6.3-noble`）で流す（[ADR-0080](doc/adr/0080-split-persistence-target-and-linux-behavior-ci.md)）。依存は`Package.linux.resolved`の版で解決する。AgentToolsPackage・LocalPackageのソース・`HometePersistence`・`HometeEmulatorSupport`・InfraPackageのマニフェスト・ProjectTools・Makefileの変更でトリガー
 
 4. **`create-release-note.yaml`** - リリースノート生成
 

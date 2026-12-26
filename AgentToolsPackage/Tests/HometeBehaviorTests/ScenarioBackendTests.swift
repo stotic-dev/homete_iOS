@@ -1,0 +1,76 @@
+//
+//  ScenarioBackendTests.swift
+//  AgentToolsPackage
+//
+
+import HometeScenarioSupport
+import Testing
+
+/// シナリオごとに動かせる外部依存の向き先
+struct ScenarioBackendTests {
+
+    @Test("書き込み・グループの購読の失敗を注入するシナリオと家事テンプレート・いつもの家事・家事登録・プロフィール設定の画面のシナリオはfixtureだけ、それ以外はfixtureとエミュレーターの両方で動く")
+    func supportedBackendsPerScenario() {
+        // Act
+
+        let actual = Dictionary(uniqueKeysWithValues: Scenario.all.map { ($0.name, $0.supportedBackends) })
+
+        // Assert
+
+        let expected = Self.expectedBackends
+        #expect(actual == expected)
+    }
+
+    /// シナリオの名前ごとの、動かせる向き先
+    static let expectedBackends: [String: [ScenarioBackend]] = [
+        "empty": [.fixture, .emulator],
+        "today": [.fixture, .emulator],
+        "complete-fails-once": [.fixture],
+        "completed-by-partner": [.fixture, .emulator],
+        "template-registered-by-partner": [.fixture, .emulator],
+        "memo-new": [.fixture, .emulator],
+        "memo-edit": [.fixture, .emulator],
+        "memo-new-premium": [.fixture, .emulator],
+        "template-none": [.fixture],
+        "template-weekly": [.fixture],
+        "template-other-editor": [.fixture],
+        "template-conflict": [.fixture],
+        "detail": [.fixture, .emulator],
+        "detail-completed": [.fixture, .emulator],
+        "detail-postpone-same-title": [.fixture, .emulator],
+        "detail-images": [.fixture, .emulator],
+        "contribution": [.fixture, .emulator],
+        "contribution-premium": [.fixture, .emulator],
+        "profile": [.fixture],
+        "profile-with-image": [.fixture],
+        "profile-save-fails": [.fixture],
+        "frequent-none": [.fixture],
+        "frequent-registered": [.fixture],
+        "frequent-limit": [.fixture],
+        "frequent-save-fails-once": [.fixture],
+        "frequent-load-fails": [.fixture],
+        "register": [.fixture],
+        "register-frequent-limit": [.fixture],
+        "register-fails-once": [.fixture],
+        "register-frequent-save-fails": [.fixture],
+        "thanks-today": [.fixture, .emulator],
+        "thanks-past": [.fixture, .emulator],
+        "thanks-fails-once": [.fixture],
+        "paywall": [.fixture],
+        "paywall-cancel": [.fixture],
+        "paywall-pending": [.fixture],
+        "paywall-fails": [.fixture],
+        "paywall-restorable": [.fixture],
+        "paywall-load-fails-once": [.fixture],
+        "paywall-plan-change": [.fixture],
+        "board": [.fixture, .emulator],
+        "board-postpone-same-title": [.fixture, .emulator],
+        "board-write-fails-once": [.fixture],
+        "board-template": [.fixture, .emulator],
+        "incomplete-list": [.fixture, .emulator],
+        "dashboard": [.fixture, .emulator],
+        "dashboard-premium": [.fixture, .emulator],
+        "dashboard-load-fails-once": [.fixture],
+    ]
+
+}

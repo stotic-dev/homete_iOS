@@ -7,19 +7,20 @@ import PackageDescription
 // Firebase・AdMob・RevenueCat・GRDBなど重い外部依存を持つモジュールだけを置く。
 // LocalPackageのユニットテストがこれらを解決・ビルドしなくて済むよう、パッケージを分けている（ADR-0046）
 #if os(Linux)
-// Linux（CLI・行動テストのCI）では端末内の保存先だけを使う。Firebase・広告・RevenueCat・UIPackageはLinuxでビルドできず、
+// Linux（CLI・行動テストのCI）では端末内の保存先と、エミュレーターのREST APIの道具だけを使う。Firebase・広告・RevenueCat・UIPackageはLinuxでビルドできず、
 // `.when(platforms:)`では依存の解決から外れないため、`.package`もターゲットも書かない（ADR-0080）
 let package = Package(
     name: "InfraPackage",
     products: [
-        lib("HometePersistence")
+        lib("HometePersistence"),
+        lib("HometeEmulatorSupport")
     ],
     dependencies: [
         .package(path: "../ProjectTools"),
         .package(path: "../LocalPackage"),
         grdbPackage()
     ],
-    targets: persistenceTargets()
+    targets: persistenceTargets() + emulatorSupportTargets()
 )
 #else
 let package = Package(
@@ -28,7 +29,9 @@ let package = Package(
     platforms: [.iOS(.v17), .macOS(.v26)],
     products: [
         lib("HometePersistence"),
+        lib("HometeEmulatorSupport"),
         lib("HometeFirebaseClients"),
+        lib("HometeEmulatorClients"),
         lib("HometeInfrastructure"),
         lib("AppRoot")
     ],
@@ -45,12 +48,42 @@ let package = Package(
         .package(url: "https://github.com/RevenueCat/purchases-ios-spm.git", from: "5.81.2"),
         grdbPackage(),
     ],
-    targets: persistenceTargets() + [
+    targets: persistenceTargets() + emulatorSupportTargets() + [
         // Firestore・Functions（とAuth）を使うClientの実装。AppRootを通さず、CLI・行動テストからエミュレーターに向けて使えるよう、
         // 広告・RevenueCat・UIPackageに依存させない（ADR-0081）
         .target(
             name: "HometeFirebaseClients",
             dependencies: [
+                localPackage("HometeDomain"),
+                .product(name: "FirebaseAuth", package: "firebase-ios-sdk"),
+                .product(name: "FirebaseFirestore", package: "firebase-ios-sdk"),
+                .product(name: "FirebaseFunctions", package: "firebase-ios-sdk")
+            ],
+            plugins: lintPlugins()
+        ),
+        // HometeFirebaseClientsのClientを、Firebase Emulator Suiteに向けて使うための構成（`demo-homete`・App Check・サインイン・
+        // 反映の待ち方）。iOSシミュレーターの行動テストとmacOSのCLIから使う。アプリ本体からは使わない（ADR-0081）
+        .target(
+            name: "HometeEmulatorClients",
+            dependencies: [
+                "HometeEmulatorSupport",
+                "HometeFirebaseClients",
+                localPackage("HometeDomain"),
+                .product(name: "FirebaseAppCheck", package: "firebase-ios-sdk"),
+                .product(name: "FirebaseAuth", package: "firebase-ios-sdk"),
+                .product(name: "FirebaseFirestore", package: "firebase-ios-sdk"),
+                .product(name: "FirebaseFunctions", package: "firebase-ios-sdk")
+            ],
+            plugins: lintPlugins()
+        ),
+        // HometeFirebaseClientsのClientを、Firebase Emulator Suiteに向けて本物のSDK・ルール・Functionsで確かめる。
+        // macOSの`make test-emulator-clients`だけで流し、CIには載せない（ADR-0081）
+        .testTarget(
+            name: "HometeFirebaseClientsTests",
+            dependencies: [
+                "HometeEmulatorClients",
+                "HometeEmulatorSupport",
+                "HometeFirebaseClients",
                 localPackage("HometeDomain"),
                 .product(name: "FirebaseAuth", package: "firebase-ios-sdk"),
                 .product(name: "FirebaseFirestore", package: "firebase-ios-sdk"),
@@ -136,6 +169,24 @@ func persistenceTargets() -> [Target] {
                 "HometePersistence",
                 localPackage("HometeDomain")
             ],
+            plugins: lintPlugins()
+        )
+    ]
+}
+
+// MARK: - エミュレーターのREST API（iOS・macOS・Linuxで共通）
+
+/// Firebase Emulator Suiteのシード・消去（REST API）と、Codable → Firestoreの値の変換。
+/// Firebase SDKに依存させず、Linuxでもビルドしてテストできるようにする（ADR-0081）
+func emulatorSupportTargets() -> [Target] {
+    [
+        .target(
+            name: "HometeEmulatorSupport",
+            plugins: lintPlugins()
+        ),
+        .testTarget(
+            name: "HometeEmulatorSupportTests",
+            dependencies: ["HometeEmulatorSupport"],
             plugins: lintPlugins()
         )
     ]
