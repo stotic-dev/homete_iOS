@@ -22,10 +22,13 @@ struct PendingProfileImageComponent: View {
         ProfileIcon(image: cgImage, diameter: diameter)
             .task(id: image) {
                 // 表示する大きさに合わせて縮小して読み込む
-                cgImage = await HouseworkImageProcessor.loadImage(
+                let loaded = await HouseworkImageProcessor.loadImage(
                     from: image.data,
                     maxPixelSize: Int(diameter * displayScale)
                 )
+                // 読んでいる間に切り抜き直した画像に変わったら、前の画像で上書きしない
+                guard !Task.isCancelled else { return }
+                cgImage = loaded
             }
     }
 

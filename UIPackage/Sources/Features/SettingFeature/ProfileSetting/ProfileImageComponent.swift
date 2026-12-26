@@ -43,10 +43,13 @@ private extension ProfileImageComponent {
         do {
             let data = try await imageClient.fetch(storagePath)
             // 表示する大きさに合わせて縮小して読み込む。元の大きさのまま展開するとメモリを大きく使うため
-            image = await HouseworkImageProcessor.loadImage(
+            let loaded = await HouseworkImageProcessor.loadImage(
                 from: data,
                 maxPixelSize: Int(diameter * displayScale)
             )
+            // 読んでいる間に保存先が変わったら、新しい保存先の読み込みが出す。前の画像で上書きしない
+            guard !Task.isCancelled else { return }
+            image = loaded
         } catch is CancellationError {
             return
         } catch {
