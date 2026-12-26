@@ -12,38 +12,29 @@ import SwiftUI
 /// - Note: 保存は`HouseworkAddHelperSheet`が受け持つ。`NavigationStack`の中に置かれる前提でツールバーの項目を並べる
 public struct HouseworkAddHelperView: View {
 
-    let item: HouseworkBoardItem
     /// 担当者として選べるメンバー（メンバー一覧の並び順。自分が先頭）
-    ///
-    /// メンバーの読み込み前に開かれた場合は空になり、配分が確定できないため保存できない。
-    /// この画面への導線は、足せるメンバーがいるときだけ出す。
     let selectableMembers: [CohabitantMember]
+    @Binding var allocation: HouseworkExecutorAllocation
+    @Binding var isExpandedAllocation: Bool
+    /// 保存できるか（配分が確定でき、保存済みの担当者から変わっている）
+    let canSave: Bool
     let onTapClose: () -> Void
-    /// 決めた配分で保存する
-    let onTapSave: (HouseworkExecutorAllocation) -> Void
-
-    @State var allocation: HouseworkExecutorAllocation
-    @State var isExpandedAllocation: Bool
+    let onTapSave: () -> Void
 
     public init(
-        item: HouseworkBoardItem,
-        members: CohabitantMemberList,
-        allocation: HouseworkExecutorAllocation? = nil,
-        isExpandedAllocation: Bool = false,
+        selectableMembers: [CohabitantMember],
+        allocation: Binding<HouseworkExecutorAllocation>,
+        isExpandedAllocation: Binding<Bool>,
+        canSave: Bool,
         onTapClose: @escaping () -> Void,
-        onTapSave: @escaping (HouseworkExecutorAllocation) -> Void
+        onTapSave: @escaping () -> Void
     ) {
-        self.item = item
-        selectableMembers = members.value
+        self.selectableMembers = selectableMembers
+        _allocation = allocation
+        _isExpandedAllocation = isExpandedAllocation
+        self.canSave = canSave
         self.onTapClose = onTapClose
         self.onTapSave = onTapSave
-        // @Stateは他のプロパティを初期化してから代入する（iOS 27 SDKで@Stateがマクロになったため）
-        self.allocation = allocation ?? .forAddingExecutors(
-            memberIds: members.value.map(\.id),
-            executors: item.executors,
-            earnedPoint: item.earnedPoint
-        )
-        self.isExpandedAllocation = isExpandedAllocation
     }
 
     public var body: some View {
@@ -81,69 +72,64 @@ private extension HouseworkAddHelperView {
 
     func saveButton() -> some View {
         NavigationBarPrimaryActionButton(systemImage: "checkmark") {
-            onTapSave(allocation)
+            onTapSave()
         }
         .foregroundStyle(.textOnAccent)
         .disabled(!canSave)
-    }
-
-    /// 保存できるかどうか
-    ///
-    /// 配分が確定できることに加えて、保存済みの担当者から変わっていることを条件にする。
-    /// 開いて保存しただけで書き込みとAnalyticsのイベントが発生すると、「後から手伝った人を足した」
-    /// 件数を数えられなくなるため。
-    var canSave: Bool {
-        guard let shares = try? allocation.makeShares() else { return false }
-
-        // ポイントはサーバーが割合から決めるので、担当者と割合が変わったかで見る
-        return shares != item.executors.map { .init(userId: $0.userId, percentage: $0.percentage) }
     }
 
 }
 
 #if DEBUG
 #Preview("HouseworkAddHelperView_担当者が1人") {
+    let item = HouseworkBoardItem.makeForPreview(
+        title: "洗濯",
+        point: 10,
+        state: .completed,
+        executorId: "own"
+    )
     NavigationStack {
         HouseworkAddHelperView(
-            item: .makeForPreview(
-                title: "洗濯",
-                point: 10,
-                state: .completed,
-                executorId: "own"
-            ),
-            members: .init(
-                value: [.init(id: "own", userName: "たいち"), .init(id: "partner", userName: "はなこ")],
-                ownId: "own"
-            ),
+            selectableMembers: [.init(id: "own", userName: "たいち"), .init(id: "partner", userName: "はなこ")],
+            allocation: .constant(.forAddingExecutors(
+                memberIds: ["own", "partner"],
+                executors: item.executors,
+                earnedPoint: item.earnedPoint
+            )),
+            isExpandedAllocation: .constant(false),
+            canSave: false,
             onTapClose: {},
-            onTapSave: { _ in }
+            onTapSave: {}
         )
     }
 }
 
 #Preview("HouseworkAddHelperView_配分の調整を開いた状態") {
+    let item = HouseworkBoardItem.makeForPreview(
+        title: "洗濯",
+        point: 10,
+        state: .completed,
+        executors: [
+            .init(userId: "own", percentage: 50, point: 5),
+            .init(userId: "partner", percentage: 50, point: 5),
+        ]
+    )
     NavigationStack {
         HouseworkAddHelperView(
-            item: .makeForPreview(
-                title: "洗濯",
-                point: 10,
-                state: .completed,
-                executors: [
-                    .init(userId: "own", percentage: 50, point: 5),
-                    .init(userId: "partner", percentage: 50, point: 5),
-                ]
-            ),
-            members: .init(
-                value: [
-                    .init(id: "own", userName: "たいち"),
-                    .init(id: "partner", userName: "はなこ"),
-                    .init(id: "child", userName: "じろう"),
-                ],
-                ownId: "own"
-            ),
-            isExpandedAllocation: true,
+            selectableMembers: [
+                .init(id: "own", userName: "たいち"),
+                .init(id: "partner", userName: "はなこ"),
+                .init(id: "child", userName: "じろう"),
+            ],
+            allocation: .constant(.forAddingExecutors(
+                memberIds: ["own", "partner", "child"],
+                executors: item.executors,
+                earnedPoint: item.earnedPoint
+            )),
+            isExpandedAllocation: .constant(true),
+            canSave: false,
             onTapClose: {},
-            onTapSave: { _ in }
+            onTapSave: {}
         )
     }
 }
