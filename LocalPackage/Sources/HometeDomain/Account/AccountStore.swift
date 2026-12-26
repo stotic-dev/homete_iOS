@@ -62,8 +62,10 @@ public final class AccountStore {
     public func updateUserName(_ userName: UserName) async throws {
         guard let accountId = account?.id else { throw DomainError.accountNotFound }
         try await accountInfoClient.updateUserName(accountId, userName.value)
+        // 書いている間にサインアウトして別のアカウントに切り替わっていたら、そのアカウントには反映しない
+        guard let account, account.id == accountId else { return }
         // 書いている間に購読で変わったほかのフィールドを残すため、書き終えた時点のアカウントの名前だけを差し替える
-        account = account?.replacingUserName(userName.value)
+        self.account = account.replacingUserName(userName.value)
     }
 
     /// FCMトークンをログイン中のアカウントに紐づけて保存する
@@ -140,8 +142,11 @@ public final class AccountStore {
 
     /// 保持しているアカウント情報のプロフィール画像の保存先のみを差し替える
     /// - Note: 保存先は`ProfileImageUseCase`が書き込み済み。購読の反映を待たずに、保存した画像を画面に出すため
-    public func applyProfileImageStoragePath(_ storagePath: String) {
-        guard let account, account.profileImageStoragePath != storagePath else { return }
+    /// - Parameter accountId: 保存先を書き込んだアカウント。保存している間に別のアカウントへ切り替わっていたら反映しない
+    public func applyProfileImageStoragePath(_ storagePath: String, accountId: String) {
+        guard let account,
+              account.id == accountId,
+              account.profileImageStoragePath != storagePath else { return }
         self.account = account.replacingProfileImageStoragePath(storagePath)
     }
 

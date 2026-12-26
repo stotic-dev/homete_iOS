@@ -345,9 +345,8 @@ private extension ProfileSettingViewModel {
         if let userName = result.savedUserName {
             state.savedUserName = userName
         }
-        if let storagePath = result.savedImageStoragePath {
+        if result.savedImageStoragePath != nil {
             state.pendingImage = nil
-            accountStore.applyProfileImageStoragePath(storagePath)
         }
         if let error = result.error {
             state.error = error
@@ -384,6 +383,7 @@ private extension ProfileSettingViewModel {
 
     func save(userName: UserName?, image: PendingProfileImage?) {
         tasks.run { [accountStore, useCase] in
+            let accountId = accountStore.account?.id
             var result = ProfileSaveResult()
             if let userName {
                 do {
@@ -396,10 +396,13 @@ private extension ProfileSettingViewModel {
                     return
                 }
             }
-            // ユーザー名を書いた後のアカウント（前の画像の保存先を含む）で上げる
-            if let image, let account = accountStore.account {
+            // ユーザー名を書いた後のアカウント（前の画像の保存先を含む）で上げる。
+            // 書いている間に別のアカウントへ切り替わっていたら、そのアカウントの画像を差し替えない
+            if let image, let account = accountStore.account, account.id == accountId {
                 do {
-                    result.savedImageStoragePath = try await useCase.register(image.data, for: account)
+                    let storagePath = try await useCase.register(image.data, for: account)
+                    accountStore.applyProfileImageStoragePath(storagePath, accountId: account.id)
+                    result.savedImageStoragePath = storagePath
                 } catch {
                     print("Failed saving profile image: \(error)")
                     result.error = .imageSaveFailed
