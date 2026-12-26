@@ -22,7 +22,7 @@ struct EmptyListBehaviorTests {
 
         let expected = AppSnapshot(
             currentScreen: .houseworkBoard,
-            availableActions: boardDefaultActions(complete: false, menu: false),
+            availableActions: boardDefaultActions(complete: false, menu: false, openDetail: false),
             houseworkBoard: freePlanBoard(pastIncompleteDates: [], items: [])
         )
         #expect(driver.snapshot == expected)
