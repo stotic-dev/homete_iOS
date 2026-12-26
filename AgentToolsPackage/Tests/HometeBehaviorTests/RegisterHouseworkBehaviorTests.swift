@@ -3,6 +3,7 @@
 //  AgentToolsPackage
 //
 
+import Foundation
 import HometeDomain
 import HometeIntrospection
 import HometeScenarioSupport
@@ -251,14 +252,30 @@ struct RegisterHouseworkBehaviorTests {
 
 private extension RegisterHouseworkBehaviorTests {
 
+    /// シナリオの今日（2026/1/1 0:00 JST）
+    var today: Date {
+        Date(timeIntervalSince1970: 1_767_193_200)
+    }
+
+    /// シナリオの現在日時（2026/1/1 12:00 JST）
+    var now: Date {
+        Date(timeIntervalSince1970: 1_767_236_400)
+    }
+
     /// 今日の家事として登録した家事。作成日時はシナリオの現在日時になる
     func registeredItem(id: String, title: String, point: Int) -> HouseworkItem {
-        let metaData = DailyHouseworkList.makeInitialValue(
-            selectedDate: Scenario.startOfToday,
-            items: [],
-            calendar: Scenario.calendar
-        ).metaData
-        return HouseworkItem(id: id, title: title, point: point, metaData: metaData).updateCreatedAt(Scenario.now)
+        HouseworkItem(
+            id: id,
+            indexedDate: .init(value: today),
+            title: title,
+            point: point,
+            state: .incomplete,
+            executors: [],
+            effort: .normal,
+            executedAt: nil,
+            templateHouseworkItemId: nil,
+            createdAt: now
+        )
     }
 
     func registerFrequentItem(_ id: String, _ title: String, _ point: Int, sortOrder: Int) -> FrequentHouseworkItem {
@@ -268,8 +285,8 @@ private extension RegisterHouseworkBehaviorTests {
             point: point,
             categoryId: nil,
             sortOrder: sortOrder,
-            createdAt: Scenario.now,
-            updatedAt: Scenario.now
+            createdAt: now,
+            updatedAt: now
         )
     }
 
