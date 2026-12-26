@@ -30,6 +30,9 @@ extension AppIntrospector {
 
         case let .accountLink(host):
             accountLinkSnapshot(host, actions: actions)
+
+        case let .onboarding(session):
+            onboardingSnapshot(session, actions: actions)
         }
     }
 
@@ -40,6 +43,9 @@ extension AppIntrospector {
 
         case let .accountLink(host):
             host.accountLink == nil ? .accountLinkHost : .accountLink
+
+        case let .onboarding(session):
+            onboardingScreen(session)
         }
     }
 
@@ -50,6 +56,9 @@ extension AppIntrospector {
 
         case let .accountLink(host):
             accountLinkHostActions(host)
+
+        case let .onboarding(session):
+            onboardingActions(session)
         }
     }
 

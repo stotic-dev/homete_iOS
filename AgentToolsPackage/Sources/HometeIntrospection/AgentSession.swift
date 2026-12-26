@@ -72,6 +72,8 @@ public final class AgentSession {
         case welcome(WelcomeViewModel, AccountAuthStore)
         /// アカウント連携の画面を開く元の画面
         case accountLink(any AccountLinkHosting)
+        /// アカウント登録直後のオンボーディング
+        case onboarding(OnboardingSession)
 
     }
 

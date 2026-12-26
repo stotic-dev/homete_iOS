@@ -154,7 +154,7 @@ extension AppIntrospector {
         "cancelCrop",
         "showAnalytics", "selectPeriodType", "showPreviousPeriod", "showNextPeriod", "showLatestAchievedPeriod",
         "removeAds", "back",
-    ]).union(houseworkDetailActionNames).union(authActionNames)
+    ]).union(houseworkDetailActionNames).union(authActionNames).union(onboardingActionNames)
 
     var currentScreen: ScreenName {
         switch session.root {

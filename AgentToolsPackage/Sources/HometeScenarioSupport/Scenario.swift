@@ -255,6 +255,7 @@ public extension Scenario {
         .announcements, .announcementsEmpty, .announcementsLoadFails,
         .welcome, .welcomeInvited, .welcomeFails,
         .accountLink, .accountLinkRequired, .accountLinkInUse, .accountLinkFails,
+        .onboarding, .onboardingApple, .onboardingFails,
     ]
 
     static func named(_ name: String) -> Scenario? {

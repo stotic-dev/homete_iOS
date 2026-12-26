@@ -81,6 +81,9 @@ struct ScenarioBackendTests {
         "account-link-required": [.fixture],
         "account-link-in-use": [.fixture],
         "account-link-fails": [.fixture],
+        "onboarding": [.fixture],
+        "onboarding-apple": [.fixture],
+        "onboarding-fails": [.fixture],
     ]
 
 }

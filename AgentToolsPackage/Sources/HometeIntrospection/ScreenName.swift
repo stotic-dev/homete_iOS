@@ -84,5 +84,21 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case accountLinkHost
     /// 匿名のアカウントをAppleアカウントと連携する画面
     case accountLink
+    /// オンボーディングのニックネームの登録
+    case onboardingRegistration
+    /// オンボーディングのパートナー登録
+    case partnerRegistration
+    /// パートナー登録から出す、OSの共有シート（代役）
+    case onboardingShareSheet
+    /// パートナー登録から出す、P2Pでの登録画面（代役）
+    case onboardingCohabitantRegistration
+    /// パートナー登録から出す、招待への参加確認（代役）
+    case onboardingCohabitantJoin
+    /// オンボーディングのプレミアムプランの特典の説明
+    case premiumIntroduction
+    /// 特典の説明から出す、Paywall（代役）
+    case onboardingPaywall
+    /// オンボーディングのプッシュ通知の案内
+    case onboardingNotificationPermission
 
 }
