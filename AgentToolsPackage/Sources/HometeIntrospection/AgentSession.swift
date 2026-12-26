@@ -40,6 +40,13 @@ public final class AgentSession {
         case registerHousework(any RegisterHouseworkHosting)
         /// ありがとうを伝えられる家事の一覧（今日・過去）。開く元の代役は置かない
         case thanksTargetList(ThanksTargetListRoot, calendar: Calendar)
+        /// ペイウォールを開く元の画面
+        case paywall(any PaywallHosting)
+        /// 家事ボード
+        /// - Parameter calendar: 日付を`yyyy-MM-dd`で読み書きするのに使う
+        case houseworkBoard(HouseworkBoardViewModel, calendar: Calendar)
+        /// 今日の未完了の家事の一覧（ダッシュボードの「もっと見る」からpushで開く）
+        case incompleteHouseworkList(IncompleteHouseworkListViewModel, calendar: Calendar)
 
     }
 

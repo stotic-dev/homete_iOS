@@ -1,0 +1,172 @@
+//
+//  Scenario+HouseworkBoard.swift
+//  AgentToolsPackage
+//
+
+import Foundation
+import HometeAppCore
+import HometeDomain
+import HometeIntrospection
+
+public extension Scenario {
+
+    static let houseworkBoard = Scenario(
+        name: "board",
+        summary: "家事ボード。今日の家事3件（洗濯・掃除が未完了、料理はパートナーが完了）と、昨日の未完了のゴミ出し（無料プラン）",
+        root: .houseworkBoard(.init()),
+        items: houseworkBoardItems
+    )
+
+    static let houseworkBoardPostponeSameTitle = Scenario(
+        name: "board-postpone-same-title",
+        summary: "boardと同じ。明日にも洗濯があり、今日の洗濯を明日へまわすと確認のアラートを出す",
+        root: .houseworkBoard(.init()),
+        items: { today in
+            houseworkBoardItems(today: today) + [
+                item(
+                    id: "laundry-tomorrow",
+                    title: "洗濯",
+                    point: 10,
+                    today: day(after: 1, from: today),
+                    createdOrder: 0
+                ),
+            ]
+        }
+    )
+
+    static let houseworkBoardWriteFailsOnce = Scenario(
+        name: "board-write-fails-once",
+        summary: "boardと同じ。最初の書き込みだけ失敗する",
+        root: .houseworkBoard(.init()),
+        writeFailures: 1,
+        items: houseworkBoardItems
+    )
+
+    static let houseworkBoardTemplate = Scenario(
+        name: "board-template",
+        summary: "boardと同じ。今日の曜日の家事テンプレートに、まだ登録していない風呂掃除がある",
+        root: .houseworkBoard(.init(hasTemplate: true)),
+        items: houseworkBoardItems
+    )
+
+    static let incompleteHouseworkList = Scenario(
+        name: "incomplete-list",
+        summary: "今日の未完了の家事の一覧。todayと同じ家事（洗濯・掃除が未完了）",
+        root: .incompleteHouseworkList,
+        items: todayItems
+    )
+
+}
+
+/// 家事ボードのシナリオの前提
+public struct HouseworkBoardSetup: Sendable {
+
+    /// 有料プランか。保存期間（遡って選べる日数）が変わる
+    let isPremium: Bool
+    /// 今日の曜日に家事テンプレートを置くか
+    let hasTemplate: Bool
+
+    init(isPremium: Bool = false, hasTemplate: Bool = false) {
+        self.isPremium = isPremium
+        self.hasTemplate = hasTemplate
+    }
+
+}
+
+extension Scenario {
+
+    /// 家事ボードを開いた直後の状態で作る
+    ///
+    /// エミュレーターでは実行ごとにグループが変わるため、本人とグループはこのシナリオの`ownAccount`・`ownCohabitantId`を使う
+    ///
+    /// iOSの購読（`HouseworkManager.setupObserver`）の代わりに、起動時に遡って取る家事（`initialFetchDays`日前まで）と、
+    /// 選んだ日の家事を取るだけにする。リスナーは張らないので、サーバー側だけで起きた変化は届かない（ほかのシナリオと同じ）
+    @MainActor
+    func makeHouseworkBoardRoot(
+        _ setup: HouseworkBoardSetup,
+        houseworkListStore: HouseworkListStore,
+        houseworkManager: HouseworkManager,
+        calendar: Calendar,
+        tasks: TaskTracker
+    ) -> AgentSession.Root {
+        let cohabitantId = ownCohabitantId
+        let fetch: @MainActor @Sendable (Date) async -> Void = { date in
+            await houseworkManager.fetchIfNeeded(until: date, cohabitantId: cohabitantId, calendar: calendar)
+        }
+        let initialFetchDate = Self.day(after: -Self.initialFetchDays, from: Self.startOfToday)
+        let board = HouseworkBoardViewModel(
+            context: .init(
+                now: Self.now,
+                account: ownAccount,
+                members: Self.members,
+                templateContext: setup.hasTemplate ? Self.boardTemplateContext(calendar: calendar) : .init(
+                    metadata: nil,
+                    houseworkTemplate: []
+                ),
+                storagePolicy: .init(isPremium: setup.isPremium),
+                isTemplateLoading: false
+            ),
+            houseworkListStore: houseworkListStore,
+            pendingRouteStore: PendingRouteStore(),
+            subscription: .init(
+                start: { _ in await fetch(initialFetchDate) },
+                restart: { _ in await fetch(initialFetchDate) },
+                focus: fetch
+            ),
+            calendar: calendar,
+            tasks: tasks
+        )
+        board.send(.appeared)
+        return .houseworkBoard(board, calendar: calendar)
+    }
+
+    @MainActor
+    func makeIncompleteHouseworkListRoot(
+        houseworkListStore: HouseworkListStore,
+        calendar: Calendar,
+        tasks: TaskTracker
+    ) -> AgentSession.Root {
+        .incompleteHouseworkList(
+            IncompleteHouseworkListViewModel(
+                context: .init(
+                    now: Self.now,
+                    account: ownAccount,
+                    members: Self.members,
+                    templateContext: .init(metadata: nil, houseworkTemplate: [])
+                ),
+                houseworkListStore: houseworkListStore,
+                calendar: calendar,
+                tasks: tasks
+            ),
+            calendar: calendar
+        )
+    }
+
+}
+
+private extension Scenario {
+
+    /// 家事ボードを開いたときに、今日から遡って取る日数
+    static let initialFetchDays = 7
+
+    /// 今日の曜日に、まだ登録していない風呂掃除（`bath`）を置いた家事テンプレート
+    static func boardTemplateContext(calendar: Calendar) -> HouseworkTemplateContext {
+        guard let dayOfWeek = DayOfWeek.of(date: startOfToday, calendar: calendar) else {
+            return .init(metadata: nil, houseworkTemplate: [])
+        }
+        let bath = HouseworkTemplateItem(id: .init(id: "bath"), title: "風呂掃除", point: 15, updatedAt: startOfToday)
+        return .init(metadata: nil, houseworkTemplate: [.init(dayOfWeek: dayOfWeek, items: [bath])])
+    }
+
+    static func day(after days: Int, from date: Date) -> Date {
+        calendar.date(byAdding: .day, value: days, to: date) ?? date
+    }
+
+    /// 今日の家事3件と、昨日の未完了のゴミ出し
+    static func houseworkBoardItems(today: Date) -> [HouseworkItem] {
+        todayItems(today: today) + [
+            item(id: "trash-yesterday", title: "ゴミ出し", point: 5, today: day(after: -1, from: today), createdOrder: 0),
+        ]
+    }
+
+}
