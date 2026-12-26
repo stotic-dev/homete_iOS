@@ -189,7 +189,7 @@ private extension HouseworkBoardListContent {
         guard state == .completed else { return nil }
 
         return .init(
-            executorNames: item.executors.compactMap { memberList.userName($0.userId) },
+            executors: item.executors.compactMap { memberList.member($0.userId) },
             thanksStatus: HouseworkThanksStatus.make(item: item, ownUserId: ownUserId)
         )
     }

@@ -81,23 +81,24 @@ public struct HouseBoardListRow<MenuContent: View>: View {
 /// 完了リストの家事セルに出す、担当者とありがとうの状況
 public struct HouseworkRowCompletionInfo: Equatable {
 
-    /// 家事を終えた人の名前。グループを抜けたなどで分からない人は含めない
-    public let executorNames: [String]
+    /// 家事を終えた人。グループを抜けたなどで分からない人は含めない
+    public let executors: [CohabitantMember]
     public let thanksStatus: HouseworkThanksStatus?
 
     public init(
-        executorNames: [String],
+        executors: [CohabitantMember],
         thanksStatus: HouseworkThanksStatus?
     ) {
-        self.executorNames = executorNames
+        self.executors = executors
         self.thanksStatus = thanksStatus
     }
 
-    /// 担当者の表示。複数人で担当した家事は「・」でつなぐ。名前が1人も分からなければ`nil`
+    /// 担当者の表示。複数人で担当した家事は「・」でつなぐ。1人も分からなければ`nil`
     public var executorLabel: String? {
-        guard !executorNames.isEmpty else { return nil }
+        guard !executors.isEmpty else { return nil }
 
-        return executorNames
+        return executors
+            .map(\.userName)
             .map { LocalizedStringResource.localized("\($0)さん", comment: "担当者の名前に付ける敬称").resolved() }
             .joined(separator: LocalizedStringResource.localized("・", comment: "担当者の名前を並べるときの区切り").resolved())
     }
@@ -121,8 +122,8 @@ private extension HouseBoardListRow {
                         imageIndicator()
                     }
                 }
-                if let label = completionInfo?.executorLabel {
-                    executorLabel(label)
+                if let completionInfo, let label = completionInfo.executorLabel {
+                    executorLabel(label, executors: completionInfo.executors)
                 } else if let metaData = HouseworkItemMetaData.make(item: houseworkItem) {
                     metaDataLabel(metaData)
                 } else if let postponedFrom = houseworkItem.postponedFrom {
@@ -173,10 +174,39 @@ private extension HouseBoardListRow {
             .accessibilityLabel(.localized("画像あり"))
     }
 
-    func executorLabel(_ label: String) -> some View {
-        Label(label, systemImage: "person.fill")
-            .font(with: .boldCaption)
-            .foregroundStyle(.textPrimary)
+    /// 担当者のプロフィール画像と名前。誰が対応したかを画像でも見分けられるようにする
+    ///
+    /// 複数人で担当した家事は、画像を少しずつ重ねて並べる。
+    func executorLabel(_ label: String, executors: [CohabitantMember]) -> some View {
+        HStack(spacing: .space4) {
+            HStack(spacing: -Self.executorIconOverlap) {
+                ForEach(executors, id: \.id) { executor in
+                    StoredProfileIcon(
+                        storagePath: executor.profileImageStoragePath,
+                        diameter: Self.executorIconDiameter
+                    )
+                    // 重ねたときに、後ろの画像との境目が見えるようにする
+                    .overlay {
+                        Circle()
+                            .stroke(.backgroundCard, lineWidth: 1.5)
+                    }
+                }
+            }
+            .accessibilityHidden(true)
+            Text(label)
+                .font(with: .boldCaption)
+                .foregroundStyle(.textPrimary)
+        }
+    }
+
+    /// 担当者のプロフィール画像の直径。名前の文字（`boldCaption`）と並べて浮かない大きさ
+    static var executorIconDiameter: CGFloat {
+        20
+    }
+
+    /// 複数人で担当した家事で、プロフィール画像を重ねる幅
+    static var executorIconOverlap: CGFloat {
+        6
     }
 
     func thanksStatusLabel(_ status: HouseworkThanksStatus) -> some View {
@@ -320,7 +350,7 @@ private extension HouseBoardListRow {
 #Preview("HouseBoardListRow_完了_ありがとう未送信", traits: .sizeThatFitsLayout) {
     HouseBoardListRow(
         houseworkItem: .makeForPreview(title: "洗濯", point: 20, state: .completed, executorId: "otherUserId"),
-        completionInfo: .init(executorNames: ["はなこ"], thanksStatus: .notSent),
+        completionInfo: .init(executors: [.init(id: "otherUserId", userName: "はなこ")], thanksStatus: .notSent),
         showsCompleteButton: false,
         showsMoreButton: true,
         onTapRow: {},
@@ -333,7 +363,7 @@ private extension HouseBoardListRow {
 #Preview("HouseBoardListRow_完了_ありがとう送信済み", traits: .sizeThatFitsLayout) {
     HouseBoardListRow(
         houseworkItem: .makeForPreview(title: "洗濯", point: 20, state: .completed, executorId: "otherUserId"),
-        completionInfo: .init(executorNames: ["はなこ"], thanksStatus: .sent),
+        completionInfo: .init(executors: [.init(id: "otherUserId", userName: "はなこ")], thanksStatus: .sent),
         showsCompleteButton: false,
         showsMoreButton: true,
         onTapRow: {},
@@ -346,7 +376,7 @@ private extension HouseBoardListRow {
 #Preview("HouseBoardListRow_完了_ありがとう受信", traits: .sizeThatFitsLayout) {
     HouseBoardListRow(
         houseworkItem: .makeForPreview(title: "洗濯", point: 20, state: .completed, executorId: "ownUserId"),
-        completionInfo: .init(executorNames: ["たろう"], thanksStatus: .received),
+        completionInfo: .init(executors: [.init(id: "ownUserId", userName: "たろう")], thanksStatus: .received),
         showsCompleteButton: false,
         showsMoreButton: true,
         onTapRow: {},
@@ -359,7 +389,7 @@ private extension HouseBoardListRow {
 #Preview("HouseBoardListRow_完了_自分_ありがとうなし", traits: .sizeThatFitsLayout) {
     HouseBoardListRow(
         houseworkItem: .makeForPreview(title: "洗濯", point: 20, state: .completed, executorId: "ownUserId"),
-        completionInfo: .init(executorNames: ["たろう"], thanksStatus: nil),
+        completionInfo: .init(executors: [.init(id: "ownUserId", userName: "たろう")], thanksStatus: nil),
         showsCompleteButton: false,
         showsMoreButton: true,
         onTapRow: {},
@@ -380,7 +410,62 @@ private extension HouseBoardListRow {
                 .init(userId: "otherUserId", percentage: 50, point: 10),
             ]
         ),
-        completionInfo: .init(executorNames: ["たろう", "はなこ"], thanksStatus: .notSent),
+        completionInfo: .init(
+            executors: [.init(id: "ownUserId", userName: "たろう"), .init(id: "otherUserId", userName: "はなこ")],
+            thanksStatus: .notSent
+        ),
+        showsCompleteButton: false,
+        showsMoreButton: true,
+        onTapRow: {},
+        onTapThanks: {},
+        onTapComplete: {},
+        menuContent: { EmptyView() }
+    )
+}
+
+#Preview("HouseBoardListRow_完了_プロフィール画像あり", traits: .sizeThatFitsLayout) {
+    HouseBoardListRow(
+        houseworkItem: .makeForPreview(title: "洗濯", point: 20, state: .completed, executorId: "otherUserId"),
+        completionInfo: .init(
+            executors: [.init(
+                id: "otherUserId",
+                userName: "はなこ",
+                profileImageStoragePath: "Account/otherUserId/ProfileImages/a.jpg"
+            )],
+            thanksStatus: .notSent
+        ),
+        showsCompleteButton: false,
+        showsMoreButton: true,
+        onTapRow: {},
+        onTapThanks: {},
+        onTapComplete: {},
+        menuContent: { EmptyView() }
+    )
+}
+
+// 画像を登録している人としていない人で担当した家事は、登録していない人だけ既定のアイコンになる
+#Preview("HouseBoardListRow_完了_複数人で担当_プロフィール画像あり", traits: .sizeThatFitsLayout) {
+    HouseBoardListRow(
+        houseworkItem: .makeForPreview(
+            title: "洗濯",
+            point: 20,
+            state: .completed,
+            executors: [
+                .init(userId: "ownUserId", percentage: 50, point: 10),
+                .init(userId: "otherUserId", percentage: 50, point: 10),
+            ]
+        ),
+        completionInfo: .init(
+            executors: [
+                .init(
+                    id: "ownUserId",
+                    userName: "たろう",
+                    profileImageStoragePath: "Account/ownUserId/ProfileImages/a.jpg"
+                ),
+                .init(id: "otherUserId", userName: "はなこ"),
+            ],
+            thanksStatus: .notSent
+        ),
         showsCompleteButton: false,
         showsMoreButton: true,
         onTapRow: {},

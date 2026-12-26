@@ -180,7 +180,7 @@ private extension ThanksTargetListView {
         return HouseBoardListRow(
             houseworkItem: item.originalItem,
             completionInfo: .init(
-                executorNames: item.executors.compactMap { members.userName($0.userId) },
+                executors: item.executors.compactMap { members.member($0.userId) },
                 thanksStatus: thanksStatus
             ),
             showsCompleteButton: false,
