@@ -39,7 +39,7 @@ struct HouseworkAddHelperBehaviorTests {
             houseworkAddHelper: .init(
                 houseworkId: "cooking",
                 title: "料理",
-                selectableMemberIds: ["own", "partner"],
+                selectableMembers: [.own, .partner],
                 lockedMemberIds: ["partner"],
                 executors: [.init(userId: "partner", percentage: 100)],
                 totalPoint: 30,
@@ -76,7 +76,7 @@ struct HouseworkAddHelperBehaviorTests {
             houseworkAddHelper: .init(
                 houseworkId: "cooking",
                 title: "料理",
-                selectableMemberIds: ["own", "partner"],
+                selectableMembers: [.own, .partner],
                 lockedMemberIds: ["partner"],
                 executors: [.init(userId: "own", percentage: 50), .init(userId: "partner", percentage: 50)],
                 totalPoint: 30,

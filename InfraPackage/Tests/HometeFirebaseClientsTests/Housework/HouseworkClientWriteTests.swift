@@ -133,7 +133,7 @@ extension FirebaseClientsEmulatorTests {
                 .makeForTest(id: "c", indexedDate: EmulatorFixture.today),
             ]
             try await group.signIn(as: group.own)
-            try await client.insertOrUpdateItems(items, group.cohabitantId)
+            try await client.insertOrUpdateItems(items, group.cohabitantId, false)
 
             // Act
 

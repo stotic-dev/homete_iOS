@@ -108,6 +108,7 @@ private enum ExpectedSeed {
                     "userName": .string("はなこ"),
                     "cohabitantId": .string(cohabitantId),
                     "isPremium": .boolean(false),
+                    "profileImageStoragePath": .string("Account/partner/ProfileImages/partner.jpg"),
                 ]),
                 .init(path: "Cohabitant/\(cohabitantId)", fields: [
                     "id": .string(cohabitantId),

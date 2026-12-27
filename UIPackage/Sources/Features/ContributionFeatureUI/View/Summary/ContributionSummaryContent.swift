@@ -12,7 +12,7 @@ import SwiftUI
 import Prefire
 #endif
 
-public struct ContributionSummaryContent: View {
+public struct ContributionSummaryContent<ProfileIconContent: View>: View {
 
     @Environment(\.calendar) var calendar
     @Environment(\.locale) var locale
@@ -20,13 +20,17 @@ public struct ContributionSummaryContent: View {
 
     let summaries: AllUserPointSummary
     let onTapShowAnalytics: () -> Void
+    /// メンバーのプロフィール画像。保存先から読み込むため、ロジックを持つ側（`ContributionFeature`）が渡す
+    let profileIcon: (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
 
     public init(
         summaries: AllUserPointSummary,
-        onTapShowAnalytics: @escaping () -> Void
+        onTapShowAnalytics: @escaping () -> Void,
+        @ViewBuilder profileIcon: @escaping (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
     ) {
         self.summaries = summaries
         self.onTapShowAnalytics = onTapShowAnalytics
+        self.profileIcon = profileIcon
     }
 
     public var body: some View {
@@ -36,17 +40,21 @@ public struct ContributionSummaryContent: View {
                 .foregroundStyle(.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             if summaries.hasData {
-                MemberShareSummary(items: summaries.items.map { item in
-                    .init(
-                        id: item.userId,
-                        name: item.userName,
-                        value: item.monthlyPoint.value,
-                        detail: .localized(
-                            "\(item.achievedCount)件・\(item.monthlyPoint.value)pt",
-                            comment: "メンバーが今月終えた家事の件数と、もらったポイント"
+                MemberShareSummary(
+                    items: summaries.items.map { item in
+                        .init(
+                            id: item.userId,
+                            name: item.userName,
+                            value: item.monthlyPoint.value,
+                            detail: .localized(
+                                "\(item.achievedCount)件・\(item.monthlyPoint.value)pt",
+                                comment: "メンバーが今月終えた家事の件数と、もらったポイント"
+                            ),
+                            profileImageStoragePath: item.profileImageStoragePath
                         )
-                    )
-                })
+                    },
+                    profileIcon: profileIcon
+                )
                 showAnalyticsButton
             } else {
                 emptyContent
@@ -106,7 +114,8 @@ private extension ContributionSummaryContent {
                 userName: "田中",
                 isMe: true,
                 monthlyPoint: .init(value: 120),
-                achievedCount: 5
+                achievedCount: 5,
+                profileImageStoragePath: "Account/user1/ProfileImages/a.jpg"
             ),
             UserPointSummary(
                 userId: "user2",
@@ -116,7 +125,8 @@ private extension ContributionSummaryContent {
                 achievedCount: 2
             ),
         ]),
-        onTapShowAnalytics: {}
+        onTapShowAnalytics: {},
+        profileIcon: ProfileIcon.preview
     )
     .environment(\.now, .previewDate(year: 2026, month: 4, day: 1))
     .setupEnvironmentForPreview()
@@ -128,7 +138,8 @@ private extension ContributionSummaryContent {
 #Preview("ContributionSummaryContent_データ無し", traits: .sizeThatFitsLayout) {
     ContributionSummaryContent(
         summaries: AllUserPointSummary(items: []),
-        onTapShowAnalytics: {}
+        onTapShowAnalytics: {},
+        profileIcon: ProfileIcon.preview
     )
     .environment(\.now, .previewDate(year: 2026, month: 4, day: 1))
     .setupEnvironmentForPreview()

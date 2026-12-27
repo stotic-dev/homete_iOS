@@ -10,12 +10,23 @@ import SwiftUI
 ///
 /// バーの色は`MemberChartPalette`と同じく、渡された並び（自分が先頭）の順に割り当てる。
 /// 値が0のメンバーはバーに出さず、一覧には出す。
-public struct MemberShareSummary: View {
+///
+/// 一覧の行は「色の点・プロフィール画像・名前・値」の順に並べる。色の点はバーの凡例なので、画像を出すときも残す。
+/// 画像の読み込みは持たず、`profileIcon`をロジックを持つView（`XxxFeature`）から差し込んでもらう。
+public struct MemberShareSummary<ProfileIconContent: View>: View {
 
     let items: [Item]
+    let profileIcon: (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
 
-    public init(items: [Item]) {
+    /// - Parameters:
+    ///   - items: 並べるメンバーと値（自分が先頭）
+    ///   - profileIcon: プロフィール画像。保存先と直径から、読み込んで表示するViewを返す
+    public init(
+        items: [Item],
+        @ViewBuilder profileIcon: @escaping (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
+    ) {
         self.items = items
+        self.profileIcon = profileIcon
     }
 
     public var body: some View {
@@ -32,25 +43,46 @@ public struct MemberShareSummary: View {
 
 }
 
+public extension MemberShareSummary where ProfileIconContent == EmptyView {
+
+    /// プロフィール画像を出さない一覧。画像を読み込めないところ（App Intentのスニペットなど）で使う
+    init(items: [Item]) {
+        self.init(items: items, profileIcon: { _, _ in EmptyView() })
+    }
+
+}
+
 public extension MemberShareSummary {
 
-    struct Item: Identifiable, Sendable {
+    typealias Item = MemberShareSummaryItem
 
-        public let id: String
-        /// メンバーの名前。ユーザーが入力した文字なので翻訳しない
-        public let name: String
-        /// バーの長さの元にする値
-        public let value: Int
-        /// 一覧の右側に出す値の説明（例: 3件・60pt）
-        public let detail: LocalizedStringResource
+}
 
-        public init(id: String, name: String, value: Int, detail: LocalizedStringResource) {
-            self.id = id
-            self.name = name
-            self.value = value
-            self.detail = detail
-        }
+/// `MemberShareSummary`に並べるメンバー1人分の値
+public struct MemberShareSummaryItem: Identifiable, Sendable {
 
+    public let id: String
+    /// メンバーの名前。ユーザーが入力した文字なので翻訳しない
+    public let name: String
+    /// メンバーのプロフィール画像の保存先。未登録なら`nil`
+    public let profileImageStoragePath: String?
+    /// バーの長さの元にする値
+    public let value: Int
+    /// 一覧の右側に出す値の説明（例: 3件・60pt）
+    public let detail: LocalizedStringResource
+
+    public init(
+        id: String,
+        name: String,
+        value: Int,
+        detail: LocalizedStringResource,
+        profileImageStoragePath: String? = nil
+    ) {
+        self.id = id
+        self.name = name
+        self.profileImageStoragePath = profileImageStoragePath
+        self.value = value
+        self.detail = detail
     }
 
 }
@@ -64,6 +96,9 @@ private extension MemberShareSummary {
             Circle()
                 .fill(color)
                 .frame(width: 10, height: 10)
+            // 色の点・画像・名前の順に並べる組み方なので、ProfileNameLabelではなく画像だけを差し込む
+            profileIcon(item.profileImageStoragePath, Self.profileIconDiameter)
+                .accessibilityHidden(true)
             Text(verbatim: item.name)
                 .font(with: .body)
                 .foregroundStyle(.textPrimary)
@@ -75,6 +110,11 @@ private extension MemberShareSummary {
                 .foregroundStyle(.textPrimary)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// プロフィール画像の直径。名前の文字（`body`）と並べて浮かない、`ProfileNameLabel`の`.medium`と同じ大きさ
+    static var profileIconDiameter: CGFloat {
+        28
     }
 
 }
@@ -111,27 +151,65 @@ struct MemberShareBar: View {
 
 }
 
+#if DEBUG
 #Preview("MemberShareSummary_2人", traits: .sizeThatFitsLayout) {
+    MemberShareSummary(
+        items: [
+            .init(
+                id: "1",
+                name: "たいち",
+                value: 580,
+                detail: "29件・580pt",
+                profileImageStoragePath: "Account/1/ProfileImages/a.jpg"
+            ),
+            .init(id: "2", name: "はなこ", value: 420, detail: "21件・420pt"),
+        ],
+        profileIcon: ProfileIcon.preview
+    )
+    .padding(.space16)
+}
+
+#Preview("MemberShareSummary_実績0のメンバーあり", traits: .sizeThatFitsLayout) {
+    MemberShareSummary(
+        items: [
+            .init(id: "1", name: "たいち", value: 60, detail: "3件・60pt"),
+            .init(id: "2", name: "はなこ", value: 0, detail: "0件・0pt"),
+            .init(id: "3", name: "じろう", value: 20, detail: "1件・20pt"),
+        ],
+        profileIcon: ProfileIcon.preview
+    )
+    .padding(.space16)
+}
+
+#Preview("MemberShareSummary_全員0", traits: .sizeThatFitsLayout) {
+    MemberShareSummary(
+        items: [
+            .init(id: "1", name: "たいち", value: 0, detail: "0件・0pt"),
+            .init(id: "2", name: "はなこ", value: 0, detail: "0件・0pt"),
+        ],
+        profileIcon: ProfileIcon.preview
+    )
+    .padding(.space16)
+}
+
+// 名前が長いときは、点と画像と値を縮めずに名前の末尾を省略する
+#Preview("MemberShareSummary_長い名前", traits: .sizeThatFitsLayout) {
+    MemberShareSummary(
+        items: [
+            .init(id: "1", name: "じゅげむじゅげむごこうのすりきれかいじゃりすいぎょ", value: 580, detail: "29件・580pt"),
+            .init(id: "2", name: "はなこ", value: 420, detail: "21件・420pt"),
+        ],
+        profileIcon: ProfileIcon.preview
+    )
+    .padding(.space16)
+}
+
+// 画像を読み込めないところ（App Intentのスニペット）では、画像を出さずに点と名前を並べる
+#Preview("MemberShareSummary_画像なし", traits: .sizeThatFitsLayout) {
     MemberShareSummary(items: [
         .init(id: "1", name: "たいち", value: 580, detail: "29件・580pt"),
         .init(id: "2", name: "はなこ", value: 420, detail: "21件・420pt"),
     ])
     .padding(.space16)
 }
-
-#Preview("MemberShareSummary_実績0のメンバーあり", traits: .sizeThatFitsLayout) {
-    MemberShareSummary(items: [
-        .init(id: "1", name: "たいち", value: 60, detail: "3件・60pt"),
-        .init(id: "2", name: "はなこ", value: 0, detail: "0件・0pt"),
-        .init(id: "3", name: "じろう", value: 20, detail: "1件・20pt"),
-    ])
-    .padding(.space16)
-}
-
-#Preview("MemberShareSummary_全員0", traits: .sizeThatFitsLayout) {
-    MemberShareSummary(items: [
-        .init(id: "1", name: "たいち", value: 0, detail: "0件・0pt"),
-        .init(id: "2", name: "はなこ", value: 0, detail: "0件・0pt"),
-    ])
-    .padding(.space16)
-}
+#endif

@@ -343,7 +343,7 @@ public extension HouseworkListStore {
             templateContext: templateContext
         )
         do {
-            try await houseworkClient.insertOrUpdateItems(plan.writes, cohabitantId)
+            try await houseworkClient.insertOrUpdateItems(plan.writes, cohabitantId, plan.writesRequest)
         } catch {
             analyticsClient.log(.housework(.postpone(step: step, outcome: plan.outcome, isSuccess: false)))
             throw error

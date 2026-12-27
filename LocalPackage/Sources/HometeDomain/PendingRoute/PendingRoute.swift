@@ -8,7 +8,7 @@ import Foundation
 /// 通知のタップやApp Intentでアプリを開いたときに表示する画面
 public enum PendingRoute: Equatable, Sendable {
 
-    /// 家事の詳細画面（通知のタップ）
+    /// 家事の詳細画面（ありがとう・家事のお願いの通知のタップ）
     case houseworkDetail(houseworkId: String)
     /// 今日の家事の完了シート（App Intent）
     /// - Note: 家事は日ごとに別のIDになるため、日をまたいでも変わらない家事の名前で指定する
@@ -30,6 +30,8 @@ public extension PendingRoute {
     /// - Returns: 開く画面が決まっていない通知の場合は`nil`
     init?(userInfo: [AnyHashable: Any]) {
         if let data = HouseworkThanksNotificationData(userInfo: userInfo) {
+            self = .houseworkDetail(houseworkId: data.houseworkId)
+        } else if let data = HouseworkRequestNotificationData(userInfo: userInfo) {
             self = .houseworkDetail(houseworkId: data.houseworkId)
         } else if let data = InquiryReplyNotificationData(userInfo: userInfo) {
             self = .inquiryDetail(inquiryId: data.inquiryId)
