@@ -26,7 +26,7 @@
 | ダッシュボード（今日の家事・貢献度のサマリーカード・励ましのカード・やり残している家事） | `dashboard*`・`contribution*` | `dashboard` | `houseworkComplete`・`contributionAnalytics`。pushで `thanksTargetList`（その上に `pastThanksTargetList`）・`incompleteHouseworkList`（その上に `houseworkDetail`）・`houseworkDetail` |
 | 家事ボード | `board*` | `houseworkBoard` | `houseworkRegister`・`houseworkBoardDatePicker`・`houseworkComplete`・`houseworkThanks`・`houseworkAddHelper`。pushで `houseworkDetail` |
 | 今日の未完了の家事の一覧 | `incomplete-list*` | `incompleteHouseworkList` | `houseworkComplete`（家事詳細は、ダッシュボードからpushで開いたときだけ開ける） |
-| 家事詳細（代役 `houseworkDetailHost` から開く） | `detail*` | `houseworkDetail` | `houseworkComplete`・`houseworkMemoEdit`・`houseworkAddHelper`・`houseworkPostponeDatePicker`・`houseworkThanks`・`houseworkImagePicker`・`houseworkImageViewer` |
+| 家事詳細（代役 `houseworkDetailHost` から開く） | `detail*` | `houseworkDetail` | `houseworkComplete`・`houseworkMemoEdit`・`houseworkAddHelper`・`houseworkRequest`・`houseworkPostponeDatePicker`・`houseworkThanks`・`houseworkImagePicker`・`houseworkImageViewer` |
 | ありがとうを伝えられる家事の一覧（今日・過去） | `thanks-today*`・`thanks-fails-once`・`thanks-past*` | `thanksTargetList`・`pastThanksTargetList` | `houseworkThanks` |
 | 家事メモの編集シート（代役 `memoEditHost` から開く） | `memo-*` | `houseworkMemoEdit` | なし |
 | 家事の登録シート（代役 `registerHouseworkHost` から開く） | `register*` | `registerHouseworkHost` | `registerHousework`・`houseworkMemoEdit` |
@@ -153,7 +153,7 @@ printf '%s\n' \
 | `houseworkTemplateItemEdit` | `openMemo`（メモの編集シートを出す。シートの操作は `houseworkMemoEdit` と同じ） / `confirm`（確定できるときだけ。追加する家事のIDは `new-1` から順に振る） / `close` | `.memoTapped` / `.confirmTapped` / `.closeTapped` |
 | `houseworkTemplateItemEdit` | `dismiss` | `HouseworkTemplateViewModel.Action.itemEditDismissed`（モーダルを下へスワイプ） |
 | `houseworkDetailHost` | `openDetail` | 代役が`HouseworkDetailViewModel`を作って詳細を開く |
-| `houseworkDetail` | `complete`・`sendThanks`・`addThanksMessage`・`editThanksMessage`・`addHelper`・`redo`・`returnToIncomplete`・`postpone`・`remove`（家事の状態で出しているものだけ。`houseworkDetail.primaryAction`・`menuActions` と同じ） | `HouseworkDetailViewModel.Action.actionTapped` |
+| `houseworkDetail` | `complete`・`sendThanks`・`addThanksMessage`・`editThanksMessage`・`addHelper`・`request`・`reassignRequest`・`withdrawRequest`・`redo`・`returnToIncomplete`・`postpone`・`remove`（家事の状態で出しているものだけ。`houseworkDetail.primaryAction`・`menuActions` と同じ） | `HouseworkDetailViewModel.Action.actionTapped` |
 | `houseworkDetail` | `editMemo`（メモを編集できる未完了の家事だけ） | `.editMemoTapped` |
 | `houseworkDetail` | `toggleMemoItem`（`id`。チェックリストがあり、チェックの保存中でないときだけ） | `.memoChecklistItemToggled` |
 | `houseworkDetail` | `back` | 代役がViewModelを閉じて詳細を外す（戻るボタン） |
@@ -167,6 +167,10 @@ printf '%s\n' \
 | `houseworkAddHelper` | `save`（担当者が変わり、配分を確定できるときだけ） / `close` | `.saveTapped` / `.closeTapped` |
 | `houseworkAddHelper` | `dismiss` | `HouseworkDetailViewModel.Action.addHelperDismissed`（シートを下へスワイプ） |
 | `houseworkAddHelper` | `dismissError`（エラーが出ているときだけ。ほかの操作は並ばない） | `.errorDismissed` |
+| `houseworkRequest` | `selectMember`（`userId`: `houseworkRequest.selectableMemberIds` のどれか） | `HouseworkRequestViewModel.Action.memberSelected` |
+| `houseworkRequest` | `request`（お願いする人を選んでいるときだけ） / `close` | `.requestTapped` / `.closeTapped` |
+| `houseworkRequest` | `dismiss` | `HouseworkDetailViewModel.Action.requestDismissed`（シートを下へスワイプ） |
+| `houseworkRequest` | `dismissError`（エラーが出ているときだけ。ほかの操作は並ばない） | `.errorDismissed` |
 | `houseworkComplete`・`houseworkMemoEdit`（家事詳細から開いたとき） | 上と同じ。`dismiss` だけ送り先が変わる | `HouseworkDetailViewModel.Action.completionDismissed` / `.memoEditDismissed` |
 | `houseworkDetail` | `addImage`（`source`: `library`・`camera`。プレミアムプランで画像を足せる未完了の家事だけ） | `HouseworkDetailImageViewModel.Action.addTapped` |
 | `houseworkDetail` | `showPremium`（無料プランの未完了の家事だけ） | `.premiumTapped` |
@@ -207,11 +211,11 @@ printf '%s\n' \
 | `frequentHouseworkImport` | `toggleCandidate`（`title`。登録済みの候補は押せない） / `import`（選んだ候補があるときだけ） / `close` / `dismiss` | `FrequentHouseworkImportViewModel.Action.candidateTapped` / `.importTapped` / `.closeTapped`、`FrequentHouseworkManagementViewModel.Action.importDismissed` |
 | `frequentHouseworkImport` | `showPremium` / `closeAlert`（上限の案内を出している間だけ） | `.upgradeTapped` / `.limitAlertDismissed` |
 | `registerHouseworkHost` | `openRegister` | 代役が`RegisterHouseworkViewModel`を作り、`.appeared`を送る |
-| `registerHousework` | `selectTab`（`tab`: `frequent`・`manual`） / `showPending`（登録予定があるときだけ） / `register`（登録できるときだけ。家事のIDは `id-1` から順に振る） / `cancel` / `dismiss`（入力していないときだけ） | `RegisterHouseworkViewModel.Action.tabSelected` / `.pendingEntriesTapped` / `.registerTapped` / `.cancelTapped`、代役がシートを閉じる |
+| `registerHousework` | `selectTab`（`tab`: `frequent`・`manual`） / `selectRequestee`（`userId`: `registerHousework.requestCandidateIds` のどれか、空ならお願いしない。登録予定があって、お願いできる同居人がいるときだけ） / `showPending`（登録予定があるときだけ） / `register`（登録できるときだけ。家事のIDは `id-1` から順に振る） / `cancel` / `dismiss`（入力していないときだけ） | `RegisterHouseworkViewModel.Action.tabSelected` / `.requesteeSelected` / `.pendingEntriesTapped` / `.registerTapped` / `.cancelTapped`、代役がシートを閉じる |
 | `registerHousework`（「いつもの家事」タブ） | `toggleFrequent`（`id`。無料プランで上限を超えた家事は押せない） / `manageFrequent` | `.frequentItemToggled` / `.manageFrequentTapped` |
 | `registerHousework`（「新しく入力」タブ） | `inputTitle`（`title`） / `selectPoint`（`point`: 1〜100） / `openMemo`（シートの操作は `houseworkMemoEdit` と同じ） / `useHistory`（`title`。入力履歴があるときだけ） / `queue`（続けて入力できるときだけ） | `.titleChanged` / `.pointChanged` / `.memoTapped` / `.historyTapped` / `.queueTapped` |
 | `registerHousework`（「新しく入力」タブ） | `toggleSaveAsFrequent`（同じ名前のいつもの家事が無いときだけ） / `selectCategory`（`id`。保存をオンにしているときだけ。「その他」は `uncategorized`） / `showFrequentLimit`（無料プランで上限に達しているときだけ） | `.savesAsFrequentChanged` / `.categoryChanged` / `.frequentLimitTapped` |
-| `registerHousework`（上に出したもの） | `removePending`（`id`: `pendingEntries` の `id`） / `close`（登録予定の一覧） / `confirmDiscard` / `cancelDiscard`（破棄の確認） / `showPremium` / `closeAlert`（上限の案内、いつもの家事に保存できなかったアラート） / `closePaywall` / `closeManagement` / `dismissError` | `.pendingEntryRemoved` / `.discardConfirmed` / `.frequentLimitPaywallTapped` / `.frequentSaveFailureConfirmed` / `.presentationDismissed` / `.errorDismissed` |
+| `registerHousework`（上に出したもの） | `removePending`（`id`: `pendingEntries` の `id`） / `close`（登録予定の一覧） / `confirmDiscard` / `cancelDiscard`（破棄の確認） / `showPremium` / `closeAlert`（上限の案内、いつもの家事に保存できなかったアラート、お願いできなかったアラート） / `closePaywall` / `closeManagement` / `dismissError` | `.pendingEntryRemoved` / `.discardConfirmed` / `.frequentLimitPaywallTapped` / `.frequentSaveFailureConfirmed` / `.requestFailureConfirmed` / `.presentationDismissed` / `.errorDismissed` |
 | `houseworkImageViewer` | `showImage`（`id`。画像が2枚以上のときだけ） / `deleteImage`（表示している画像を消せるときだけ） | `.pageChanged` / `.deleteTapped` |
 | `houseworkImageViewer` | `confirmDeleteImage` / `cancelDeleteImage`（消す前の確認を出している間だけ。ほかの操作は並ばない）、`closeImageAlert` / `dismissError`（アラートが出ているときだけ） | `.deleteConfirmed`＋`.deleteConfirmationDismissed` / `.deleteConfirmationDismissed`、`.imageErrorDismissed` / `.errorDismissed` |
 | `thanksTargetList`・`pastThanksTargetList` | `sendThanks`（`id`。まだ送っていない家事だけ） / `openThanks`（`id`） / `startSelecting`（まだ送っていない家事があるときだけ） / `dismissError`（エラーが出ているときだけ。ほかの操作は並ばない） | `ThanksTargetListViewModel.Action.heartTapped` / `.rowTapped` / `.selectingChanged(true)` / `.errorDismissed` |
