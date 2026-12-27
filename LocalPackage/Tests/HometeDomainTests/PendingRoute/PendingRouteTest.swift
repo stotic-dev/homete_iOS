@@ -24,6 +24,21 @@ struct PendingRouteTest {
         #expect(actual == .houseworkDetail(houseworkId: "houseworkId"))
     }
 
+    @Test("家事のお願いの通知は、お願いした・された家事の詳細画面を開く")
+    func initUserInfo_requestNotification_returnsHouseworkDetail() {
+        // Arrange
+
+        let userInfo: [AnyHashable: Any] = ["type": "houseworkRequest", "houseworkId": "houseworkId"]
+
+        // Act
+
+        let actual = PendingRoute(userInfo: userInfo)
+
+        // Assert
+
+        #expect(actual == .houseworkDetail(houseworkId: "houseworkId"))
+    }
+
     @Test("問い合わせの返信の通知は、返信が届いた問い合わせの詳細画面を開く")
     func initUserInfo_inquiryReplyNotification_returnsInquiryDetail() {
         // Arrange

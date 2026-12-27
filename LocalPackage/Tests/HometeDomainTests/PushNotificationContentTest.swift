@@ -134,6 +134,11 @@ struct PushNotificationContentTest {
                 data: .init(houseworkDate: Date(timeIntervalSince1970: 1_790_262_000))
             ),
             .thanksMessage(senderName: "はなこ", houseworkTitle: "洗濯", houseworkId: "houseworkId", comment: "ありがとう！"),
+            .init(
+                message: .requested(requesterName: "たろう", houseworkTitle: "ゴミ出し"),
+                requestData: .init(houseworkId: "houseworkId")
+            ),
+            .init(message: .requestedBulk(requesterName: "たろう", count: 3)),
         ]
     )
     func initUserInfo_payload_restoresContent(content: PushNotificationContent) {
@@ -144,6 +149,59 @@ struct PushNotificationContentTest {
         // Assert
 
         #expect(actual == content)
+    }
+
+    @Test(
+        "家事のお願いの通知は、誰が何をしたかをタイトルに載せ、本文は付けない",
+        arguments: [
+            (
+                PushNotificationContent.Message.requested(requesterName: "たろう", houseworkTitle: "ゴミ出し"),
+                "たろうさんから「ゴミ出し」をお願いされました"
+            ),
+            (.requestedBulk(requesterName: "たろう", count: 3), "たろうさんから3件の家事をお願いされました"),
+            (
+                .requestReassigned(reassignerName: "はなこ", houseworkTitle: "ゴミ出し", requesteeName: "じろう"),
+                "はなこさんが「ゴミ出し」をじろうさんにお願いし直しました"
+            ),
+            (.requestWithdrawn(withdrawerName: "はなこ", houseworkTitle: "ゴミ出し"), "はなこさんが「ゴミ出し」のお願いを取り下げました"),
+            (.requestCompleted(executorName: "はなこ", houseworkTitle: "ゴミ出し"), "はなこさんが、お願いした「ゴミ出し」を済ませました"),
+        ]
+    )
+    func requestMessages_returnsTitleWithoutBody(message: PushNotificationContent.Message, expectedTitle: String) {
+        // Arrange
+
+        let sut = PushNotificationContent(message: message)
+
+        // Act
+
+        let actual = (title: sut.title(locale: japanese), body: sut.body(locale: japanese))
+
+        // Assert
+
+        #expect(actual == (title: expectedTitle, body: ""))
+    }
+
+    @Test("サーバーが送る家事のお願いの通知から、種類と開く家事を読み取れる")
+    func initUserInfo_requestNotificationFromServer_restoresContent() {
+        // Arrange
+
+        let userInfo: [AnyHashable: Any] = [
+            "type": "houseworkRequest",
+            "houseworkId": "houseworkId",
+            "message": #"{"requestReassigned":{"reassignerName":"はなこ","houseworkTitle":"ゴミ出し","requesteeName":"じろう"}}"#,
+        ]
+
+        // Act
+
+        let actual = PushNotificationContent(userInfo: userInfo)
+
+        // Assert
+
+        let expected = PushNotificationContent(
+            message: .requestReassigned(reassignerName: "はなこ", houseworkTitle: "ゴミ出し", requesteeName: "じろう"),
+            requestData: .init(houseworkId: "houseworkId")
+        )
+        #expect(actual == expected)
     }
 
     @Test("通知の種類が載っていない場合（古いアプリから届いた通知など）は復元しない")
