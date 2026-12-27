@@ -18,9 +18,13 @@ import Foundation
 /// 応答が来ただけでは外さない。リスナーの値は、ほかの日の取り直しや同居人の変更でも届くため、
 /// 応答の後に届いた値が、その操作の書き込みを含むとは限らないから。
 ///
-/// 同じ家事（足す家事なら、同じ日・同じ名前の家事）への前の変更が残っている間は、続けて積んだ変更の
-/// 「呼んだ時点のサーバーの家事」を決めない。前の操作の分だけ変わったサーバーの値を、後の操作の反映と取り違えて外さないようにするため。
+/// 同じ家事への前の変更が残っている間は、続けて積んだ変更の「呼んだ時点のサーバーの家事」を決めない。
+/// 前の操作の分だけ変わったサーバーの値を、後の操作の反映と取り違えて外さないようにするため。
 /// 前の変更が外れたときのサーバーの値を、後の変更の基準にする。
+///
+/// 足す家事（もう一度やる）はサーバーが作る家事のIDが分からないので、同じ日・同じ名前の家事の件数で反映を見る。
+/// 呼んだ時点の件数に、先に呼んでまだ反映されていない同じ名前の家事の追加（もう一度やる・未登録の家事の登録）を足し、
+/// その件数に届いたら反映が届いたとみなす。いくつかの操作の反映が1つのスナップショットにまとめて届いても、外し漏れないようにするため。
 struct HouseworkPendingChanges: Equatable {
 
     /// 変更を積んだ操作を見分ける番号
@@ -94,6 +98,11 @@ extension HouseworkPendingChanges {
         settle(with: server)
     }
 
+    /// 手元で足しただけで、まだサーバーに無い家事か（もう一度やるの仮のID）
+    func isInsertedLocally(_ item: HouseworkItem) -> Bool {
+        changes.contains { $0.kind == .inserting && $0.item.id == item.id }
+    }
+
     /// サーバーの家事に変更を重ねる
     ///
     /// 置き換える家事はサーバーの並びの位置のまま、一覧に無い家事はその日の後ろに足す。
@@ -124,26 +133,43 @@ extension HouseworkPendingChanges {
 
 private extension HouseworkPendingChanges {
 
-    /// 呼んだ変更の基準を決め、反映が届いた変更を外す
+    /// 反映が届いた変更を外し、呼んだ変更の基準を決める
     ///
-    /// 外すと、同じ家事の後の変更が基準を決められるようになるので、外れるものが無くなるまで繰り返す
+    /// 外すと同じ家事の後の変更が基準を決められるようになり、決めた基準ですぐ外れることもあるので、
+    /// 外れるものも基準を決めるものも無くなるまで繰り返す。先に外すのは、反映が届いた前の変更を、
+    /// 後の足す家事の見込みの件数に数えないようにするため
     mutating func settle(with server: StoredAllHouseworkList) {
         while true {
-            captureBaselines(from: server)
             let count = changes.count
             changes.removeAll { $0.isSettled(in: server) }
-            guard changes.count != count else { return }
+            let hasCaptured = captureBaselines(from: server)
+            guard changes.count != count || hasCaptured else { return }
         }
     }
 
-    /// 呼んだ変更のうち、同じものへの前の変更が残っていないものに、今のサーバーの家事を基準として持たせる
-    mutating func captureBaselines(from server: StoredAllHouseworkList) {
+    /// 呼んだ変更のうち、同じ家事への前の変更が残っていないものに、今のサーバーの家事を基準として持たせる
+    /// - Returns: 基準を決めた変更があったか
+    mutating func captureBaselines(from server: StoredAllHouseworkList) -> Bool {
+        var hasCaptured = false
         for index in changes.indices where changes[index].isSent && changes[index].baseline == nil {
             let change = changes[index]
-            guard !changes[..<index].contains(where: { $0.overlaps(change) }) else { continue }
+            let earlier = changes[..<index]
+            switch change.kind {
+            case .replacing:
+                guard !earlier.contains(where: { $0.kind == .replacing && $0.key == change.key }) else { continue }
 
-            changes[index].baseline = Baseline(of: change, in: server)
+                changes[index].baseline = .item(server.item(change.item))
+                hasCaptured = true
+
+            case .inserting:
+                let pendingAdditions = earlier.count { $0.addsSameTitleItem(as: change, in: server) }
+                changes[index].baseline = .sameTitleCount(
+                    expected: server.sameTitleCount(of: change.item) + pendingAdditions + 1
+                )
+                hasCaptured = true
+            }
         }
+        return hasCaptured
     }
 
 }
@@ -163,27 +189,43 @@ private extension HouseworkPendingChanges {
         /// 反映が届いたかを比べる、サーバーの家事。呼ぶ前と、同じ家事への前の変更が残っている間は`nil`
         var baseline: Baseline?
 
-        /// 外してサーバーの値を出してよいか
-        ///
-        /// 基準を決めた（関数を呼んだ）後に、サーバーの家事が基準から変わったか、楽観的に出した値と同じになったら外す
-        func isSettled(in server: StoredAllHouseworkList) -> Bool {
-            guard let baseline else { return false }
-            if baseline != Baseline(of: self, in: server) {
-                return true
-            }
-            return kind == .replacing && server.item(item) == item
+        var key: Key {
+            .init(indexedDate: item.indexedDate, id: item.id)
         }
 
-        /// 前の変更と同じものを変えているか
+        /// 外してサーバーの値を出してよいか
         ///
-        /// 足す家事はサーバーが作る家事のIDが分からず、同じ日・同じ名前の件数で反映を見るので、
-        /// 同じ日・同じ名前の家事への変更とも重なるとみなす（未登録の家事を完了にすると、その名前の件数が増えるため）
-        func overlaps(_ other: Change) -> Bool {
-            if kind == .replacing, other.kind == .replacing {
-                return item.indexedDate == other.item.indexedDate && item.id == other.item.id
+        /// 基準を決めた（関数を呼んだ）後に、置き換える家事はサーバーの家事が基準から変わったか、楽観的に出した値と
+        /// 同じになったら、足す家事は同じ名前の家事が見込んだ件数に届いたら外す
+        func isSettled(in server: StoredAllHouseworkList) -> Bool {
+            switch baseline {
+            case nil:
+                false
+
+            case let .item(serverItem):
+                server.item(item) != serverItem || server.item(item) == item
+
+            case let .sameTitleCount(expected):
+                server.sameTitleCount(of: item) >= expected
             }
-            return item.indexedDate == other.item.indexedDate && item.title == other.item.title
         }
+
+        /// 反映が届くと、`other`と同じ日・同じ名前の家事がサーバーに1件増えるか
+        ///
+        /// もう一度やるのほか、未登録の家事（テンプレートから出している家事）を完了・「やらない」にしても、
+        /// サーバーがその名前の家事を作るので増える
+        func addsSameTitleItem(as other: Change, in server: StoredAllHouseworkList) -> Bool {
+            guard item.indexedDate == other.item.indexedDate, item.title == other.item.title else { return false }
+
+            return kind == .inserting || server.item(item) == nil
+        }
+
+    }
+
+    struct Key: Equatable {
+
+        let indexedDate: HouseworkIndexedDate
+        let id: String
 
     }
 
@@ -199,20 +241,19 @@ private extension HouseworkPendingChanges {
 
         /// 置き換える家事。一覧に無い（まだ登録されていない）なら`nil`
         case item(HouseworkItem?)
-        /// その日の、同じ名前の家事の件数
-        case sameTitleCount(Int)
+        /// その日の同じ名前の家事が、この件数に届いたら反映が届いたとみなす
+        case sameTitleCount(expected: Int)
 
-        init(of change: Change, in server: StoredAllHouseworkList) {
-            switch change.kind {
-            case .replacing:
-                self = .item(server.item(change.item))
+    }
 
-            case .inserting:
-                let day = server.value.first { $0.metaData.indexedDate == change.item.indexedDate }
-                self = .sameTitleCount(day?.items.count { $0.title == change.item.title } ?? 0)
-            }
-        }
+}
 
+private extension StoredAllHouseworkList {
+
+    /// その日の、同じ名前の家事の件数
+    func sameTitleCount(of item: HouseworkItem) -> Int {
+        let day = value.first { $0.metaData.indexedDate == item.indexedDate }
+        return day?.items.count { $0.title == item.title } ?? 0
     }
 
 }
