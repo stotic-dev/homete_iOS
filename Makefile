@@ -116,15 +116,18 @@ run-cli: ## CLIを起動する。標準入力の ls / do <JSON> に標準出力�
 		swift build --package-path $(CURDIR)/AgentToolsPackage --disable-sandbox --product homete-cli 1>&2
 	@$(CURDIR)/AgentToolsPackage/.build/debug/homete-cli --scenario $(or $(SCENARIO),today) --backend $(or $(BACKEND),fixture)
 
+CLI_MONKEY_LOCK := $(if $(filter emulator,$(BACKEND)),scripts/with-emulator-lock.sh)
+
 cli-monkey: ## CLIをランダムに操作して、クラッシュ・ハング・不整合を探す（SEEDS=5 STEPS=200 START_SEED=0 JOBS=4 SCENARIOS="<名前> …" BACKEND=fixture|emulator）。ローカル専用
 	@scripts/with-local-package-lock.sh $(CURDIR)/AgentToolsPackage -- \
 		swift build --package-path $(CURDIR)/AgentToolsPackage --disable-sandbox --product homete-cli 1>&2
-	python3 scripts/cli-monkey.py run --seeds $(or $(SEEDS),5) --steps $(or $(STEPS),200) \
+	@# エミュレーター向けは、ほかのエミュレーターのテストと中身を消し合わないよう、実行全体でロックを取る（with-emulator-lock.sh）
+	$(CLI_MONKEY_LOCK) python3 scripts/cli-monkey.py run --seeds $(or $(SEEDS),5) --steps $(or $(STEPS),200) \
 		--start-seed $(or $(START_SEED),0) --jobs $(or $(JOBS),4) --backend $(or $(BACKEND),fixture) \
 		$(foreach s,$(SCENARIOS),--scenario $(s)) --out $(CURDIR)/Build/cli-monkey
 
 cli-monkey-replay: ## make cli-monkey で見つけた問題の最小の手順を流し直す（INDEX=<report.jsonのissuesの番号>、REPORT=<report.json>）
-	python3 scripts/cli-monkey.py replay $(or $(REPORT),$(CURDIR)/Build/cli-monkey/report.json) --index $(or $(INDEX),0) \
+	$(CLI_MONKEY_LOCK) python3 scripts/cli-monkey.py replay $(or $(REPORT),$(CURDIR)/Build/cli-monkey/report.json) --index $(or $(INDEX),0) \
 		--backend $(or $(BACKEND),fixture)
 
 snapshot-affected: ## 直接変えたHometeUI・FeatureUIのプレビューだけ、ローカルでVRTを流す（BASE=<ref>）。参照スナップショットは更新しない
