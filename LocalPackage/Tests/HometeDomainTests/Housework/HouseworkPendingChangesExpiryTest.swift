@@ -46,6 +46,19 @@ struct HouseworkPendingChangesExpiryTest {
         [.init(userId: "own", percentage: 50, point: 5), .init(userId: "partner", percentage: 50, point: 5)]
     }
 
+    /// 端末で完了にした洗濯に、手伝った人を足したもの
+    private var laundryWithHelpersLocally: HouseworkItem {
+        .makeForTest(
+            id: "laundry",
+            indexedDate: day,
+            title: "洗濯",
+            point: 10,
+            state: .completed,
+            executors: helpers,
+            executedAt: .previewDate(year: 2026, month: 1, day: 1, hour: 9)
+        )
+    }
+
     @Test("未完了に戻す・完了・手伝った人の追加と続け、最後の値だけが届いたら、サーバーの完了日時が違っても全部外す")
     func stacked_onlyFinalValueWithServerTime_settlesAll() {
         // Arrange
@@ -55,7 +68,7 @@ struct HouseworkPendingChangesExpiryTest {
         changes.add(.replacing([laundry]), for: 0)
         changes.markSent(0, server: server)
         changes.add(.replacing([laundryCompletedLocally]), for: 1)
-        changes.add(.replacing([laundryCompletedLocally.updateExecutors(helpers)]), for: 2)
+        changes.add(.replacing([laundryWithHelpersLocally]), for: 2)
         changes.markSucceeded(0, server: server)
         changes.markSent(1, server: server)
         changes.markSucceeded(1, server: server)
@@ -136,7 +149,7 @@ struct HouseworkPendingChangesExpiryTest {
         changes.add(.replacing([laundry]), for: 0)
         changes.markSent(0, server: server)
         changes.markSucceeded(0, server: server)
-        changes.add(.replacing([laundryCompletedLocally.updateExecutors(helpers)]), for: 1)
+        changes.add(.replacing([laundryWithHelpersLocally]), for: 1)
         changes.markSent(1, server: server)
 
         // Act
@@ -145,7 +158,7 @@ struct HouseworkPendingChangesExpiryTest {
 
         // Assert
 
-        #expect(changes.applied(to: server) == list([laundryCompletedLocally.updateExecutors(helpers)]))
+        #expect(changes.applied(to: server) == list([laundryWithHelpersLocally]))
     }
 
 }

@@ -783,12 +783,10 @@ private extension HouseworkListStore {
 
     /// 待っても反映が届いたと分からなければ、操作の変更を外してサーバーの値を出す
     func expireAfterWaiting(_ operationId: HouseworkPendingChanges.OperationID) {
-        Task { [weak self, waitBeforeExpiringChange] in
+        Task { [waitBeforeExpiringChange] in
             await waitBeforeExpiringChange()
-            guard let self else { return }
-
-            pendingChanges.expire(operationId, server: serverItems)
-            refreshItems()
+            self.pendingChanges.expire(operationId, server: self.serverItems)
+            self.refreshItems()
         }
     }
 
