@@ -384,6 +384,8 @@ def run_one(scenario: str, seed: int, steps: int, backend: str, timeout: float, 
             history.append(line)
             request = json.loads(line[3:])
             result.actions.add(f"{screen}:{request['action']}")
+            # 縮小・再現で手順を削ると、前提の操作が無くなって並んでいない操作を押すことがある。その拒否は正常なので数えない
+            listed = request["action"] in {a["name"] for a in snapshot.get("availableActions", [])}
             kind, out = cli.send(line)
             result.steps_done = step
             if kind != "ok":
@@ -397,7 +399,8 @@ def run_one(scenario: str, seed: int, steps: int, backend: str, timeout: float, 
                 code = response.get("error", {}).get("code", "?")
                 message = response.get("error", {}).get("message", "")
                 if code in ("actionNotAvailable", "unknownAction"):
-                    issue("notAvailable", step, screen, f"{request['action']}: {code} {message}")
+                    if listed:
+                        issue("notAvailable", step, screen, f"{request['action']}: {code} {message}")
                 elif code == "invalidArguments" and deliberately_invalid:
                     pass
                 elif code == "invalidArguments" and fixed_steps is not None:
