@@ -58,6 +58,110 @@ struct HouseworkCompleteViewModelTest {
         #expect(viewModel.state == expected)
     }
 
+    @Test("完了を押すと、応答を待たずに、配るポイントの合計でほめる演出に切り替える")
+    func completeTappedPraisesBeforeResponse() async {
+        // Arrange
+
+        let response = AsyncStream<Void>.makeStream()
+        let viewModel = makeViewModel(commandClient: .init(complete: { commands, _ in
+            for await _ in response.stream {
+                break
+            }
+            return commands.map { .init(houseworkId: $0.item.id, executors: [.solo(userId: "own", point: 12)]) }
+        }))
+        viewModel.send(.effortSelected(.hard))
+
+        // Act
+
+        viewModel.send(.completeTapped)
+
+        // Assert
+
+        // 「がんばった」は1.2倍なので、10ptを12ptにして配る
+        let expected = HouseworkCompleteViewModel.State(
+            allocation: .init(memberIds: ["own", "partner"], selectedIds: ["own"], basePoint: 10, effort: .hard),
+            isCompleting: true,
+            completedPoint: 12
+        )
+        #expect(viewModel.state == expected)
+        response.continuation.yield()
+        await tasks.waitUntilIdle()
+    }
+
+    @Test("応答の前にほめる演出を見せ終わったら、閉じずに待ち、成功の応答が来てから完了として親へ伝える")
+    func praiseFinishedBeforeResponse_finishesAfterSuccess() async {
+        // Arrange
+
+        let response = AsyncStream<Void>.makeStream()
+        var outcomes: [HouseworkCompleteViewModel.Outcome] = []
+        let viewModel = makeViewModel(
+            commandClient: .init(complete: { commands, _ in
+                for await _ in response.stream {
+                    break
+                }
+                return commands.map { .init(houseworkId: $0.item.id, executors: [.solo(userId: "own", point: 10)]) }
+            }),
+            onFinish: { outcomes.append($0) }
+        )
+        viewModel.send(.completeTapped)
+        viewModel.send(.praiseFinished)
+        let outcomesBeforeResponse = outcomes
+
+        // Act
+
+        response.continuation.yield()
+        await tasks.waitUntilIdle()
+
+        // Assert
+
+        #expect(PraiseResult(outcomesBeforeResponse: outcomesBeforeResponse, outcomes: outcomes, state: viewModel.state)
+            == .init(
+                outcomesBeforeResponse: [],
+                outcomes: [.completed],
+                state: .init(
+                    allocation: .init(memberIds: ["own", "partner"], selectedIds: ["own"], basePoint: 10),
+                    completedPoint: 10,
+                    hasFinishedPraise: true
+                )
+            ))
+    }
+
+    @Test("ほめる演出を見せ終わった後に失敗の応答が来たら、閉じずに演出をやめて入力に戻し、失敗を出す")
+    func praiseFinishedBeforeResponse_revertsOnFailure() async {
+        // Arrange
+
+        let response = AsyncStream<Void>.makeStream()
+        var outcomes: [HouseworkCompleteViewModel.Outcome] = []
+        let viewModel = makeViewModel(
+            commandClient: .init(complete: { _, _ in
+                for await _ in response.stream {
+                    break
+                }
+                throw DomainError.noNetwork
+            }),
+            onFinish: { outcomes.append($0) }
+        )
+        viewModel.send(.completeTapped)
+        viewModel.send(.praiseFinished)
+
+        // Act
+
+        response.continuation.yield()
+        await tasks.waitUntilIdle()
+
+        // Assert
+
+        #expect(PraiseResult(outcomesBeforeResponse: [], outcomes: outcomes, state: viewModel.state)
+            == .init(
+                outcomesBeforeResponse: [],
+                outcomes: [],
+                state: .init(
+                    allocation: .init(memberIds: ["own", "partner"], selectedIds: ["own"], basePoint: 10),
+                    error: .noNetwork
+                )
+            ))
+    }
+
     @Test("完了にすると、選んだ担当者・頑張り度で家事を完了として書き込む")
     func completeWritesItem() async {
         // Arrange
@@ -204,7 +308,8 @@ struct HouseworkCompleteViewModelTest {
 
         let expected = HouseworkCompleteViewModel.State(
             allocation: .init(memberIds: ["own", "partner"], selectedIds: ["own"], basePoint: 10),
-            isCompleting: true
+            isCompleting: true,
+            completedPoint: 10
         )
         #expect(viewModel.state == expected)
         #expect(outcomes.isEmpty)
@@ -227,7 +332,8 @@ struct HouseworkCompleteViewModelTest {
 
         let expected = HouseworkCompleteViewModel.State(
             allocation: .init(memberIds: ["own", "partner"], selectedIds: ["own"], basePoint: 10),
-            isCompleting: true
+            isCompleting: true,
+            completedPoint: 10
         )
         #expect(viewModel.state == expected)
     }
@@ -290,5 +396,13 @@ struct HouseworkCompleteViewModelTest {
             onFinish: onFinish
         )
     }
+
+}
+
+private struct PraiseResult: Equatable {
+
+    let outcomesBeforeResponse: [HouseworkCompleteViewModel.Outcome]
+    let outcomes: [HouseworkCompleteViewModel.Outcome]
+    let state: HouseworkCompleteViewModel.State
 
 }

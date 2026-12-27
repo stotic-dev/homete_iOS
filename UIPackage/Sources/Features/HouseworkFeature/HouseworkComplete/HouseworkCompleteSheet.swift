@@ -96,15 +96,13 @@ private struct HouseworkCompleteSheetContent: View {
             )
         }
         .presentationDragIndicator(.visible)
-        // 完了にしている途中に閉じると「閉じたのに完了になった」ように見えるうえ、ViewModelは閉じる操作を受け付けないため、
-        // スワイプでも閉じられないようにする
+        // 応答を待っている間に閉じると、失敗したときに入力へ戻せないうえ、ViewModelは閉じる操作を受け付けないため、
+        // スワイプでも閉じられないようにする。応答を待っている間は、ほめる演出を出しているのでローディングは重ねない
         .interactiveDismissDisabled(!viewModel.state.canDismiss)
-        .fullScreenLoadingIndicator(LoadingStateStore(isLoading: viewModel.state.isCompleting))
         .commonError(content: errorContent)
-        // ほめる文言は毎回ランダムに選ぶので、完了にできた時点で1回だけ決める
+        // ほめる文言は毎回ランダムに選ぶので、完了を押した時点で1回だけ決める。失敗したら消して入力に戻す
         .onChange(of: viewModel.state.completedPoint, initial: true) { _, point in
-            guard let point else { return }
-            praise = .init(houseworkTitle: viewModel.item.originalItem.title, point: point)
+            praise = point.map { .init(houseworkTitle: viewModel.item.originalItem.title, point: $0) }
         }
         .trackScreenView(.houseworkComplete)
     }

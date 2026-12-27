@@ -21,10 +21,14 @@ public final class HouseworkCompleteViewModel: Identifiable {
         public var allocation: HouseworkExecutorAllocation
         /// 配分の調整を開いているか
         public var isExpandedAllocation: Bool
-        /// 完了にしている途中か
+        /// 完了の関数の応答を待っているか
         public var isCompleting = false
-        /// 完了にできたときに担当者へ配ったポイントの合計。入るとほめる演出に切り替える
+        /// 担当者へ配るポイントの合計。完了を押すと、応答を待たずに入れてほめる演出に切り替える
+        ///
+        /// サーバーと同じ規則で手元で出した値。失敗したら消して、入力に戻す
         public var completedPoint: Int?
+        /// 応答を待っている間に、ほめる演出を見せ終わったか。応答が来たら閉じる
+        public var hasFinishedPraise = false
         /// 直前の完了が失敗した理由。閉じる操作（`.errorDismissed`）か次の完了で消える
         public var error: DomainError?
 
@@ -33,12 +37,14 @@ public final class HouseworkCompleteViewModel: Identifiable {
             isExpandedAllocation: Bool = false,
             isCompleting: Bool = false,
             completedPoint: Int? = nil,
+            hasFinishedPraise: Bool = false,
             error: DomainError? = nil
         ) {
             self.allocation = allocation
             self.isExpandedAllocation = isExpandedAllocation
             self.isCompleting = isCompleting
             self.completedPoint = completedPoint
+            self.hasFinishedPraise = hasFinishedPraise
             self.error = error
         }
 
@@ -57,7 +63,7 @@ public final class HouseworkCompleteViewModel: Identifiable {
             isEditable
         }
 
-        /// シートを下へスワイプして閉じられるか。完了にしている途中は閉じられない
+        /// シートを下へスワイプして閉じられるか。応答を待っている間は閉じられない（失敗したら入力に戻すため）
         public var canDismiss: Bool {
             !isCompleting
         }
@@ -99,7 +105,7 @@ public final class HouseworkCompleteViewModel: Identifiable {
     enum Message {
 
         case action(Action)
-        case completeFinished(Result<Int, DomainError>)
+        case completeFinished(Result<Void, DomainError>)
 
     }
 
@@ -164,13 +170,17 @@ private extension HouseworkCompleteViewModel {
         case let .action(action):
             handle(action)
 
-        case let .completeFinished(.success(point)):
+        case .completeFinished(.success):
             state.isCompleting = false
-            state.completedPoint = point
+            if state.hasFinishedPraise {
+                onFinish(.completed)
+            }
 
         case let .completeFinished(.failure(error)):
-            // 入力は残し、そのまま再試行できるようにする
+            // ほめる演出をやめて入力に戻し、そのまま再試行できるようにする。一覧の家事はStoreが元に戻している
             state.isCompleting = false
+            state.completedPoint = nil
+            state.hasFinishedPraise = false
             state.error = error
         }
     }
@@ -189,6 +199,8 @@ private extension HouseworkCompleteViewModel {
             guard state.canComplete else { return }
             state.isCompleting = true
             state.error = nil
+            // 応答を待たずにほめる。ポイントはサーバーと同じ規則で配る合計（頑張り度で上乗せした後）
+            state.completedPoint = state.allocation.totalPoint
             complete(allocation: state.allocation)
 
         case .closeTapped:
@@ -198,6 +210,11 @@ private extension HouseworkCompleteViewModel {
 
         case .praiseFinished:
             guard state.isPraising else { return }
+            // 応答を待っている間は、失敗したら入力に戻せるよう閉じずに待つ
+            guard !state.isCompleting else {
+                state.hasFinishedPraise = true
+                return
+            }
             onFinish(.completed)
 
         case .errorDismissed:
@@ -233,9 +250,9 @@ private extension HouseworkCompleteViewModel {
             return
         }
         tasks.run { [item, step, account, houseworkListStore] in
-            let result: Result<Int, DomainError>
+            let result: Result<Void, DomainError>
             do {
-                let savedExecutors = try await houseworkListStore.complete(
+                try await houseworkListStore.complete(
                     target: item.originalItem,
                     reporter: account,
                     executors: allocation.makeShares(),
@@ -245,8 +262,7 @@ private extension HouseworkCompleteViewModel {
                     isRegistered: item.isRegistered,
                     step: step
                 )
-                // ほめる演出には、サーバーが決めて書いたポイントを出す
-                result = .success(savedExecutors.reduce(0) { $0 + $1.point })
+                result = .success(())
             } catch {
                 result = .failure(DomainError.make(error) ?? .other)
             }
