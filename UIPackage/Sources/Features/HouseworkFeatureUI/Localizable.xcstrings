@@ -1506,6 +1506,16 @@
           }
         }
       }
+    },
+    "あなたへのお願い" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For you"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

@@ -203,6 +203,7 @@ private extension TodayHouseworkSummaryContent {
             onTapRow: { onTapItem(item) },
             onTapThanks: nil,
             onTapComplete: { onTapComplete(item) },
+            requestInfo: .make(item: item.originalItem, memberList: members),
             menuContent: { rowMenu(item) }
         )
     }
