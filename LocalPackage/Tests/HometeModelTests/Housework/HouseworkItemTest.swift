@@ -669,6 +669,20 @@ extension HouseworkItemTest.CodableCase {
         #expect(actual == expected)
     }
 
+    @Test("テンプレートの家事を別の日へまわすときは、お願い（request）も書き、画像の参照（images）は書かない")
+    func templatePostponeFieldNames_includesRequest() {
+        // Act
+        let actual = HouseworkItem.templatePostponeFieldNames
+
+        // Assert
+        let expected = [
+            "id", "indexedDate", "title", "point", "state", "executors", "effort", "executorId",
+            "executedAt", "templateHouseworkItemId", "thanks", "createdAt", "memo", "postponedFrom", "postponedTo",
+            "request",
+        ]
+        #expect(actual == expected)
+    }
+
 }
 
 // MARK: - UpdateExecutorsCase
