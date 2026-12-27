@@ -45,6 +45,9 @@ public extension HouseworkBoardList {
             return
         }
 
+        // テンプレートから出した家事だけを未登録にする。登録済みの家事（お願い・完了などでドキュメントができた
+        // テンプレートの家事も含む）を未登録として扱うと、まわすときに同居人が先に登録したものと見なしてまわさない
+        let registeredIds = Set(items.map(\.id))
         self.items = selectedDateTemplate.applyTemplate(
             registeredItems: items,
             selectedDate: selectedDate,
@@ -52,7 +55,7 @@ public extension HouseworkBoardList {
             // 購読の更新で組み立て直しても、メニューなどが持つ未登録の家事のIDが変わらないようにする
             idGenerator: { $0.unregisteredItemId(occurrenceDate: selectedDate, calendar: calendar) }
         )
-        .map { .init(originalItem: $0, isRegistered: false) }
+        .map { .init(originalItem: $0, isRegistered: registeredIds.contains($0.id)) }
     }
 
 }
