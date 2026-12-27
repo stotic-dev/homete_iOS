@@ -191,7 +191,44 @@ struct HouseworkItemRequestTest {
 
     // MARK: - Codable
 
-    @Test("お願いのあるドキュメントは、お願いした人・された人・日時を読む")
+    @Test("お願いし直したドキュメントは、最初にお願いした人も読む")
+    func decode_reassignedRequest_returnsOriginalRequester() throws {
+        // Arrange
+        let json = Data("""
+        {
+            "id": "id1",
+            "indexedDate": { "value": 0 },
+            "title": "洗濯",
+            "point": 100,
+            "state": { "incomplete": {} },
+            "request": {
+                "requesteeId": "userC",
+                "requesterId": "userB",
+                "originalRequesterId": "userA",
+                "requestedAt": 100
+            }
+        }
+        """.utf8)
+
+        // Act
+        let actual = try JSONDecoder().decode(HouseworkItem.self, from: json)
+
+        // Assert
+        let expected = HouseworkItem.makeForTest(
+            id: 1,
+            indexedDate: Self.date,
+            title: "洗濯",
+            request: .init(
+                requesteeId: "userC",
+                requesterId: "userB",
+                requestedAt: Date(timeIntervalSinceReferenceDate: 100),
+                originalRequesterId: "userA"
+            )
+        )
+        #expect(actual == expected)
+    }
+
+    @Test("最初にお願いした人の無いドキュメントは、最後にお願いした人を最初にお願いした人として読む")
     func decode_withRequest_returnsRequest() throws {
         // Arrange
         let json = Data("""
