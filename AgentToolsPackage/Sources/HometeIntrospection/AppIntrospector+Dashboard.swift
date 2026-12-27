@@ -145,7 +145,7 @@ private extension AppIntrospector {
                 },
             ]
 
-        case .encouragement:
+        case .receivedRequest, .encouragement:
             []
         }
     }

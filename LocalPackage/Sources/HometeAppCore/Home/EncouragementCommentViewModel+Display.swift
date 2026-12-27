@@ -10,6 +10,16 @@ import HometeDomain
 
 extension EncouragementCommentViewModel {
 
+    var receivedRequest: ReceivedRequestSummary {
+        .make(
+            storedAllItems: houseworkListStore.items,
+            members: context.members,
+            ownUserId: context.account.id,
+            now: context.now,
+            calendar: calendar
+        )
+    }
+
     var thanksPrompt: ThanksPromptSummary {
         .make(
             storedAllItems: houseworkListStore.items,
@@ -119,6 +129,9 @@ extension EncouragementCommentViewModel {
     ) -> [EncouragementCommentAnalyticsKind] {
         var kinds: [EncouragementCommentAnalyticsKind] = []
         switch leadMessage {
+        case .receivedRequest:
+            kinds.append(.receivedRequest)
+
         case .thanksPrompt:
             kinds.append(.thanksPrompt)
 

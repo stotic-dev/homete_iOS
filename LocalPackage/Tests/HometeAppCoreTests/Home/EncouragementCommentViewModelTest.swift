@@ -143,6 +143,40 @@ struct EncouragementCommentViewModelTest {
         ])
     }
 
+    @Test("今日の家事でお願いされているものがあれば、先頭にあなたへのお願いを出し、出したと分析イベントを送る")
+    func appearedWithReceivedRequest_showsReceivedRequest() {
+        // Arrange
+
+        let events = TestBox<[AnalyticsEvent]>(value: [])
+        let requested = HouseworkItem.makeForTest(
+            id: 2,
+            indexedDate: today,
+            title: "ゴミ出し",
+            request: .init(requesteeId: "own", requesterId: "partner", requestedAt: now)
+        )
+        let viewModel = makeViewModel(
+            analyticsClient: .init(log: { events.value.append($0) }),
+            additionalItems: [requested]
+        )
+
+        // Act
+
+        viewModel.send(.appeared)
+
+        // Assert
+
+        let expected = Display(
+            leadMessage: .receivedRequest(.init(houseworkTitles: ["ゴミ出し"], requesterNames: ["はなこ"])),
+            comment: Self.comment,
+            receivedThanks: receivedThanks
+        )
+        #expect(Display(viewModel) == expected)
+        #expect(events.value == [
+            .encouragementComment(.shown(kind: .receivedRequest, step: .dashboard)),
+            .encouragementComment(.shown(kind: .receivedThanks, step: .dashboard)),
+        ])
+    }
+
     @Test("ねぎらいのコメントを生成している間は、届いたありがとうだけ先に分析イベントを送らない")
     func appearedWaitsForCommentBeforeLogging() {
         // Arrange
@@ -332,7 +366,8 @@ private extension EncouragementCommentViewModelTest {
         comment: EncouragementComment? = Self.comment,
         receivedThanksRecord: ReceivedThanksDisplayRecord = .init(),
         savedReceivedThanks: TestBox<[ReceivedThanksDisplayRecord]> = .init(value: []),
-        analyticsClient: AnalyticsClient = .init()
+        analyticsClient: AnalyticsClient = .init(),
+        additionalItems: [HouseworkItem] = []
     ) -> EncouragementCommentViewModel {
         let item = HouseworkItem.makeForTest(
             id: 1,
@@ -344,7 +379,7 @@ private extension EncouragementCommentViewModelTest {
         return EncouragementCommentViewModel(
             context: .init(now: now, template: nil, members: members, account: account),
             houseworkListStore: HouseworkListStore(items: [
-                .init(items: [item], metaData: .init(indexedDate: .init(value: today))),
+                .init(items: [item] + additionalItems, metaData: .init(indexedDate: .init(value: today))),
             ]),
             encouragementCommentStore: .init(comment: comment),
             displayRecordClient: .init(

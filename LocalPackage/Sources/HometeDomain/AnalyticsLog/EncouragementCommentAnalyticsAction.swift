@@ -24,6 +24,8 @@ public enum EncouragementCommentAnalyticsKind: String, Equatable, Sendable {
     case pastThanksPrompt = "past_thanks_prompt"
     /// 自分の家事に届いたありがとう
     case receivedThanks = "received_thanks"
+    /// 今日の家事で、自分がお願いされている未完了の家事（あなたへのお願い）
+    case receivedRequest = "received_request"
 
 }
 
