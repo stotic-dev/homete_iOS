@@ -133,9 +133,12 @@ public final class HouseworkCompleteViewModel: Identifiable {
             ? [.init(id: account.id, userName: account.userName)]
             : members.value
         self.selectableMembers = selectableMembers
+        // お願いされた家事は、お願いされた人を担当者の初期値にする。お願いされた人がメンバーにいなければ自分（ADR-0087）
+        let requesteeId = item.request?.requesteeId
+        let defaultExecutorId = selectableMembers.first { $0.id == requesteeId }?.id ?? account.id
         state = State(allocation: .init(
             memberIds: selectableMembers.map(\.id),
-            selectedIds: [account.id],
+            selectedIds: [defaultExecutorId],
             basePoint: item.originalItem.point
         ))
         self.step = step

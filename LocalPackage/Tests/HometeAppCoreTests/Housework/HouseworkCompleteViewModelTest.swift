@@ -34,6 +34,62 @@ struct HouseworkCompleteViewModelTest {
         #expect(viewModel.state == expected)
     }
 
+    @Test("同居人にお願いした家事は、お願いされた人を担当者に選んで開く")
+    func initialStateForRequestedItem() {
+        // Arrange
+
+        let requested = HouseworkBoardItem.makeForPreview(
+            id: "laundry",
+            point: 10,
+            request: .init(
+                requesteeId: "partner",
+                requesterId: "own",
+                requestedAt: .previewDate(year: 2026, month: 1, day: 1)
+            )
+        )
+
+        // Act
+
+        let viewModel = makeViewModel(item: requested)
+
+        // Assert
+
+        let expected = HouseworkCompleteViewModel.State(allocation: .init(
+            memberIds: ["own", "partner"],
+            selectedIds: ["partner"],
+            basePoint: 10
+        ))
+        #expect(viewModel.state == expected)
+    }
+
+    @Test("お願いされた人がグループにいなければ、自分を担当者に選んで開く")
+    func initialStateForRequestedItemWithLeftMember() {
+        // Arrange
+
+        let requested = HouseworkBoardItem.makeForPreview(
+            id: "laundry",
+            point: 10,
+            request: .init(
+                requesteeId: "left",
+                requesterId: "own",
+                requestedAt: .previewDate(year: 2026, month: 1, day: 1)
+            )
+        )
+
+        // Act
+
+        let viewModel = makeViewModel(item: requested)
+
+        // Assert
+
+        let expected = HouseworkCompleteViewModel.State(allocation: .init(
+            memberIds: ["own", "partner"],
+            selectedIds: ["own"],
+            basePoint: 10
+        ))
+        #expect(viewModel.state == expected)
+    }
+
     @Test("完了にできたら、サーバーが担当者に配ったポイントの合計でほめる演出に切り替える")
     func completeSucceeded() async {
         // Arrange
@@ -273,6 +329,7 @@ struct HouseworkCompleteViewModelTest {
     private let tasks = TaskTracker()
 
     private func makeViewModel(
+        item: HouseworkBoardItem? = nil,
         account: Account? = nil,
         commandClient: HouseworkCommandClient = .init(complete: { commands, _ in
             // サーバーと同じく、自分だけの担当者に「ふつう」の10ptを配って返す
@@ -281,7 +338,7 @@ struct HouseworkCompleteViewModelTest {
         onFinish: @escaping @MainActor (HouseworkCompleteViewModel.Outcome) -> Void = { _ in }
     ) -> HouseworkCompleteViewModel {
         HouseworkCompleteViewModel(
-            item: item,
+            item: item ?? self.item,
             step: .dashboard,
             members: members,
             account: account ?? self.account,
