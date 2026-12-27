@@ -31,7 +31,7 @@ struct HouseworkDetailViewModelTest {
 
     // MARK: - アクション
 
-    @Test("未完了の家事は、「完了にする」を単独のボタンに、別の日へまわす・「やらない」をメニューに出す")
+    @Test("未完了の家事は、「完了にする」を単独のボタンに、お願いする・別の日へまわす・「やらない」をメニューに出す")
     func actionsForIncompleteItem() {
         // Act
 
@@ -40,7 +40,7 @@ struct HouseworkDetailViewModelTest {
         // Assert
 
         #expect(viewModel.primaryAction == .complete)
-        #expect(viewModel.menuActions == [.postpone, .remove])
+        #expect(viewModel.menuActions == [.request, .postpone, .remove])
     }
 
     @Test("「完了にする」を押すと、その家事を完了にするシートを開いた直後の状態で出す")

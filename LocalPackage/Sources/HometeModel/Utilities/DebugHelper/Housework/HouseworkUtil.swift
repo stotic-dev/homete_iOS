@@ -24,7 +24,8 @@ public extension HouseworkItem {
         thanks: [String: HouseworkThanks] = [:],
         memo: HouseworkMemo? = nil,
         postponedFrom: HouseworkIndexedDate? = nil,
-        images: [HouseworkImage]? = nil // swiftlint:disable:this discouraged_optional_collection
+        images: [HouseworkImage]? = nil, // swiftlint:disable:this discouraged_optional_collection
+        request: HouseworkRequest? = nil
     ) -> Self {
         .init(
             id: id,
@@ -39,7 +40,8 @@ public extension HouseworkItem {
             thanks: thanks,
             memo: memo,
             postponedFrom: postponedFrom,
-            images: images
+            images: images,
+            request: request
         )
     }
 
@@ -61,6 +63,7 @@ public extension HouseworkBoardItem {
         memo: HouseworkMemo? = nil,
         postponedFrom: HouseworkIndexedDate? = nil,
         images: [HouseworkImage]? = nil, // swiftlint:disable:this discouraged_optional_collection
+        request: HouseworkRequest? = nil,
         isRegistered: Bool = true
     ) -> Self {
         .init(
@@ -77,7 +80,8 @@ public extension HouseworkBoardItem {
                 thanks: thanks,
                 memo: memo,
                 postponedFrom: postponedFrom,
-                images: images
+                images: images,
+                request: request
             ),
             isRegistered: isRegistered
         )

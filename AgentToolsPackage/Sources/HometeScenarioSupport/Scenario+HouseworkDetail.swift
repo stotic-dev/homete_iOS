@@ -40,6 +40,23 @@ public extension Scenario {
         }
     )
 
+    static let houseworkDetailRequested = Scenario(
+        name: "detail-requested",
+        summary: "家事詳細。パートナーから自分にお願いされている、今日の未完了の洗濯を開く",
+        root: .houseworkDetail(houseworkId: "laundry", isPremium: false),
+        items: { today in
+            [
+                houseworkDetailItem(
+                    id: "laundry",
+                    title: "洗濯",
+                    point: 10,
+                    day: today,
+                    request: .init(requesteeId: "own", requesterId: "partner", requestedAt: today)
+                ),
+            ]
+        }
+    )
+
     static let houseworkDetailThanksReceived = Scenario(
         name: "detail-thanks-received",
         summary: "家事詳細。自分が今日完了にした洗濯（パートナーからありがとうが届いている）を開く",
@@ -188,7 +205,8 @@ extension Scenario {
         state: HouseworkState = .incomplete,
         executors: [HouseworkExecutor] = [],
         memo: HouseworkMemo? = nil,
-        images: [HouseworkImage]? = nil // swiftlint:disable:this discouraged_optional_collection
+        images: [HouseworkImage]? = nil, // swiftlint:disable:this discouraged_optional_collection
+        request: HouseworkRequest? = nil
     ) -> HouseworkItem {
         HouseworkItem(
             id: id,
@@ -202,7 +220,8 @@ extension Scenario {
             templateHouseworkItemId: nil,
             createdAt: day,
             memo: memo,
-            images: images
+            images: images,
+            request: request
         )
     }
 

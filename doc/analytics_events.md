@@ -127,6 +127,7 @@ Firebase Analyticsの自動収集`screen_view`は`UIViewController`単位で動�
 | `housework_register` | `RegisterHouseworkView` |
 | `housework_complete` | `HouseworkCompleteView`（家事を完了にするハーフモーダル） |
 | `housework_add_helper` | `HouseworkAddHelperView`（完了した家事に手伝った人を追加するハーフモーダル） |
+| `housework_request` | `HouseworkRequestView`（家事をお願いする人を選ぶハーフモーダル。家事詳細の「お願いする…」「ほかの人にお願いする…」から開く） |
 | `housework_thanks` | `HouseworkThanksView`（ありがとうを伝えるハーフモーダル） |
 | `housework_memo_edit` | `HouseworkMemoEditScreen`（家事メモの編集シート。開く側で付ける。家事の追加・家事詳細・テンプレートの編集・いつもの家事の編集から開く） |
 | `housework_image_viewer` | `HouseworkImageViewerScreen`（家事詳細で、家事に添えた画像をタップして開く拡大表示） |
@@ -293,6 +294,7 @@ Sign in with Appleのシートをキャンセルしたときは何も送らな�
 | `step` | — | `dashboard` / `board` / `detail` / `thanks` / `comment_prompt` / `app_intent` | 起点画面。`comment_prompt`はダッシュボードの感謝の促しから開いた、ありがとうを伝えられる家事の一覧（そこから開いたありがとうを伝える画面を含む）。`app_intent`はアプリを開かずに実行したApp Intent（Siri・Spotlight・ショートカットApp） |
 | `executor_type` | — | `self` / `others` / `shared` | 完了にしたときの担当者の組み合わせ（`complete`のみ）。`self`は操作した本人だけ、`others`は本人以外だけ（代わりに記録した）、`shared`は本人を含む複数人（手分けした） |
 | `effort` | — | `normal` / `hard` / `very_hard` | 完了にしたときの頑張り度（`complete`のみ）。`normal`はふつう、`hard`はがんばった、`very_hard`はすごくがんばった |
+| `role` | — | `requestee` / `other` | お願いされていた家事を完了にしたとき、完了にした人がお願いされた人か（`requestee`）、それ以外か（`other`）。`complete`で、お願い中の家事のときだけ付与する（[ADR-0087](adr/0087-housework-request-as-optional-field.md)）。`housework_request`の`role`と同じキーを使い回す |
 | `source` | — | `frequent` / `manual` | いつもの家事から選んだか、新しく入力したか。`register`のみ付与 |
 | `kind` | — | `moved` / `merged` | 別の日へまわしたときに、単発の家事として移したか（`moved`）、まわす先の同じテンプレートの家事にまとめたか（`merged`）。`postpone`のみ付与。`encouragement_comment`の`kind`と同じキーを使い回し、カスタムディメンションを増やさない |
 | `result` | — | `success` / `failure` | 行動の結果 |
@@ -333,6 +335,37 @@ Sign in with Appleのシートをキャンセルしたときは何も送らな�
 `complete`に対する`redo`の比率で、1日に同じ家事を繰り返す運用がどれだけあるかが分かる。
 `postpone`の件数と`step`の比率で、やり残した家事を別の日へまわす使い方がどれだけあり、クイックアクションと家事詳細のどちらから使われているかが分かる。`delete`に対する`postpone`の比率は、やり残した家事を取り下げずに持ち越している割合の目安になる。
 `complete`に対する`add_helper`の比率で、完了時に担当者を選びきれず後から足す運用がどれだけあるかが分かる（比率が高い場合は、完了時の担当者選択が使いにくいか、手分けが後から判明しやすいと読める）。
+`role`の付いた`complete`のうち`requestee`の割合で、お願いした家事がお願いされた人によって済まされているか（ほかの人が代わりに済ませていないか）が分かる。
+
+### `housework_request`
+
+家事を同居人にお願いする・お願いし直す・取り下げる行動（[ADR-0087](adr/0087-housework-request-as-optional-field.md)）。`HouseworkListStore`から送る。
+お願いの書き込みと通知はサーバーの関数が行い、`result`は関数の呼び出しの結果を表す。
+
+| 項目 | 内容 |
+|---|---|
+| 実装 | `HouseworkRequestAnalyticsAction`、`HouseworkListStore` |
+
+| パラメータ | 必須 | 値 | 説明 |
+|---|---|---|---|
+| `action` | ○ | `request` / `reassign` / `withdraw` | 何が起きたか |
+| `step` | ○ | `register` / `dashboard` / `board` / `detail` | 起点画面。`register`は家事を追加する画面で、登録と一緒にお願いしたとき |
+| `role` | ○ | `requester` / `requestee` / `other` | 操作した人と、操作する前のお願いとの関係。新しくお願いしたときは`requester`。お願いし直す・取り下げるときは、お願いした人なら`requester`、お願いされた人なら`requestee`、それ以外なら`other` |
+| `has_message` | — | `false` | お願いにメッセージを添えたか。`request` / `reassign`のときだけ付与する。メッセージはリリース2で入れるため、今は常に`false` |
+| `result` | ○ | `success` / `failure` | 関数の呼び出しの結果 |
+| `item_count` | — | 数値 | 複数選択でまとめてお願いしたときの件数。2件以上のときだけ付与する。`housework`の`item_count`と同じカスタム指標を使い回す |
+
+送信されるパターンと、その送信タイミング:
+
+| `action` | `step` | 送信タイミング |
+|---|---|---|
+| `request` | `register` / `detail` | お願いしていない家事をお願いした（家事を追加する画面で「お願いする人」を選んで登録した、または家事詳細の「お願いする…」から開くハーフモーダルでお願いした）。家事を追加する画面では、くり返さない家事をまとめて1回だけ送る |
+| `reassign` | `detail` | お願い中の家事を、ほかの人にお願いし直した（家事詳細の「ほかの人にお願いする…」）。まとめてお願いしたときは、選んだ家事がすべてお願い中のときだけ`reassign`になる |
+| `withdraw` | `detail` | お願いを取り下げた（家事詳細の「お願いを取り下げる」）。同居人が先に取り下げていた家事は送らない |
+
+**分析での使い方:** `request`の件数と`step`の比率で、お願いがどの画面から使われているかが分かる。
+`reassign`のうち`role=requestee`の割合で、お願いされた人がほかの人へ回している（引き受けられない）割合が分かる。
+`request`に対する`withdraw`の比率が高い場合は、お願いが行き違っている、またはお願いの取り消しが多いと読める。
 
 ### `encouragement_comment`
 

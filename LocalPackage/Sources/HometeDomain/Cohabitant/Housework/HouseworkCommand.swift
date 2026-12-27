@@ -66,6 +66,21 @@ public struct HouseworkSkipCommand: Equatable, Sendable {
 
 }
 
+/// 家事をお願いする1件分（`requesthouseworks`の`items`の1要素）
+public struct HouseworkRequestCommand: Equatable, Sendable {
+
+    /// お願いする家事。まだ登録されていない家事なら、サーバーがこの内容でドキュメントを作る
+    public let item: HouseworkItem
+    /// 登録済みの家事か。`false`なら`item`の内容を`housework`として送る
+    public let isRegistered: Bool
+
+    public init(item: HouseworkItem, isRegistered: Bool) {
+        self.item = item
+        self.isRegistered = isRegistered
+    }
+
+}
+
 /// 家事を完了にした結果（`completehouseworks`のレスポンスの1要素）
 public struct HouseworkCompletionResult: Equatable, Sendable {
 

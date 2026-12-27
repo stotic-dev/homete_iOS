@@ -24,7 +24,7 @@ public final class HouseworkListStore {
     /// 家事のスナップショットリスナーの購読状態
     public private(set) var loadState: ListenerLoadState = .loading
     private let calendar: Calendar
-    private let now: @MainActor @Sendable () -> Date
+    let now: @MainActor @Sendable () -> Date
     private let idGenerator: @MainActor @Sendable () -> String
     /// 最後にふりかえり通知へ反映した「日付と、その日に完了した家事の件数」
     /// - Note: スナップショットは家事が1件変わるたびに届くため、結果が変わったときだけ予約し直す。
@@ -41,7 +41,7 @@ public final class HouseworkListStore {
     private let analyticsClient: AnalyticsClient
     private let dailyCompletionReminderUseCase: DailyCompletionReminderUseCase
     private let commandUseCase: HouseworkCommandUseCase
-    private let imageUseCase: HouseworkImageUseCase
+    let imageUseCase: HouseworkImageUseCase
     private let intentDonationClient: IntentDonationClient
 
     private let houseworkListObserveKey = "houseworkListObserveKey"
@@ -501,70 +501,6 @@ public extension HouseworkListStore {
 
 }
 
-// MARK: - 画像
-
-/// `imageUseCase`・`now`を使うため、クラスと同じファイルに置く
-public extension HouseworkListStore {
-
-    /// 家事に画像を添える
-    ///
-    /// 書き込む順番とAnalyticsの詳細は`HouseworkImageUseCase`を参照。
-    /// - Parameters:
-    ///   - uploads: 縮小・圧縮した画像。今ある画像の後ろに並べる
-    ///   - uploaderId: 操作している本人のユーザーID
-    ///   - policy: 判定に使う、操作している本人のプラン
-    /// - Throws: 画面を開いている間に同居人が完了・「やらない」にしていた場合は`HouseworkImageError.notEditable`。
-    ///           プラン・枚数の条件を満たさない場合も`HouseworkImageError`（どちらも何も書き込まない）
-    func addImages( // swiftlint:disable:this function_parameter_count
-        _ uploads: [HouseworkImageUpload],
-        target: HouseworkItem,
-        cohabitantId: String,
-        isRegistered: Bool,
-        uploaderId: String,
-        policy: HouseworkImagePolicy,
-        step: HouseworkAnalyticsStep
-    ) async throws {
-        // 手元の家事は画面を開いた時点のものなので、リスナーで受け取った最新の状態を見て判断する
-        let current = isRegistered ? items.item(target) ?? target : target
-        try await imageUseCase.add(
-            uploads,
-            to: current,
-            isRegistered: isRegistered,
-            cohabitantId: cohabitantId,
-            uploaderId: uploaderId,
-            policy: policy,
-            now: now(),
-            step: step
-        )
-    }
-
-    /// 家事に添えた画像を1枚消す
-    ///
-    /// 家事の状態に関係なく消せる。消せるのはプレミアムプランの人と、その画像を追加した人。
-    /// - Parameters:
-    ///   - userId: 操作している本人のユーザーID
-    ///   - policy: 判定に使う、操作している本人のプラン
-    /// - Throws: 消せない画像なら`HouseworkImageError.notDeletable`（何も書き込まない）
-    func removeImage( // swiftlint:disable:this function_parameter_count
-        _ imageId: HouseworkImage.ID,
-        target: HouseworkItem,
-        cohabitantId: String,
-        userId: String,
-        policy: HouseworkImagePolicy,
-        step: HouseworkAnalyticsStep
-    ) async throws {
-        try await imageUseCase.remove(
-            imageId,
-            from: items.item(target) ?? target,
-            cohabitantId: cohabitantId,
-            userId: userId,
-            policy: policy,
-            step: step
-        )
-    }
-
-}
-
 // MARK: - 複数選択の一括操作
 
 /// 複数選択で選んだ家事への一括操作
@@ -709,6 +645,83 @@ public extension HouseworkListStore {
 
 }
 
+// MARK: - お願い
+
+/// 家事を同居人にお願いする・取り下げる（ADR-0087）
+///
+/// お願いの書き込みと、お願いされた人・お願いした人への通知はサーバーが関数の中で行う。1件ずつでも、まとめてでも
+/// 1回の関数の呼び出しで反映し、全件成功か全件失敗のどちらかにする。未完了でない家事が混ざっていればサーバーが弾く。
+public extension HouseworkListStore {
+
+    /// 家事をお願いする。お願い中の家事なら、お願いし直す
+    ///
+    /// まだ登録されていない（テンプレートから出している）家事は、サーバーがドキュメントを作ってからお願いする。
+    /// - Parameters:
+    ///   - requesteeId: お願いする人。自分自身にはお願いできない
+    ///   - operatorId: 操作した人。Analyticsで、お願いとの関係を分けるのに使う
+    ///   - justRegistered: 登録したばかりで、まだリスナーで届いていない家事か（家事を追加する画面）。
+    ///     `true`なら一覧に無くても登録済みとして送る。サーバーにドキュメントを作り直させないため
+    func request(
+        targets: [HouseworkItem],
+        requesteeId: String,
+        operatorId: String,
+        cohabitantId: String,
+        step: HouseworkRequestAnalyticsStep,
+        justRegistered: Bool = false
+    ) async throws {
+        let commands = justRegistered
+            ? targets.map { HouseworkRequestCommand(item: $0, isRegistered: true) }
+            : bulkTargets(targets).map { HouseworkRequestCommand(item: $0, isRegistered: $1) }
+        guard let first = commands.first else { return }
+
+        // まとめてお願いしたときは、1件でもお願いしていない家事があれば「お願いした」として数える。
+        // お願いし直したときの関係は、1件目の家事の、お願いし直す前のお願いで決める
+        let previousRequest = commands.allSatisfy { $0.item.request != nil } ? first.item.request : nil
+        let analyticsAction = { (isSuccess: Bool) in
+            HouseworkRequestAnalyticsAction(
+                kind: previousRequest == nil ? .request : .reassign,
+                step: step,
+                role: previousRequest.map { .init(request: $0, operatorId: operatorId) } ?? .requester,
+                isSuccess: isSuccess
+            )
+        }
+        let client = houseworkCommandClient
+        try await runRequest(targets, cohabitantId: cohabitantId, analyticsAction: analyticsAction) {
+            try await client.request(commands, requesteeId, cohabitantId)
+        }
+    }
+
+    /// 家事のお願いを取り下げる
+    /// - Note: お願いしていない家事（同居人が先に取り下げた家事を含む）は送らない
+    /// - Parameter operatorId: 操作した人。Analyticsで、お願いとの関係を分けるのに使う
+    func withdrawRequest(
+        targets: [HouseworkItem],
+        operatorId: String,
+        cohabitantId: String,
+        step: HouseworkRequestAnalyticsStep
+    ) async throws {
+        let requested = bulkTargets(targets).compactMap { current, isRegistered -> (HouseworkItem, HouseworkRequest)? in
+            guard isRegistered, let request = current.request else { return nil }
+            return (current, request)
+        }
+        guard let first = requested.first else { return }
+
+        let analyticsAction = { (isSuccess: Bool) in
+            HouseworkRequestAnalyticsAction(
+                kind: .withdraw,
+                step: step,
+                role: .init(request: first.1, operatorId: operatorId),
+                isSuccess: isSuccess
+            )
+        }
+        let client = houseworkCommandClient
+        try await runRequest(requested.map(\.0), cohabitantId: cohabitantId, analyticsAction: analyticsAction) {
+            try await client.withdrawRequest(requested.map(\.0.id), cohabitantId)
+        }
+    }
+
+}
+
 private extension HouseworkListStore {
 
     /// 一括操作の家事を、画面に出している最新の家事にそろえる
@@ -741,6 +754,25 @@ private extension HouseworkListStore {
             throw error
         }
         analyticsClient.log(.housework(analyticsAction(true), itemCount: count))
+        await reloadUnobservedDays(of: targets, cohabitantId: cohabitantId)
+    }
+
+    /// お願いの関数を呼び、Analyticsを1回だけ送る。まとめて操作したときだけ件数を載せる
+    func runRequest(
+        _ targets: [HouseworkItem],
+        cohabitantId: String,
+        analyticsAction: (Bool) -> HouseworkRequestAnalyticsAction,
+        operation: () async throws -> Void
+    ) async throws {
+        try ensureCanSend(targets)
+        let itemCount = targets.count > 1 ? targets.count : nil
+        do {
+            try await reloadingIfChangedByOther(targets, cohabitantId: cohabitantId, operation)
+        } catch {
+            analyticsClient.log(.houseworkRequest(analyticsAction(false), itemCount: itemCount))
+            throw error
+        }
+        analyticsClient.log(.houseworkRequest(analyticsAction(true), itemCount: itemCount))
         await reloadUnobservedDays(of: targets, cohabitantId: cohabitantId)
     }
 

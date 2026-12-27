@@ -42,6 +42,7 @@ struct RegisterHouseworkLimitBehaviorTests {
                 availableActions: [registerSelectTabAction()] + registerManualInputActions() + [
                     ActionDescriptor(name: "showFrequentLimit", summary: "「いつもの家事に保存する」を押す（無料プランの上限の案内を出す）"),
                     registerQueueAction,
+                    registerSelectRequesteeAction,
                     registerShowPendingAction,
                     registerRegisterAction,
                     registerCancelAction,
@@ -54,6 +55,7 @@ struct RegisterHouseworkLimitBehaviorTests {
                 availableActions: [registerSelectTabAction()] + registerManualInputActions() + [
                     ActionDescriptor(name: "showFrequentLimit", summary: "「いつもの家事に保存する」を押す（無料プランの上限の案内を出す）"),
                     registerQueueAction,
+                    registerSelectRequesteeAction,
                     registerShowPendingAction,
                     registerRegisterAction,
                     registerCancelAction,
@@ -120,7 +122,8 @@ private extension RegisterHouseworkLimitBehaviorTests {
                 }),
             ],
             categories: registerCategories,
-            input: .init(saveAsFrequentState: "limitReached")
+            input: .init(saveAsFrequentState: "limitReached"),
+            requestCandidateIds: ["partner"]
         )
     }
 

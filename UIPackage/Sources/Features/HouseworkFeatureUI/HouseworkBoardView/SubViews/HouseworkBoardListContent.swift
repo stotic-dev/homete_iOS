@@ -157,6 +157,7 @@ private extension HouseworkBoardListContent {
             onTapRow: { onTapItem(item) },
             onTapThanks: thanksAction(of: item, status: completionInfo?.thanksStatus),
             onTapComplete: { onTapComplete(item) },
+            requestInfo: .make(item: item.originalItem, memberList: memberList),
             menuContent: { rowMenu(item) }
         )
     }

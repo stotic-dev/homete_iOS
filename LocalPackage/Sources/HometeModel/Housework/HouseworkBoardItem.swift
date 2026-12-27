@@ -48,6 +48,20 @@ public struct HouseworkBoardItem: Equatable, Identifiable, Hashable, Sendable {
         originalItem.executors
     }
 
+    /// 同居人へのお願い。お願いしていない家事は`nil`（ADR-0087）
+    public var request: HouseworkRequest? {
+        originalItem.request
+    }
+
+    /// お願いできる相手。未完了の家事だけお願いでき、自分と、今お願いしている人は選べない
+    ///
+    /// お願いされた人も、ほかの人へお願いし直せる（断る操作の代わり）。
+    public func requestCandidates(members: CohabitantMemberList) -> [CohabitantMember] {
+        guard state == .incomplete else { return [] }
+
+        return members.others.filter { $0.id != request?.requesteeId }
+    }
+
     /// 担当者に含まれているかどうか
     public func isExecutedBy(_ userId: String) -> Bool {
         executors.contains { $0.userId == userId }

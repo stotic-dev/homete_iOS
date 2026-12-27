@@ -74,11 +74,62 @@ struct HouseworkOfflineBehaviorTests {
         #expect(actual == expected)
     }
 
+    @Test("オフラインで家事詳細からお願いすると、シートに留まってオフラインのエラーを出し、家事はお願いしていないまま")
+    func requestOffline() async throws {
+        // Arrange
+
+        let driver = try await settledBoardDriver(.houseworkBoardOffline)
+        let serverItemsBefore = try await driver.serverItems()
+        try await driver.performAndSettle("openDetail", ["id": "laundry"])
+        try driver.perform("request")
+
+        // Act
+
+        try await driver.performAndSettle("request")
+
+        // Assert
+
+        let snapshot = driver.snapshot
+        let actual = try await RequestOfflineResult(
+            currentScreen: snapshot.currentScreen,
+            availableActions: snapshot.availableActions,
+            request: snapshot.houseworkRequest,
+            housework: snapshot.houseworkDetail?.housework,
+            serverItems: driver.serverItems()
+        )
+        let expected = RequestOfflineResult(
+            currentScreen: .houseworkRequest,
+            availableActions: [dismissErrorAction],
+            request: .init(
+                houseworkIds: ["laundry"],
+                selectableMemberIds: ["partner"],
+                selectedMemberId: "partner",
+                isReassigning: false,
+                canRequest: true,
+                error: "offline"
+            ),
+            housework: .init(id: "laundry", title: "洗濯", point: 10, state: "incomplete"),
+            serverItems: serverItemsBefore
+        )
+        #expect(actual == expected)
+    }
+
 }
 
 private struct OfflineResult: Equatable {
 
     let snapshot: AppSnapshot
+    let serverItems: [HouseworkItem]
+
+}
+
+/// お願いのシートと、その下の家事詳細の家事、バックエンドの家事
+private struct RequestOfflineResult: Equatable {
+
+    let currentScreen: ScreenName
+    let availableActions: [ActionDescriptor]
+    let request: HouseworkRequestSnapshot?
+    let housework: HouseworkDetailItemSnapshot?
     let serverItems: [HouseworkItem]
 
 }

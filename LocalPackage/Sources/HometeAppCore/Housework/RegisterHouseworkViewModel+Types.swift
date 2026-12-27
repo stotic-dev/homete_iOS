@@ -20,17 +20,21 @@ public extension RegisterHouseworkViewModel {
         /// 繰り返しを設定できるか
         /// - Note: テンプレートの読み込み中・読み込み失敗時は、既存のテンプレートの有無が分からず重複して作成しかねないので設定させない
         public var canSetRecurrence: Bool
+        /// 同居人グループのメンバー。お願いする人として、自分以外のメンバーを選べる
+        public var members: CohabitantMemberList
 
         public init(
             account: Account,
             frequentHouseworkContext: FrequentHouseworkContext,
             isPremium: Bool,
-            canSetRecurrence: Bool
+            canSetRecurrence: Bool,
+            members: CohabitantMemberList = .init(value: [], ownId: "")
         ) {
             self.account = account
             self.frequentHouseworkContext = frequentHouseworkContext
             self.isPremium = isPremium
             self.canSetRecurrence = canSetRecurrence
+            self.members = members
         }
 
     }
@@ -56,6 +60,9 @@ public extension RegisterHouseworkViewModel {
         case frequentLimitAlert
         /// いつもの家事に保存できなかったことを伝えるアラート。家事は登録できている
         case frequentSaveFailureAlert
+        /// 家事をお願いできなかったことを伝えるアラート。家事は登録できている
+        /// - Parameter alsoFrequentSaveFailed: いつもの家事への保存にも失敗したか。閉じたら続けてそのアラートを出す
+        case requestFailureAlert(alsoFrequentSaveFailed: Bool)
         /// いつもの家事の上限で開いたペイウォール
         case frequentLimitPaywall
         /// いつもの家事の管理画面

@@ -38,7 +38,8 @@ struct RegisterHouseworkImageBehaviorTests {
                 frequentSections: registerFrequentSections,
                 categories: registerCategories,
                 input: .init(imageIds: ["id-1", "id-2"], imageAddState: "available"),
-                history: [.init(title: "ゴミ出し", point: 5)]
+                history: [.init(title: "ゴミ出し", point: 5)],
+                requestCandidateIds: ["partner"]
             )
         )
         #expect(driver.snapshot == expected)
@@ -64,7 +65,8 @@ struct RegisterHouseworkImageBehaviorTests {
             frequentSections: registerFrequentSections,
             categories: registerCategories,
             input: .init(imageIds: ["id-2"], imageAddState: "available"),
-            history: [.init(title: "ゴミ出し", point: 5)]
+            history: [.init(title: "ゴミ出し", point: 5)],
+            requestCandidateIds: ["partner"]
         )
         #expect(driver.snapshot.registerHousework == expected)
     }

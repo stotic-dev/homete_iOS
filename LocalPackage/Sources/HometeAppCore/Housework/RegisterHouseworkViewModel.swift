@@ -140,7 +140,7 @@ private extension RegisterHouseworkViewModel {
              .recurrenceChanged, .historyTapped:
             editInput(action)
 
-        case .queueTapped, .pendingEntriesTapped, .pendingEntryRemoved, .registerTapped:
+        case .queueTapped, .pendingEntriesTapped, .pendingEntryRemoved, .requesteeSelected, .registerTapped:
             handlePendingEntries(action)
 
         case .frequentItemToggled, .frequentLimitTapped, .frequentLimitPaywallTapped, .manageFrequentTapped,
@@ -153,7 +153,8 @@ private extension RegisterHouseworkViewModel {
         case .addImageTapped, .imagesPicked, .imagePremiumTapped, .imageTapped, .imageRemoveConfirmed:
             handleImage(action)
 
-        case .cancelTapped, .discardConfirmed, .presentationDismissed, .imageErrorDismissed, .errorDismissed:
+        case .cancelTapped, .discardConfirmed, .presentationDismissed, .requestFailureConfirmed, .imageErrorDismissed,
+             .errorDismissed:
             handleDismissal(action)
         }
     }
@@ -174,6 +175,14 @@ private extension RegisterHouseworkViewModel {
         case let .presentationDismissed(presentation):
             guard state.presentation == presentation else { return }
             state.presentation = nil
+
+        case let .requestFailureConfirmed(alsoFrequentSaveFailed):
+            // 家事は登録できているので、登録した結果として閉じる。いつもの家事の保存にも失敗していれば、続けて知らせる
+            if alsoFrequentSaveFailed {
+                state.presentation = .frequentSaveFailureAlert
+            } else {
+                finish(.registered)
+            }
 
         case .imageErrorDismissed:
             state.imageError = nil
@@ -228,7 +237,7 @@ private extension RegisterHouseworkViewModel {
         state.draft.input.savesAsFrequent = false
     }
 
-    /// 登録予定リストの操作と登録
+    /// 登録予定リストの操作と、お願いする人の選択と、登録
     func handlePendingEntries(_ action: Action) {
         switch action {
         case .queueTapped:
@@ -241,6 +250,12 @@ private extension RegisterHouseworkViewModel {
 
         case let .pendingEntryRemoved(entry):
             state.draft.remove(entry)
+
+        case let .requesteeSelected(requesteeId):
+            // 登録の途中は変えない。選べない人（自分・メンバーでない人）は受け付けない
+            guard !state.isProcessing,
+                  requesteeId.map({ id in requestCandidates.contains { $0.id == id } }) ?? true else { return }
+            state.requesteeId = requesteeId
 
         case .registerTapped:
             // ボタンの非活性だけに頼らず、登録の途中の再要求と、登録できない入力はここで捨てる
@@ -340,6 +355,9 @@ private extension RegisterHouseworkViewModel {
 
         case .frequentSaveFailed:
             state.presentation = .frequentSaveFailureAlert
+
+        case let .requestFailed(alsoFrequentSaveFailed):
+            state.presentation = .requestFailureAlert(alsoFrequentSaveFailed: alsoFrequentSaveFailed)
 
         case let .failed(error):
             handleError(error)

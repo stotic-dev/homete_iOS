@@ -122,10 +122,14 @@ public struct RegisterHouseworkSnapshot: Codable, Equatable, Sendable {
     public var canQueue: Bool
     /// 登録ボタンを押せるか
     public var canRegister: Bool
+    /// お願いする人として選べる同居人のユーザーID
+    public var requestCandidateIds: [String]
+    /// 選んでいる、お願いする人のユーザーID。お願いしないなら`nil`
+    public var requesteeId: String?
     /// 登録シートの上に出しているもの。出していなければ`nil`
     ///
-    /// `pendingEntries`・`discardConfirmation`・`frequentLimitAlert`・`frequentSaveFailureAlert`・`frequentLimitPaywall`・
-    /// `frequentManagement`・`imagePaywall`・`imagePicker`・`imageRemoveConfirmation`
+    /// `pendingEntries`・`discardConfirmation`・`frequentLimitAlert`・`frequentSaveFailureAlert`・`requestFailureAlert`・
+    /// `frequentLimitPaywall`・`frequentManagement`・`imagePaywall`・`imagePicker`・`imageRemoveConfirmation`
     public var presentation: String?
     public var isProcessing: Bool
     /// 画像を添えられなかった理由。出していなければ`nil`
@@ -143,6 +147,8 @@ public struct RegisterHouseworkSnapshot: Codable, Equatable, Sendable {
         history: [HistoryItem] = [],
         canQueue: Bool = false,
         canRegister: Bool = false,
+        requestCandidateIds: [String] = [],
+        requesteeId: String? = nil,
         presentation: String? = nil,
         isProcessing: Bool = false,
         imageError: String? = nil,
@@ -157,6 +163,8 @@ public struct RegisterHouseworkSnapshot: Codable, Equatable, Sendable {
         self.history = history
         self.canQueue = canQueue
         self.canRegister = canRegister
+        self.requestCandidateIds = requestCandidateIds
+        self.requesteeId = requesteeId
         self.presentation = presentation
         self.isProcessing = isProcessing
         self.imageError = imageError
@@ -207,6 +215,8 @@ public struct RegisterHouseworkSnapshot: Codable, Equatable, Sendable {
             history: state.history.items.map { .init(title: $0.title, point: $0.point) },
             canQueue: state.draft.canQueueCurrentInput,
             canRegister: viewModel.canRegister,
+            requestCandidateIds: viewModel.requestCandidates.map(\.id),
+            requesteeId: state.requesteeId,
             presentation: state.presentation.map(Self.presentation),
             isProcessing: state.isProcessing,
             imageError: state.imageError.map(SnapshotName.imageError),
@@ -253,6 +263,9 @@ public struct RegisterHouseworkSnapshot: Codable, Equatable, Sendable {
 
         case .frequentSaveFailureAlert:
             "frequentSaveFailureAlert"
+
+        case .requestFailureAlert:
+            "requestFailureAlert"
 
         case .frequentLimitPaywall:
             "frequentLimitPaywall"
