@@ -588,6 +588,7 @@ CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift
 | `unexpectedError` | それ以外の `ok:false`、JSONとして読めない出力 |
 | `deadEnd` | 操作が1つも並ばない |
 | `unsettled` | `do` が返したスナップショットと、直後の `ls` が食い違う |
+| `internalError` | モンキーのスクリプト自身の想定外の例外（ほかのシナリオ・シードの結果は残して報告に書く） |
 
 ```bash
 make cli-monkey                                    # 全シナリオ × 5シード × 200ステップ（30秒ほど）

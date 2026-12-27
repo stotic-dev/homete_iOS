@@ -10,6 +10,7 @@
 - unexpectedError: 上記以外の ok:false、または読めない出力
 - deadEnd: 操作が1つも並ばない
 - unsettled: `do` が返したスナップショットと、直後の `ls` が食い違う
+- internalError: このスクリプト自身の想定外の例外（そのシナリオ・シードの手順を残し、ほかの結果は失わない）
 
 同じシナリオ・シードを渡せば同じ手順を再現する。見つけた手順は --replay で流し直せる。
 
@@ -30,6 +31,7 @@ import select
 import subprocess
 import sys
 import time
+import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -279,7 +281,9 @@ class Issue:
     stderr: str = ""
 
     def signature(self) -> str:
-        if self.kind in ("invalidArguments", "notAvailable", "unsettled"):
+        if self.kind == "internalError":
+            detail = self.detail.strip().splitlines()[-1] if self.detail.strip() else ""
+        elif self.kind in ("invalidArguments", "notAvailable", "unsettled"):
             detail = self.detail.split(" ")[0].split(":")[0]
         elif self.kind == "deadEnd":
             detail = ""
@@ -338,6 +342,20 @@ def parse(line: str):
         return None
 
 
+def decode(line: str) -> dict | None:
+    """CLIの1行の応答を読む。形が崩れていれば None（ok なら snapshot、ok:false なら error がオブジェクトであること）"""
+    response = parse(line)
+    if not isinstance(response, dict) or not isinstance(response.get("ok"), bool):
+        return None
+    if response["ok"]:
+        snapshot = response.get("snapshot")
+        if not isinstance(snapshot, dict) or not isinstance(snapshot.get("availableActions"), list):
+            return None
+    elif not isinstance(response.get("error"), dict):
+        return None
+    return response
+
+
 def normalized(snapshot: dict) -> str:
     return json.dumps(snapshot, sort_keys=True, ensure_ascii=False)
 
@@ -360,8 +378,8 @@ def run_one(scenario: str, seed: int, steps: int, backend: str, timeout: float, 
         if kind != "ok":
             issue(kind, step, screen, f"ls after {action}: {out}")
             return False
-        again = parse(out)
-        if again is None or not again.get("ok"):
+        again = decode(out)
+        if again is None or not again["ok"]:
             issue("unexpectedError", step, screen, f"ls after {action}: {out.strip()[:300]}")
             return False
         if normalized(again["snapshot"]) != normalized(snapshot):
@@ -374,8 +392,8 @@ def run_one(scenario: str, seed: int, steps: int, backend: str, timeout: float, 
         if kind != "ok":
             issue(kind, 0, "-", f"initial ls: {out}")
             return result
-        response = parse(out)
-        if not response or not response.get("ok"):
+        response = decode(out)
+        if response is None or not response["ok"]:
             issue("unexpectedError", 0, "-", f"initial ls: {out.strip()[:300]}")
             return result
         snapshot = response["snapshot"]
@@ -403,13 +421,13 @@ def run_one(scenario: str, seed: int, steps: int, backend: str, timeout: float, 
             if kind != "ok":
                 issue(kind, step, screen, f"{request['action']}: {out}")
                 break
-            response = parse(out)
+            response = decode(out)
             if response is None:
                 issue("unexpectedError", step, screen, f"undecodable: {out.strip()[:300]}")
                 break
-            if not response.get("ok"):
-                code = response.get("error", {}).get("code", "?")
-                message = response.get("error", {}).get("message", "")
+            if not response["ok"]:
+                code = str(response["error"].get("code", "?"))
+                message = str(response["error"].get("message", ""))
                 if code in ("actionNotAvailable", "unknownAction"):
                     if listed:
                         issue("notAvailable", step, screen, f"{request['action']}: {code} {message}")
@@ -430,31 +448,38 @@ def run_one(scenario: str, seed: int, steps: int, backend: str, timeout: float, 
                         if kind != "ok":
                             issue(kind, step, screen, f"{retry['action']}: {out}")
                             break
-                        response = parse(out)
+                        response = decode(out)
                         if response is None:
                             issue("unexpectedError", step, screen, f"undecodable: {out.strip()[:300]}")
                             break
-                        if response.get("ok"):
+                        if response["ok"]:
                             snapshot = response["snapshot"]
                             if not settled(step, screen, retry["action"]):
                                 break
                             continue
                         issue("invalidArguments", step, screen,
                               f"{retry['action']} {retry.get('arguments')}（エラーが挙げた値）: "
-                              f"{response.get('error', {}).get('message', '')}")
+                              f"{response['error'].get('message', '')}")
                 else:
                     issue("unexpectedError", step, screen, f"{request['action']}: {code} {message}")
                 kind, out = cli.send("ls")
                 if kind != "ok":
                     issue(kind, step, screen, f"ls after error: {out}")
                     break
-                snapshot = parse(out)["snapshot"]
+                again = decode(out)
+                if again is None or not again["ok"]:
+                    issue("unexpectedError", step, screen, f"ls after error: {out.strip()[:300]}")
+                    break
+                snapshot = again["snapshot"]
                 continue
             snapshot = response["snapshot"]
             if not settled(step, screen, request["action"]):
                 break
         if fixed_steps is not None and not snapshot.get("availableActions"):
             issue("deadEnd", len(fixed_steps), snapshot.get("currentScreen", "?"), "no actions")
+    except Exception:
+        # スクリプト自身の想定外の例外でも、このシナリオ・シードの手順を残し、ほかの結果を失わない
+        issue("internalError", len(history), "-", traceback.format_exc(limit=5))
     finally:
         cli.close()
     return result
@@ -521,7 +546,13 @@ def command_run(args) -> None:
             for s, seed in jobs
         }
         for n, future in enumerate(concurrent.futures.as_completed(futures), 1):
-            result = future.result()
+            scenario, seed = futures[future]
+            try:
+                result = future.result()
+            except Exception:
+                # ワーカーのプロセスごと落ちても（BrokenProcessPool など）、ほかのシナリオの結果は残して報告に書く
+                result = RunResult(scenario, seed)
+                result.issues.append(Issue("internalError", scenario, seed, 0, "-", [], traceback.format_exc(limit=5)))
             results.append(result)
             if result.issues:
                 print(f"[{n}/{len(jobs)}] {result.scenario} seed={result.seed}: "
@@ -535,7 +566,10 @@ def command_run(args) -> None:
     summary = []
     for sig, issues in sorted(groups.items(), key=lambda kv: (kv[1][0].kind, kv[0])):
         first = min(issues, key=lambda i: i.step)
-        minimal = shrink(first, args.backend, args.timeout) if args.shrink else first.steps[: first.step]
+        try:
+            minimal = shrink(first, args.backend, args.timeout) if args.shrink else first.steps[: first.step]
+        except Exception:
+            minimal = first.steps[: first.step]
         entry = {
             "kind": first.kind,
             "screen": first.screen,
@@ -576,8 +610,11 @@ def command_replay(args) -> None:
         if kind != "ok":
             print(cli.stderr_tail)
             break
-        response = parse(out)
-        if not line.startswith("do ") or not response or not response.get("ok"):
+        response = decode(out)
+        if response is None:
+            print("< [unexpectedError] 応答を読めない")
+            continue
+        if not line.startswith("do ") or not response["ok"]:
             continue
         # 探索と同じく、do の直後の ls が do の返したスナップショットと同じかを見る（unsettled）
         kind, again_out = cli.send("ls")
@@ -585,8 +622,8 @@ def command_replay(args) -> None:
             print(f"> ls\n< [{kind}] {again_out.strip()}")
             print(cli.stderr_tail)
             break
-        again = parse(again_out)
-        if again is None or not again.get("ok"):
+        again = decode(again_out)
+        if again is None or not again["ok"]:
             print(f"> ls\n< [unexpectedError] {again_out.strip()[:2000]}")
         elif normalized(again["snapshot"]) != normalized(response["snapshot"]):
             print(f"> ls\n< [unsettled] do と直後の ls が違う ({diff(response['snapshot'], again['snapshot'])})")
