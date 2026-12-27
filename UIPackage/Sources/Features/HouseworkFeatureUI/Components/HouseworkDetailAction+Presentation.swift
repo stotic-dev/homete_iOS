@@ -30,6 +30,12 @@ public extension HouseworkDetailAction {
             .localized("もう一度やった")
         case .returnToIncomplete:
             .localized("未完了に戻す")
+        case .request:
+            .localized("お願いする…")
+        case .reassignRequest:
+            .localized("ほかの人にお願いする…")
+        case .withdrawRequest:
+            .localized("お願いを取り下げる")
         case .postpone:
             .localized("別の日にまわす…")
         case .remove:
@@ -53,6 +59,12 @@ public extension HouseworkDetailAction {
             "arrow.clockwise"
         case .returnToIncomplete:
             "arrow.uturn.backward"
+        case .request:
+            "person.crop.circle.badge.plus"
+        case .reassignRequest:
+            "arrow.triangle.2.circlepath.circle"
+        case .withdrawRequest:
+            "person.crop.circle.badge.xmark"
         case .postpone:
             "arrow.turn.down.right"
         case .remove:
@@ -66,7 +78,7 @@ public extension HouseworkDetailAction {
             .destructive
 
         case .complete, .sendThanks, .addThanksMessage, .editThanksMessage, .addHelper,
-             .redo, .returnToIncomplete, .postpone:
+             .redo, .returnToIncomplete, .request, .reassignRequest, .withdrawRequest, .postpone:
             nil
         }
     }

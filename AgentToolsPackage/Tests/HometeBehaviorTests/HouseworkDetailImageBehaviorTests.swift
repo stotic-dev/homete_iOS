@@ -217,7 +217,7 @@ struct HouseworkDetailImageBehaviorTests {
                 housework: laundry,
                 image: .init(addState: "premiumRequired", isPresentedPaywall: true),
                 primaryAction: "complete",
-                menuActions: ["postpone", "remove"]
+                menuActions: ["request", "postpone", "remove"]
             )
         )
         #expect(driver.snapshot == expected)
@@ -289,6 +289,7 @@ struct HouseworkDetailImageBehaviorTests {
             currentScreen: currentScreen,
             availableActions: availableActions ?? [
                 ActionDescriptor(name: "complete", summary: "「完了にする」を押す（完了にするシートを出す）"),
+                ActionDescriptor(name: "request", summary: "「お願いする…」を押す（お願いする人を選ぶシートを出す）"),
                 ActionDescriptor(name: "postpone", summary: "「別の日にまわす…」を押す（まわす日を選ぶカレンダーを出す）"),
                 ActionDescriptor(name: "remove", summary: "「やらない」を押す"),
                 ActionDescriptor(name: "editMemo", summary: "メモの「編集」を押す（メモの編集シートを出す）"),
@@ -305,7 +306,7 @@ struct HouseworkDetailImageBehaviorTests {
                 housework: laundry,
                 image: image,
                 primaryAction: "complete",
-                menuActions: ["postpone", "remove"]
+                menuActions: ["request", "postpone", "remove"]
             )
         )
     }

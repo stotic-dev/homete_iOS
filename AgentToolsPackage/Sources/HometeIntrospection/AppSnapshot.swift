@@ -44,6 +44,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var frequentHousework: FrequentHouseworkManagementSnapshot?
     /// 手伝った人を足すシートを出していなければ`nil`
     public var houseworkAddHelper: HouseworkAddHelperSnapshot?
+    /// お願いする人を選ぶシートを出していなければ`nil`
+    public var houseworkRequest: HouseworkRequestSnapshot?
     /// 一番下が家事の登録シートを開く元の画面でなければ`nil`
     public var registerHouseworkHost: RegisterHouseworkHostSnapshot?
     /// 家事の登録シートを出していなければ`nil`
@@ -137,6 +139,7 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         profileSetting: ProfileSettingSnapshot? = nil,
         frequentHousework: FrequentHouseworkManagementSnapshot? = nil,
         houseworkAddHelper: HouseworkAddHelperSnapshot? = nil,
+        houseworkRequest: HouseworkRequestSnapshot? = nil,
         registerHouseworkHost: RegisterHouseworkHostSnapshot? = nil,
         registerHousework: RegisterHouseworkSnapshot? = nil,
         thanksTargetList: ThanksTargetListSnapshot? = nil,
@@ -189,6 +192,7 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.houseworkTemplateItemEdit = houseworkTemplateItemEdit
         self.frequentHousework = frequentHousework
         self.houseworkAddHelper = houseworkAddHelper
+        self.houseworkRequest = houseworkRequest
         self.registerHouseworkHost = registerHouseworkHost
         self.registerHousework = registerHousework
         self.thanksTargetList = thanksTargetList

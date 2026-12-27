@@ -19,6 +19,10 @@ public struct HouseworkDetailItemSnapshot: Codable, Equatable, Sendable {
     public var executorIds: [String]
     /// メモが無ければ`nil`
     public var memo: HouseworkMemoSnapshot?
+    /// お願いされた人のユーザーID。お願いしていなければ`nil`（ADR-0087）
+    public var requesteeId: String?
+    /// お願いした人のユーザーID。お願いしていなければ`nil`
+    public var requesterId: String?
 
     public init(
         id: String,
@@ -26,7 +30,9 @@ public struct HouseworkDetailItemSnapshot: Codable, Equatable, Sendable {
         point: Int,
         state: String,
         executorIds: [String] = [],
-        memo: HouseworkMemoSnapshot? = nil
+        memo: HouseworkMemoSnapshot? = nil,
+        requesteeId: String? = nil,
+        requesterId: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -34,6 +40,8 @@ public struct HouseworkDetailItemSnapshot: Codable, Equatable, Sendable {
         self.state = state
         self.executorIds = executorIds
         self.memo = memo
+        self.requesteeId = requesteeId
+        self.requesterId = requesterId
     }
 
     init(_ item: HouseworkItem) {
@@ -43,7 +51,9 @@ public struct HouseworkDetailItemSnapshot: Codable, Equatable, Sendable {
             point: item.point,
             state: SnapshotName.houseworkState(item.state),
             executorIds: item.executors.map(\.userId),
-            memo: item.memo.map(HouseworkMemoSnapshot.init)
+            memo: item.memo.map(HouseworkMemoSnapshot.init),
+            requesteeId: item.request?.requesteeId,
+            requesterId: item.request?.requesterId
         )
     }
 
@@ -331,6 +341,9 @@ extension SnapshotName {
         ("addThanksMessage", .addThanksMessage),
         ("editThanksMessage", .editThanksMessage),
         ("addHelper", .addHelper),
+        ("request", .request),
+        ("reassignRequest", .reassignRequest),
+        ("withdrawRequest", .withdrawRequest),
         ("redo", .redo),
         ("returnToIncomplete", .returnToIncomplete),
         ("postpone", .postpone),

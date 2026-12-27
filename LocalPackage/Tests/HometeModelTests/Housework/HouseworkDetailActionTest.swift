@@ -30,6 +30,58 @@ extension HouseworkDetailActionTest.ActionsCase {
         #expect(actual == [.complete, .postpone, .remove])
     }
 
+    @Test("お願いできる人がいる未完了の家事では、完了にするの次にお願いするを出す")
+    func actions_incompleteCanRequest_returnsRequest() {
+        // Arrange
+        let item = HouseworkBoardItem.makeForPreview(id: "1", state: .incomplete)
+
+        // Act
+        let actual = HouseworkDetailAction.actions(for: item, ownUserId: "own", canAddHelper: true, canRequest: true)
+
+        // Assert
+        #expect(actual == [.complete, .request, .postpone, .remove])
+    }
+
+    @Test("お願い中の家事では、ほかの人にお願いすると取り下げるを出す")
+    func actions_requestedCanRequest_returnsReassignAndWithdraw() {
+        // Arrange
+        let item = HouseworkBoardItem.makeForPreview(
+            id: "1",
+            state: .incomplete,
+            request: .init(
+                requesteeId: "other",
+                requesterId: "own",
+                requestedAt: .previewDate(year: 2026, month: 1, day: 1)
+            )
+        )
+
+        // Act
+        let actual = HouseworkDetailAction.actions(for: item, ownUserId: "own", canAddHelper: true, canRequest: true)
+
+        // Assert
+        #expect(actual == [.complete, .reassignRequest, .withdrawRequest, .postpone, .remove])
+    }
+
+    @Test("お願い中でも、ほかにお願いできる人がいなければ取り下げるだけを出す")
+    func actions_requestedCannotRequest_returnsWithdrawOnly() {
+        // Arrange
+        let item = HouseworkBoardItem.makeForPreview(
+            id: "1",
+            state: .incomplete,
+            request: .init(
+                requesteeId: "other",
+                requesterId: "own",
+                requestedAt: .previewDate(year: 2026, month: 1, day: 1)
+            )
+        )
+
+        // Act
+        let actual = HouseworkDetailAction.actions(for: item, ownUserId: "own", canAddHelper: true, canRequest: false)
+
+        // Assert
+        #expect(actual == [.complete, .withdrawRequest, .postpone, .remove])
+    }
+
     @Test("やらないにした家事では、アクションを出さない")
     func actions_notTodo_returnsEmpty() {
         // Arrange
@@ -143,6 +195,9 @@ extension HouseworkDetailActionTest.IsPrimaryCase {
             .returnToIncomplete,
             .postpone,
             .remove,
+            .request,
+            .reassignRequest,
+            .withdrawRequest,
         ]
     )
     func isPrimary_stateChangingAction_returnsFalse(action: HouseworkDetailAction) {

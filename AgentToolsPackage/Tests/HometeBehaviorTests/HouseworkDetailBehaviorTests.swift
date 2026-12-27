@@ -31,7 +31,7 @@ struct HouseworkDetailBehaviorTests {
                 housework: laundry,
                 image: freePlanImage,
                 primaryAction: "complete",
-                menuActions: ["postpone", "remove"]
+                menuActions: ["request", "postpone", "remove"]
             )
         )
         #expect(driver.snapshot == expected)
@@ -60,7 +60,7 @@ struct HouseworkDetailBehaviorTests {
                 housework: laundry,
                 image: freePlanImage,
                 primaryAction: "complete",
-                menuActions: ["postpone", "remove"]
+                menuActions: ["request", "postpone", "remove"]
             )
         )
         #expect(driver.snapshot == expected)
@@ -139,7 +139,7 @@ struct HouseworkDetailBehaviorTests {
                 housework: laundry(),
                 image: freePlanImage,
                 primaryAction: "complete",
-                menuActions: ["postpone", "remove"],
+                menuActions: ["request", "postpone", "remove"],
                 postponeConfirmation: .init(destination: "2026-01-02", reason: "sameTitle")
             )
         )
@@ -256,6 +256,7 @@ struct HouseworkDetailBehaviorTests {
     /// detailの、未完了の洗濯の詳細で実行できる操作
     private let incompleteDetailActions = [
         ActionDescriptor(name: "complete", summary: "「完了にする」を押す（完了にするシートを出す）"),
+        ActionDescriptor(name: "request", summary: "「お願いする…」を押す（お願いする人を選ぶシートを出す）"),
         ActionDescriptor(name: "postpone", summary: "「別の日にまわす…」を押す（まわす日を選ぶカレンダーを出す）"),
         ActionDescriptor(name: "remove", summary: "「やらない」を押す"),
         ActionDescriptor(name: "editMemo", summary: "メモの「編集」を押す（メモの編集シートを出す）"),
