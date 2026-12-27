@@ -12,8 +12,8 @@ public struct HouseworkAddHelperSnapshot: Codable, Equatable, Sendable {
 
     public var houseworkId: String
     public var title: String
-    /// 担当者として選べるメンバーのユーザーID（メンバー一覧の並び順）
-    public var selectableMemberIds: [String]
+    /// 担当者として選べるメンバー（メンバー一覧の並び順）。名前とプロフィール画像を並べて出す
+    public var selectableMembers: [MemberSnapshot]
     /// もともとの担当者。選択を外せない
     public var lockedMemberIds: [String]
     /// 選んでいる担当者と、ポイントの割合
@@ -29,7 +29,7 @@ public struct HouseworkAddHelperSnapshot: Codable, Equatable, Sendable {
     public init(
         houseworkId: String,
         title: String,
-        selectableMemberIds: [String],
+        selectableMembers: [MemberSnapshot],
         lockedMemberIds: [String],
         executors: [HouseworkCompleteSnapshot.Executor],
         totalPoint: Int,
@@ -39,7 +39,7 @@ public struct HouseworkAddHelperSnapshot: Codable, Equatable, Sendable {
     ) {
         self.houseworkId = houseworkId
         self.title = title
-        self.selectableMemberIds = selectableMemberIds
+        self.selectableMembers = selectableMembers
         self.lockedMemberIds = lockedMemberIds
         self.executors = executors
         self.totalPoint = totalPoint
@@ -54,7 +54,7 @@ public struct HouseworkAddHelperSnapshot: Codable, Equatable, Sendable {
         self.init(
             houseworkId: viewModel.item.id,
             title: viewModel.item.title,
-            selectableMemberIds: viewModel.selectableMembers.map(\.id),
+            selectableMembers: viewModel.selectableMembers.map(MemberSnapshot.init),
             lockedMemberIds: state.allocation.lockedIds,
             executors: state.allocation.entries.map { .init(userId: $0.userId, percentage: $0.percentage) },
             totalPoint: state.allocation.totalPoint,

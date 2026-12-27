@@ -3,17 +3,17 @@
 //  LocalPackage
 //
 
+import HometeModel
 import HometeResources
 import HometeUI
 import SwiftUI
 
 /// 家事の担当者を選ぶチェックリスト
-public struct HouseworkExecutorSelectionContent: View {
+public struct HouseworkExecutorSelectionContent<ProfileIconContent: View>: View {
 
     public struct Row: Equatable, Identifiable {
 
-        public let userId: String
-        public let userName: String
+        public let member: CohabitantMember
         public let isSelected: Bool
         /// 選択を切り替えられるかどうか（人数の上限に達した未選択のメンバーと、`isLocked`の担当者は選べない）
         public let isEnabled: Bool
@@ -25,15 +25,13 @@ public struct HouseworkExecutorSelectionContent: View {
         public let allocation: Allocation?
 
         public init(
-            userId: String,
-            userName: String,
+            member: CohabitantMember,
             isSelected: Bool,
             isEnabled: Bool,
             isLocked: Bool,
             allocation: Allocation?
         ) {
-            self.userId = userId
-            self.userName = userName
+            self.member = member
             self.isSelected = isSelected
             self.isEnabled = isEnabled
             self.isLocked = isLocked
@@ -41,7 +39,7 @@ public struct HouseworkExecutorSelectionContent: View {
         }
 
         public var id: String {
-            userId
+            member.id
         }
 
     }
@@ -62,13 +60,17 @@ public struct HouseworkExecutorSelectionContent: View {
     }
 
     let rows: [Row]
+    /// メンバーのプロフィール画像。保存先から読み込むため、ロジックを持つ側（`HouseworkFeature`）が渡す
+    let profileIcon: (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
     let onToggle: (String) -> Void
 
     public init(
         rows: [Row],
+        @ViewBuilder profileIcon: @escaping (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent,
         onToggle: @escaping (String) -> Void
     ) {
         self.rows = rows
+        self.profileIcon = profileIcon
         self.onToggle = onToggle
     }
 
@@ -93,15 +95,13 @@ private extension HouseworkExecutorSelectionContent {
 
     func rowContent(_ row: Row) -> some View {
         Button {
-            onToggle(row.userId)
+            onToggle(row.id)
         } label: {
             HStack(spacing: .space8) {
                 Image(systemName: row.isSelected ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(row.isSelected ? Color.fillAccent : Color.textSecondary)
-                Text(row.userName)
-                    .font(with: .body)
-                    .foregroundStyle(.textPrimary)
-                Spacer()
+                ProfileNameLabel(member: row.member, size: .medium, icon: profileIcon)
+                Spacer(minLength: .space8)
                 if let allocation = row.allocation {
                     Text("\(allocation.percentage)%・\(allocation.point)pt", bundle: #bundle)
                         .font(with: .body)
@@ -127,22 +127,21 @@ private extension HouseworkExecutorSelectionContent {
     HouseworkExecutorSelectionContent(
         rows: [
             .init(
-                userId: "own",
-                userName: "たいち",
+                member: .init(id: "own", userName: "たいち"),
                 isSelected: true,
                 isEnabled: true,
                 isLocked: false,
                 allocation: .init(percentage: 100, point: 10)
             ),
             .init(
-                userId: "partner",
-                userName: "はなこ",
+                member: .init(id: "partner", userName: "はなこ"),
                 isSelected: false,
                 isEnabled: true,
                 isLocked: false,
                 allocation: nil
             ),
         ],
+        profileIcon: ProfileIcon.preview,
         onToggle: { _ in }
     )
     .padding()
@@ -152,30 +151,28 @@ private extension HouseworkExecutorSelectionContent {
     HouseworkExecutorSelectionContent(
         rows: [
             .init(
-                userId: "own",
-                userName: "たいち",
+                member: .init(id: "own", userName: "たいち"),
                 isSelected: true,
                 isEnabled: true,
                 isLocked: false,
                 allocation: .init(percentage: 34, point: 4)
             ),
             .init(
-                userId: "partner",
-                userName: "はなこ",
+                member: .init(id: "partner", userName: "はなこ"),
                 isSelected: true,
                 isEnabled: true,
                 isLocked: false,
                 allocation: .init(percentage: 33, point: 3)
             ),
             .init(
-                userId: "child",
-                userName: "じろう",
+                member: .init(id: "child", userName: "じろう"),
                 isSelected: true,
                 isEnabled: true,
                 isLocked: false,
                 allocation: .init(percentage: 33, point: 3)
             ),
         ],
+        profileIcon: ProfileIcon.preview,
         onToggle: { _ in }
     )
     .padding()
@@ -185,22 +182,21 @@ private extension HouseworkExecutorSelectionContent {
     HouseworkExecutorSelectionContent(
         rows: [
             .init(
-                userId: "own",
-                userName: "たいち",
+                member: .init(id: "own", userName: "たいち"),
                 isSelected: true,
                 isEnabled: false,
                 isLocked: true,
                 allocation: .init(percentage: 100, point: 10)
             ),
             .init(
-                userId: "partner",
-                userName: "はなこ",
+                member: .init(id: "partner", userName: "はなこ"),
                 isSelected: false,
                 isEnabled: true,
                 isLocked: false,
                 allocation: nil
             ),
         ],
+        profileIcon: ProfileIcon.preview,
         onToggle: { _ in }
     )
     .padding()
@@ -210,22 +206,56 @@ private extension HouseworkExecutorSelectionContent {
     HouseworkExecutorSelectionContent(
         rows: [
             .init(
-                userId: "own",
-                userName: "たいち",
+                member: .init(id: "own", userName: "たいち"),
                 isSelected: true,
                 isEnabled: true,
                 isLocked: false,
                 allocation: .init(percentage: 100, point: 1)
             ),
             .init(
-                userId: "partner",
-                userName: "はなこ",
+                member: .init(id: "partner", userName: "はなこ"),
                 isSelected: false,
                 isEnabled: false,
                 isLocked: false,
                 allocation: nil
             ),
         ],
+        profileIcon: ProfileIcon.preview,
+        onToggle: { _ in }
+    )
+    .padding()
+}
+
+#Preview("HouseworkExecutorSelectionContent_プロフィール画像あり", traits: .sizeThatFitsLayout) {
+    HouseworkExecutorSelectionContent(
+        rows: [
+            .init(
+                member: .init(id: "own", userName: "たいち", profileImageStoragePath: "Account/own/ProfileImages/a.jpg"),
+                isSelected: true,
+                isEnabled: true,
+                isLocked: false,
+                allocation: .init(percentage: 50, point: 5)
+            ),
+            .init(
+                member: .init(id: "partner", userName: "はなこ"),
+                isSelected: true,
+                isEnabled: true,
+                isLocked: false,
+                allocation: .init(percentage: 50, point: 5)
+            ),
+            .init(
+                member: .init(
+                    id: "child",
+                    userName: "じゅげむじゅげむごこうのすりきれかいじゃりすいぎょ",
+                    profileImageStoragePath: "Account/child/ProfileImages/a.jpg"
+                ),
+                isSelected: false,
+                isEnabled: true,
+                isLocked: false,
+                allocation: nil
+            ),
+        ],
+        profileIcon: ProfileIcon.preview,
         onToggle: { _ in }
     )
     .padding()
