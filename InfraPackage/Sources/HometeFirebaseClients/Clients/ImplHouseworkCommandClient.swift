@@ -49,6 +49,17 @@ public extension HouseworkCommandClient {
             "cohabitantId": cohabitantId,
             "items": commands.map(\.parameters),
         ])
+    } request: { commands, requesteeId, cohabitantId in
+        try await call("requesthouseworks", parameters: [
+            "cohabitantId": cohabitantId,
+            "items": commands.map(\.parameters),
+            "requesteeId": requesteeId,
+        ])
+    } withdrawRequest: { houseworkIds, cohabitantId in
+        try await call("withdrawhouseworkrequests", parameters: [
+            "cohabitantId": cohabitantId,
+            "items": houseworkIds.map { ["houseworkId": $0] },
+        ])
     }
 
 }
@@ -190,6 +201,18 @@ private extension HouseworkSkipCommand {
             "houseworkId": item.id,
             "expectedState": expectedState.parameter,
         ]
+        if !isRegistered {
+            parameters["housework"] = item.newHouseworkParameters
+        }
+        return parameters
+    }
+
+}
+
+private extension HouseworkRequestCommand {
+
+    var parameters: [String: Any] {
+        var parameters: [String: Any] = ["houseworkId": item.id]
         if !isRegistered {
             parameters["housework"] = item.newHouseworkParameters
         }

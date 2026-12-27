@@ -34,6 +34,62 @@ struct HouseworkCompleteViewModelTest {
         #expect(viewModel.state == expected)
     }
 
+    @Test("同居人にお願いした家事は、お願いされた人を担当者に選んで開く")
+    func initialStateForRequestedItem() {
+        // Arrange
+
+        let requested = HouseworkBoardItem.makeForPreview(
+            id: "laundry",
+            point: 10,
+            request: .init(
+                requesteeId: "partner",
+                requesterId: "own",
+                requestedAt: .previewDate(year: 2026, month: 1, day: 1)
+            )
+        )
+
+        // Act
+
+        let viewModel = makeViewModel(item: requested)
+
+        // Assert
+
+        let expected = HouseworkCompleteViewModel.State(allocation: .init(
+            memberIds: ["own", "partner"],
+            selectedIds: ["partner"],
+            basePoint: 10
+        ))
+        #expect(viewModel.state == expected)
+    }
+
+    @Test("お願いされた人がグループにいなければ、自分を担当者に選んで開く")
+    func initialStateForRequestedItemWithLeftMember() {
+        // Arrange
+
+        let requested = HouseworkBoardItem.makeForPreview(
+            id: "laundry",
+            point: 10,
+            request: .init(
+                requesteeId: "left",
+                requesterId: "own",
+                requestedAt: .previewDate(year: 2026, month: 1, day: 1)
+            )
+        )
+
+        // Act
+
+        let viewModel = makeViewModel(item: requested)
+
+        // Assert
+
+        let expected = HouseworkCompleteViewModel.State(allocation: .init(
+            memberIds: ["own", "partner"],
+            selectedIds: ["own"],
+            basePoint: 10
+        ))
+        #expect(viewModel.state == expected)
+    }
+
     @Test("メンバーの読み込み前に開いたら、自分のアカウントの名前とプロフィール画像で自分だけを選べるようにする")
     func selectableMembers_beforeMembersLoaded() {
         // Arrange
@@ -296,6 +352,7 @@ struct HouseworkCompleteViewModelTest {
     private let tasks = TaskTracker()
 
     private func makeViewModel(
+        item: HouseworkBoardItem? = nil,
         account: Account? = nil,
         members: CohabitantMemberList? = nil,
         commandClient: HouseworkCommandClient = .init(complete: { commands, _ in
@@ -305,7 +362,7 @@ struct HouseworkCompleteViewModelTest {
         onFinish: @escaping @MainActor (HouseworkCompleteViewModel.Outcome) -> Void = { _ in }
     ) -> HouseworkCompleteViewModel {
         HouseworkCompleteViewModel(
-            item: item,
+            item: item ?? self.item,
             step: .dashboard,
             members: members ?? self.members,
             account: account ?? self.account,

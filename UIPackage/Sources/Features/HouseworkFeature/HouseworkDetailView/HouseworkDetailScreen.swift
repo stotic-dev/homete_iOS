@@ -68,6 +68,9 @@ public struct HouseworkDetailScreen: View {
         .sheet(item: addHelper) { addHelper in
             HouseworkAddHelperSheet(viewModel: addHelper)
         }
+        .sheet(item: request) { request in
+            HouseworkRequestSheet(viewModel: request)
+        }
         // 確認のアラートを出すことがあるため、カレンダーが閉じきってからまわす
         .sheet(
             isPresented: isPresented(.postponeDatePicker),
@@ -146,6 +149,18 @@ private extension HouseworkDetailScreen {
             set: { newValue in
                 if newValue == nil {
                     viewModel.send(.addHelperDismissed)
+                }
+            }
+        )
+    }
+
+    /// お願いする人を選ぶシートの表示状態。下へのスワイプで閉じたこともViewModelへ伝える
+    var request: Binding<HouseworkRequestViewModel?> {
+        .init(
+            get: { viewModel.request },
+            set: { newValue in
+                if newValue == nil {
+                    viewModel.send(.requestDismissed)
                 }
             }
         )

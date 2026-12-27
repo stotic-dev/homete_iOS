@@ -45,7 +45,7 @@ public extension HouseworkDetailViewModel {
 
         /// 表示している家事。家事の一覧が変わったら最新の記録に合わせる
         public var item: HouseworkBoardItem
-        /// 出しているシート（子のViewModelを持つ、完了にする・ありがとうを伝える・メモの編集・手伝った人を足すシートを除く）
+        /// 出しているシート（子のViewModelを持つ、完了にする・ありがとうを伝える・メモの編集・手伝った人を足す・お願いする人を選ぶシートを除く）
         public var presentedSheet: Sheet?
         /// カレンダーで選んだ、まわす先の日。カレンダーが閉じきるのを待ってからまわす
         public var pendingPostponeDate: Date?
@@ -54,7 +54,7 @@ public extension HouseworkDetailViewModel {
         /// チェックの保存中か
         /// - Note: 保存がリスナーに反映される前に次のチェックを保存すると、古いメモを元に書いて先のチェックを消すため、1つずつ保存する
         public var isSavingMemoCheck: Bool
-        /// やり直し・未完了に戻す・「やらない」・メモの保存・別の日へまわす処理の途中か
+        /// やり直し・未完了に戻す・お願いの取り下げ・「やらない」・メモの保存・別の日へまわす処理の途中か
         public var isProcessing: Bool
         /// メモを保存できなかった（家事が完了・「やらない」になっていた）ことを伝えるアラートを出しているか
         public var isPresentedMemoNotEditableAlert: Bool
@@ -116,6 +116,8 @@ public extension HouseworkDetailViewModel {
         case completionDismissed
         /// 手伝った人を足すシートを下へスワイプして閉じた
         case addHelperDismissed
+        /// お願いする人を選ぶシートを下へスワイプして閉じた
+        case requestDismissed
         /// メモの「編集」を押した
         case editMemoTapped
         /// メモの編集シートを下へスワイプして閉じた
@@ -148,7 +150,7 @@ extension HouseworkDetailViewModel {
         case action(Action)
         /// 家事の一覧が変わった
         case storedItemsChanged
-        /// やり直し・未完了に戻す・「やらない」が終わった
+        /// やり直し・未完了に戻す・お願いの取り下げ・「やらない」が終わった
         case commandFinished(HouseworkDetailAction, Result<Void, any Error>)
         case memoSaveFinished(Result<Void, any Error>)
         /// チェックの保存が終わった。失敗したら`target`（切り替える前の家事）を元に戻す
@@ -168,7 +170,8 @@ public extension HouseworkDetailViewModel {
         HouseworkDetailAction.actions(
             for: state.item,
             ownUserId: context.account.id,
-            canAddHelper: state.item.canAddHelper(members: context.members)
+            canAddHelper: state.item.canAddHelper(members: context.members),
+            canRequest: !state.item.requestCandidates(members: context.members).isEmpty
         )
     }
 

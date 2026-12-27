@@ -68,11 +68,14 @@ public enum HouseworkAnalyticsAction: Equatable, Sendable {
     /// - Note: まとめて登録した場合も、家事1件につき1イベント送る
     case register(step: HouseworkAnalyticsStep, source: HouseworkRegisterSource, isSuccess: Bool)
     /// 家事を完了にした
+    /// - Parameter requestRole: お願いされていた家事なら、完了にした人がお願いされた人か（`requestee`）、
+    ///   それ以外のメンバーか（`other`）。お願いされていない家事は`nil`（ADR-0087）
     case complete(
         step: HouseworkAnalyticsStep,
         executorType: HouseworkAnalyticsExecutorType,
         effort: HouseworkEffort,
-        isSuccess: Bool
+        isSuccess: Bool,
+        requestRole: HouseworkRequestAnalyticsRole? = nil
     )
     /// 完了した家事をもう一度やった
     case redo(step: HouseworkAnalyticsStep, isSuccess: Bool)
@@ -102,7 +105,7 @@ public enum HouseworkAnalyticsAction: Equatable, Sendable {
 extension HouseworkAnalyticsAction {
 
     /// `housework`イベントに載せるパラメータ
-    /// - Note: `action`は全ケースで送り、`step`・`executor_type`・`effort`・`source`・`kind`・`result`は
+    /// - Note: `action`は全ケースで送り、`step`・`executor_type`・`effort`・`source`・`kind`・`role`・`result`は
     ///         それぞれ意味を持つケースのみ追加する
     var parameters: [String: String] {
         var parameters = ["action": action]
@@ -121,6 +124,9 @@ extension HouseworkAnalyticsAction {
         if let kind {
             parameters["kind"] = kind
         }
+        if case let .complete(_, _, _, _, requestRole?) = self {
+            parameters["role"] = requestRole.rawValue
+        }
         if let result {
             parameters["result"] = result
         }
@@ -135,7 +141,7 @@ private extension HouseworkAnalyticsAction {
     var step: String? {
         switch self {
         case let .register(step, _, _),
-             let .complete(step, _, _, _),
+             let .complete(step, _, _, _, _),
              let .redo(step, _),
              let .addHelper(step, _),
              let .sendThanks(step, _),
@@ -153,7 +159,7 @@ private extension HouseworkAnalyticsAction {
     /// 完了にしたときの担当者の組み合わせ
     var executorType: String? {
         switch self {
-        case let .complete(_, executorType, _, _):
+        case let .complete(_, executorType, _, _, _):
             executorType.rawValue
 
         case .register,
@@ -174,7 +180,7 @@ private extension HouseworkAnalyticsAction {
     /// 完了にしたときの頑張り度
     var effort: String? {
         switch self {
-        case let .complete(_, _, effort, _):
+        case let .complete(_, _, effort, _, _):
             switch effort {
             case .normal:
                 "normal"
@@ -295,7 +301,7 @@ private extension HouseworkAnalyticsAction {
     var result: String? {
         switch self {
         case let .register(_, _, isSuccess),
-             let .complete(_, _, _, isSuccess),
+             let .complete(_, _, _, isSuccess, _),
              let .redo(_, isSuccess),
              let .addHelper(_, isSuccess),
              let .sendThanks(_, isSuccess),

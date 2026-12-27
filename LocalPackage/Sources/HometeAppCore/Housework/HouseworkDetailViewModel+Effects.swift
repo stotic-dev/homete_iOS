@@ -12,8 +12,9 @@ import Observation
 /// Storeを呼ぶ処理。状態は変えず、結果を`Message`にして`update(_:)`へ戻す
 extension HouseworkDetailViewModel {
 
-    /// シートを挟まないアクション（やり直し・未完了に戻す・「やらない」）
+    /// シートを挟まないアクション（やり直し・未完了に戻す・お願いの取り下げ・「やらない」）
     func startCommand(_ action: HouseworkDetailAction, target: HouseworkBoardItem, cohabitantId: String) {
+        let operatorId = context.account.id
         run { [houseworkListStore] in
             switch action {
             case .redo:
@@ -30,6 +31,14 @@ extension HouseworkDetailViewModel {
                     step: .detail
                 )
 
+            case .withdrawRequest:
+                try await houseworkListStore.withdrawRequest(
+                    targets: [target.originalItem],
+                    operatorId: operatorId,
+                    cohabitantId: cohabitantId,
+                    step: .detail
+                )
+
             case .remove:
                 try await houseworkListStore.remove(
                     target: target.originalItem,
@@ -38,7 +47,8 @@ extension HouseworkDetailViewModel {
                     step: .detail
                 )
 
-            case .complete, .sendThanks, .addThanksMessage, .editThanksMessage, .addHelper, .postpone:
+            case .complete, .sendThanks, .addThanksMessage, .editThanksMessage, .addHelper, .request,
+                 .reassignRequest, .postpone:
                 // シートで入力を受け取ってから実行するアクション
                 break
             }

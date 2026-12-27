@@ -30,6 +30,7 @@ public struct RegisterHouseworkScreen: View {
     @Environment(\.frequentHouseworkContext) var frequentHouseworkContext
     @Environment(\.appDependencies.houseworkEntryHistoryClient) var houseworkEntryHistoryClient
     @Environment(\.loginContext.account) var account
+    @Environment(\.cohabitantMembers) var members
     @Environment(\.calendar) var calendar
     @Environment(\.now) var now
 
@@ -72,7 +73,8 @@ private extension RegisterHouseworkScreen {
             account: account,
             frequentHouseworkContext: frequentHouseworkContext,
             isPremium: subscriptionStore.isPremium,
-            houseworkTemplateListStore: houseworkTemplateListStore
+            houseworkTemplateListStore: houseworkTemplateListStore,
+            members: members
         )
     }
 
@@ -86,13 +88,15 @@ private extension RegisterHouseworkViewModel.Context {
         account: Account,
         frequentHouseworkContext: FrequentHouseworkContext,
         isPremium: Bool,
-        houseworkTemplateListStore: HouseworkTemplateListStore?
+        houseworkTemplateListStore: HouseworkTemplateListStore?,
+        members: CohabitantMemberList
     ) -> Self {
         .init(
             account: account,
             frequentHouseworkContext: frequentHouseworkContext,
             isPremium: isPremium,
-            canSetRecurrence: houseworkTemplateListStore?.loadState == .loaded
+            canSetRecurrence: houseworkTemplateListStore?.loadState == .loaded,
+            members: members
         )
     }
 
@@ -107,6 +111,7 @@ private struct RegisterHouseworkScreenContent: View {
     @Environment(\.appDependencies.analyticsClient) var analyticsClient
     @Environment(\.appDependencies.screenTutorialStateClient) var screenTutorialStateClient
     @Environment(\.loginContext.account) var account
+    @Environment(\.cohabitantMembers) var members
     @Environment(\.routeResolver) var router
 
     @State var viewModel: RegisterHouseworkViewModel
@@ -127,6 +132,8 @@ private struct RegisterHouseworkScreenContent: View {
             history: viewModel.state.history.items,
             isCameraAvailable: CameraPicker.isAvailable,
             tutorialStep: tutorialStep,
+            requestCandidates: viewModel.requestCandidates,
+            requesteeId: viewModel.state.requesteeId,
             actions: .init(
                 onTapCancel: { viewModel.send(.cancelTapped) },
                 onTapRegister: { viewModel.send(.registerTapped) },
@@ -139,7 +146,8 @@ private struct RegisterHouseworkScreenContent: View {
                 onTapMemo: { viewModel.send(.memoTapped) },
                 onTapAddImage: { viewModel.send(.addImageTapped($0)) },
                 onTapImagePremium: { viewModel.send(.imagePremiumTapped) },
-                onTapImage: { viewModel.send(.imageTapped($0)) }
+                onTapImage: { viewModel.send(.imageTapped($0)) },
+                onSelectRequestee: { viewModel.send(.requesteeSelected($0)) }
             ),
             thumbnail: { image in
                 HouseworkImageComponent(source: .pending(image), maxPixelSize: 300, contentMode: .fill)
@@ -211,6 +219,17 @@ private struct RegisterHouseworkScreenContent: View {
         } message: {
             Text("家事は登録できています。いつもの家事への保存は、管理画面からやり直せます。", bundle: #bundle)
         }
+        .alert(
+            .localized("お願いできませんでした"),
+            isPresented: isPresentedRequestFailureAlert,
+            presenting: requestFailureAlsoFrequentSaveFailed
+        ) { alsoFrequentSaveFailed in
+            Button("OK") {
+                viewModel.send(.requestFailureConfirmed(alsoFrequentSaveFailed: alsoFrequentSaveFailed))
+            }
+        } message: { _ in
+            Text("家事は登録できています。家事の詳細から、もう一度お願いしてください。", bundle: #bundle)
+        }
         .commonError(content: errorContent)
         .fullScreenLoadingIndicator(isLoading: viewModel.state.isProcessing)
         .task {
@@ -233,7 +252,8 @@ private extension RegisterHouseworkScreenContent {
             account: account,
             frequentHouseworkContext: frequentHouseworkContext,
             isPremium: subscriptionStore.isPremium,
-            houseworkTemplateListStore: houseworkTemplateListStore
+            houseworkTemplateListStore: houseworkTemplateListStore,
+            members: members
         )
     }
 
@@ -250,6 +270,25 @@ private extension RegisterHouseworkScreenContent {
             get: { viewModel.state.presentation == presentation },
             set: { isPresented in
                 if !isPresented {
+                    viewModel.send(.presentationDismissed(presentation))
+                }
+            }
+        )
+    }
+
+    /// お願いできなかったことを伝えるアラートで、いつもの家事への保存にも失敗したか。アラートを出していなければ`nil`
+    var requestFailureAlsoFrequentSaveFailed: Bool? {
+        guard case let .requestFailureAlert(alsoFrequentSaveFailed) = viewModel.state.presentation else { return nil }
+        return alsoFrequentSaveFailed
+    }
+
+    /// お願いできなかったことを伝えるアラートの表示状態。閉じたことをViewModelへ伝える
+    var isPresentedRequestFailureAlert: Binding<Bool> {
+        .init(
+            get: { requestFailureAlsoFrequentSaveFailed != nil },
+            set: { isPresented in
+                if !isPresented, let presentation = viewModel.state.presentation,
+                   case .requestFailureAlert = presentation {
                     viewModel.send(.presentationDismissed(presentation))
                 }
             }
