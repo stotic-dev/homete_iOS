@@ -564,6 +564,20 @@ def command_replay(args) -> None:
         if kind != "ok":
             print(cli.stderr_tail)
             break
+        response = parse(out)
+        if not line.startswith("do ") or not response or not response.get("ok"):
+            continue
+        # 探索と同じく、do の直後の ls が do の返したスナップショットと同じかを見る（unsettled）
+        kind, again_out = cli.send("ls")
+        if kind != "ok":
+            print(f"> ls\n< [{kind}] {again_out.strip()}")
+            print(cli.stderr_tail)
+            break
+        again = parse(again_out)
+        if again is None or not again.get("ok"):
+            print(f"> ls\n< [unexpectedError] {again_out.strip()[:2000]}")
+        elif normalized(again["snapshot"]) != normalized(response["snapshot"]):
+            print(f"> ls\n< [unsettled] do と直後の ls が違う ({diff(response['snapshot'], again['snapshot'])})")
     cli.close()
 
 
