@@ -20,15 +20,19 @@ public struct HouseworkSelection: Equatable, Sendable {
     public let selectedIDs: Set<String>
     /// ログイン中のユーザーID
     public let ownUserId: String
+    /// まとめてお願いできるか（お願いできる相手がいて、お願いする画面を出せる）
+    public let canRequest: Bool
 
     public init(
         items: [HouseworkBoardItem],
         selectedIDs: Set<String>,
-        ownUserId: String
+        ownUserId: String,
+        canRequest: Bool = false
     ) {
         self.items = items
         self.selectedIDs = selectedIDs
         self.ownUserId = ownUserId
+        self.canRequest = canRequest
     }
 
     /// 選択中の家事
@@ -75,8 +79,10 @@ private extension HouseworkSelection {
     ///
     /// 手伝った人の追加は家事ごとに足せるかどうかが変わるが、1件ずつ行う操作で一括操作には出さないため、
     /// 判定には含めない（含めると、足せる家事と足せない家事を一緒に選べなくなってしまう）。
+    /// お願いできるかは選んだ家事の組み合わせで決まる（`HouseworkBoardItem.requestCandidates(for:members:)`）ので、
+    /// 選択全体で1つの値を渡す。家事ごとに変えると、お願い中の家事とそうでない家事を一緒に選べなくなる。
     func actions(for item: HouseworkBoardItem) -> [HouseworkQuickAction] {
-        HouseworkQuickAction.actions(for: item, ownUserId: ownUserId, canAddHelper: false)
+        HouseworkQuickAction.actions(for: item, ownUserId: ownUserId, canAddHelper: false, canRequest: canRequest)
     }
 
 }

@@ -17,6 +17,8 @@ public extension HouseworkQuickAction {
         switch self {
         case .complete:
             .localized("完了にする")
+        case .request:
+            .localized("お願いする…")
         case .remove:
             .localized("やらない")
         case .sendThanks:
@@ -39,6 +41,8 @@ public extension HouseworkQuickAction {
         switch self {
         case .complete:
             "checkmark.circle.fill"
+        case .request:
+            "hand.raised"
         case .remove:
             "trash"
         case .sendThanks:
@@ -58,7 +62,8 @@ public extension HouseworkQuickAction {
         switch self {
         case .remove:
             .destructive
-        case .complete, .sendThanks, .addHelper, .redo, .returnToIncomplete, .postponeToTomorrow, .postponeToToday:
+        case .complete, .request, .sendThanks, .addHelper, .redo, .returnToIncomplete, .postponeToTomorrow,
+             .postponeToToday:
             nil
         }
     }

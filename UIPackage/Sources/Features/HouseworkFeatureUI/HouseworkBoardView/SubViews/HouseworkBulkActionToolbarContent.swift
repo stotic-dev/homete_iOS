@@ -65,6 +65,13 @@ private extension HouseworkBulkActionToolbarContent {
     )
 }
 
+#Preview("HouseworkBulkActionToolbarContent_未完了_お願いできる", traits: .sizeThatFitsLayout) {
+    HouseworkBulkActionToolbarContent(
+        actions: [.complete, .request, .remove],
+        onTap: { _ in }
+    )
+}
+
 #Preview("HouseworkBulkActionToolbarContent_完了_実施者以外", traits: .sizeThatFitsLayout) {
     HouseworkBulkActionToolbarContent(
         actions: [.sendThanks, .returnToIncomplete],
