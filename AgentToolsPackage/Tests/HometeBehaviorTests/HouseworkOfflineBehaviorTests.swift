@@ -114,6 +114,48 @@ struct HouseworkOfflineBehaviorTests {
         #expect(actual == expected)
     }
 
+    @Test("オフラインで家事ボードから選んだ家事をまとめてお願いすると、シートに留まってオフラインのエラーを出し、どれもお願いしていないまま")
+    func bulkRequestOffline() async throws {
+        // Arrange
+
+        let driver = try await settledBoardDriver(.houseworkBoardOffline)
+        let serverItemsBefore = try await driver.serverItems()
+        try driver.perform("startSelecting")
+        try driver.perform("toggleSelection", ["id": "laundry"])
+        try driver.perform("toggleSelection", ["id": "cleaning"])
+        try await driver.performAndSettle("bulk", ["action": "request"])
+
+        // Act
+
+        try await driver.performAndSettle("request")
+
+        // Assert
+
+        let snapshot = driver.snapshot
+        let actual = try await RequestOfflineResult(
+            currentScreen: snapshot.currentScreen,
+            availableActions: snapshot.availableActions,
+            request: snapshot.houseworkRequest,
+            housework: snapshot.houseworkDetail?.housework,
+            serverItems: driver.serverItems()
+        )
+        let expected = RequestOfflineResult(
+            currentScreen: .houseworkRequest,
+            availableActions: [dismissErrorAction],
+            request: .init(
+                houseworkIds: ["laundry", "cleaning"],
+                selectableMemberIds: ["partner"],
+                selectedMemberId: "partner",
+                isReassigning: false,
+                canRequest: true,
+                error: "offline"
+            ),
+            housework: nil,
+            serverItems: serverItemsBefore
+        )
+        #expect(actual == expected)
+    }
+
 }
 
 private struct OfflineResult: Equatable {
