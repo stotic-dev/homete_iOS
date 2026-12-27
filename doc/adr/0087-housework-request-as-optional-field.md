@@ -14,13 +14,13 @@
 ## 決定事項
 
 * `HouseworkState`は増やさない。`HouseworkItem`に任意のフィールド`request`（`HouseworkRequest`）を足す
-  * `requesteeId`（お願いされた人）・`requesterId`（最後にお願いした・付け替えた人）・`requestedAt`（その日時）を持つ。期限・日付は持たない（家事が日付を持つため）
+  * `requesteeId`（お願いされた人）・`requesterId`（最後にお願いした・付け替えた人）・`originalRequesterId`（最初にお願いした人。付け替えても変えない）・`requestedAt`（最後にお願いした・付け替えた日時）を持つ。期限・日付は持たない（家事が日付を持つため）
   * お願いしていない家事・取り下げた家事は`request`を持たない（`nil`として読む）
 * 完了・やらない・未完了に戻す・同じIDのまま別の日へまわす・メモや画像の変更では`request`を残す。お願いした家事を完了した後も「お願いした家事」として表示できるようにし、未完了に戻せばお願い中の表示に戻る
 * もう一度やる（`makeRedone`）で作る別の家事には引き継がない。お願いは元の1回の家事に対するもの
-* `request`を書くのはhomete_backendの関数（`requesthouseworks`・`withdrawhouseworkrequests`）だけにする。通知と一緒に書き、メンバーかどうか・自分自身に頼んでいないかをサーバーで確かめるため
+* お願い・お願いし直し・取り下げはhomete_backendの関数（`requesthouseworks`・`withdrawhouseworkrequests`）で行う。通知と一緒に書き、メンバーかどうか・自分自身に頼んでいないかをサーバーで確かめるため
   * アプリが既存の家事を書き換えるとき（`writtenFieldNames`）も、新しく作るとき（`creationFieldNames`）も`request`を書かない。手元の古い記録から書き換えたときに、同居人がしたお願い・取り下げを巻き戻さないため
-  * テンプレートの家事を別の日へまわすと新しいドキュメントになる（ADR-0064）ため、`request`の引き継ぎは別のPRで、まわす処理に足す
+  * テンプレートの家事を別の日へまわすと新しいドキュメントになる（ADR-0064）ため、`request`の引き継ぎは別のPRで、まわす処理に足す。Firestoreのルールは、作成時に限ってアプリが`request`を書くこと（形と`requesteeId`がメンバーかを確かめる）と、更新で`request`を変えないか消すことだけを許す
 * お願いの通知の種類（お願いされた・まとめてお願いされた・お願いし直された・取り下げられた・お願いした家事が済んだ）を`PushNotificationContent.Message`に足す。文面はほかの通知と同じく、受け取った端末がNotification Service Extensionで自分の言語で組み立て直す
   * 1件の家事についての通知は`type: houseworkRequest`と`houseworkId`を載せ、タップでその家事の詳細を開く（ADR-0040）。まとめてお願いした通知は開く家事が1つに決まらないため載せない
   * 受け取る側を先に出す。サーバーが送り始める前に、アプリが新しい種類を読めるようにしておく
