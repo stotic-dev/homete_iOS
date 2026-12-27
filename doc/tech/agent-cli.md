@@ -354,6 +354,7 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `board-postpone-same-title` | `board` と同じ。明日にも洗濯 `laundry-tomorrow` があり、今日の洗濯を明日へまわすと確認のアラートを出す |
 | `board-write-fails-once` | `board` と同じ。最初の書き込みだけ失敗する |
 | `board-template` | `board` と同じ。今日の曜日の家事テンプレートに、まだ登録していない風呂掃除 `template-bath-20260101`（15pt）がある |
+| `board-template-requested` | `board-template` と同じ。今日のテンプレートの風呂掃除は登録済み（`bath-today`）で、自分がはなこさんにお願いしている。別の日へまわしたときのお願いの引き継ぎを、Emulator のドキュメントで確かめるのに使う |
 | `incomplete-list` | 今日の未完了の家事の一覧。`today` と同じ家事（洗濯 `laundry`・掃除 `cleaning` が未完了） |
 | `dashboard` | ダッシュボード。今日の未完了の洗濯 `laundry`（10pt）とパートナーが完了にした料理 `cooking`（30pt）、昨日のやり残しのゴミ出し `trash`（5pt）、4ヶ月前のやり残しの窓拭き `window`（15pt）。今日より前は3ヶ月分を読み込んだ状態から始めるので、窓拭きはまだ出ない（無料プラン・テンプレート無し） |
 | `dashboard-premium` | `dashboard` と同じ。プレミアムプランを購読中で、テンプレートを登録している。やり残しの末尾までスクロールすると窓拭きを読み込む |

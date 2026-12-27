@@ -436,6 +436,7 @@ public extension HouseworkItem {
     ///
     /// テンプレートの家事は、その日に同じテンプレートIDの記録が無いと仮想表示で出てしまう（ADR-0003）。
     /// 「やらない」にして`postponedTo`を付け、テンプレートからは出さず、画面にも出さない記録として残す。
+    /// お願い（`request`）は外す。まわす先の家事へ引き継ぐため（ADR-0087）。
     func markedAsPostponed(to destination: HouseworkIndexedDate) -> Self {
         .init(
             id: id,
@@ -453,7 +454,7 @@ public extension HouseworkItem {
             postponedFrom: postponedFrom,
             postponedTo: destination,
             images: images,
-            request: request
+            request: nil
         )
     }
 
@@ -461,6 +462,7 @@ public extension HouseworkItem {
     ///
     /// テンプレートIDは、その日にテンプレートから生成された1件の家事であることを表すため引き継がない
     /// （`makeRedone`と同じ考え方）。メモは引き継ぐ。画像は`makeRedone`と同じ理由で引き継がず、元の日の記録に残る。
+    /// お願い（`request`）は引き継ぐ。お願いは別の日へまわしても残すため（ADR-0087）。
     /// - Parameters:
     ///   - metaData: まわす先の日付
     ///   - now: 作成日時
@@ -478,7 +480,35 @@ public extension HouseworkItem {
             createdAt: now,
             memo: memo,
             postponedFrom: indexedDate,
-            postponedTo: nil
+            postponedTo: nil,
+            request: request
+        )
+    }
+
+    /// テンプレートの家事をまわす先の同じテンプレートの家事にまとめるときに、まとめた先へお願いを引き継ぐ
+    ///
+    /// まとめた先はテンプレートから出している未登録の家事なので、作成日時を付けて新しいドキュメントとして作る。
+    /// - Parameters:
+    ///   - request: 引き継ぐお願い
+    ///   - now: 作成日時
+    func carryingRequest(_ request: HouseworkRequest, at now: Date) -> Self {
+        .init(
+            id: id,
+            indexedDate: indexedDate,
+            title: title,
+            point: point,
+            state: state,
+            executors: executors,
+            effort: effort,
+            executedAt: executedAt,
+            templateHouseworkItemId: templateHouseworkItemId,
+            thanks: thanks,
+            createdAt: now,
+            memo: memo,
+            postponedFrom: postponedFrom,
+            postponedTo: postponedTo,
+            images: images,
+            request: request
         )
     }
 
@@ -510,6 +540,14 @@ public extension HouseworkItem {
     /// お願い（`request`）は含めない。お願いは通知と一緒にhomete_backendの関数が書く（ADR-0087）。
     static var creationFieldNames: [String] {
         CodingKeys.allCases.filter { $0 != .request }.map(\.stringValue)
+    }
+
+    /// テンプレートの家事を別の日へまわすときに書くフィールドの名前（`writtenFieldNames`にお願いを足したもの）
+    ///
+    /// まわす先に新しく作る家事へお願いを引き継ぎ、元の日に残す記録からはお願いを消すために、お願いも書く。
+    /// Firestoreのルールは、作成時にお願いを書くことと、更新でお願いを消すことを許す（ADR-0087）。
+    static var templatePostponeFieldNames: [String] {
+        CodingKeys.allCases.filter { $0 != .images }.map(\.stringValue)
     }
 
     internal enum CodingKeys: String, CodingKey, CaseIterable {

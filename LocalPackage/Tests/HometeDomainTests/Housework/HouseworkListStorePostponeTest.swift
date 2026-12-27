@@ -36,10 +36,11 @@ struct HouseworkListStorePostponeTest {
 
         try await confirmation { confirmation in
             let store = HouseworkListStore(
-                houseworkClient: .init(insertOrUpdateItemsHandler: { items, cohabitantId in
+                houseworkClient: .init(insertOrUpdateItemsHandler: { items, cohabitantId, writesRequest in
                     // Assert
                     #expect(items == expectedItems)
                     #expect(cohabitantId == inputCohabitantId)
+                    #expect(!writesRequest)
                     confirmation()
                 }),
                 analyticsClient: .init(log: { event in logger.value.append(event) }),
@@ -63,6 +64,39 @@ struct HouseworkListStorePostponeTest {
         }
     }
 
+    @Test("テンプレートの家事をまわすときは、お願いも書く")
+    func postpone_templateItem_writesRequest() async throws {
+        // Arrange
+        let inputItem = HouseworkItem.makeForTest(
+            id: "virtual",
+            indexedDate: sourceDate,
+            title: "お皿洗い",
+            templateHouseworkItemId: .init(id: "template1")
+        )
+
+        try await confirmation { confirmation in
+            let store = HouseworkListStore(
+                houseworkClient: .init(insertOrUpdateItemsHandler: { _, _, writesRequest in
+                    // Assert
+                    #expect(writesRequest)
+                    confirmation()
+                }),
+                calendar: .japanese,
+                items: []
+            )
+
+            // Act
+            try await store.postpone(
+                target: inputItem,
+                isRegistered: false,
+                to: destinationDate,
+                templateContext: .init(metadata: nil, houseworkTemplate: []),
+                cohabitantId: inputCohabitantId,
+                step: .board
+            )
+        }
+    }
+
     @Test("画面を開いている間に同居人が完了にしていた家事は、まわさない")
     func postpone_latestRecordCompleted_doesNothing() async throws {
         // Arrange
@@ -79,7 +113,7 @@ struct HouseworkListStorePostponeTest {
             executorId: "partner"
         )
         let store = HouseworkListStore(
-            houseworkClient: .init(insertOrUpdateItemsHandler: { _, _ in Issue.record() }),
+            houseworkClient: .init(insertOrUpdateItemsHandler: { _, _, _ in Issue.record() }),
             analyticsClient: .init(log: { _ in Issue.record() }),
             calendar: .japanese,
             items: [.makeForTest(items: [latestItem])]
@@ -118,7 +152,7 @@ struct HouseworkListStorePostponeTest {
             templateHouseworkItemId: templateItemId
         )
         let store = HouseworkListStore(
-            houseworkClient: .init(insertOrUpdateItemsHandler: { _, _ in Issue.record() }),
+            houseworkClient: .init(insertOrUpdateItemsHandler: { _, _, _ in Issue.record() }),
             analyticsClient: .init(log: { _ in Issue.record() }),
             calendar: .japanese,
             items: [.makeForTest(items: [registeredByPartner])]
