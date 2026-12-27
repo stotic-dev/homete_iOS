@@ -43,7 +43,7 @@ public enum HouseworkRequestAnalyticsRole: String, Equatable, Sendable {
     public init(request: HouseworkRequest, operatorId: String) {
         if request.requesteeId == operatorId {
             self = .requestee
-        } else if request.requesterId == operatorId {
+        } else if request.isRequested(by: operatorId) {
             self = .requester
         } else {
             self = .other
