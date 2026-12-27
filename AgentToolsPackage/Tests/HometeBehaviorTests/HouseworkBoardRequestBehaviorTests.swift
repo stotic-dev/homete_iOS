@@ -11,6 +11,15 @@ import Testing
 @MainActor
 struct HouseworkBoardRequestBehaviorTests {
 
+    /// パートナーにお願いした洗濯。2人暮らしでお願いし直せる人がいないので、行のメニューにお願いを出さない
+    static let requestedLaundry = boardItem(
+        "laundry",
+        title: "洗濯",
+        point: 10,
+        menuActions: ["complete", "postponeToTomorrow", "remove"],
+        requesteeId: "partner"
+    )
+
     @Test("選んだ家事を「お願いする…」でまとめてお願いすると、2人暮らしなのでパートナーを選んだ状態でシートを出す")
     func openBulkRequest() async throws {
         // Arrange
@@ -72,6 +81,59 @@ struct HouseworkBoardRequestBehaviorTests {
             ])
         )
         #expect(driver.snapshot == expected)
+    }
+
+    @Test("2人暮らしで、パートナーにお願いしている家事を1件だけ選んだときは、お願いし直せる人がいないので「お願いする…」を並べない")
+    func bulkActionsForSingleRequestedHousework() async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver(.houseworkBoard)
+        try driver.perform("startSelecting")
+        try driver.perform("toggleSelection", ["id": "laundry"])
+        try await driver.performAndSettle("bulk", ["action": "request"])
+        try await driver.performAndSettle("request")
+        try driver.perform("startSelecting")
+
+        // Act
+
+        try driver.perform("toggleSelection", ["id": "laundry"])
+
+        // Assert
+
+        let expected = freePlanBoard(
+            items: [Self.requestedLaundry, boardCleaning],
+            isSelecting: true,
+            selectedIds: ["laundry"],
+            bulkActions: ["complete", "remove"]
+        )
+        #expect(driver.snapshot.houseworkBoard == expected)
+    }
+
+    @Test("お願いしている家事も、ほかの家事と一緒に選べば「お願いする…」を並べる")
+    func bulkActionsForRequestedHouseworkWithOthers() async throws {
+        // Arrange
+
+        let driver = try await BehaviorDriver(.houseworkBoard)
+        try driver.perform("startSelecting")
+        try driver.perform("toggleSelection", ["id": "laundry"])
+        try await driver.performAndSettle("bulk", ["action": "request"])
+        try await driver.performAndSettle("request")
+        try driver.perform("startSelecting")
+        try driver.perform("toggleSelection", ["id": "laundry"])
+
+        // Act
+
+        try driver.perform("toggleSelection", ["id": "cleaning"])
+
+        // Assert
+
+        let expected = freePlanBoard(
+            items: [Self.requestedLaundry, boardCleaning],
+            isSelecting: true,
+            selectedIds: ["cleaning", "laundry"],
+            bulkActions: ["complete", "request", "remove"]
+        )
+        #expect(driver.snapshot.houseworkBoard == expected)
     }
 
     @Test("行のメニューで「お願いする…」を選ぶと、その家事だけをお願いするシートを出す")

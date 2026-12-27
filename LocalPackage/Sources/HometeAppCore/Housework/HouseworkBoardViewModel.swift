@@ -98,11 +98,14 @@ public final class HouseworkBoardViewModel {
 
     /// 表示しているタブと選んでいる家事から組み立てた、複数選択の判定
     public var selection: HouseworkSelection {
-        .init(
-            items: boardList.items(matching: state.selectedState),
+        let items = boardList.items(matching: state.selectedState)
+        let selectedItems = items.filter { state.selectedIds.contains($0.id) }
+        return .init(
+            items: items,
             selectedIDs: state.selectedIds,
             ownUserId: context.account.id,
-            canRequest: !context.members.others.isEmpty
+            // お願いする画面で選べる相手がいるときだけ並べる（1件だけ選んだときは、今お願いしている人を外して数える）
+            canRequest: !HouseworkBoardItem.requestCandidates(for: selectedItems, members: context.members).isEmpty
         )
     }
 

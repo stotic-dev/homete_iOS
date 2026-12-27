@@ -62,6 +62,17 @@ public struct HouseworkBoardItem: Equatable, Identifiable, Hashable, Sendable {
         return members.others.filter { $0.id != request?.requesteeId }
     }
 
+    /// まとめてお願いするときに選べる相手
+    ///
+    /// 1件なら、その家事の`requestCandidates(members:)`（今お願いしている人を外す）。
+    /// 複数件なら、家事ごとにお願いしている人が違うため、自分以外のメンバー全員から選ぶ。
+    public static func requestCandidates(for items: [Self], members: CohabitantMemberList) -> [CohabitantMember] {
+        if let item = items.first, items.count == 1 {
+            return item.requestCandidates(members: members)
+        }
+        return members.others
+    }
+
     /// 担当者に含まれているかどうか
     public func isExecutedBy(_ userId: String) -> Bool {
         executors.contains { $0.userId == userId }
