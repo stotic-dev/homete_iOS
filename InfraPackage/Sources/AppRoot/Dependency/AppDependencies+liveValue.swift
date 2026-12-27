@@ -36,6 +36,7 @@ public extension AppDependencies {
         mobileAdsClient: .liveValue,
         notificationPermissionClient: liveNotificationPermissionClient,
         notificationGuideStateClient: .liveValue,
+        ageRangeClient: liveAgeRangeClient,
         appReviewStateClient: .liveValue,
         registrationTutorialStateClient: .liveValue,
         screenTutorialStateClient: .liveValue,
@@ -65,12 +66,14 @@ public extension AppDependencies {
 private let livePurchaseClient: PurchaseClient = .liveValue
 private let liveConsentClient: ConsentClient = .liveValue
 private let liveNotificationPermissionClient: NotificationPermissionClient = .liveValue
+private let liveAgeRangeClient: AgeRangeClient = .liveValue
 private let livePasteboardClient: PasteboardClient = .liveValue
 private let liveThanksLiveActivityClient: ThanksLiveActivityClient = .liveValue
 #else
 private let livePurchaseClient: PurchaseClient = .previewValue
 private let liveConsentClient: ConsentClient = .previewValue
 private let liveNotificationPermissionClient: NotificationPermissionClient = .previewValue
+private let liveAgeRangeClient: AgeRangeClient = .previewValue
 private let livePasteboardClient: PasteboardClient = .previewValue
 private let liveThanksLiveActivityClient: ThanksLiveActivityClient = .previewValue
 #endif
