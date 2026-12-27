@@ -87,6 +87,11 @@ public final class FixtureRegisterHouseworkHost: RegisterHouseworkHosting {
         register = nil
     }
 
+    public func pickedImages(count: Int) -> [@Sendable () async -> Data?] {
+        let data = FixtureImageData.png
+        return (0 ..< count).map { _ in { data } }
+    }
+
 }
 
 private extension FixtureRegisterHouseworkHost {

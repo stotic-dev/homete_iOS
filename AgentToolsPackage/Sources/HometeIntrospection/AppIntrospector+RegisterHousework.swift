@@ -14,7 +14,8 @@ extension AppIntrospector {
         "openRegister", "selectTab", "toggleFrequent", "manageFrequent", "inputTitle", "selectPoint",
         "toggleSaveAsFrequent", "showFrequentLimit", "selectCategory", "useHistory", "queue", "showPending",
         "removePending", "register", "cancel", "confirmDiscard", "cancelDiscard", "showPremium", "closeAlert",
-        "closePaywall", "closeManagement", "close", "dismiss", "dismissError", "openMemo", "selectRequestee",
+        "closePaywall", "closeManagement", "close", "dismiss", "dismissError", "openMemo", "addImage", "removeImage",
+        "pickImages", "takePhoto", "confirmRemoveImage", "cancelRemoveImage", "closeImageAlert", "selectRequestee",
     ]
 
     func registerHouseworkScreen(_ host: any RegisterHouseworkHosting) -> ScreenName {
@@ -47,7 +48,14 @@ extension AppIntrospector {
         // 登録・画像の読み込みの途中は、全画面の通信中の表示で操作できない
         guard !state.isProcessing else { return [] }
         if let presentation = state.presentation {
-            return registerPresentationActions(presentation, register: register)
+            return registerPresentationActions(presentation, register: register, host: host)
+        }
+        if state.imageError != nil {
+            return [
+                AvailableAction("closeImageAlert", summary: "画像を追加できなかったことを伝えるアラートを閉じる") { _ in
+                    register.send(.imageErrorDismissed)
+                },
+            ]
         }
         if state.error != nil {
             return [
@@ -65,10 +73,10 @@ extension AppIntrospector {
 
 private extension AppIntrospector {
 
-    /// 画像を選ぶ画面・画像を外す確認は、CLIでは画像を添える操作を出していないので出てこない
     func registerPresentationActions(
         _ presentation: RegisterHouseworkViewModel.Presentation,
-        register: RegisterHouseworkViewModel
+        register: RegisterHouseworkViewModel,
+        host: any RegisterHouseworkHosting
     ) -> [AvailableAction] {
         let dismissed: @MainActor () -> Void = { register.send(.presentationDismissed(presentation)) }
         switch presentation {
@@ -124,7 +132,7 @@ private extension AppIntrospector {
             return [AvailableAction("closeManagement", summary: "いつもの家事の管理画面を閉じる") { _ in dismissed() }]
 
         case .imagePicker, .imageRemoveConfirmation:
-            return []
+            return registerImagePresentationActions(presentation, register: register, host: host)
         }
     }
 
@@ -245,6 +253,7 @@ private extension AppIntrospector {
                 register.send(.memoTapped)
             },
         ]
+        actions += registerImageActions(register)
         actions += registerSaveAsFrequentActions(register)
         if !register.state.history.items.isEmpty {
             let titles = Set(register.state.history.items.map(\.title))

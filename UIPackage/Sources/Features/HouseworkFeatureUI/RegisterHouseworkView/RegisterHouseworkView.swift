@@ -440,6 +440,69 @@ enum RegisterHouseworkPreviewData {
     #endif
 }
 
+// - Note: 登録予定があり、お願いできる同居人がいると、お願いする人を選ぶボタンを出す
+#Preview("RegisterHouseworkView_お願いする人を選ぶ_未選択") {
+    RegisterHouseworkView(
+        draft: .init(queuedEntries: [
+            .init(
+                id: "1",
+                title: "ゴミ出し",
+                point: 10,
+                categoryId: nil,
+                savesAsFrequent: false,
+                recurrenceInput: .init(kind: .none)
+            ),
+        ]),
+        input: .constant(.initial),
+        selectedTab: .constant(.manual),
+        frequentHouseworkContext: .init(),
+        isPremium: false,
+        canSetRecurrence: true,
+        history: [],
+        isCameraAvailable: false,
+        tutorialStep: nil,
+        requestCandidates: [.init(id: "partner", userName: "はなこ"), .init(id: "child", userName: "じろう")],
+        actions: .init(),
+        thumbnail: { _ in EmptyView() },
+        tutorialCard: { EmptyView() }
+    )
+    #if canImport(Prefire)
+    .snapshot(perceptualPrecision: 0.95)
+    #endif
+}
+
+// - Note: お願いする人を選ぶと、ボタンにその人の名前を出す
+#Preview("RegisterHouseworkView_お願いする人を選ぶ_選択済み") {
+    RegisterHouseworkView(
+        draft: .init(queuedEntries: [
+            .init(
+                id: "1",
+                title: "ゴミ出し",
+                point: 10,
+                categoryId: nil,
+                savesAsFrequent: false,
+                recurrenceInput: .init(kind: .none)
+            ),
+        ]),
+        input: .constant(.initial),
+        selectedTab: .constant(.manual),
+        frequentHouseworkContext: .init(),
+        isPremium: false,
+        canSetRecurrence: true,
+        history: [],
+        isCameraAvailable: false,
+        tutorialStep: nil,
+        requestCandidates: [.init(id: "partner", userName: "はなこ"), .init(id: "child", userName: "じろう")],
+        requesteeId: "partner",
+        actions: .init(),
+        thumbnail: { _ in EmptyView() },
+        tutorialCard: { EmptyView() }
+    )
+    #if canImport(Prefire)
+    .snapshot(perceptualPrecision: 0.95)
+    #endif
+}
+
 // - Note: チュートリアルのスポットライトは、切り抜くUIが位置を伝えてから描き直されるため、少し待ってから撮る
 #Preview("RegisterHouseworkView_チュートリアル_入力方法") {
     RegisterHouseworkView(

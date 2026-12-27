@@ -251,7 +251,7 @@ struct PushNotificationContentTest {
         #expect(actual == expected)
     }
 
-    @Test("ふりかえり通知の条件を満たすお願いの完了通知は、家事の完了の通知としても読み取る")
+    @Test("ふりかえり通知の条件を満たすお願いの完了通知は、家事の完了の通知としても、開く家事としても読み取る")
     func initUserInfo_requestCompletedWithCompletedData_restoresCompletedData() {
         // Arrange
 
@@ -276,7 +276,8 @@ struct PushNotificationContentTest {
                 houseworkTitle: "ゴミ出し",
                 comment: ""
             ),
-            completedData: .init(houseworkDate: Date(timeIntervalSince1970: 1_790_262_000))
+            completedData: .init(houseworkDate: Date(timeIntervalSince1970: 1_790_262_000)),
+            requestData: .init(houseworkId: "houseworkId")
         )
         #expect(actual == expected)
     }

@@ -69,6 +69,16 @@ public extension Scenario {
         }())
     )
 
+    static let registerPremium = Scenario(
+        name: "register-premium",
+        summary: "registerと同じ。プレミアムプランで、入力中の家事に画像を添えられる（画像のIDは id-1 から順に振る）",
+        root: .registerHousework({
+            var setup = registerSetup
+            setup.isPremium = true
+            return setup
+        }())
+    )
+
 }
 
 extension Scenario {
