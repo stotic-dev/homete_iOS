@@ -3,6 +3,7 @@
 //  AgentToolsPackage
 //
 
+import Foundation
 import HometeAppCore
 
 /// 家事の登録シートを開く元の画面の代役
@@ -22,5 +23,7 @@ public protocol RegisterHouseworkHosting: AnyObject {
     func openRegister()
     /// 登録シートを下へスワイプして閉じる（入力していないときだけ閉じられる）
     func dismissRegister()
+    /// 画像を選ぶ画面で選んだ・撮った画像。代役は画像として読める決まったデータを、渡した枚数だけ返す
+    func pickedImages(count: Int) -> [@Sendable () async -> Data?]
 
 }

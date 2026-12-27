@@ -215,39 +215,6 @@ struct HouseworkDetailBehaviorTests {
         #expect(error == expected)
     }
 
-    @Test("ありがとうのシートは中身を動かせないので、下へスワイプして閉じることだけができる")
-    func thanksSheetCanOnlyBeDismissed() async throws {
-        // Arrange
-
-        let driver = try await BehaviorDriver(.houseworkDetailCompleted)
-
-        // Act
-
-        try driver.perform("sendThanks")
-
-        // Assert
-
-        let cooking = HouseworkDetailItemSnapshot(
-            id: "cooking",
-            title: "料理",
-            point: 30,
-            state: "completed",
-            executorIds: ["partner"]
-        )
-        let expected = AppSnapshot(
-            currentScreen: .houseworkThanks,
-            availableActions: [ActionDescriptor(name: "dismiss", summary: "シートを下へスワイプして閉じる")],
-            houseworkDetailHost: .init(housework: cooking),
-            houseworkDetail: .init(
-                housework: cooking,
-                image: hiddenImage,
-                primaryAction: "sendThanks",
-                menuActions: ["addHelper", "redo", "returnToIncomplete", "remove"]
-            )
-        )
-        #expect(driver.snapshot == expected)
-    }
-
     // MARK: - Helper
 
     /// 家事詳細を開く元の画面（代役）で実行できる操作

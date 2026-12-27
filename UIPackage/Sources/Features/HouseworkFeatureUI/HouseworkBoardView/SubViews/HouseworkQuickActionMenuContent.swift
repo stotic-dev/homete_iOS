@@ -8,7 +8,7 @@ import SwiftUI
 
 /// 家事のセルを長押しした際に表示する、ステータスに応じたクイックアクションのメニュー内容
 ///
-/// `.contextMenu { }` の中身として使う。並べる操作の判断と実行は`HouseworkQuickActionMenuComponent`が受け持つ
+/// `.contextMenu { }` の中身として使う。並べる操作の判断と実行は、画面のViewModelの`HouseworkQuickActionViewModel`が受け持つ
 public struct HouseworkQuickActionMenuContent: View {
 
     let actions: [HouseworkQuickAction]
