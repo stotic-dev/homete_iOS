@@ -10,41 +10,40 @@ import HometeUI
 import SwiftUI
 
 /// グループのメンバー1人分の行
-/// - Note: プロフィール画像は保存先から読み込むため、ロジックを持つ側（`SettingFeature`）が`icon`で渡す
-public struct GroupMemberRow<Icon: View>: View {
+/// - Note: プロフィール画像は保存先から読み込むため、ロジックを持つ側（`SettingFeature`）が`profileIcon`で渡す
+public struct GroupMemberRow<ProfileIconContent: View>: View {
 
     let member: CohabitantMember
-    let icon: Icon
+    let profileIcon: (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
 
-    public init(member: CohabitantMember, @ViewBuilder icon: () -> Icon) {
+    public init(
+        member: CohabitantMember,
+        @ViewBuilder profileIcon: @escaping (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
+    ) {
         self.member = member
-        self.icon = icon()
+        self.profileIcon = profileIcon
     }
 
     public var body: some View {
-        HStack(spacing: .space16) {
-            icon
-            Text(member.userName)
-                .font(with: .body)
+        HStack(spacing: .zero) {
+            ProfileNameLabel(member: member, size: .large, icon: profileIcon)
             Spacer()
         }
-        .foregroundStyle(.textPrimary)
         .frame(maxWidth: .infinity)
         .padding(.vertical, .space8)
     }
 
 }
 
+#if DEBUG
 #Preview(traits: .sizeThatFitsLayout) {
-    GroupMemberRow(member: .init(id: "user1", userName: "山田太郎")) {
-        ProfileIcon(image: nil)
-    }
+    GroupMemberRow(member: .init(id: "user1", userName: "山田太郎"), profileIcon: ProfileIcon.preview)
 }
 
-#if DEBUG
 #Preview("GroupMemberRow_画像登録済み", traits: .sizeThatFitsLayout) {
-    GroupMemberRow(member: .init(id: "user1", userName: "山田太郎")) {
-        ProfileIcon(image: .makeForPreview(width: 80, height: 80))
-    }
+    GroupMemberRow(
+        member: .init(id: "user1", userName: "山田太郎", profileImageStoragePath: "Account/user1/ProfileImages/a.jpg"),
+        profileIcon: ProfileIcon.preview
+    )
 }
 #endif

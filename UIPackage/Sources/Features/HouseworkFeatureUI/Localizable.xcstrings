@@ -31,17 +31,6 @@
         }
       }
     },
-    "%@さん" : {
-      "comment" : "担当者の名前に付ける敬称",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@"
-          }
-        }
-      }
-    },
     "%@さんから" : {
       "localizations" : {
         "en" : {
@@ -636,17 +625,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Has a note"
-          }
-        }
-      }
-    },
-    "・" : {
-      "comment" : "担当者の名前を並べるときの区切り",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ", "
           }
         }
       }

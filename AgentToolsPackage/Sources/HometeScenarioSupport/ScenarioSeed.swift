@@ -83,7 +83,12 @@ public extension Scenario {
         let cohabitantId = ownCohabitantId
         let members = Self.members.value
         let accounts = members.map { member in
-            Account(id: member.id, userName: member.userName, cohabitantId: cohabitantId)
+            Account(
+                id: member.id,
+                userName: member.userName,
+                cohabitantId: cohabitantId,
+                profileImageStoragePath: member.profileImageStoragePath
+            )
         }
         let cohabitant = CohabitantData(id: cohabitantId, members: members.map(\.id))
         let documents = try accounts.map { try EmulatorDocument(path: SeedPath.account($0.id), encoding: $0) }

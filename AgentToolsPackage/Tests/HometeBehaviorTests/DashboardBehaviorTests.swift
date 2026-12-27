@@ -63,7 +63,7 @@ struct DashboardBehaviorTests {
             houseworkId: "trash",
             title: "ゴミ出し",
             effort: "normal",
-            selectableMemberIds: ["own", "partner"],
+            selectableMembers: [.own, .partner],
             executors: [.init(userId: "own", percentage: 100)],
             totalPoint: 5
         )
