@@ -14,7 +14,7 @@ struct HouseworkBoardViewModelRequestTest {
     /// お願いの関数に渡したもの
     struct RequestCall: Equatable {
 
-        let houseworkIds: [String]
+        let commands: [HouseworkRequestCommand]
         let requesteeId: String
 
     }
@@ -25,7 +25,7 @@ struct HouseworkBoardViewModelRequestTest {
     private func makeViewModel() -> HouseworkBoardViewModel {
         let calls = calls
         return fixture.makeViewModel(commandClient: .init(request: { commands, requesteeId, _ in
-            calls.value.append(.init(houseworkIds: commands.map(\.item.id), requesteeId: requesteeId))
+            calls.value.append(.init(commands: commands, requesteeId: requesteeId))
         }))
     }
 
@@ -94,7 +94,11 @@ struct HouseworkBoardViewModelRequestTest {
 
         // Assert
 
-        #expect(calls.value == [.init(houseworkIds: ["laundry"], requesteeId: "partner")])
+        let expected = [RequestCall(
+            commands: [.init(item: fixture.laundry, isRegistered: true)],
+            requesteeId: "partner"
+        )]
+        #expect(calls.value == expected)
         #expect(viewModel.request == nil)
         #expect(viewModel.state == .init(dateList: fixture.dateList()))
     }
