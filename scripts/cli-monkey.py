@@ -35,6 +35,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CLI = ROOT / "AgentToolsPackage/.build/debug/homete-cli"
+# 動かすCLIのコマンド。検出の仕組みを模擬のCLIで確かめるときは HOMETE_CLI_MONKEY_COMMAND で差し替える
+CLI_COMMAND = os.environ.get("HOMETE_CLI_MONKEY_COMMAND", str(CLI)).split()
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 TIME_RE = re.compile(r"^\d{2}:\d{2}$")
 TOKEN = r"[A-Za-z0-9_\-]+"
@@ -46,7 +48,7 @@ class CLIProcess:
     def __init__(self, scenario: str, backend: str, timeout: float):
         self.timeout = timeout
         self.proc = subprocess.Popen(
-            [str(CLI), "--scenario", scenario, "--backend", backend],
+            [*CLI_COMMAND, "--scenario", scenario, "--backend", backend],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -54,6 +56,10 @@ class CLIProcess:
             bufsize=1,
         )
         os.set_blocking(self.proc.stderr.fileno(), False)
+        # 標準出力は、行の途中で止まっても期限で打ち切れるよう、非ブロッキングでバイト列のまま読んで行に区切る
+        self.stdout_fd = self.proc.stdout.fileno()
+        os.set_blocking(self.stdout_fd, False)
+        self.stdout_buffer = b""
         self.stderr_chunks: list[str] = []
 
     def drain_stderr(self) -> None:
@@ -82,23 +88,29 @@ class CLIProcess:
             self.proc.wait(timeout=5)
             return "crash", f"exit {self.proc.returncode}"
         deadline = time.monotonic() + self.timeout
-        while True:
+        while b"\n" not in self.stdout_buffer:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                return "hang", f"no response within {self.timeout}s"
-            ready, _, _ = select.select([self.proc.stdout], [], [], min(remaining, 0.5))
+                partial = self.stdout_buffer.decode("utf-8", "replace")[:300]
+                return "hang", f"no complete line within {self.timeout}s" + (f" (partial: {partial})" if partial else "")
+            ready, _, _ = select.select([self.stdout_fd], [], [], min(remaining, 0.5))
             self.drain_stderr()
             if ready:
-                out = self.proc.stdout.readline()
-                if out == "":
+                try:
+                    chunk = os.read(self.stdout_fd, 65536)
+                except BlockingIOError:
+                    continue
+                if chunk == b"":
                     try:
                         self.proc.wait(timeout=5)
                     except subprocess.TimeoutExpired:
                         pass
                     return "crash", f"exit {self.proc.returncode}"
-                return "ok", out
-            if self.proc.poll() is not None:
+                self.stdout_buffer += chunk
+            elif self.proc.poll() is not None:
                 return "crash", f"exit {self.proc.returncode}"
+        line_bytes, self.stdout_buffer = self.stdout_buffer.split(b"\n", 1)
+        return "ok", line_bytes.decode("utf-8", "replace") + "\n"
 
     def close(self) -> None:
         if self.proc.poll() is None:
