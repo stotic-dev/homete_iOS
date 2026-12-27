@@ -42,6 +42,9 @@ public struct DomainErrorAlertContent: Sendable {
         case .houseworkAlreadyRegistered:
             .localized("同居人が先にこの家事を登録しました。最新の状態を確認して、もう一度お試しください。")
 
+        case .houseworkNotSavedYet:
+            .localized("この家事を保存しています。少し待ってから、もう一度お試しください。")
+
         case .other:
             .localized("不明のエラーが発生しました")
 

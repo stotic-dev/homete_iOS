@@ -230,18 +230,7 @@ public extension HouseworkExecutorAllocation {
     var points: [Int] {
         guard !entries.isEmpty, totalPercentage == 100 else { return [] }
 
-        let products = entries.map { totalPoint * $0.percentage }
-        var points = products.map { $0 / 100 }
-        let leftover = totalPoint - points.reduce(0, +)
-        let priority = products.indices.sorted { lhs, rhs in
-            let lhsRemainder = products[lhs] % 100
-            let rhsRemainder = products[rhs] % 100
-            return lhsRemainder == rhsRemainder ? lhs < rhs : lhsRemainder > rhsRemainder
-        }
-        for index in priority.prefix(leftover) {
-            points[index] += 1
-        }
-        return points
+        return HouseworkExecutorShare.points(percentages: entries.map(\.percentage), totalPoint: totalPoint)
     }
 
     /// 確定できない理由。確定できるならnil

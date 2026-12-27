@@ -14,12 +14,14 @@ extension HouseworkDetailViewModel {
 
     /// シートを挟まないアクション（やり直し・未完了に戻す・お願いの取り下げ・「やらない」）
     func startCommand(_ action: HouseworkDetailAction, target: HouseworkBoardItem, cohabitantId: String) {
-        let operatorId = context.account.id
+        let account = context.account
+        let operatorId = account.id
         run { [houseworkListStore] in
             switch action {
             case .redo:
                 try await houseworkListStore.redo(
                     target: target.originalItem,
+                    reporter: account,
                     cohabitantId: cohabitantId,
                     step: .detail
                 )

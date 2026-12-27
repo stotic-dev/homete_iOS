@@ -46,6 +46,7 @@ public extension HouseworkListStore {
         case .redo:
             try await redo(
                 target: item.originalItem,
+                reporter: account,
                 cohabitantId: cohabitantId,
                 step: step
             )

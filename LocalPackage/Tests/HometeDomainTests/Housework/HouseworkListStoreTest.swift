@@ -185,7 +185,12 @@ extension HouseworkListStoreTest.UpdateStatusCase {
 
         // Act
 
-        try await store.redo(target: inputItem, cohabitantId: inputCohabitantId, step: .detail)
+        try await store.redo(
+            target: inputItem,
+            reporter: .init(id: "own", userName: "たいち", cohabitantId: inputCohabitantId),
+            cohabitantId: inputCohabitantId,
+            step: .detail
+        )
 
         // Assert
 

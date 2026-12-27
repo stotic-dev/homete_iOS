@@ -258,6 +258,11 @@ private extension HouseworkBoardViewModel {
         switch action {
         case let .itemTapped(id):
             guard let item = boardItem(id: id) else { return }
+            // 保存される前の仮の行は、詳細を開かずに、保存を待つよう伝える
+            guard !houseworkListStore.isSaving(item.originalItem) else {
+                state.error = .houseworkNotSavedYet
+                return
+            }
             state.detailPath.append(item)
 
         case let .detailPathChanged(path):

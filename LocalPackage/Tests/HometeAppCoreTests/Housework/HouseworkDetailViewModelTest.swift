@@ -6,6 +6,7 @@
 import Foundation
 @testable import HometeAppCore
 import HometeDomain
+import Observation
 import Testing
 
 @MainActor
@@ -161,6 +162,48 @@ struct HouseworkDetailViewModelTest {
             error: .noNetwork
         )
         #expect(viewModel.state == expected)
+    }
+
+    @Test(
+        "まだ登録されていない家事を「やらない」にして失敗したら、楽観的に取り込んだ家事をやめて、未登録のまま開いた状態に戻す",
+        .timeLimit(.minutes(1))
+    )
+    func removeUnregisteredFailed_revertsToUnregistered() async {
+        // Arrange
+
+        let release = AsyncStream<Void>.makeStream()
+        let store = HouseworkListStore(
+            houseworkCommandClient: .init(skip: { _, _ in
+                for await _ in release.stream {
+                    break
+                }
+                throw DomainError.noNetwork
+            }),
+            calendar: .japanese,
+            now: { [fixture] in fixture.today }
+        )
+        let viewModel = fixture.makeViewModel(item: laundry, store: store, isRegistered: false)
+        viewModel.send(.actionTapped(.remove))
+        // 楽観的に一覧へ出した「やらない」の家事を、登録済みとして取り込むまで待つ
+        while !viewModel.state.item.isRegistered {
+            await nextStateChange(of: viewModel)
+        }
+
+        // Act
+
+        release.continuation.yield()
+        while viewModel.state.item.isRegistered || viewModel.state.error == nil {
+            await nextStateChange(of: viewModel)
+        }
+
+        // Assert
+
+        let expected = HouseworkDetailViewModel.State(
+            item: .init(originalItem: laundry, isRegistered: false),
+            error: .noNetwork
+        )
+        #expect(viewModel.state == expected)
+        await tasks.waitUntilIdle()
     }
 
     @Test("処理が終わって呼び出し側へ返した後は、操作を受け付けない")
@@ -347,6 +390,17 @@ struct HouseworkDetailViewModelTest {
         onFinish: @escaping @MainActor (HouseworkDetailViewModel.Outcome) -> Void = { _ in }
     ) -> HouseworkDetailViewModel {
         fixture.makeViewModel(item: item, storedItems: storedItems, commandClient: commandClient, onFinish: onFinish)
+    }
+
+    /// 表示の状態が次に変わるまで待つ
+    private func nextStateChange(of viewModel: HouseworkDetailViewModel) async {
+        await withCheckedContinuation { continuation in
+            withObservationTracking {
+                _ = viewModel.state
+            } onChange: {
+                continuation.resume()
+            }
+        }
     }
 
     /// 家事のリスナーに`stream`を流すStoreで作る

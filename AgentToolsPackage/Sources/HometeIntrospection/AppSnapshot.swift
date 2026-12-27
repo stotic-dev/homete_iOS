@@ -385,6 +385,9 @@ enum SnapshotName {
         case .houseworkAlreadyRegistered:
             "houseworkAlreadyRegistered"
 
+        case .houseworkNotSavedYet:
+            "houseworkNotSavedYet"
+
         case .other:
             "other"
         }
