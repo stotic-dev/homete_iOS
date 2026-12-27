@@ -24,7 +24,7 @@
 |---|---|---|---|
 | 今日の家事 | `empty`・`today`・`complete-fails-once`・`completed-by-partner`・`template-registered-by-partner` | `todayHousework` | `houseworkComplete` |
 | ダッシュボード（今日の家事・貢献度のサマリーカード・励ましのカード・やり残している家事） | `dashboard*`・`contribution*` | `dashboard` | `houseworkComplete`・`contributionAnalytics`。pushで `thanksTargetList`（その上に `pastThanksTargetList`）・`incompleteHouseworkList`（その上に `houseworkDetail`）・`houseworkDetail` |
-| 家事ボード | `board*` | `houseworkBoard` | `houseworkRegister`・`houseworkBoardDatePicker`・`houseworkComplete`・`houseworkThanks`・`houseworkAddHelper`。pushで `houseworkDetail` |
+| 家事ボード | `board*` | `houseworkBoard` | `houseworkRegister`・`houseworkBoardDatePicker`・`houseworkComplete`・`houseworkThanks`・`houseworkAddHelper`・`houseworkRequest`。pushで `houseworkDetail` |
 | 今日の未完了の家事の一覧 | `incomplete-list*` | `incompleteHouseworkList` | `houseworkComplete`（家事詳細は、ダッシュボードからpushで開いたときだけ開ける） |
 | 家事詳細（代役 `houseworkDetailHost` から開く） | `detail*` | `houseworkDetail` | `houseworkComplete`・`houseworkMemoEdit`・`houseworkAddHelper`・`houseworkRequest`・`houseworkPostponeDatePicker`・`houseworkThanks`・`houseworkImagePicker`・`houseworkImageViewer` |
 | ありがとうを伝えられる家事の一覧（今日・過去） | `thanks-today*`・`thanks-fails-once`・`thanks-past*` | `thanksTargetList`・`pastThanksTargetList` | `houseworkThanks` |
@@ -169,7 +169,7 @@ printf '%s\n' \
 | `houseworkAddHelper` | `dismissError`（エラーが出ているときだけ。ほかの操作は並ばない） | `.errorDismissed` |
 | `houseworkRequest` | `selectMember`（`userId`: `houseworkRequest.selectableMemberIds` のどれか） | `HouseworkRequestViewModel.Action.memberSelected` |
 | `houseworkRequest` | `request`（お願いする人を選んでいるときだけ） / `close` | `.requestTapped` / `.closeTapped` |
-| `houseworkRequest` | `dismiss` | `HouseworkDetailViewModel.Action.requestDismissed`（シートを下へスワイプ） |
+| `houseworkRequest` | `dismiss` | `HouseworkDetailViewModel.Action.requestDismissed`・`HouseworkBoardViewModel.Action.requestDismissed`（シートを下へスワイプ。家事詳細と家事ボードのどちらから開いたかで送り先が変わる） |
 | `houseworkRequest` | `dismissError`（エラーが出ているときだけ。ほかの操作は並ばない） | `.errorDismissed` |
 | `houseworkComplete`・`houseworkMemoEdit`（家事詳細から開いたとき） | 上と同じ。`dismiss` だけ送り先が変わる | `HouseworkDetailViewModel.Action.completionDismissed` / `.memoEditDismissed` |
 | `houseworkDetail` | `addImage`（`source`: `library`・`camera`。プレミアムプランで画像を足せる未完了の家事だけ） | `HouseworkDetailImageViewModel.Action.addTapped` |
@@ -229,7 +229,7 @@ printf '%s\n' \
 | `houseworkBoard` | `selectDate`（`date`: `yyyy-MM-dd`。`houseworkBoard.dates` のどれか） / `selectTab`（`tab`: `incomplete`・`completed`） | `HouseworkBoardViewModel.Action.dateSelected` / `.stateSelected` |
 | `houseworkBoard` | `openCalendar` / `showPremium`（保存期間の案内を出しているときだけ） / `openTemplate` / `add` / `startSelecting` | `.yearMonthTapped` / `.storageLimitTapped` / `.houseworkTemplateTapped` / `.addTapped` / `.selectingChanged(true)` |
 | `houseworkBoard` | `complete`（`id`。未完了の家事があるときだけ） / `sendThanks`（`id`。ハートが出ている完了の家事だけ） / `menu`（`id`・`action`: その行の `menuActions` のどれか） | `.completeTapped` / `.thanksTapped` / `.menuActionSelected` |
-| `houseworkBoard` | `stopSelecting` / `toggleSelection`（`id`。選べる家事だけ） / `bulk`（`action`: `houseworkBoard.bulkActions` のどれか）（選択モードの間だけ。`startSelecting`・`openTemplate` と行の操作の代わりに並ぶ。日付・タブ・カレンダーの操作と `add` はそのまま並ぶ） | `.selectingChanged(false)` / `.selectionChanged` / `.bulkActionTapped` |
+| `houseworkBoard` | `stopSelecting` / `toggleSelection`（`id`。選べる家事だけ） / `bulk`（`action`: `houseworkBoard.bulkActions` のどれか。`request` はお願いする人を選ぶシート `houseworkRequest` を出し、お願いし終えたら選択モードを抜ける）（選択モードの間だけ。`startSelecting`・`openTemplate` と行の操作の代わりに並ぶ。日付・タブ・カレンダーの操作と `add` はそのまま並ぶ） | `.selectingChanged(false)` / `.selectionChanged` / `.bulkActionTapped` |
 | `houseworkBoard` | `retry`（読み込みに失敗したときだけ。ほかの操作は並ばない） | `.retryTapped` |
 | `houseworkBoard`・`incompleteHouseworkList` | `confirmPostpone` / `cancelPostpone`（まわす前の確認を出している間だけ） / `dismissError`（エラーが出ているときだけ）（ほかの操作は並ばない） | `HouseworkQuickActionViewModel.Action.postponeConfirmed` / `.postponeConfirmationDismissed` / `.errorDismissed`（ボードの書き込みのエラーは `HouseworkBoardViewModel.Action.errorDismissed`） |
 | `houseworkBoard` | `closePaywall` / `closeTemplate`（ペイウォール・家事テンプレートを全画面で出している間だけ。ほかの操作は並ばない） | `.fullScreenDismissed` |
