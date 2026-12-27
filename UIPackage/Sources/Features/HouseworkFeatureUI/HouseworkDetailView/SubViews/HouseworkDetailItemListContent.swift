@@ -109,7 +109,7 @@ private extension HouseworkDetailItemListContent {
     /// お願いされた人と、お願いした人。未完了ならお願い中、済んだ後はお願いした家事として出す
     func requestRow(requestee: CohabitantMember) -> some View {
         HStack(spacing: .space8) {
-            profileIcon(requestee.profileImageStoragePath, Self.executorIconDiameter)
+            profileIcon(requestee.profileImageStoragePath, ProfileNameLabel<ProfileIconContent>.Size.medium.diameter)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: .space4) {
                 Text(requestLabel(requestee: requestee))
