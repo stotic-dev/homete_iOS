@@ -18,7 +18,7 @@ import SwiftUI
 
 /// ダッシュボードの「今日の家事サマリー」
 ///
-/// 一覧と完了にするシートの状態は`TodayHouseworkViewModel`が持ち（doc/adr/0072）、
+/// 一覧と完了にするシートの状態は`TodayHouseworkViewModel`が、行のクイックアクションは`DashboardViewModel`が持ち（doc/adr/0072）、
 /// ここでは登録のシートと画面遷移を受け持つ。見た目は`TodayHouseworkSummaryContent`に任せる。
 struct TodayHouseworkSummaryComponent: View {
 
@@ -29,10 +29,11 @@ struct TodayHouseworkSummaryComponent: View {
 
     /// ダッシュボードのViewModel（`DashboardViewModel.today`）。画面の外から決まる値はダッシュボードが渡す
     let viewModel: TodayHouseworkViewModel
+    /// 行のメニューに出す操作（`DashboardViewModel.menuActions(for:)`）
+    let menuActions: (HouseworkBoardItem) -> [HouseworkQuickAction]
+    /// 行のメニューで操作を選んだことを、ダッシュボードへ伝える
+    let onSelectMenuAction: (HouseworkQuickAction, HouseworkBoardItem) -> Void
     @State var isPresentingRegister = false
-    /// クイックアクションの「明日にまわす」で、確認のアラートを出している家事
-    @State var postponeConfirmation: HouseworkPostponeConfirmation?
-    @CommonError var commonError
 
     var body: some View {
         TodayHouseworkSummaryContent(
@@ -43,17 +44,10 @@ struct TodayHouseworkSummaryComponent: View {
             onTapComplete: { viewModel.send(.completeTapped(itemId: $0.id)) },
             onTapShowMore: { navigationPath.push(.incompleteHouseworkList) },
             rowMenu: { item in
-                HouseworkQuickActionMenuComponent(
-                    item: item,
-                    step: .dashboard,
-                    // 未完了の家事だけを並べるため、ありがとうと手伝った人の追加は選ばれない
-                    canAddHelper: false,
-                    onSelectComplete: { viewModel.send(.completeTapped(itemId: item.id)) },
-                    onSelectThanks: {},
-                    onSelectAddHelper: {},
-                    onRequestPostponeConfirmation: { postponeConfirmation = $0 },
-                    onError: { commonError = .init(error: $0) }
-                )
+                // 長押しのメニューと、その他ボタンのメニューで同じ中身を出す
+                HouseworkQuickActionMenuContent(actions: menuActions(item)) {
+                    onSelectMenuAction($0, item)
+                }
             }
         )
         .sheet(isPresented: $isPresentingRegister) {
@@ -69,12 +63,6 @@ struct TodayHouseworkSummaryComponent: View {
         .sheet(item: completion) { completion in
             HouseworkCompleteSheet(viewModel: completion)
         }
-        .houseworkPostponeConfirmation(
-            $postponeConfirmation,
-            step: .dashboard,
-            onError: { commonError = .init(error: $0) }
-        )
-        .commonError(content: $commonError)
     }
 
 }
