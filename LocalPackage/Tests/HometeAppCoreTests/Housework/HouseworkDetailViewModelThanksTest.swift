@@ -97,11 +97,12 @@ struct HouseworkDetailViewModelThanksTest {
 
         thanks?.send(.sendTapped)
         await fixture.tasks.waitUntilIdle()
+        await waitUntilThanksShown(in: viewModel)
 
         // Assert
 
         let expected = ThanksResult(
-            state: .init(item: boardItem, hasPendingThanksFeedback: true),
+            state: .init(item: thankedBoardItem, hasPendingThanksFeedback: true),
             thanks: nil,
             isReleasedSheetClosed: true
         )
@@ -117,6 +118,7 @@ struct HouseworkDetailViewModelThanksTest {
         viewModel.thanks?.send(.messageChanged("ありがとう"))
         viewModel.thanks?.send(.sendTapped)
         await fixture.tasks.waitUntilIdle()
+        await waitUntilThanksShown(in: viewModel)
 
         // Act
 
@@ -124,7 +126,7 @@ struct HouseworkDetailViewModelThanksTest {
 
         // Assert
 
-        let expected = ThanksResult(state: .init(item: boardItem, thanksFeedbackCount: 1), thanks: nil)
+        let expected = ThanksResult(state: .init(item: thankedBoardItem, thanksFeedbackCount: 1), thanks: nil)
         #expect(ThanksResult(viewModel) == expected)
     }
 
@@ -150,6 +152,31 @@ struct HouseworkDetailViewModelThanksTest {
     private let fixture = HouseworkDetailViewModelFixture()
     private var boardItem: HouseworkBoardItem {
         .init(originalItem: completedByPartner, isRegistered: true)
+    }
+
+    /// ありがとうを伝えた後に出す家事。応答を待たずに、伝えたありがとうを載せて出す
+    private var thankedBoardItem: HouseworkBoardItem {
+        .init(
+            originalItem: .makeForTest(
+                id: "laundry",
+                indexedDate: .previewDate(year: 2026, month: 1, day: 1),
+                title: "洗濯",
+                point: 10,
+                state: .completed,
+                executorId: "partner",
+                thanks: ["own": .init(comment: "ありがとう", sentAt: fixture.today)]
+            ),
+            isRegistered: true
+        )
+    }
+
+    /// 家事の一覧に楽観的に出したありがとうを、詳細が取り込むまで待つ
+    ///
+    /// 詳細は一覧の変化を見て、次の順番で取り込むので、`TaskTracker`を待つだけでは取り込み終えていないことがある
+    private func waitUntilThanksShown(in viewModel: HouseworkDetailViewModel) async {
+        while viewModel.state.item.originalItem.thanks.isEmpty {
+            await Task.yield()
+        }
     }
 
 }
