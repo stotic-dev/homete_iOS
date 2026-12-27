@@ -546,6 +546,65 @@ private extension HouseworkPendingChangesTest {
 
 }
 
+// MARK: - 未登録の家事に続けた操作
+
+extension HouseworkPendingChangesTest {
+
+    @Test("未登録の家事を完了にして手伝った人を足し、もう一度やった反映がまとめて届いたら、未登録の家事を1件と数えて全部外す")
+    func inserting_afterReplacingUnregisteredTwice_countsOnce() {
+        // Arrange
+
+        // 手伝った人を足した後の洗濯。サーバーにもこの値で届く
+        let laundryWithHelper = HouseworkItem.makeForTest(
+            id: "laundry",
+            indexedDate: day,
+            title: "洗濯",
+            point: 10,
+            state: .completed,
+            executorId: "partner"
+        )
+        let redoneLocally = HouseworkItem.makeForTest(
+            id: "temporary",
+            indexedDate: day,
+            title: "洗濯",
+            point: 10,
+            state: .completed,
+            executorId: "own"
+        )
+        // 洗濯はまだ登録されていない（テンプレートから出している）
+        let server = list([dishes])
+        var changes = HouseworkPendingChanges()
+        changes.add(.replacing([laundryCompletedByOwn]), for: 0)
+        changes.markSent(0, server: server)
+        changes.add(.replacing([laundryWithHelper]), for: 1)
+        changes.markSucceeded(0, server: server)
+        changes.markSent(1, server: server)
+        changes.add(.inserting(redoneLocally), for: 2)
+        changes.markSucceeded(1, server: server)
+        changes.markSent(2, server: server)
+        changes.markSucceeded(2, server: server)
+        let redoneOnServer = HouseworkItem.makeForTest(
+            id: "server-redo",
+            indexedDate: day,
+            title: "洗濯",
+            point: 10,
+            state: .completed,
+            executorId: "own"
+        )
+        let reflected = list([dishes, laundryWithHelper, redoneOnServer])
+
+        // Act
+
+        changes.receive(reflected)
+
+        // Assert
+
+        #expect(ChangesResult(applied: changes.applied(to: reflected), isEmpty: changes.isEmpty)
+            == .init(applied: reflected, isEmpty: true))
+    }
+
+}
+
 private struct ChangesResult: Equatable {
 
     let applied: StoredAllHouseworkList
