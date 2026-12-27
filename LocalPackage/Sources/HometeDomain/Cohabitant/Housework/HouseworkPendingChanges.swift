@@ -13,10 +13,16 @@ import Foundation
 /// 変更を外すのは次のとき。外すと、その家事はサーバーの値で出る。
 /// - 操作が失敗した。その操作の変更だけを外す（画面が元に戻る）
 /// - 関数を呼んでから、サーバーの家事が変わった（反映がリスナーに届いた）。楽観的に出した値と違っても、サーバーの値を正とする
-/// - 関数を呼んだ後に、サーバーの家事が楽観的に出した値と同じになった（書き込んでも値が変わらない操作を含む）
+/// - 関数を呼んだ後に、サーバーの家事が楽観的に出した値と同じ内容になった（書き込んでも値が変わらない操作を含む）
+/// - 成功の応答から一定の時間がたっても、反映が届いたと分からなかった（`expire`）
+///
+/// 「同じ内容」は、サーバーが決める値（完了日時・作成日時・ありがとうを送った日時・担当者のポイント）を比べない。
+/// 手元で出した値はサーバーの値と一致しないので、比べると途中の値を取りこぼしたときに外れなくなるため。
 ///
 /// 応答が来ただけでは外さない。リスナーの値は、ほかの日の取り直しや同居人の変更でも届くため、
-/// 応答の後に届いた値が、その操作の書き込みを含むとは限らないから。
+/// 応答の後に届いた値が、その操作の書き込みを含むとは限らないから。ただし、途中のスナップショットが
+/// まとめて届いたり、最後の値が元の値と同じだったりすると、反映が届いたと見分けられないことがある。
+/// そのまま出し続けると同居人の変更も見えなくなるので、応答から時間がたったら外してサーバーの値を正とする。
 ///
 /// 同じ家事への前の変更が残っている間は、続けて積んだ変更の「呼んだ時点のサーバーの家事」を決めない。
 /// 前の操作の分だけ変わったサーバーの値を、後の操作の反映と取り違えて外さないようにするため。
@@ -86,6 +92,18 @@ extension HouseworkPendingChanges {
         changes.removeAll { $0.operationId == operationId && skippedIds.contains($0.item.id) }
         for index in changes.indices where changes[index].operationId == operationId {
             changes[index].isResponded = true
+        }
+        settle(with: server)
+    }
+
+    /// 成功の応答から時間がたっても反映が届いたと分からなかったので、その操作の変更を外してサーバーの値を出す
+    ///
+    /// 同じ家事への前の変更も外す。後の操作の反映が届いているなら、前の変更を出し続ける理由は無いため
+    mutating func expire(_ operationId: OperationID, server: StoredAllHouseworkList) {
+        let expiredKeys = changes.filter { $0.operationId == operationId && $0.kind == .replacing }.map(\.key)
+        changes.removeAll { change in
+            change.operationId == operationId
+                || (change.operationId < operationId && change.kind == .replacing && expiredKeys.contains(change.key))
         }
         settle(with: server)
     }
@@ -227,16 +245,16 @@ private extension HouseworkPendingChanges {
         /// 外してサーバーの値を出してよいか
         ///
         /// 基準を決めた（関数を呼んだ）後に、置き換える家事はサーバーの家事が基準から変わったか、楽観的に出した値と
-        /// 同じになったら、足す家事は呼んだ時点に無かった同じ名前の家事が見込んだ件数届いたら外す
+        /// 同じ内容になったら、足す家事は呼んだ時点に無かった同じ名前の家事が見込んだ件数届いたら外す
         func isSettled(in server: StoredAllHouseworkList) -> Bool {
             switch baseline {
             case nil:
                 // 同じ家事への前の変更を待って基準を決めていなくても、成功の応答の後にリスナーから届いた値が
                 // 楽観的な値と同じなら外す。応答の前や、応答の時点で持っていた値は、前の操作の反映を待つ前の古い値のことがある
-                hasReceivedAfterResponse && kind == .replacing && server.item(item) == item
+                hasReceivedAfterResponse && kind == .replacing && server.item(item)?.hasSameContent(as: item) == true
 
             case let .item(serverItem):
-                server.item(item) != serverItem || server.item(item) == item
+                server.item(item) != serverItem || server.item(item)?.hasSameContent(as: item) == true
 
             case let .sameTitleItems(existingIds, expectedAdditions):
                 // 同じ名前の家事が別の日へまわされて減ることもあるので、件数ではなく、呼んだ時点に無かった家事を数える
@@ -279,6 +297,22 @@ private extension HouseworkPendingChanges {
         /// `expectedAdditions`件届いたら、反映が届いたとみなす
         case sameTitleItems(existingIds: Set<String>, expectedAdditions: Int)
 
+    }
+
+}
+
+private extension HouseworkItem {
+
+    /// 操作で決めた内容が同じか。サーバーが決める値（完了日時・作成日時・ありがとうを送った日時・担当者のポイント）は比べない
+    func hasSameContent(as other: HouseworkItem) -> Bool {
+        id == other.id && indexedDate == other.indexedDate && title == other.title && point == other.point
+            && state == other.state && effort == other.effort
+            && executors.map(\.userId) == other.executors.map(\.userId)
+            && executors.map(\.percentage) == other.executors.map(\.percentage)
+            && thanks.mapValues(\.comment) == other.thanks.mapValues(\.comment)
+            && templateHouseworkItemId == other.templateHouseworkItemId && memo == other.memo
+            && postponedFrom == other.postponedFrom && postponedTo == other.postponedTo
+            && images == other.images && request == other.request
     }
 
 }

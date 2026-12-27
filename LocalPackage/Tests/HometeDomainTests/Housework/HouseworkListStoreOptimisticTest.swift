@@ -450,19 +450,99 @@ extension HouseworkListStoreOptimisticTest {
 
 }
 
-private extension HouseworkListStoreOptimisticTest {
+// MARK: - 反映が届かないとき
 
-    func makeStore(commandClient: HouseworkCommandClient) -> HouseworkListStore {
-        makeStore(items: [laundry, dishesCompletedByPartner], commandClient: commandClient)
+extension HouseworkListStoreOptimisticTest {
+
+    @Test("成功の応答の後、待っても反映が届かなければ、完了にした家事を外してサーバーの値を出す")
+    func reflectionNeverArrives_expiresAfterWaiting() async throws {
+        // Arrange
+
+        let waitStarted = AsyncStream<Void>.makeStream()
+        let releaseWait = AsyncStream<Void>.makeStream()
+        let store = makeStore(
+            commandClient: .init(complete: { commands, _ in
+                commands.map { .init(houseworkId: $0.item.id, executors: []) }
+            }),
+            waitBeforeExpiringChange: {
+                waitStarted.continuation.yield()
+                for await _ in releaseWait.stream {
+                    break
+                }
+            }
+        )
+        try await store.complete(
+            target: laundry,
+            reporter: account,
+            executors: nil,
+            effort: .normal,
+            comment: "",
+            cohabitantId: "cohabitantId",
+            isRegistered: true,
+            step: .board
+        )
+        for await _ in waitStarted.stream {
+            break
+        }
+        let itemsWhileWaiting = store.items
+
+        // Act
+
+        let itemsChanged = AsyncStream<Void>.makeStream()
+        withObservationTracking {
+            _ = store.items
+        } onChange: {
+            itemsChanged.continuation.yield()
+        }
+        releaseWait.continuation.yield()
+        for await _ in itemsChanged.stream {
+            break
+        }
+
+        // Assert
+
+        let completedByOwn = HouseworkItem.makeForTest(
+            id: "laundry",
+            indexedDate: day,
+            title: "洗濯",
+            point: 10,
+            state: .completed,
+            executors: [.init(userId: "own", percentage: 100, point: 10)],
+            executedAt: now
+        )
+        #expect(ExpiryResult(itemsWhileWaiting: itemsWhileWaiting, itemsAfterWaiting: store.items) == .init(
+            itemsWhileWaiting: list([completedByOwn, dishesCompletedByPartner]),
+            itemsAfterWaiting: list([laundry, dishesCompletedByPartner])
+        ))
     }
 
-    func makeStore(items: [HouseworkItem], commandClient: HouseworkCommandClient) -> HouseworkListStore {
+}
+
+private extension HouseworkListStoreOptimisticTest {
+
+    func makeStore(
+        commandClient: HouseworkCommandClient,
+        waitBeforeExpiringChange: @escaping @Sendable () async -> Void = { try? await Task.sleep(for: .seconds(10)) }
+    ) -> HouseworkListStore {
+        makeStore(
+            items: [laundry, dishesCompletedByPartner],
+            commandClient: commandClient,
+            waitBeforeExpiringChange: waitBeforeExpiringChange
+        )
+    }
+
+    func makeStore(
+        items: [HouseworkItem],
+        commandClient: HouseworkCommandClient,
+        waitBeforeExpiringChange: @escaping @Sendable () async -> Void = { try? await Task.sleep(for: .seconds(10)) }
+    ) -> HouseworkListStore {
         HouseworkListStore(
             houseworkCommandClient: commandClient,
             calendar: .japanese,
             now: { [now] in now },
             items: list(items).value,
-            idGenerator: { "temporary" }
+            idGenerator: { "temporary" },
+            waitBeforeExpiringChange: waitBeforeExpiringChange
         )
     }
 
@@ -504,5 +584,12 @@ private struct RequestOrderResult: Equatable {
 
     let callsWhileReturning: [String]
     let calls: [String]
+
+}
+
+private struct ExpiryResult: Equatable {
+
+    let itemsWhileWaiting: StoredAllHouseworkList
+    let itemsAfterWaiting: StoredAllHouseworkList
 
 }
