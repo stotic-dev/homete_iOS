@@ -28,8 +28,20 @@ enum DashboardExpectations {
     static let yesterdaySection = PastIncompleteHouseworkSnapshot.Section(date: "2025-12-31", items: [trash])
     /// プレミアムで末尾までスクロールすると読み込む、4ヶ月前のやり残し
     static let fourMonthsAgoSection = PastIncompleteHouseworkSnapshot.Section(date: "2025-09-01", items: [window])
+    /// 4ヶ月前の窓拭きの行のメニューに出す操作。家事の翌日は今日ではないので、まわせない
+    static let windowMenuActions = ["complete", "remove"]
     /// 励ましのカード。パートナーの料理にまだありがとうを伝えていないので、ありがとうの促しを出す
     static let encouragementAtStart = EncouragementSnapshot(lead: "thanksPrompt", promptCount: 1)
+    /// 始めた時点の、行のメニューに出す操作。今日の洗濯は明日へ、昨日のゴミ出しは今日へまわせる
+    static let rowMenuActionsAtStart = [
+        "laundry": ["complete", "postponeToTomorrow", "remove"],
+        "trash": ["complete", "postponeToToday", "remove"],
+    ]
+    static let menuAction = ActionDescriptor(
+        name: "menu",
+        summary: "家事の行のメニューで操作を選ぶ（action はその行の menuActions のどれか）",
+        arguments: ["id", "action"]
+    )
 
     /// 読み込みを終え、シート・全画面を出していないダッシュボード
     /// - Parameters:
@@ -38,14 +50,19 @@ enum DashboardExpectations {
         availableActions: [ActionDescriptor],
         isPremium: Bool = false,
         dashboard: DashboardSnapshot? = nil,
-        pastIncompleteHousework: PastIncompleteHouseworkSnapshot = .init(sections: [yesterdaySection])
+        pastIncompleteHousework: PastIncompleteHouseworkSnapshot = .init(sections: [yesterdaySection]),
+        rowMenuActions: [String: [String]] = rowMenuActionsAtStart
     ) -> AppSnapshot {
         AppSnapshot(
             currentScreen: .dashboard,
             availableActions: availableActions,
             todayHousework: todayAtStart,
             contributionSummary: contributionAtStart,
-            dashboard: dashboard ?? .init(showsAdvertisement: !isPremium, showsTemplateBanner: !isPremium),
+            dashboard: dashboard ?? .init(
+                showsAdvertisement: !isPremium,
+                showsTemplateBanner: !isPremium,
+                rowMenuActions: rowMenuActions
+            ),
             pastIncompleteHousework: pastIncompleteHousework,
             encouragement: encouragementAtStart
         )
@@ -104,6 +121,9 @@ enum DashboardExpectations {
                     arguments: ["id"]
                 ),
             ]
+        }
+        if hasTodayIncomplete || hasPastIncomplete {
+            actions.append(menuAction)
         }
         return actions
     }

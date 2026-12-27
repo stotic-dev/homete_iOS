@@ -47,14 +47,34 @@ func registerFrequentTabActions() -> [ActionDescriptor] {
     ]
 }
 
-/// 「新しく入力」タブの入力欄の操作（「いつもの家事に保存する」と、それより後の操作を除く）
-func registerManualInputActions() -> [ActionDescriptor] {
+/// 「新しく入力」タブの入力欄と画像の欄の操作（「いつもの家事に保存する」と、それより後の操作を除く）
+/// - Parameter imageActions: 画像の欄の操作。無料プランでは、追加ボタンがペイウォールを出す
+func registerManualInputActions(
+    imageActions: [ActionDescriptor] = [registerShowImagePremiumAction]
+) -> [ActionDescriptor] {
     [
         ActionDescriptor(name: "inputTitle", summary: "家事名を入力する（入力欄の内容を置き換える）", arguments: ["title"]),
         ActionDescriptor(name: "selectPoint", summary: "ポイントを選ぶ（1〜100）", arguments: ["point"]),
         ActionDescriptor(name: "openMemo", summary: "「メモ」を押す（メモの編集シートを出す）"),
-    ]
+    ] + imageActions
 }
+
+let registerShowImagePremiumAction = ActionDescriptor(
+    name: "showPremium",
+    summary: "画像の欄の追加ボタンを押す（ペイウォールを出す）"
+)
+
+let registerAddImageAction = ActionDescriptor(
+    name: "addImage",
+    summary: "画像の欄の追加ボタンから選ぶ（source: library・camera。画像を選ぶ画面を出す）",
+    arguments: ["source"]
+)
+
+let registerRemoveImageAction = ActionDescriptor(
+    name: "removeImage",
+    summary: "画像のサムネイルを押す（外す前の確認を出す）",
+    arguments: ["id"]
+)
 
 let registerToggleSaveAsFrequentAction = ActionDescriptor(
     name: "toggleSaveAsFrequent",

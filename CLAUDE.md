@@ -28,6 +28,7 @@ make test-affected
 # HometeAppCoreのViewModelをCLI・行動テストで動かす（シミュレーター不要。手順は doc/tech/agent-cli.md）
 make test-behavior
 make run-cli SCENARIO=<名前>   # 標準入力の ls / do <JSON> に標準出力のJSONで答える
+make cli-monkey                # 全シナリオをCLIでランダムに操作し、クラッシュ・ハング・不整合を探す（ローカル専用。手順は doc/tech/agent-cli.md）
 
 # 行動テスト・CLIをFirebase Emulator Suiteに向ける（CIでは流さない。手順は doc/tech/agent-cli.md）
 make emulator-start            # HOMETE_BACKEND_DIR=<homete_backend>（既定は ../homete_backend）

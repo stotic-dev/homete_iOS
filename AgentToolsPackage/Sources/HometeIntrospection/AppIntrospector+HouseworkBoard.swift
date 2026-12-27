@@ -100,12 +100,10 @@ private extension AppIntrospector {
         var actions = [
             AvailableAction(
                 "selectCalendarDate",
-                summary: "カレンダーで日を選ぶ（yyyy-MM-dd。houseworkBoard.dates の範囲で、未来は7日先まで）",
+                summary: "カレンダーで日を選ぶ（yyyy-MM-dd。houseworkBoard.selectableDateRange の範囲の日）",
                 arguments: ["date"]
             ) { arguments throws(IntrospectionError) in
-                let date = try Self.boardDate(arguments, calendar: calendar) {
-                    dateList.selectableRange(calendar: calendar).contains($0)
-                }
+                let date = try Self.boardDate(arguments, in: dateList, calendar: calendar)
                 board.send(.datePickerDateSelected(date))
                 board.send(.sheetDisappeared(.datePicker))
             },
@@ -160,12 +158,10 @@ private extension AppIntrospector {
         var actions = [
             AvailableAction(
                 "selectDate",
-                summary: "日付の一覧で日を押す（yyyy-MM-dd。houseworkBoard.dates のどれか）",
+                summary: "日付の一覧で日を押す（yyyy-MM-dd。houseworkBoard.selectableDateRange の範囲の日。両端の選べない日は押せない）",
                 arguments: ["date"]
             ) { arguments throws(IntrospectionError) in
-                let date = try Self.boardDate(arguments, calendar: calendar) { date in
-                    dateList.items.contains { calendar.isDate($0.date, inSameDayAs: date) }
-                }
+                let date = try Self.boardDate(arguments, in: dateList, calendar: calendar)
                 board.send(.dateSelected(date))
             },
             AvailableAction(
@@ -320,10 +316,11 @@ private extension AppIntrospector {
     }
 
     /// `yyyy-MM-dd`の日付を読み、iOSで選べる日だけを受け付ける
+    /// 日付の一覧・カレンダーで選ぶ日。選べる範囲（`selectableDateRange`）の外は拒否する
     static func boardDate(
         _ arguments: [String: String],
-        calendar: Calendar,
-        isSelectable: (Date) -> Bool
+        in dateList: HouseworkDateList,
+        calendar: Calendar
     ) throws(IntrospectionError) -> Date {
         let name = arguments["date", default: ""]
         guard let date = SnapshotName.day(named: name, calendar: calendar) else {
@@ -332,8 +329,11 @@ private extension AppIntrospector {
                 message: "date \(name) は yyyy-MM-dd の形の、実在する日で指定してください"
             )
         }
-        guard isSelectable(date) else {
-            throw IntrospectionError(code: .invalidArguments, message: "date \(name) は選べません")
+        let range = dateList.selectableRange(calendar: calendar)
+        guard range.contains(date) else {
+            let start = SnapshotName.day(range.lowerBound, calendar: calendar)
+            let end = SnapshotName.day(range.upperBound, calendar: calendar)
+            throw IntrospectionError(code: .invalidArguments, message: "date \(name) は選べません（\(start)〜\(end)）")
         }
         return date
     }
