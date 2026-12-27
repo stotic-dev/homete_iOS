@@ -7,7 +7,6 @@ import ContributionFeatureUI
 import HometeModel
 import HometeUI
 import HouseworkFeatureUI
-import HouseworkFeatureUI
 import SwiftUI
 
 /// チュートリアルで表示するダッシュボード
@@ -49,7 +48,9 @@ public struct DashboardTutorialView: View {
                         onTapItem: { _ in },
                         onTapComplete: { _ in },
                         onTapShowMore: {},
-                        rowMenu: { _ in EmptyView() }
+                        rowMenu: { _ in EmptyView() },
+                        // サンプルのメンバーは画像を登録していないので、読み込まずに既定のアイコンを出す
+                        profileIcon: { _, diameter in ProfileIcon(image: nil, diameter: diameter) }
                     )
                 },
                 advertisement: {

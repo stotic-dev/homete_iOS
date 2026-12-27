@@ -12,7 +12,7 @@ import SwiftUI
 import Prefire
 #endif
 
-public struct ContributionAnalyticsView: View {
+public struct ContributionAnalyticsView<ProfileIconContent: View>: View {
 
     @Environment(\.calendar) var calendar
     @Environment(\.locale) var locale
@@ -20,6 +20,8 @@ public struct ContributionAnalyticsView: View {
     let selectedPeriod: DisplayPointPeriod
     let analytics: ContributionAnalytics?
     let myUserId: String
+    /// ランキングに出すプロフィール画像の保存先を引くためのメンバー一覧
+    let members: CohabitantMemberList
     let isLatestPeriod: Bool
     let isOverStoragePeriod: Bool
     let isShowAd: Bool
@@ -29,6 +31,8 @@ public struct ContributionAnalyticsView: View {
     let onTapLatestAchievedPeriod: () -> Void
     let onUpgradeTapped: () -> Void
     let onTapRemoveAdsLink: () -> Void
+    /// メンバーのプロフィール画像。保存先から読み込むため、ロジックを持つ側（`ContributionFeature`）が渡す
+    let profileIcon: (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
 
     /// - Parameters:
     ///   - isLatestPeriod: 表示している期間が、今日を基準日にした直近の期間か
@@ -37,6 +41,7 @@ public struct ContributionAnalyticsView: View {
         selectedPeriod: DisplayPointPeriod,
         analytics: ContributionAnalytics?,
         myUserId: String,
+        members: CohabitantMemberList,
         isLatestPeriod: Bool,
         isOverStoragePeriod: Bool,
         isShowAd: Bool,
@@ -45,8 +50,11 @@ public struct ContributionAnalyticsView: View {
         onTapNextPeriod: @escaping () -> Void,
         onTapLatestAchievedPeriod: @escaping () -> Void,
         onUpgradeTapped: @escaping () -> Void,
-        onTapRemoveAdsLink: @escaping () -> Void
+        onTapRemoveAdsLink: @escaping () -> Void,
+        @ViewBuilder profileIcon: @escaping (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
     ) {
+        self.members = members
+        self.profileIcon = profileIcon
         self.selectedPeriod = selectedPeriod
         self.analytics = analytics
         self.myUserId = myUserId
@@ -117,7 +125,9 @@ private extension ContributionAnalyticsView {
                     myUserId: myUserId,
                     calendar: calendar
                 ),
-                selectedPriodType: selectedPeriod.type
+                selectedPriodType: selectedPeriod.type,
+                members: members,
+                profileIcon: profileIcon
             )
             .sectionCardStyle()
         }
@@ -165,6 +175,7 @@ private extension ContributionAnalyticsView {
         selectedPeriod: selectedPeriod,
         analytics: .makeForPreview(type: .week),
         myUserId: "user1",
+        members: .init(value: [], ownId: "user1"),
         isLatestPeriod: true,
         isOverStoragePeriod: false,
         isShowAd: true,
@@ -173,7 +184,8 @@ private extension ContributionAnalyticsView {
         onTapNextPeriod: {},
         onTapLatestAchievedPeriod: {},
         onUpgradeTapped: {},
-        onTapRemoveAdsLink: {}
+        onTapRemoveAdsLink: {},
+        profileIcon: ProfileIcon.preview
     )
     .setupEnvironmentForPreview()
     .setupStorageEnvironmentForPreview(now: .previewDate(year: 2026, month: 4, day: 30))
@@ -191,6 +203,7 @@ private extension ContributionAnalyticsView {
         selectedPeriod: selectedPeriod,
         analytics: .makeForPreview(type: .month),
         myUserId: "user1",
+        members: .init(value: [], ownId: "user1"),
         isLatestPeriod: true,
         isOverStoragePeriod: false,
         isShowAd: true,
@@ -199,7 +212,8 @@ private extension ContributionAnalyticsView {
         onTapNextPeriod: {},
         onTapLatestAchievedPeriod: {},
         onUpgradeTapped: {},
-        onTapRemoveAdsLink: {}
+        onTapRemoveAdsLink: {},
+        profileIcon: ProfileIcon.preview
     )
     .setupEnvironmentForPreview()
     .setupStorageEnvironmentForPreview(now: .previewDate(year: 2026, month: 4, day: 30))
@@ -217,6 +231,7 @@ private extension ContributionAnalyticsView {
         selectedPeriod: selectedPeriod,
         analytics: .makeForPreview(type: .year),
         myUserId: "user1",
+        members: .init(value: [], ownId: "user1"),
         isLatestPeriod: true,
         isOverStoragePeriod: false,
         isShowAd: true,
@@ -225,7 +240,8 @@ private extension ContributionAnalyticsView {
         onTapNextPeriod: {},
         onTapLatestAchievedPeriod: {},
         onUpgradeTapped: {},
-        onTapRemoveAdsLink: {}
+        onTapRemoveAdsLink: {},
+        profileIcon: ProfileIcon.preview
     )
     .setupEnvironmentForPreview()
     .setupStorageEnvironmentForPreview(now: .previewDate(year: 2026, month: 4, day: 30))
@@ -243,6 +259,7 @@ private extension ContributionAnalyticsView {
         selectedPeriod: selectedPeriod,
         analytics: .makeForTest(displayPeriod: selectedPeriod),
         myUserId: "user1",
+        members: .init(value: [], ownId: "user1"),
         isLatestPeriod: true,
         isOverStoragePeriod: false,
         isShowAd: true,
@@ -251,7 +268,8 @@ private extension ContributionAnalyticsView {
         onTapNextPeriod: {},
         onTapLatestAchievedPeriod: {},
         onUpgradeTapped: {},
-        onTapRemoveAdsLink: {}
+        onTapRemoveAdsLink: {},
+        profileIcon: ProfileIcon.preview
     )
     .setupEnvironmentForPreview()
     .setupStorageEnvironmentForPreview(now: .previewDate(year: 2026, month: 4, day: 30))
@@ -266,6 +284,7 @@ private extension ContributionAnalyticsView {
         selectedPeriod: selectedPeriod,
         analytics: .makeForPreview(type: .month),
         myUserId: "user1",
+        members: .init(value: [], ownId: "user1"),
         isLatestPeriod: false,
         isOverStoragePeriod: true,
         isShowAd: true,
@@ -274,7 +293,8 @@ private extension ContributionAnalyticsView {
         onTapNextPeriod: {},
         onTapLatestAchievedPeriod: {},
         onUpgradeTapped: {},
-        onTapRemoveAdsLink: {}
+        onTapRemoveAdsLink: {},
+        profileIcon: ProfileIcon.preview
     )
     .setupEnvironmentForPreview()
     .setupStorageEnvironmentForPreview(

@@ -9,20 +9,28 @@ import HometeModel
 import HometeUI
 import SwiftUI
 
-public struct AnalyticsRankingRow: View {
+public struct AnalyticsRankingRow<ProfileIconContent: View>: View {
 
     let item: ContributionAnalyticsRankItem
     let criterion: ContributionAnalyticsRankingCriterion
     let averageDenominator: AverageDenominator
+    /// メンバーのプロフィール画像の保存先。未登録・グループを抜けたなどで分からなければ`nil`
+    let profileImageStoragePath: String?
+    /// メンバーのプロフィール画像。保存先から読み込むため、ロジックを持つ側（`ContributionFeature`）が渡す
+    let profileIcon: (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
 
     public init(
         item: ContributionAnalyticsRankItem,
         criterion: ContributionAnalyticsRankingCriterion,
-        averageDenominator: AverageDenominator
+        averageDenominator: AverageDenominator,
+        profileImageStoragePath: String?,
+        @ViewBuilder profileIcon: @escaping (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
     ) {
         self.item = item
         self.criterion = criterion
         self.averageDenominator = averageDenominator
+        self.profileImageStoragePath = profileImageStoragePath
+        self.profileIcon = profileIcon
     }
 
     public var body: some View {
@@ -30,6 +38,9 @@ public struct AnalyticsRankingRow: View {
             Image(systemName: "\(item.rank).circle.fill")
                 .font(.title2)
                 .foregroundStyle(rankColor)
+            // 名前の下に「あなた」を添える2行の組み方なので、ProfileNameLabelではなく画像だけを名前の前に置く
+            profileIcon(profileImageStoragePath, Self.profileIconDiameter)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: .space4) {
                 Text(item.userName)
                     .font(with: .headLineS)
@@ -50,6 +61,11 @@ public struct AnalyticsRankingRow: View {
                     .foregroundStyle(.secondary)
             }
         }
+    }
+
+    /// プロフィール画像の直径。名前と「あなた」の2行と並べて釣り合う大きさ
+    static var profileIconDiameter: CGFloat {
+        40
     }
 
     private var rankColor: Color {
@@ -105,7 +121,9 @@ public extension AnalyticsRankingRow {
             averageValue: 17.1
         ),
         criterion: .point,
-        averageDenominator: .day
+        averageDenominator: .day,
+        profileImageStoragePath: "Account/user1/ProfileImages/a.jpg",
+        profileIcon: ProfileIcon.preview
     )
     .setupEnvironmentForPreview()
 }
@@ -121,7 +139,9 @@ public extension AnalyticsRankingRow {
             averageValue: 5.7
         ),
         criterion: .point,
-        averageDenominator: .day
+        averageDenominator: .day,
+        profileImageStoragePath: nil,
+        profileIcon: ProfileIcon.preview
     )
     .setupEnvironmentForPreview()
 }
@@ -137,7 +157,9 @@ public extension AnalyticsRankingRow {
             averageValue: 2.0
         ),
         criterion: .achievement,
-        averageDenominator: .month
+        averageDenominator: .month,
+        profileImageStoragePath: nil,
+        profileIcon: ProfileIcon.preview
     )
     .setupEnvironmentForPreview()
 }
