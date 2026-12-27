@@ -70,7 +70,7 @@ struct HouseworkBoardModalBehaviorTests {
             houseworkBoard: freePlanBoard(
                 isSelecting: true,
                 selectedIds: ["laundry"],
-                bulkActions: ["complete", "remove"]
+                bulkActions: ["complete", "request", "remove"]
             )
         )
         #expect(driver.snapshot == expected)
@@ -182,7 +182,7 @@ struct HouseworkBoardModalBehaviorTests {
                 ),
                 boardMenuAction,
             ],
-            incompleteHouseworkList: .init(items: [boardCleaning])
+            incompleteHouseworkList: .init(items: [listCleaning])
         )
         #expect(driver.snapshot == expected)
     }

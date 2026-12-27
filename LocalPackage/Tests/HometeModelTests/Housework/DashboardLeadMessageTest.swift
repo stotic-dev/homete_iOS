@@ -10,6 +10,25 @@ struct DashboardLeadMessageTest {
 
     private let noThanksPrompt = ThanksPromptSummary(thankableItems: [], notSentCount: 0, executorNames: [])
     private let noPastThanksPrompt = PastThanksPromptSummary(dailyItems: [], notSentCount: 0, executorNames: [])
+    private let noReceivedRequest = ReceivedRequestSummary(houseworkTitles: [], requesterNames: [])
+
+    @Test("今日の家事でお願いされているものがあれば、ありがとうの促しより先にあなたへのお願いを出す")
+    func select_receivedRequest_returnsReceivedRequest() {
+        // Arrange
+        let receivedRequest = ReceivedRequestSummary(houseworkTitles: ["ゴミ出し"], requesterNames: ["はなこ"])
+        let thanksPrompt = ThanksPromptSummary(thankableItems: [], notSentCount: 2, executorNames: ["はなこ"])
+
+        // Act
+        let actual = DashboardLeadMessage.select(
+            receivedRequest: receivedRequest,
+            thanksPrompt: thanksPrompt,
+            pastThanksPrompt: noPastThanksPrompt,
+            canShowPastThanksPrompt: true
+        )
+
+        // Assert
+        #expect(actual == .receivedRequest(receivedRequest))
+    }
 
     @Test("今日の家事にありがとうを送っていないものがあれば、過去の促しより先に感謝の促しを出す")
     func select_thanksPrompt_returnsThanksPrompt() {
@@ -19,6 +38,7 @@ struct DashboardLeadMessageTest {
 
         // Act
         let actual = DashboardLeadMessage.select(
+            receivedRequest: noReceivedRequest,
             thanksPrompt: thanksPrompt,
             pastThanksPrompt: pastThanksPrompt,
             canShowPastThanksPrompt: true
@@ -35,6 +55,7 @@ struct DashboardLeadMessageTest {
 
         // Act
         let actual = DashboardLeadMessage.select(
+            receivedRequest: noReceivedRequest,
             thanksPrompt: noThanksPrompt,
             pastThanksPrompt: pastThanksPrompt,
             canShowPastThanksPrompt: true
@@ -51,6 +72,7 @@ struct DashboardLeadMessageTest {
 
         // Act
         let actual = DashboardLeadMessage.select(
+            receivedRequest: noReceivedRequest,
             thanksPrompt: noThanksPrompt,
             pastThanksPrompt: pastThanksPrompt,
             canShowPastThanksPrompt: false
@@ -64,6 +86,7 @@ struct DashboardLeadMessageTest {
     func select_noThanksPrompt_returnsEncouragement() {
         // Act
         let actual = DashboardLeadMessage.select(
+            receivedRequest: noReceivedRequest,
             thanksPrompt: noThanksPrompt,
             pastThanksPrompt: noPastThanksPrompt,
             canShowPastThanksPrompt: true

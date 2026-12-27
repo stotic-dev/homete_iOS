@@ -42,9 +42,16 @@ struct HouseworkBoardTemplatePostponeBehaviorTests {
         // まわした先の家事のIDは、家事の一覧のStoreが書き込むときに振るので、出てきた値を使う
         let actual = driver.snapshot.houseworkBoard?.items
         let movedId = actual?.first?.id ?? ""
-        // 明日の家事は、さらに明日へまわすメニューを出さない
+        // 明日の家事は、さらに明日へまわすメニューを出さない。パートナーへのお願いはまわした先へ引き継ぐ
         let expected = [
-            boardItem(movedId, title: "風呂掃除", point: 15, menuActions: ["complete", "remove"], date: "2026-01-02"),
+            boardItem(
+                movedId,
+                title: "風呂掃除",
+                point: 15,
+                menuActions: ["complete", "remove"],
+                date: "2026-01-02",
+                requesteeId: "partner"
+            ),
         ]
         #expect(actual == expected)
     }

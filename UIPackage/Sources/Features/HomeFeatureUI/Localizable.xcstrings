@@ -902,6 +902,84 @@
           }
         }
       }
+    },
+    "%@から「%@」をお願いされています" : {
+      "comment" : "1つめはお願いした人の名前、2つめは家事の名前",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ asked you to do “%2$@”"
+          }
+        }
+      }
+    },
+    "「%@」をお願いされています" : {
+      "comment" : "お願いされた家事の名前",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’ve been asked to do “%@”"
+          }
+        }
+      }
+    },
+    "%@から%lld件の家事をお願いされています" : {
+      "comment" : "1つめはお願いした人の名前を並べたもの、2つめは家事の件数",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ asked you to do %#@chores@"
+          },
+          "substitutions" : {
+            "chores" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg chore"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg chores"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld件の家事をお願いされています" : {
+      "comment" : "お願いされた家事の件数",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You’ve been asked to do %lld chore"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You’ve been asked to do %lld chores"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

@@ -115,6 +115,7 @@ struct ScenarioBackendTests {
         "join-fails": [.fixture],
         "join-offline": [.fixture],
         "dashboard-thanks-received": [.fixture, .emulator],
+        "dashboard-requested": [.fixture, .emulator],
         "launch-signed-out": [.fixture],
         "launch-logged-in": [.fixture],
         "launch-not-registered": [.fixture],

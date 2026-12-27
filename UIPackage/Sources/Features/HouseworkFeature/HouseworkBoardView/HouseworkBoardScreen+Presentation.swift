@@ -12,7 +12,7 @@ import SwiftUI
 
 /// ボードの上に出すシート・全画面の画面
 ///
-/// 出すかどうかは`HouseworkBoardViewModel`の`state.sheet`・`state.fullScreen`・`completion`が決める。
+/// 出すかどうかは`HouseworkBoardViewModel`の`state.sheet`・`state.fullScreen`・`completion`・`request`が決める。
 /// 閉じたことは`sheetDismissed`、閉じきったことは`sheetDisappeared`で伝え、
 /// ありがとうの演出・ペイウォールは閉じきってからViewModelが出す（シートの上に重ねて出せないため）。
 extension HouseworkBoardScreen {
@@ -37,6 +37,9 @@ extension HouseworkBoardScreen {
             )
             .sheet(item: completion) { completion in
                 HouseworkCompleteSheet(viewModel: completion)
+            }
+            .sheet(item: request) { request in
+                HouseworkRequestSheet(viewModel: request)
             }
             // モーダルの上ではなく、閉じた後のボードに演出を出す。モーダルを閉じるのを演出で待たせないため
             .sheet(
@@ -85,6 +88,18 @@ private extension HouseworkBoardScreen {
             set: { newValue in
                 if newValue == nil {
                     viewModel.send(.completionDismissed)
+                }
+            }
+        )
+    }
+
+    /// お願いする人を選ぶシートの表示状態。下へのスワイプで閉じたこともViewModelへ伝える
+    var request: Binding<HouseworkRequestViewModel?> {
+        .init(
+            get: { viewModel.request },
+            set: { newValue in
+                if newValue == nil {
+                    viewModel.send(.requestDismissed)
                 }
             }
         )

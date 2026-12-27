@@ -258,7 +258,7 @@ public extension Scenario {
         .onboarding, .onboardingApple, .onboardingFails,
         .cohabitantJoin, .cohabitantJoinAlreadyMember, .cohabitantJoinExpired, .cohabitantJoinFails,
         .cohabitantJoinOffline,
-        .dashboardThanksReceived,
+        .dashboardThanksReceived, .dashboardRequested,
         .launchSignedOut, .launchLoggedIn, .launchNotRegistered, .launchAccountLinkRequired, .launchAccountLoadFails,
         .launchForceUpdate, .launchMaintenance,
         .houseworkDetailFailsOnce, .houseworkDetailCompletedFailsOnce, .houseworkDetailImagesFailsOnce,
