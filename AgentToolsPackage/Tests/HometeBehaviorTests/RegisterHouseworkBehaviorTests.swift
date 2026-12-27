@@ -170,6 +170,7 @@ struct RegisterHouseworkBehaviorTests {
                 input: .init(),
                 pendingEntries: [],
                 history: [.init(title: "ゴミ出し", point: 5)],
+                requestCandidateIds: ["partner"],
                 presentation: "pendingEntries"
             )
         )
