@@ -5,6 +5,7 @@
 
 import Foundation
 @testable import HometeDomain
+import Observation
 import Testing
 
 @MainActor
@@ -146,10 +147,12 @@ struct HouseworkListStoreOptimisticTest {
         // Arrange
 
         let calls = TestBox<[String]>(value: [])
+        let firstStarted = AsyncStream<Void>.makeStream()
         let releaseFirst = AsyncStream<Void>.makeStream()
         let store = makeStore(commandClient: .init(
             complete: { commands, _ in
                 calls.value.append("complete:start")
+                firstStarted.continuation.yield()
                 for await _ in releaseFirst.stream {
                     break
                 }
@@ -170,14 +173,24 @@ struct HouseworkListStoreOptimisticTest {
                 step: .board
             )
         }
-        await Task.yield()
+        for await _ in firstStarted.stream {
+            break
+        }
 
         // Act
 
+        let itemsChanged = AsyncStream<Void>.makeStream()
+        withObservationTracking {
+            _ = store.items
+        } onChange: {
+            itemsChanged.continuation.yield()
+        }
         let second = Task {
             try await store.returnToIncomplete(target: laundry, cohabitantId: "cohabitantId", step: .board)
         }
-        await Task.yield()
+        for await _ in itemsChanged.stream {
+            break
+        }
         let itemsWhileWaiting = store.items
         releaseFirst.continuation.yield()
         try await first.value
