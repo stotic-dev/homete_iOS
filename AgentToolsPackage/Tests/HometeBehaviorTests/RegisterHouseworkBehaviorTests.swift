@@ -142,6 +142,38 @@ struct RegisterHouseworkBehaviorTests {
         #expect(driver.snapshot == expected)
     }
 
+    @Test("登録予定の最後の1件を取り消すと、一覧は空のまま残り、閉じる操作だけが並ぶ")
+    func removeLastPendingEntry() async throws {
+        // Arrange
+
+        let driver = try await settledFrequentDriver(.register)
+        try await driver.performAndSettle("openRegister")
+        try driver.perform("toggleFrequent", ["id": "laundry"])
+        try driver.perform("showPending")
+
+        // Act
+
+        try driver.perform("removePending", ["id": "frequent:laundry"])
+
+        // Assert
+
+        let expected = AppSnapshot(
+            currentScreen: .registerHousework,
+            availableActions: [ActionDescriptor(name: "close", summary: "登録予定の一覧を閉じる")],
+            registerHouseworkHost: .init(),
+            registerHousework: .init(
+                selectedTab: "frequent",
+                frequentSections: registerFrequentSections,
+                categories: registerCategories,
+                input: .init(),
+                pendingEntries: [],
+                history: [.init(title: "ゴミ出し", point: 5)],
+                presentation: "pendingEntries"
+            )
+        )
+        #expect(driver.snapshot == expected)
+    }
+
     @Test("入力していると、閉じるボタンで破棄の確認を出し、「破棄する」で書き込まずに閉じる")
     func cancelWithInput() async throws {
         // Arrange
