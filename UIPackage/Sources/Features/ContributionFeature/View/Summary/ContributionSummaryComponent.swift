@@ -30,9 +30,15 @@ public struct ContributionSummaryComponent: View {
     }
 
     public var body: some View {
-        ContributionSummaryContent(summaries: viewModel.state.summary) {
-            viewModel.send(.analyticsTapped)
-        }
+        ContributionSummaryContent(
+            summaries: viewModel.state.summary,
+            onTapShowAnalytics: { viewModel.send(.analyticsTapped) },
+            profileIcon: { storagePath, diameter in
+                ProfileImageLoader(storagePath: storagePath, diameter: diameter) { image in
+                    ProfileIcon(image: image, diameter: diameter)
+                }
+            }
+        )
         .animation(.default, value: viewModel.state.summary)
         .task(id: contributionStore.contiribution) {
             viewModel.send(.contributionChanged)

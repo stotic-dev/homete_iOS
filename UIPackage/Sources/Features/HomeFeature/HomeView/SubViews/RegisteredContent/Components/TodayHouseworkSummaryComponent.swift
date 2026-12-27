@@ -54,6 +54,11 @@ struct TodayHouseworkSummaryComponent: View {
                     onRequestPostponeConfirmation: { postponeConfirmation = $0 },
                     onError: { commonError = .init(error: $0) }
                 )
+            },
+            profileIcon: { storagePath, diameter in
+                ProfileImageLoader(storagePath: storagePath, diameter: diameter) { image in
+                    ProfileIcon(image: image, diameter: diameter)
+                }
             }
         )
         .sheet(isPresented: $isPresentingRegister) {
