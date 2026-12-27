@@ -68,7 +68,19 @@ struct InquiryDetailViewModelTest {
             inquiry: .makeForTest(id: "inquiry"),
             messages: [.makeForTest(id: "reply", sender: .admin)]
         )))
-        #expect(updated.value == [.makeForTest(id: "inquiry")])
+        // 応答を待たずに既読にした問い合わせを伝え、応答の問い合わせで置き換える
+        let readReply = Inquiry(
+            id: "inquiry",
+            category: .bug,
+            status: .open,
+            createdAt: Date(timeIntervalSince1970: 0),
+            updatedAt: Date(timeIntervalSince1970: 0),
+            lastMessageAt: Date(timeIntervalSince1970: 0),
+            lastMessageSender: .admin,
+            hasUnreadReply: false,
+            messageCount: 1
+        )
+        #expect(updated.value == [readReply, .makeForTest(id: "inquiry")])
     }
 
     @Test("「さらに読み込む」を押すと、古いメッセージを先頭に足す")

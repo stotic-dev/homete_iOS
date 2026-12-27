@@ -16,6 +16,7 @@ import SwiftUI
 struct InquiryDetailScreen: View {
 
     @Environment(\.appDependencies.inquiryClient) var inquiryClient
+    @Environment(\.appDependencies.networkStatusClient) var networkStatusClient
     @Environment(InquiryListStore.self) var inquiryListStore
     let inquiryId: String
 
@@ -24,6 +25,7 @@ struct InquiryDetailScreen: View {
             store: InquiryDetailStore(
                 inquiryId: inquiryId,
                 inquiryClient: inquiryClient,
+                networkStatusClient: networkStatusClient,
                 onUpdate: { [inquiryListStore] inquiry in
                     inquiryListStore.apply(inquiry)
                 }

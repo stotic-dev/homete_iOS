@@ -44,6 +44,23 @@ public struct Inquiry: Identifiable, Equatable, Sendable {
         self.messageCount = messageCount
     }
 
+    /// 運営の返信を既読にした問い合わせ
+    ///
+    /// 既読にする関数の応答を待たずに、未読の印を先に消すのに使う。既読にしても、ほかの値は変わらない
+    public func markedRead() -> Self {
+        .init(
+            id: id,
+            category: category,
+            status: status,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            lastMessageAt: lastMessageAt,
+            lastMessageSender: lastMessageSender,
+            hasUnreadReply: false,
+            messageCount: messageCount
+        )
+    }
+
 }
 
 /// 問い合わせの種別

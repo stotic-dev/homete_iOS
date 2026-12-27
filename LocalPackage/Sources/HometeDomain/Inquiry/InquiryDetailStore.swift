@@ -19,6 +19,7 @@ public final class InquiryDetailStore {
     // MARK: Dependencies
 
     private let inquiryClient: InquiryClient
+    private let networkStatusClient: NetworkStatusClient
     private let makeRequestId: @Sendable () -> String
     /// 送信・既読で問い合わせが変わったときに呼ぶ。一覧へ反映するのに使う
     private let onUpdate: @MainActor (Inquiry) -> Void
@@ -26,11 +27,13 @@ public final class InquiryDetailStore {
     public init(
         inquiryId: String,
         inquiryClient: InquiryClient = .previewValue,
+        networkStatusClient: NetworkStatusClient = .previewValue,
         makeRequestId: @Sendable @escaping () -> String = { UUID().uuidString },
         onUpdate: @MainActor @escaping (Inquiry) -> Void = { _ in }
     ) {
         self.inquiryId = inquiryId
         self.inquiryClient = inquiryClient
+        self.networkStatusClient = networkStatusClient
         self.makeRequestId = makeRequestId
         self.onUpdate = onUpdate
     }
@@ -102,19 +105,30 @@ public final class InquiryDetailStore {
 private extension InquiryDetailStore {
 
     /// 表示した最新のメッセージまでを既読にする
+    ///
+    /// 応答を待たずに未読の印を消し、応答の問い合わせを正として置き換える。失敗したら未読に戻す。
+    /// オフラインと分かっていれば、未読のまま関数を呼ばない。
     /// - Note: 失敗しても次に開いたときにまた既読にするため、エラーは出さない
     func markReadIfNeeded() async {
         guard let inquiry = state.inquiry,
               inquiry.hasUnreadReply,
-              let latestMessage = state.messages.last else { return }
+              let latestMessage = state.messages.last,
+              networkStatusClient.isOnline() else { return }
 
+        let markedRead = inquiry.markedRead()
+        apply(markedRead)
         do {
-            let updatedInquiry = try await inquiryClient.markRead(inquiryId, latestMessage.id)
-            state.inquiry = updatedInquiry
-            onUpdate(updatedInquiry)
+            try await apply(inquiryClient.markRead(inquiryId, latestMessage.id))
         } catch {
-            return
+            // 待っている間に取り直して、別の値になっていたら戻さない
+            guard state.inquiry == markedRead else { return }
+            apply(inquiry)
         }
+    }
+
+    func apply(_ inquiry: Inquiry) {
+        state.inquiry = inquiry
+        onUpdate(inquiry)
     }
 
 }
