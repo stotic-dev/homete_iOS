@@ -33,6 +33,7 @@ public struct ContributionAnalyticsScreen: View {
             selectedPeriod: viewModel.state.selectedPeriod,
             analytics: viewModel.state.analytics,
             myUserId: viewModel.context.account.id,
+            members: viewModel.context.members,
             isLatestPeriod: viewModel.isLatestPeriod,
             isOverStoragePeriod: viewModel.isOverStoragePeriod,
             isShowAd: viewModel.isShowAd,
@@ -41,7 +42,12 @@ public struct ContributionAnalyticsScreen: View {
             onTapNextPeriod: { viewModel.send(.nextPeriodTapped) },
             onTapLatestAchievedPeriod: { viewModel.send(.latestAchievedPeriodTapped) },
             onUpgradeTapped: { viewModel.send(.upgradeTapped) },
-            onTapRemoveAdsLink: { viewModel.send(.removeAdsTapped) }
+            onTapRemoveAdsLink: { viewModel.send(.removeAdsTapped) },
+            profileIcon: { storagePath, diameter in
+                ProfileImageLoader(storagePath: storagePath, diameter: diameter) { image in
+                    ProfileIcon(image: image, diameter: diameter)
+                }
+            }
         )
         .navigationTitle(.localized("家事の記録"))
         .softTopScrollEdgeEffect()
