@@ -245,6 +245,38 @@ struct HouseworkListStoreOptimisticTest {
         #expect(observed.value == expected)
     }
 
+    @Test("もう一度やるで足した家事が保存される前に操作すると、関数を呼ばずに、保存中のエラーを投げる")
+    func operateOnTemporaryItem_throwsNotSavedYet() async throws {
+        // Arrange
+
+        let calls = TestBox<[String]>(value: [])
+        let store = makeStore(
+            items: [dishesCompletedByPartner],
+            commandClient: .init(
+                redo: { _, _ in calls.value.append("redo") },
+                returnToIncomplete: { _, _ in calls.value.append("returnToIncomplete") }
+            )
+        )
+        try await store.redo(
+            target: dishesCompletedByPartner,
+            reporter: account,
+            cohabitantId: "cohabitantId",
+            step: .board
+        )
+        let temporary = try #require(store.items.value.first?.items.last)
+
+        // Act
+
+        let error = await #expect(throws: DomainError.self) {
+            try await store.returnToIncomplete(target: temporary, cohabitantId: "cohabitantId", step: .board)
+        }
+
+        // Assert
+
+        #expect(TemporaryResult(error: error, calls: calls.value)
+            == .init(error: .houseworkNotSavedYet, calls: ["redo"]))
+    }
+
     @Test("ありがとうを送ると、関数を呼ぶ前に、送ったありがとうを画面に出す")
     func sendThanks_showsBeforeResponse() async throws {
         // Arrange
@@ -362,5 +394,12 @@ private struct StackedResult: Equatable {
 
     let calls: [String]
     let itemsWhileWaiting: StoredAllHouseworkList
+
+}
+
+private struct TemporaryResult: Equatable {
+
+    let error: DomainError?
+    let calls: [String]
 
 }
