@@ -373,6 +373,7 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `announcements` | お知らせの一覧を開く元の画面（ベル）。未読のメンテナンスのお知らせ `maintenance`（リンクあり）と、既読のアップデートのお知らせ `release` がある。起動時の取得を終えた状態から始まり、バッジは1 |
 | `announcements-empty` | `announcements` と同じ画面。お知らせがまだ1件も無い |
 | `announcements-load-fails` | `announcements` と同じ。最初の2回の取得（起動時のベルのバッジと、一覧を開いたとき）が失敗する |
+| `announcements-offline` | `announcements` と同じ。起動時の取得を終えた後に、端末がオフラインと分かっている。一覧を開いても既読にしない（fixtureだけ） |
 | `welcome` | ログイン前の説明画面（招待なし）。匿名で始めても（`anonymous`）、Apple IDでログインしても（`own`）サインインできる |
 | `welcome-invited` | `welcome` と同じ。招待リンクを開いてから起動していて、はなこからの招待を案内する |
 | `welcome-fails` | `welcome` と同じ。匿名でのサインインもApple IDでのログインも失敗する |
@@ -384,6 +385,7 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `inquiries-empty` | 問い合わせの一覧。問い合わせがまだ1件も無い |
 | `inquiries-send-fails` | `inquiries` と同じ。問い合わせの作成とメッセージの送信が、送信頻度の上限（`rateLimited`）で失敗する |
 | `inquiries-load-fails-once` | `inquiries` と同じ。最初の一覧の取得だけ失敗し、読み込みに失敗した画面から始まる |
+| `inquiries-offline` | `inquiries` と同じ。問い合わせの取得は通るが、端末がオフラインと分かっていて、開いても既読にしない（fixtureだけ） |
 | `onboarding` | 匿名（`anonymous`）で始めたオンボーディング。ニックネームの登録から始まる。通知の権限は未決定で、クリップボードに招待リンク（`fixture-pasted-token`）がある。パートナー登録で行動すると、Apple連携を求める |
 | `onboarding-apple` | Apple IDでログインして（`own`）始めたオンボーディング。通知の権限は決定済みで、Apple連携と通知の案内のステップが出ない |
 | `onboarding-fails` | `onboarding` と同じ。招待の発行に失敗し、クリップボードに招待リンクが無い |
@@ -391,6 +393,7 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `join-already-member` | `join` と同じ画面。開いたのは自分のグループの招待リンクで、参加してもすでにメンバーになっている |
 | `join-expired` | 招待リンクの有効期限が切れていて、招待の概要を取得できない（参加ボタンを押す前に失敗を出す） |
 | `join-fails` | `join` と同じ画面。参加しようとすると、すでに別のグループに入っていて参加できない |
+| `join-offline` | `join` と同じ画面。参加しようとすると、端末がオフラインと分かっていて、`FunctionsService`と同じく関数を呼ばずに `offline` の失敗になる（fixtureだけ） |
 | `launch-signed-out` | サインインしていない状態で起動し、説明画面に入る。`start`（匿名）でオンボーディングに、Apple IDでログインすると登録済みの `own` でホームに入る |
 | `launch-logged-in` | Apple IDでサインイン済みで、グループに入っているアカウント `own` がある状態で起動し、ホームに入ってダッシュボードのタブを出す（家事は無い）。`selectAppTab` で家事ボードに切り替えられる |
 | `launch-not-registered` | 匿名でサインイン済みで、アカウントをまだ登録していない状態で起動し、オンボーディングに入る。全ステップを終えるとホームに入る |
