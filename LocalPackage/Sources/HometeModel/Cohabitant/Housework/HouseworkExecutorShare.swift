@@ -21,3 +21,30 @@ public struct HouseworkExecutorShare: Equatable, Hashable, Sendable {
     }
 
 }
+
+extension HouseworkExecutorShare {
+
+    /// 割合を、配るポイントに換算する（`percentages`と同じ順）
+    ///
+    /// サーバーと同じ最大剰余方式で換算する（homete_backendの`docs/api.md`の`HouseworkExecutor`）。全員分を切り捨ててから、
+    /// 余ったポイントを小数部分が大きい人から順に1ptずつ配る。小数部分が同じなら、並びが早い人を優先する。
+    /// 割合の合計が100でないときも、合計に対する比で配り、ポイントの合計を`totalPoint`と一致させる。
+    static func points(percentages: [Int], totalPoint: Int) -> [Int] {
+        let totalPercentage = percentages.reduce(0, +)
+        guard totalPercentage > 0 else { return percentages.map { _ in 0 } }
+
+        let products = percentages.map { totalPoint * $0 }
+        var points = products.map { $0 / totalPercentage }
+        let leftover = totalPoint - points.reduce(0, +)
+        let priority = products.indices.sorted { lhs, rhs in
+            let lhsRemainder = products[lhs] % totalPercentage
+            let rhsRemainder = products[rhs] % totalPercentage
+            return lhsRemainder == rhsRemainder ? lhs < rhs : lhsRemainder > rhsRemainder
+        }
+        for index in priority.prefix(leftover) {
+            points[index] += 1
+        }
+        return points
+    }
+
+}
