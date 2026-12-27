@@ -31,14 +31,16 @@ public enum CohabitantJoinFailure: Equatable, Sendable {
     case expired
     /// すでに別のグループに参加している
     case alreadyJoined
+    /// 端末がオフラインと分かっていたので、関数を呼ばなかった
+    case offline
     /// 通信エラーなど、上記以外の理由
     case unknown
 
 }
 
-extension CohabitantJoinFailure {
+public extension CohabitantJoinFailure {
 
-    public init(_ error: any Error) {
+    init(_ error: any Error) {
         switch error {
         case CohabitantInvitationError.notFound:
             self = .invalidLink
@@ -48,6 +50,9 @@ extension CohabitantJoinFailure {
 
         case CohabitantInvitationError.alreadyJoined:
             self = .alreadyJoined
+
+        case DomainError.offline:
+            self = .offline
 
         default:
             self = .unknown

@@ -13,13 +13,18 @@ public actor FixtureCohabitantInvitationBackend {
 
     private let summary: Result<CohabitantInvitationSummary, CohabitantInvitationError>
     private let joinResult: Result<CohabitantJoinResult, CohabitantInvitationError>
+    private let networkStatusClient: NetworkStatusClient
 
+    /// - Parameter networkStatusClient: 参加を受け付ける前に見る、端末のネットワークの判定。
+    ///   オフラインなら、本物の`FunctionsService`と同じく関数を呼ばずに`DomainError.offline`を投げる
     init(
         summary: Result<CohabitantInvitationSummary, CohabitantInvitationError>,
-        joinResult: Result<CohabitantJoinResult, CohabitantInvitationError>
+        joinResult: Result<CohabitantJoinResult, CohabitantInvitationError>,
+        networkStatusClient: NetworkStatusClient = .previewValue
     ) {
         self.summary = summary
         self.joinResult = joinResult
+        self.networkStatusClient = networkStatusClient
     }
 
     nonisolated var client: CohabitantInvitationClient {
@@ -38,7 +43,8 @@ private extension FixtureCohabitantInvitationBackend {
     }
 
     func join() throws -> CohabitantJoinResult {
-        try joinResult.get()
+        guard networkStatusClient.isOnline() else { throw DomainError.offline }
+        return try joinResult.get()
     }
 
 }

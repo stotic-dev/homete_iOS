@@ -22,6 +22,13 @@ public extension Scenario {
         root: .announcementList(AnnouncementSetup(isEmpty: true))
     )
 
+    static let announcementsOffline = Scenario(
+        name: "announcements-offline",
+        summary: "announcementsと同じ。起動時の取得を終えた後に、端末がオフラインと分かっている",
+        root: .announcementList(AnnouncementSetup()),
+        isOffline: true
+    )
+
     static let announcementsLoadFails = Scenario(
         name: "announcements-load-fails",
         summary: "announcementsと同じ。最初の2回の取得（起動時のベルのバッジと、一覧を開いたとき）が失敗する",
@@ -51,7 +58,7 @@ extension Scenario {
             announcements: setup.isEmpty ? [] : Self.fixtureAnnouncements,
             loadFailures: setup.loadFailures
         )
-        let store = AnnouncementStore(announcementClient: backend.client)
+        let store = AnnouncementStore(announcementClient: backend.client, networkStatusClient: networkStatusClient)
         tasks.run {
             await store.refresh()
         }

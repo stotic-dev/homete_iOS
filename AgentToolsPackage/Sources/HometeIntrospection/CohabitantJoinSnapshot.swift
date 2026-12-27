@@ -74,6 +74,9 @@ public struct CohabitantJoinSnapshot: Codable, Equatable, Sendable {
         case .alreadyJoined:
             "alreadyJoined"
 
+        case .offline:
+            "offline"
+
         case .unknown:
             "unknown"
         }

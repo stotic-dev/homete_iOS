@@ -100,6 +100,25 @@ struct InquiryBehaviorTests {
         ))
     }
 
+    @Test("オフラインと分かっていれば、運営の返信が未読の問い合わせを開いても既読にしない")
+    func openInquiryOffline() async throws {
+        // Arrange
+
+        let driver = try await settledInquiryDriver(.inquiriesOffline)
+
+        // Act
+
+        try await driver.performAndSettle("openInquiry", ["id": "bug-report"])
+
+        // Assert
+
+        #expect(driver.snapshot == Expected.detailScreen(
+            .init(inquiryId: "bug-report", messages: Expected.bugLatestMessages, hasUnreadReply: true, hasOlder: true),
+            actions: [Expected.inputMessage, Expected.loadOlder, Expected.refreshDetail, Expected.back],
+            list: Expected.loadedList
+        ))
+    }
+
     @Test("「さらに読み込む」を押すと、古いメッセージを先頭に足す")
     func loadOlder() async throws {
         // Arrange

@@ -30,9 +30,14 @@ public final class AnnouncementStore {
     // MARK: Dependencies
 
     private let announcementClient: AnnouncementClient
+    private let networkStatusClient: NetworkStatusClient
 
-    public init(announcementClient: AnnouncementClient = .previewValue) {
+    public init(
+        announcementClient: AnnouncementClient = .previewValue,
+        networkStatusClient: NetworkStatusClient = .previewValue
+    ) {
         self.announcementClient = announcementClient
+        self.networkStatusClient = networkStatusClient
     }
 
     /// 取り直す
@@ -67,9 +72,10 @@ public final class AnnouncementStore {
     ///
     /// 未読の数とモーダルはすぐに消す。各お知らせの`isUnread`は次に取り直すまでそのままにする。
     /// - Note: 一覧を開いている間にお知らせが変わるたびに呼ばれるため、既読にした位置より新しいお知らせが無ければ何もしない。
+    ///         オフラインと分かっていれば、未読のまま関数を呼ばない（一覧を開き直したときにまた既読にする）。
     ///         失敗しても画面には出さない。既読にした位置を戻し、次の取得で未読が戻るようにする
     public func markListRead() async {
-        guard let latest = state.announcements.first else { return }
+        guard let latest = state.announcements.first, networkStatusClient.isOnline() else { return }
         if let listReadUntil, latest.publishedAt <= listReadUntil {
             return
         }

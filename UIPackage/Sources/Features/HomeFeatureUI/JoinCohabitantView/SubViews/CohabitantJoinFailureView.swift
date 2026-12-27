@@ -53,7 +53,7 @@ private extension CohabitantJoinFailureView {
         case .alreadyJoined:
             .localized("すでにグループに参加しています")
 
-        case .unknown:
+        case .offline, .unknown:
             .localized("グループに参加できませんでした")
         }
     }
@@ -69,6 +69,9 @@ private extension CohabitantJoinFailureView {
         case .alreadyJoined:
             .localized("別のグループに参加中のため、この招待では参加できません。")
 
+        case .offline:
+            .localized("オフラインです。インターネットにつながってから、もう一度お試しください。")
+
         case .unknown:
             .localized("通信状態をご確認のうえ、もう一度お試しください。")
         }
@@ -82,4 +85,8 @@ private extension CohabitantJoinFailureView {
 
 #Preview("CohabitantJoinFailureView_参加済み") {
     CohabitantJoinFailureView(failure: .alreadyJoined) {}
+}
+
+#Preview("CohabitantJoinFailureView_オフライン") {
+    CohabitantJoinFailureView(failure: .offline) {}
 }

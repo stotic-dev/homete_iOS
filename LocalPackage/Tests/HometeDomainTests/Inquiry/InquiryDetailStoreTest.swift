@@ -10,6 +10,19 @@ import Testing
 @MainActor
 struct InquiryDetailStoreTest {
 
+    /// 運営の返信を既読にした問い合わせ（未読の印だけが消え、最後に送ったのは運営のまま）
+    private let readReply = Inquiry(
+        id: "inquiry",
+        category: .bug,
+        status: .open,
+        createdAt: Date(timeIntervalSince1970: 0),
+        updatedAt: Date(timeIntervalSince1970: 0),
+        lastMessageAt: Date(timeIntervalSince1970: 0),
+        lastMessageSender: .admin,
+        hasUnreadReply: false,
+        messageCount: 1
+    )
+
     // MARK: - load
 
     @Test("取得したメッセージを古い順に並べ、さらに古いメッセージの位置を持つ")
@@ -68,7 +81,8 @@ struct InquiryDetailStoreTest {
 
         // Assert
         #expect(await markedMessageIds.values == ["2"])
-        #expect(updatedInquiries.value == [.makeForTest(id: "inquiry")])
+        // 応答を待たずに既読にした問い合わせを伝え、応答の問い合わせで置き換える
+        #expect(updatedInquiries.value == [readReply, .makeForTest(id: "inquiry")])
         let expected = InquiryDetailState(
             inquiry: .makeForTest(id: "inquiry"),
             messages: [.makeForTest(id: "1"), .makeForTest(id: "2", sender: .admin)]
@@ -98,6 +112,96 @@ struct InquiryDetailStoreTest {
 
         // Assert
         #expect(await markReadCount.value == 0)
+    }
+
+    @Test("既読にするときは、応答を待たずに未読の印を消して一覧へ伝える")
+    func load_marksReadBeforeResponse() async {
+        // Arrange
+        let observed = TestBox<MarkReadObservation?>(value: nil)
+        let updatedInquiries = TestBox<[Inquiry]>(value: [])
+        let storeBox = TestBox<InquiryDetailStore?>(value: nil)
+        let sut = InquiryDetailStore(
+            inquiryId: "inquiry",
+            inquiryClient: .init(
+                fetch: { _, _ in
+                    .init(
+                        inquiry: .makeForTest(id: "inquiry", hasUnreadReply: true),
+                        messages: [.makeForTest(id: "1", sender: .admin)],
+                        nextCursor: nil
+                    )
+                },
+                markRead: { _, _ in
+                    observed.value = await MainActor.run {
+                        .init(inquiry: storeBox.value?.state.inquiry, updates: updatedInquiries.value)
+                    }
+                    return .makeForTest(id: "inquiry")
+                }
+            ),
+            onUpdate: { updatedInquiries.value.append($0) }
+        )
+        storeBox.value = sut
+
+        // Act
+        await sut.load()
+
+        // Assert
+        #expect(observed.value == .init(inquiry: readReply, updates: [readReply]))
+    }
+
+    @Test("既読にできなかったら、未読に戻して一覧へ伝える")
+    func load_markReadFailure_reverts() async {
+        // Arrange
+        let unread = Inquiry.makeForTest(id: "inquiry", hasUnreadReply: true)
+        let updatedInquiries = TestBox<[Inquiry]>(value: [])
+        let sut = InquiryDetailStore(
+            inquiryId: "inquiry",
+            inquiryClient: .init(
+                fetch: { _, _ in
+                    .init(inquiry: unread, messages: [.makeForTest(id: "1", sender: .admin)], nextCursor: nil)
+                },
+                markRead: { _, _ in throw DomainError.noNetwork }
+            ),
+            onUpdate: { updatedInquiries.value.append($0) }
+        )
+
+        // Act
+        await sut.load()
+
+        // Assert
+        #expect(MarkReadObservation(inquiry: sut.state.inquiry, updates: updatedInquiries.value)
+            == .init(inquiry: unread, updates: [readReply, unread]))
+    }
+
+    @Test("オフラインと分かっていれば、未読のまま既読にする関数を呼ばない")
+    func load_offline_keepsUnread() async {
+        // Arrange
+        let unread = Inquiry.makeForTest(id: "inquiry", hasUnreadReply: true)
+        let markReadCount = TestCounter()
+        let updatedInquiries = TestBox<[Inquiry]>(value: [])
+        let sut = InquiryDetailStore(
+            inquiryId: "inquiry",
+            inquiryClient: .init(
+                fetch: { _, _ in
+                    .init(inquiry: unread, messages: [.makeForTest(id: "1", sender: .admin)], nextCursor: nil)
+                },
+                markRead: { _, _ in
+                    await markReadCount.increment()
+                    return .makeForTest(id: "inquiry")
+                }
+            ),
+            networkStatusClient: .init(isOnline: { false }),
+            onUpdate: { updatedInquiries.value.append($0) }
+        )
+
+        // Act
+        await sut.load()
+
+        // Assert
+        let markReadCalls = await markReadCount.value
+        #expect(OfflineMarkReadResult(
+            observation: .init(inquiry: sut.state.inquiry, updates: updatedInquiries.value),
+            markReadCalls: markReadCalls
+        ) == .init(observation: .init(inquiry: unread, updates: []), markReadCalls: 0))
     }
 
     @Test("問い合わせが見つからなければ、見つからない失敗として入れる")
@@ -222,5 +326,19 @@ struct InquiryDetailStoreTest {
         )
         #expect(sut.submission == expected)
     }
+
+}
+
+private struct MarkReadObservation: Equatable {
+
+    let inquiry: Inquiry?
+    let updates: [Inquiry]
+
+}
+
+private struct OfflineMarkReadResult: Equatable {
+
+    let observation: MarkReadObservation
+    let markReadCalls: Int
 
 }

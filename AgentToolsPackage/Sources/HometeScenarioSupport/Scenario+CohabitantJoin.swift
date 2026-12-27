@@ -28,6 +28,13 @@ public extension Scenario {
         root: .cohabitantJoin(.init(summary: .failure(.expired)))
     )
 
+    static let cohabitantJoinOffline = Scenario(
+        name: "join-offline",
+        summary: "joinと同じ画面（招待の概要は取得済み）。参加しようとすると、端末がオフラインと分かっていて関数を呼ばずに止まる",
+        root: .cohabitantJoin(.init()),
+        isOffline: true
+    )
+
     static let cohabitantJoinFails = Scenario(
         name: "join-fails",
         summary: "joinと同じ画面。参加しようとすると、すでに別のグループに入っていて参加できない",
@@ -62,7 +69,11 @@ extension Scenario {
     /// 本人はまだどのグループにも入っていない
     @MainActor
     func makeCohabitantJoinRoot(_ setup: CohabitantJoinSetup, tasks: TaskTracker) -> AgentSession.Root {
-        let backend = FixtureCohabitantInvitationBackend(summary: setup.summary, joinResult: setup.joinResult)
+        let backend = FixtureCohabitantInvitationBackend(
+            summary: setup.summary,
+            joinResult: setup.joinResult,
+            networkStatusClient: networkStatusClient
+        )
         let notJoinedAccount = Account(id: Self.account.id, userName: Self.account.userName, cohabitantId: nil)
         let host = FixtureCohabitantJoinHost(
             token: "invitation-token",

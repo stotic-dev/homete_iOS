@@ -194,6 +194,23 @@ struct CohabitantJoinViewModelTest {
         #expect(sut.state == .failed(.unknown))
     }
 
+    @Test("オフラインと分かって参加の関数を呼ばなかった場合、オフラインの失敗状態になる")
+    func joinTapped_offline() async {
+        // Arrange
+        let sut = makeViewModel(
+            token: "test-token",
+            cohabitantInvitationClient: .init(join: { _ in throw DomainError.offline })
+        )
+        await sut.appear()
+
+        // Act
+        sut.send(.joinTapped)
+        await tasks.waitUntilIdle()
+
+        // Assert
+        #expect(sut.state == .failed(.offline))
+    }
+
     @Test("参加に失敗した場合、アカウントのグループIDは更新されない")
     func joinTapped_failure_doesNotUpdateAccount() async {
         // Arrange

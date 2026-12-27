@@ -51,6 +51,27 @@ struct AnnouncementBehaviorTests {
         #expect(driver.snapshot == expected)
     }
 
+    @Test("オフラインと分かっていれば、ベルを押して一覧を出しても既読にせず、バッジを残す")
+    func openListOffline() async throws {
+        // Arrange
+
+        let driver = try await settledAnnouncementDriver(.announcementsOffline)
+
+        // Act
+
+        try await driver.performAndSettle("openAnnouncements")
+
+        // Assert
+
+        let expected = AppSnapshot(
+            currentScreen: .announcementList,
+            availableActions: listActions(hasAnnouncements: true),
+            announcementListHost: .init(unreadCount: 1),
+            announcementList: .init(announcements: [maintenanceRow(isUnread: true), releaseRow])
+        )
+        #expect(driver.snapshot == expected)
+    }
+
     @Test("お知らせを押すと詳細を開き、一覧のドットを消す")
     func openAnnouncement() async throws {
         // Arrange

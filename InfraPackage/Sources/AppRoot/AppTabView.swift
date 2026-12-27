@@ -43,7 +43,10 @@ struct AppTabView: View {
     ) -> some View {
         DependenciesInjectLayer {
             AppTabView(
-                announcementStore: .init(announcementClient: $0.announcementClient),
+                announcementStore: .init(
+                    announcementClient: $0.announcementClient,
+                    networkStatusClient: $0.networkStatusClient
+                ),
                 viewModel: .init(pendingInvitationStore: pendingInvitationStore, pendingRouteStore: pendingRouteStore)
             )
         }

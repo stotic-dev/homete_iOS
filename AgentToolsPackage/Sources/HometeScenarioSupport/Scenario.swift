@@ -98,6 +98,11 @@ public struct Scenario: Sendable {
         self.serverItems = serverItems
     }
 
+    /// 端末のネットワークの判定。`isOffline`ならオフラインと分かっている状態を返す
+    var networkStatusClient: NetworkStatusClient {
+        .init(isOnline: { [isOffline] in !isOffline })
+    }
+
     /// サーバーに保存されている家事。fixtureの初期値とエミュレーターのシードに使う
     func storedItems(today: Date) -> [HouseworkItem] {
         serverItems?(today) ?? items(today)
@@ -154,7 +159,7 @@ public struct Scenario: Sendable {
         let houseworkListStore = HouseworkListStore(
             houseworkClient: clients.houseworkClient,
             houseworkCommandClient: clients.houseworkCommandClient,
-            networkStatusClient: .init(isOnline: { [isOffline] in !isOffline }),
+            networkStatusClient: networkStatusClient,
             houseworkManager: houseworkManager,
             calendar: calendar,
             now: { Self.now },
@@ -243,15 +248,16 @@ public extension Scenario {
         .incompleteHouseworkList,
         .dashboard, .dashboardPremium, .dashboardLoadFailsOnce,
         .dashboardManyIncomplete, .dashboardWriteFailsOnce,
-        .announcements, .announcementsEmpty, .announcementsLoadFails,
+        .announcements, .announcementsEmpty, .announcementsLoadFails, .announcementsOffline,
         .welcome, .welcomeInvited, .welcomeFails,
         .accountLink, .accountLinkRequired, .accountLinkInUse, .accountLinkFails,
-        .inquiries, .inquiriesEmpty, .inquiriesSendFails, .inquiriesLoadFailsOnce,
+        .inquiries, .inquiriesEmpty, .inquiriesSendFails, .inquiriesLoadFailsOnce, .inquiriesOffline,
         .setting, .settingAnonymous, .settingPremium, .settingInvitationFails,
         .settingNotification, .settingNotificationLiveActivityOff, .settingNotificationNotDetermined,
         .settingNotificationDenied, .debugMenu, .debugMenuFails,
         .onboarding, .onboardingApple, .onboardingFails,
         .cohabitantJoin, .cohabitantJoinAlreadyMember, .cohabitantJoinExpired, .cohabitantJoinFails,
+        .cohabitantJoinOffline,
         .dashboardThanksReceived, .dashboardRequested,
         .launchSignedOut, .launchLoggedIn, .launchNotRegistered, .launchAccountLinkRequired, .launchAccountLoadFails,
         .launchForceUpdate, .launchMaintenance,
