@@ -341,6 +341,30 @@ struct HouseworkPendingChangesTest {
             == .init(applied: latest, isEmpty: true))
     }
 
+    @Test("続けて操作した途中の値が届かず、元と同じ最後の値だけが応答の後に届いたら、両方の変更を外す")
+    func stacked_onlyFinalValueReceived_settlesBoth() {
+        // Arrange
+
+        let server = list([laundry, dishes])
+        var changes = HouseworkPendingChanges()
+        // 「やらない」にした直後に、未完了に戻した
+        changes.add(.replacing([laundryNotTodo]), for: 0)
+        changes.markSent(0, server: server)
+        changes.add(.replacing([laundry]), for: 1)
+        changes.markSucceeded(0, server: server)
+        changes.markSent(1, server: server)
+        changes.markSucceeded(1, server: server)
+
+        // Act
+
+        changes.receive(server)
+
+        // Assert
+
+        #expect(ChangesResult(applied: changes.applied(to: server), isEmpty: changes.isEmpty)
+            == .init(applied: server, isEmpty: true))
+    }
+
     @Test("前の操作の古い応答が届いても、後の操作の変更を出し続ける")
     func stacked_oldResponse_keepsLater() {
         // Arrange
