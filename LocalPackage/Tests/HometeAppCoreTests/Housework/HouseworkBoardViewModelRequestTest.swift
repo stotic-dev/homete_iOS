@@ -74,7 +74,8 @@ struct HouseworkBoardViewModelRequestTest {
 
         // Assert
 
-        #expect(viewModel.request?.items.map(\.id) == ["laundry"])
+        let expected = [HouseworkBoardItem(originalItem: fixture.laundry, isRegistered: true)]
+        #expect(viewModel.request?.items == expected)
     }
 
     @Test("まとめてお願いすると、お願いし終えたら選択モードを抜け、シートを閉じる")
