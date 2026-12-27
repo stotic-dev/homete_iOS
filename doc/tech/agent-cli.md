@@ -575,6 +575,34 @@ CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift
 - CLI・行動テストが通る経路に、Apple専用のフレームワーク（CoreGraphics・AuthenticationServicesなど）を使うコードを入れると、CIのビルドが落ちる。`#if canImport(...)` で分けるか、経路の外に置く
 - 手元で同じことを確かめるなら、Docker（colima）で `swift:6.3-noble` を使う。GRDBのビルドに `libsqlite3-dev`、`make test-behavior` に `make` が要る（イメージに入っていない）。依存は `Package.linux.resolved` を `Package.resolved` に置いてから解決する（CIと同じ手順は `ci_agent_tools.yml` を見る）
 
+## モンキーテストで探す
+
+`make cli-monkey` は、全シナリオで `ls` に並んだ操作をランダムに選んで `do` し続け、次を探す（方式の判断は [ADR-0088](../adr/0088-cli-monkey-test-as-subprocess-script.md)）。ローカル専用で、CIでは流さない。
+
+| 種類（`kind`） | 見つけるもの |
+|---|---|
+| `crash` | プロセスの異常終了（`fatalError`・`precondition` を含む） |
+| `hang` | 1つのコマンドが `--timeout`（既定20秒）以内に返らない |
+| `notAvailable` | `availableActions` に並んだ操作が `actionNotAvailable`・`unknownAction` で返る |
+| `invalidArguments` | 妥当なつもりの引数が拒否された（推測の外れのこともある。下を参照） |
+| `unexpectedError` | それ以外の `ok:false`、JSONとして読めない出力 |
+| `deadEnd` | 操作が1つも並ばない |
+| `unsettled` | `do` が返したスナップショットと、直後の `ls` が食い違う |
+
+```bash
+make cli-monkey                                    # 全シナリオ × 5シード × 200ステップ（30秒ほど）
+make cli-monkey SEEDS=20 START_SEED=5 STEPS=300    # シードを変えて深く流す
+make cli-monkey SCENARIOS="board dashboard"        # シナリオを絞る
+make cli-monkey-replay INDEX=3                     # report.json の issues[3] の最小の手順を流し直す
+```
+
+- 結果は `Build/cli-monkey/report.json` に、問題の種類・画面ごとにまとめて書く。各件の `scenario`・`seed` と、縮めた手順 `minimal_steps`（`do <JSON>` の並び）があれば、同じことを起こせる。乱数はシナリオ名とシードから作るので、同じシナリオ・シードなら同じ手順になる
+- 引数の値は、スナップショットの値と操作の説明（`summary`）に書いた候補から選び、5%（`--invalid-rate`）はわざと不正な値（空文字・範囲外など）にする。わざと不正にした値の `invalidArguments` は数えない。推測が外れたときは、`invalidArguments` のメッセージが挙げた値（`（a・b）` など）で押し直し、それでも通らないものだけを残す。残った `invalidArguments` は、説明に候補が書かれていない・メッセージに候補が無い操作で推測が外れただけのことが多いので、CLIが正しく拒否しているかを見て切り分ける
+- `deadEnd` には、閉じた後（`isDismissed`・`finished`）・説明画面の通信中・起動の案内画面・空の一覧のように、意図して操作が並ばない終わりも入る
+- 見つけた問題を直したら、その手順を行動テストに書いて固定する
+
+エミュレーター向けは `make emulator-start` の後に `make cli-monkey BACKEND=emulator SCENARIOS="…"` で流す（対象は `ScenarioBackendTests` でエミュレーターに対応させたシナリオ）。CLIは起動のたびにエミュレーターの中身を消すので、`JOBS` に関係なく1本ずつ順に流す。1ステップ0.5秒ほどかかるので、シード・ステップは減らす（27シナリオ × 2シード × 100ステップで20分ほど）。エミュレーターが読む homete_backend は、上の「エミュレーターに向けて行動テストを流す」と同じく、**最新のmainで `npm run build` 済み**のものを指すこと。
+
 ## 画面をまたぐpush
 
 ダッシュボードから開く画面（ありがとうの一覧・今日の未完了の家事の一覧）は、iOSと同じく `HometeAppCore` の `ScreenNavigationPath` に積んだ値から作り、ダッシュボードの上に重ねる（[ADR-0086](../adr/0086-cross-screen-navigation-in-cli-screen-stack.md)）。
