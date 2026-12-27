@@ -603,6 +603,52 @@ extension HouseworkPendingChangesTest {
             == .init(applied: reflected, isEmpty: true))
     }
 
+    @Test("もう一度やる反映を待つ間に、同じ名前の別の家事が別の日へまわされて減っても、足した家事の反映が届いたら外す")
+    func inserting_sameTitleItemPostponed_settlesByNewItem() {
+        // Arrange
+
+        let laundryDone = HouseworkItem.makeForTest(
+            id: "laundry",
+            indexedDate: day,
+            title: "洗濯",
+            point: 10,
+            state: .completed,
+            executorId: "partner"
+        )
+        // 同じ日の、同じ名前の未完了の家事（テンプレートから作っていない単発の家事）
+        let laundryOneShot = HouseworkItem.makeForTest(id: "laundry-one-shot", indexedDate: day, title: "洗濯", point: 10)
+        let redoneLocally = HouseworkItem.makeForTest(
+            id: "temporary",
+            indexedDate: day,
+            title: "洗濯",
+            point: 10,
+            state: .completed,
+            executorId: "own"
+        )
+        let redoneOnServer = HouseworkItem.makeForTest(
+            id: "server-redo",
+            indexedDate: day,
+            title: "洗濯",
+            point: 10,
+            state: .completed,
+            executorId: "own"
+        )
+        var changes = HouseworkPendingChanges()
+        changes.add(.inserting(redoneLocally), for: 0)
+        changes.markSent(0, server: list([laundryDone, laundryOneShot]))
+        // 単発の家事は同じIDのまま翌日へ移り、この日には残らない
+        let reflected = list([laundryDone, redoneOnServer])
+
+        // Act
+
+        changes.receive(reflected)
+
+        // Assert
+
+        #expect(ChangesResult(applied: changes.applied(to: reflected), isEmpty: changes.isEmpty)
+            == .init(applied: reflected, isEmpty: true))
+    }
+
 }
 
 private struct ChangesResult: Equatable {

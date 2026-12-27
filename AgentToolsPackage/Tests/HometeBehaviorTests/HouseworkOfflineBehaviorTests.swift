@@ -89,28 +89,32 @@ struct HouseworkOfflineBehaviorTests {
 
         // Assert
 
-        let snapshot = driver.snapshot
-        let actual = try await RequestOfflineResult(
-            currentScreen: snapshot.currentScreen,
-            availableActions: snapshot.availableActions,
-            request: snapshot.houseworkRequest,
-            housework: snapshot.houseworkDetail?.housework,
-            serverItems: driver.serverItems()
-        )
-        let expected = RequestOfflineResult(
+        let actual = try await OfflineResult(snapshot: driver.snapshot, serverItems: driver.serverItems())
+        let laundry = HouseworkDetailItemSnapshot(id: "laundry", title: "洗濯", point: 10, state: "incomplete")
+        var expectedSnapshot = AppSnapshot(
             currentScreen: .houseworkRequest,
             availableActions: [dismissErrorAction],
-            request: .init(
+            houseworkDetailHost: .init(housework: laundry),
+            houseworkDetail: .init(
+                housework: laundry,
+                image: HouseworkDetailImageSnapshot(addState: "premiumRequired"),
+                primaryAction: "complete",
+                menuActions: ["request", "postpone", "remove"]
+            ),
+            houseworkRequest: .init(
                 houseworkIds: ["laundry"],
                 selectableMemberIds: ["partner"],
                 selectedMemberId: "partner",
                 isReassigning: false,
                 canRequest: true,
                 error: "offline"
-            ),
-            housework: .init(id: "laundry", title: "洗濯", point: 10, state: "incomplete"),
-            serverItems: serverItemsBefore
+            )
         )
+        expectedSnapshot.screenStack = [
+            ScreenLayer(screen: .houseworkBoard, presentation: .root),
+            ScreenLayer(screen: .houseworkRequest, presentation: .push),
+        ]
+        let expected = OfflineResult(snapshot: expectedSnapshot, serverItems: serverItemsBefore)
         #expect(actual == expected)
     }
 
@@ -131,26 +135,25 @@ struct HouseworkOfflineBehaviorTests {
 
         // Assert
 
-        let snapshot = driver.snapshot
-        let actual = try await RequestOfflineResult(
-            currentScreen: snapshot.currentScreen,
-            availableActions: snapshot.availableActions,
-            request: snapshot.houseworkRequest,
-            housework: snapshot.houseworkDetail?.housework,
-            serverItems: driver.serverItems()
-        )
-        let expected = RequestOfflineResult(
-            currentScreen: .houseworkRequest,
-            availableActions: [dismissErrorAction],
-            request: .init(
-                houseworkIds: ["laundry", "cleaning"],
-                selectableMemberIds: ["partner"],
-                selectedMemberId: "partner",
-                isReassigning: false,
-                canRequest: true,
-                error: "offline"
+        let actual = try await OfflineResult(snapshot: driver.snapshot, serverItems: driver.serverItems())
+        let expected = OfflineResult(
+            snapshot: AppSnapshot(
+                currentScreen: .houseworkRequest,
+                availableActions: [dismissErrorAction],
+                houseworkRequest: .init(
+                    houseworkIds: ["laundry", "cleaning"],
+                    selectableMemberIds: ["partner"],
+                    selectedMemberId: "partner",
+                    isReassigning: false,
+                    canRequest: true,
+                    error: "offline"
+                ),
+                houseworkBoard: freePlanBoard(
+                    isSelecting: true,
+                    selectedIds: ["cleaning", "laundry"],
+                    bulkActions: ["complete", "request", "remove"]
+                )
             ),
-            housework: nil,
             serverItems: serverItemsBefore
         )
         #expect(actual == expected)
@@ -161,17 +164,6 @@ struct HouseworkOfflineBehaviorTests {
 private struct OfflineResult: Equatable {
 
     let snapshot: AppSnapshot
-    let serverItems: [HouseworkItem]
-
-}
-
-/// お願いのシートと、その下の家事詳細の家事、バックエンドの家事
-private struct RequestOfflineResult: Equatable {
-
-    let currentScreen: ScreenName
-    let availableActions: [ActionDescriptor]
-    let request: HouseworkRequestSnapshot?
-    let housework: HouseworkDetailItemSnapshot?
     let serverItems: [HouseworkItem]
 
 }

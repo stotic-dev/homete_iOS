@@ -189,8 +189,9 @@ private extension HouseworkPendingChanges {
                 let additions = earlier.filter { $0.addsSameTitleItem(as: change, in: server) }
                 let pendingAdditions = additions.count { $0.kind == .inserting }
                     + Set(additions.filter { $0.kind == .replacing }.map(\.item.id)).count
-                changes[index].baseline = .sameTitleCount(
-                    expected: server.sameTitleCount(of: change.item) + pendingAdditions + 1
+                changes[index].baseline = .sameTitleItems(
+                    existingIds: server.sameTitleIds(of: change.item),
+                    expectedAdditions: pendingAdditions + 1
                 )
                 hasCaptured = true
             }
@@ -226,7 +227,7 @@ private extension HouseworkPendingChanges {
         /// 外してサーバーの値を出してよいか
         ///
         /// 基準を決めた（関数を呼んだ）後に、置き換える家事はサーバーの家事が基準から変わったか、楽観的に出した値と
-        /// 同じになったら、足す家事は同じ名前の家事が見込んだ件数に届いたら外す
+        /// 同じになったら、足す家事は呼んだ時点に無かった同じ名前の家事が見込んだ件数届いたら外す
         func isSettled(in server: StoredAllHouseworkList) -> Bool {
             switch baseline {
             case nil:
@@ -237,8 +238,9 @@ private extension HouseworkPendingChanges {
             case let .item(serverItem):
                 server.item(item) != serverItem || server.item(item) == item
 
-            case let .sameTitleCount(expected):
-                server.sameTitleCount(of: item) >= expected
+            case let .sameTitleItems(existingIds, expectedAdditions):
+                // 同じ名前の家事が別の日へまわされて減ることもあるので、件数ではなく、呼んだ時点に無かった家事を数える
+                server.sameTitleIds(of: item).subtracting(existingIds).count >= expectedAdditions
             }
         }
 
@@ -273,8 +275,9 @@ private extension HouseworkPendingChanges {
 
         /// 置き換える家事。一覧に無い（まだ登録されていない）なら`nil`
         case item(HouseworkItem?)
-        /// その日の同じ名前の家事が、この件数に届いたら反映が届いたとみなす
-        case sameTitleCount(expected: Int)
+        /// その日の同じ名前の家事のうち、`existingIds`（呼んだ時点にあった家事）に無い家事が
+        /// `expectedAdditions`件届いたら、反映が届いたとみなす
+        case sameTitleItems(existingIds: Set<String>, expectedAdditions: Int)
 
     }
 
@@ -282,10 +285,10 @@ private extension HouseworkPendingChanges {
 
 private extension StoredAllHouseworkList {
 
-    /// その日の、同じ名前の家事の件数
-    func sameTitleCount(of item: HouseworkItem) -> Int {
+    /// その日の、同じ名前の家事のID
+    func sameTitleIds(of item: HouseworkItem) -> Set<String> {
         let day = value.first { $0.metaData.indexedDate == item.indexedDate }
-        return day?.items.count { $0.title == item.title } ?? 0
+        return Set(day?.items.filter { $0.title == item.title }.map(\.id) ?? [])
     }
 
 }
