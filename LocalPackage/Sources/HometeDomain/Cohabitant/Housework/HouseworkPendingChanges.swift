@@ -185,7 +185,10 @@ private extension HouseworkPendingChanges {
                 hasCaptured = true
 
             case .inserting:
-                let pendingAdditions = earlier.count { $0.addsSameTitleItem(as: change, in: server) }
+                // 未登録の家事に完了・手伝った人の追加と続けても、サーバーが作るのはその家事の1件なので、IDごとに数える
+                let additions = earlier.filter { $0.addsSameTitleItem(as: change, in: server) }
+                let pendingAdditions = additions.count { $0.kind == .inserting }
+                    + Set(additions.filter { $0.kind == .replacing }.map(\.item.id)).count
                 changes[index].baseline = .sameTitleCount(
                     expected: server.sameTitleCount(of: change.item) + pendingAdditions + 1
                 )
