@@ -50,7 +50,7 @@ private extension LoadErrorView {
 
     var message: LocalizedStringResource {
         switch error {
-        case .noNetwork:
+        case .noNetwork, .offline:
             .localized("通信状態をご確認のうえ、もう一度お試しください。")
 
         case .failAuth:

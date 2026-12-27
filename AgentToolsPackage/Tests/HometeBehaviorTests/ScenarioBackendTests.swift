@@ -71,6 +71,7 @@ struct ScenarioBackendTests {
         "board": [.fixture, .emulator],
         "board-postpone-same-title": [.fixture, .emulator],
         "board-write-fails-once": [.fixture],
+        "board-offline": [.fixture, .emulator],
         "board-template": [.fixture, .emulator],
         "board-template-requested": [.fixture, .emulator],
         "incomplete-list": [.fixture, .emulator],

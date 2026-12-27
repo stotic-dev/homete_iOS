@@ -42,6 +42,14 @@ public extension Scenario {
         items: houseworkBoardItems
     )
 
+    static let houseworkBoardOffline = Scenario(
+        name: "board-offline",
+        summary: "boardと同じ。端末がオフラインと分かっていて、家事の操作はバックエンドを呼ばずに止まる",
+        root: .houseworkBoard(.init()),
+        isOffline: true,
+        items: houseworkBoardItems
+    )
+
     static let houseworkBoardTemplate = Scenario(
         name: "board-template",
         summary: "boardと同じ。今日の曜日の家事テンプレートに、まだ登録していない風呂掃除がある",
