@@ -15,8 +15,9 @@ import SwiftUI
 
 /// ダッシュボードの「やり残している家事」
 ///
-/// 一覧・完了にするシート・プレミアムでのさらに前の家事の読み込みは`PastIncompleteHouseworkViewModel`が持ち（doc/adr/0072）、
-/// ここでは画面遷移とクイックアクションを受け持つ。見た目は`PastIncompleteHouseworkContent`に任せる。
+/// 一覧・完了にするシート・プレミアムでのさらに前の家事の読み込みは`PastIncompleteHouseworkViewModel`が、
+/// 行のクイックアクションは`DashboardViewModel`が持ち（doc/adr/0072）、ここでは画面遷移を受け持つ。
+/// 見た目は`PastIncompleteHouseworkContent`に任せる。
 struct PastIncompleteHouseworkComponent: View {
 
     @Environment(SubscriptionStore.self) var subscriptionStore
@@ -26,8 +27,10 @@ struct PastIncompleteHouseworkComponent: View {
 
     /// ダッシュボードのViewModel（`DashboardViewModel.pastIncomplete`）。画面の外から決まる値はダッシュボードが渡す
     let viewModel: PastIncompleteHouseworkViewModel
-    @State var postponeConfirmation: HouseworkPostponeConfirmation?
-    @CommonError var commonError
+    /// 行のメニューに出す操作（`DashboardViewModel.menuActions(for:)`）
+    let menuActions: (HouseworkBoardItem) -> [HouseworkQuickAction]
+    /// 行のメニューで操作を選んだことを、ダッシュボードへ伝える
+    let onSelectMenuAction: (HouseworkQuickAction, HouseworkBoardItem) -> Void
 
     var body: some View {
         PastIncompleteHouseworkContent(
@@ -42,17 +45,10 @@ struct PastIncompleteHouseworkComponent: View {
             onTapComplete: { viewModel.send(.completeTapped(itemId: $0.id)) },
             onAppearEnd: { viewModel.send(.endAppeared) },
             rowMenu: { item in
-                HouseworkQuickActionMenuComponent(
-                    item: item,
-                    step: .dashboard,
-                    // 未完了の家事だけを並べるため、ありがとうと手伝った人の追加は選ばれない
-                    canAddHelper: false,
-                    onSelectComplete: { viewModel.send(.completeTapped(itemId: item.id)) },
-                    onSelectThanks: {},
-                    onSelectAddHelper: {},
-                    onRequestPostponeConfirmation: { postponeConfirmation = $0 },
-                    onError: { commonError = .init(error: $0) }
-                )
+                // 長押しのメニューと、その他ボタンのメニューで同じ中身を出す
+                HouseworkQuickActionMenuContent(actions: menuActions(item)) {
+                    onSelectMenuAction($0, item)
+                }
             },
             advertisement: { _ in
                 adComponentResolver.resolve(.banner(.dashboardTop))
@@ -61,12 +57,6 @@ struct PastIncompleteHouseworkComponent: View {
         .sheet(item: completion) { completion in
             HouseworkCompleteSheet(viewModel: completion)
         }
-        .houseworkPostponeConfirmation(
-            $postponeConfirmation,
-            step: .dashboard,
-            onError: { commonError = .init(error: $0) }
-        )
-        .commonError(content: $commonError)
     }
 
 }

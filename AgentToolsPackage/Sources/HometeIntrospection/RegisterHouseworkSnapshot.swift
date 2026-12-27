@@ -48,6 +48,10 @@ public struct RegisterHouseworkSnapshot: Codable, Equatable, Sendable {
         public var saveAsFrequentState: String
         /// 書いていなければ`nil`
         public var memo: HouseworkMemoSnapshot?
+        /// 添えた画像のID（添えた順）
+        public var imageIds: [String]
+        /// 画像の欄の追加ボタンの状態（`available`・`limitReached`・`premiumRequired`・`hidden`）
+        public var imageAddState: String
 
         public init(
             title: String = "",
@@ -55,7 +59,9 @@ public struct RegisterHouseworkSnapshot: Codable, Equatable, Sendable {
             categoryId: String? = nil,
             savesAsFrequent: Bool = false,
             saveAsFrequentState: String = "available",
-            memo: HouseworkMemoSnapshot? = nil
+            memo: HouseworkMemoSnapshot? = nil,
+            imageIds: [String] = [],
+            imageAddState: String = "premiumRequired"
         ) {
             self.title = title
             self.point = point
@@ -63,6 +69,8 @@ public struct RegisterHouseworkSnapshot: Codable, Equatable, Sendable {
             self.savesAsFrequent = savesAsFrequent
             self.saveAsFrequentState = saveAsFrequentState
             self.memo = memo
+            self.imageIds = imageIds
+            self.imageAddState = imageAddState
         }
 
     }
@@ -124,6 +132,8 @@ public struct RegisterHouseworkSnapshot: Codable, Equatable, Sendable {
     /// `frequentLimitPaywall`・`frequentManagement`・`imagePaywall`・`imagePicker`・`imageRemoveConfirmation`
     public var presentation: String?
     public var isProcessing: Bool
+    /// 画像を添えられなかった理由。出していなければ`nil`
+    public var imageError: String?
     /// 直前の登録が失敗した理由（`noNetwork`など）。出していなければ`nil`
     public var error: String?
 
@@ -141,6 +151,7 @@ public struct RegisterHouseworkSnapshot: Codable, Equatable, Sendable {
         requesteeId: String? = nil,
         presentation: String? = nil,
         isProcessing: Bool = false,
+        imageError: String? = nil,
         error: String? = nil
     ) {
         self.selectedTab = selectedTab
@@ -156,6 +167,7 @@ public struct RegisterHouseworkSnapshot: Codable, Equatable, Sendable {
         self.requesteeId = requesteeId
         self.presentation = presentation
         self.isProcessing = isProcessing
+        self.imageError = imageError
         self.error = error
     }
 
@@ -188,7 +200,9 @@ public struct RegisterHouseworkSnapshot: Codable, Equatable, Sendable {
                 categoryId: state.draft.input.categoryId,
                 savesAsFrequent: state.draft.input.savesAsFrequent,
                 saveAsFrequentState: Self.saveAsFrequentState(viewModel.saveAsFrequentState),
-                memo: state.draft.input.memo.map(HouseworkMemoSnapshot.init)
+                memo: state.draft.input.memo.map(HouseworkMemoSnapshot.init),
+                imageIds: state.draft.input.images.map(\.id),
+                imageAddState: SnapshotName.imageAddState(viewModel.imageAddState)
             ),
             pendingEntries: viewModel.pendingEntries.map { entry in
                 .init(
@@ -205,6 +219,7 @@ public struct RegisterHouseworkSnapshot: Codable, Equatable, Sendable {
             requesteeId: state.requesteeId,
             presentation: state.presentation.map(Self.presentation),
             isProcessing: state.isProcessing,
+            imageError: state.imageError.map(SnapshotName.imageError),
             error: state.error.map(SnapshotName.error)
         )
     }
