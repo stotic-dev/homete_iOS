@@ -19,6 +19,8 @@ public struct AppDependencies: Sendable {
     public let sentInvitationClient: SentInvitationClient
     public let houseworkClient: HouseworkClient
     public let houseworkCommandClient: HouseworkCommandClient
+    /// 端末のネットワークの状態。バックエンドの関数を呼ぶ前に、オフラインと分かっていれば呼ばないのに使う
+    public let networkStatusClient: NetworkStatusClient
     public let houseworkImageClient: HouseworkImageClient
     public let signInWithAppleClient: SignInWithAppleClient
     public let purchaseClient: PurchaseClient
@@ -81,6 +83,7 @@ public struct AppDependencies: Sendable {
         sentInvitationClient: SentInvitationClient = .previewValue,
         houseworkClient: HouseworkClient = .previewValue,
         houseworkCommandClient: HouseworkCommandClient = .previewValue,
+        networkStatusClient: NetworkStatusClient = .previewValue,
         houseworkImageClient: HouseworkImageClient = .previewValue,
         signInWithAppleClient: SignInWithAppleClient = .previewValue,
         purchaseClient: PurchaseClient = .previewValue,
@@ -123,6 +126,7 @@ public struct AppDependencies: Sendable {
         self.sentInvitationClient = sentInvitationClient
         self.houseworkClient = houseworkClient
         self.houseworkCommandClient = houseworkCommandClient
+        self.networkStatusClient = networkStatusClient
         self.houseworkImageClient = houseworkImageClient
         self.signInWithAppleClient = signInWithAppleClient
         self.purchaseClient = purchaseClient
