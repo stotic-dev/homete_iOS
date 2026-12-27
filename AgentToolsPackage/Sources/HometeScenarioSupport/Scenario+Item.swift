@@ -17,7 +17,8 @@ extension Scenario {
         createdOrder: Int,
         state: HouseworkState = .incomplete,
         executors: [HouseworkExecutor] = [],
-        templateHouseworkItemId: HouseworkTemplateItem.ItemId? = nil
+        templateHouseworkItemId: HouseworkTemplateItem.ItemId? = nil,
+        request: HouseworkRequest? = nil
     ) -> HouseworkItem {
         HouseworkItem(
             id: id,
@@ -30,7 +31,8 @@ extension Scenario {
             executedAt: state == .completed ? today : nil,
             templateHouseworkItemId: templateHouseworkItemId,
             // 登録した順に並ぶよう、作った日時をずらす
-            createdAt: today.addingTimeInterval(TimeInterval(createdOrder))
+            createdAt: today.addingTimeInterval(TimeInterval(createdOrder)),
+            request: request
         )
     }
 

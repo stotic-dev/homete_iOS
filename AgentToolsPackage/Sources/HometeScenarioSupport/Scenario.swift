@@ -242,7 +242,7 @@ public extension Scenario {
         .settingNotificationDenied, .debugMenu, .debugMenuFails,
         .onboarding, .onboardingApple, .onboardingFails,
         .cohabitantJoin, .cohabitantJoinAlreadyMember, .cohabitantJoinExpired, .cohabitantJoinFails,
-        .dashboardThanksReceived,
+        .dashboardThanksReceived, .dashboardRequested,
         .launchSignedOut, .launchLoggedIn, .launchNotRegistered, .launchAccountLinkRequired, .launchAccountLoadFails,
         .launchForceUpdate, .launchMaintenance,
         .houseworkDetailFailsOnce, .houseworkDetailCompletedFailsOnce, .houseworkDetailImagesFailsOnce,
