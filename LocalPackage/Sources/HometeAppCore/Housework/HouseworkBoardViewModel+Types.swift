@@ -191,6 +191,8 @@ public extension HouseworkBoardViewModel {
         case menuActionSelected(HouseworkQuickAction, id: String)
         /// 完了にするシートを下へスワイプして閉じた
         case completionDismissed
+        /// お願いする人を選ぶシートを下へスワイプして閉じた
+        case requestDismissed
         /// 追加ボタンを押した
         case addTapped
         /// 年月ラベルを押した（カレンダーを開く）

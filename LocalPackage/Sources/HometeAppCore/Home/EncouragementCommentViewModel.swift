@@ -9,7 +9,7 @@ import Observation
 
 /// ダッシュボードの励ましのカード
 ///
-/// 上の段には感謝の促し・過去の促し・ねぎらいのうち1つを出す（`DashboardLeadMessage`）。
+/// 上の段にはあなたへのお願い・感謝の促し・過去の促し・ねぎらいのうち1つを出す（`DashboardLeadMessage`）。
 /// 過去の促しは、ホームが出るたびに1回と数えて1日に2回まで出す。
 /// 届いたありがとうは下の段に、同じ数え方で1日に3回まで出し、×で閉じたらその日は出さない。
 /// 感謝の促しと届いたありがとうはその場で計算するため、ありがとうが届いたり送ったりすればすぐに件数が変わる。
@@ -131,6 +131,7 @@ public final class EncouragementCommentViewModel {
     /// カードの先頭に出すもの
     public var leadMessage: DashboardLeadMessage {
         .select(
+            receivedRequest: receivedRequest,
             thanksPrompt: thanksPrompt,
             pastThanksPrompt: pastThanksPrompt,
             canShowPastThanksPrompt: pastThanksPromptRecord

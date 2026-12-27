@@ -96,6 +96,7 @@ private extension HouseworkBoardScreen {
                 ownUserId: account.id,
                 loadFailure: viewModel.loadFailure,
                 pastIncompleteDates: viewModel.pastIncompleteDates,
+                canRequest: viewModel.selection.canRequest,
                 onTapRetry: { viewModel.send(.retryTapped) },
                 onTapAdd: { viewModel.send(.addTapped) },
                 onTapItem: { viewModel.send(.itemTapped(id: $0.id)) },
