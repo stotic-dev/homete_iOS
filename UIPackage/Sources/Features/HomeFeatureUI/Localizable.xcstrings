@@ -873,6 +873,16 @@
         }
       }
     },
+    "オフラインです。インターネットにつながってから、もう一度お試しください。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're offline. Connect to the internet and try again."
+          }
+        }
+      }
+    },
     "運営からのお知らせが届くと、ここに表示されます。" : {
       "localizations" : {
         "en" : {
