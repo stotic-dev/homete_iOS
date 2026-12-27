@@ -84,6 +84,10 @@ public actor FixtureHouseworkBackend {
             try await self.update(houseworkIds) { $0.updateIncomplete() }
         } skip: { commands, _ in
             try await self.skip(commands)
+        } request: { commands, requesteeId, _ in
+            try await self.request(commands, requesteeId: requesteeId)
+        } withdrawRequest: { houseworkIds, _ in
+            try await self.withdrawRequest(houseworkIds)
         }
     }
 
@@ -112,6 +116,24 @@ private extension FixtureHouseworkBackend {
     func skip(_ commands: [HouseworkSkipCommand]) throws {
         let bases = try prepare(commands.map { ($0.item, $0.expectedState) })
         try write(bases.map { $0.updateNotTodo() })
+    }
+
+    /// お願いする。未完了でない家事が1件でもあれば、どれもお願いしない（本物の関数と同じく全件成功か全件失敗）
+    func request(_ commands: [HouseworkRequestCommand], requesteeId: String) throws {
+        guard requesteeId != callerId else { throw DomainError.other }
+        let bases = try prepare(commands.map { ($0.item, .incomplete) })
+        let request = HouseworkRequest(requesteeId: requesteeId, requesterId: callerId, requestedAt: now)
+        try write(bases.map { $0.replacingRequest(request) })
+    }
+
+    /// お願いを取り下げる。お願いしていない家事はそのままにする
+    func withdrawRequest(_ houseworkIds: [String]) throws {
+        let stored = try houseworkIds.map { houseworkId in
+            guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
+            return stored
+        }
+        guard stored.allSatisfy({ $0.state == .incomplete }) else { throw preconditionFailed(.houseworkStateMismatch) }
+        try write(stored.map { $0.replacingRequest(nil) })
     }
 
     /// 書き換える前の家事をそろえ、前提の状態と、テンプレートの家事の重複を確かめる
@@ -255,7 +277,30 @@ private extension HouseworkItem {
             memo: memo,
             postponedFrom: postponedFrom,
             postponedTo: postponedTo,
-            images: images
+            images: images,
+            request: request
+        )
+    }
+
+    /// お願いを書き換える。書くのはサーバーだけなので、アプリの型には無い操作をここで持つ
+    func replacingRequest(_ request: HouseworkRequest?) -> Self {
+        .init(
+            id: id,
+            indexedDate: indexedDate,
+            title: title,
+            point: point,
+            state: state,
+            executors: executors,
+            effort: effort,
+            executedAt: executedAt,
+            templateHouseworkItemId: templateHouseworkItemId,
+            thanks: thanks,
+            createdAt: createdAt,
+            memo: memo,
+            postponedFrom: postponedFrom,
+            postponedTo: postponedTo,
+            images: images,
+            request: request
         )
     }
 
