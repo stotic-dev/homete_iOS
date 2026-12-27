@@ -57,6 +57,29 @@ public extension Scenario {
         items: houseworkBoardItems
     )
 
+    static let houseworkBoardTemplateRequested = Scenario(
+        name: "board-template-requested",
+        summary: "board-templateと同じ。今日のテンプレートの風呂掃除は登録済みで、自分がパートナーにお願いしている",
+        root: .houseworkBoard(.init(hasTemplate: true)),
+        items: { today in
+            houseworkBoardItems(today: today) + [
+                HouseworkItem(
+                    id: "bath-today",
+                    indexedDate: .init(value: today),
+                    title: "風呂掃除",
+                    point: 15,
+                    state: .incomplete,
+                    executors: [],
+                    effort: .normal,
+                    executedAt: nil,
+                    templateHouseworkItemId: .init(id: "bath"),
+                    createdAt: today.addingTimeInterval(2),
+                    request: .init(requesteeId: "partner", requesterId: "own", requestedAt: today)
+                ),
+            ]
+        }
+    )
+
     static let incompleteHouseworkList = Scenario(
         name: "incomplete-list",
         summary: "今日の未完了の家事の一覧。todayと同じ家事（洗濯・掃除が未完了）",

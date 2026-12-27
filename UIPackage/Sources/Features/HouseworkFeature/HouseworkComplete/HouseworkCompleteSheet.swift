@@ -90,6 +90,11 @@ private struct HouseworkCompleteSheetContent: View {
                 praise: praise,
                 canComplete: viewModel.state.canComplete,
                 canClose: viewModel.state.canClose,
+                profileIcon: { storagePath, diameter in
+                    ProfileImageLoader(storagePath: storagePath, diameter: diameter) { image in
+                        ProfileIcon(image: image, diameter: diameter)
+                    }
+                },
                 onTapClose: { viewModel.send(.closeTapped) },
                 onTapComplete: { viewModel.send(.completeTapped) },
                 onFinishPraise: { viewModel.send(.praiseFinished) }

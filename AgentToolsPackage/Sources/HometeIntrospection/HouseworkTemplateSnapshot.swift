@@ -110,8 +110,8 @@ public struct HouseworkTemplateSnapshot: Codable, Equatable, Sendable {
     public var hasUnsavedChanges: Bool
     /// 保存の楽観ロックに使う、持っているバージョン
     public var version: Int
-    /// 同時に編集しているメンバーのユーザーID
-    public var activeEditorIds: [String]
+    /// 同時に編集しているメンバー。名前とプロフィール画像を重ねて出す
+    public var activeEditors: [MemberSnapshot]
     /// pushで開いている家事の詳細
     public var detail: HouseworkTemplateDetailSnapshot?
     public var showsAd: Bool
@@ -132,7 +132,7 @@ public struct HouseworkTemplateSnapshot: Codable, Equatable, Sendable {
         monthly: [HouseworkTemplateMonthlySnapshot] = [],
         hasUnsavedChanges: Bool = false,
         version: Int = 0,
-        activeEditorIds: [String] = [],
+        activeEditors: [MemberSnapshot] = [],
         detail: HouseworkTemplateDetailSnapshot? = nil,
         showsAd: Bool = false,
         isPresentedConflictAlert: Bool = false,
@@ -149,7 +149,7 @@ public struct HouseworkTemplateSnapshot: Codable, Equatable, Sendable {
         self.monthly = monthly
         self.hasUnsavedChanges = hasUnsavedChanges
         self.version = version
-        self.activeEditorIds = activeEditorIds
+        self.activeEditors = activeEditors
         self.detail = detail
         self.showsAd = showsAd
         self.isPresentedConflictAlert = isPresentedConflictAlert
@@ -194,7 +194,13 @@ public struct HouseworkTemplateSnapshot: Codable, Equatable, Sendable {
             },
             hasUnsavedChanges: state.hasUnsavedChanges,
             version: state.editorContext.currentTemplateVersion,
-            activeEditorIds: state.editorContext.currentActiveEditors.map(\.id),
+            activeEditors: state.editorContext.currentActiveEditors.map {
+                MemberSnapshot(
+                    userId: $0.id,
+                    userName: $0.userName,
+                    profileImageStoragePath: $0.profileImageStoragePath
+                )
+            },
             detail: state.detail.map { .init(item: .init($0.item), recurrence: .init($0.recurrence)) },
             showsAd: viewModel.showsAd,
             isPresentedConflictAlert: state.isPresentedConflictAlert,

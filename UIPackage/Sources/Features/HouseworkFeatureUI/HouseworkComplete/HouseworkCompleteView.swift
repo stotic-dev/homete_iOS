@@ -10,7 +10,7 @@ import SwiftUI
 
 /// 家事を完了にするハーフモーダルの中身
 /// - Note: 完了にする処理は`HouseworkCompleteSheet`が受け持つ。`NavigationStack`の中に置かれる前提でツールバーの項目を並べる
-public struct HouseworkCompleteView: View {
+public struct HouseworkCompleteView<ProfileIconContent: View>: View {
 
     /// 担当者として選べるメンバー（メンバー一覧の並び順。自分が先頭）
     let selectableMembers: [CohabitantMember]
@@ -24,6 +24,8 @@ public struct HouseworkCompleteView: View {
     let canComplete: Bool
     /// 閉じるボタンを出すか
     let canClose: Bool
+    /// メンバーのプロフィール画像。保存先から読み込むため、ロジックを持つ側（`HouseworkFeature`）が渡す
+    let profileIcon: (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
     let onTapClose: () -> Void
     let onTapComplete: () -> Void
     /// ほめる演出を見せ終わった
@@ -36,6 +38,7 @@ public struct HouseworkCompleteView: View {
         praise: HometteCompletionPraise?,
         canComplete: Bool,
         canClose: Bool,
+        @ViewBuilder profileIcon: @escaping (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent,
         onTapClose: @escaping () -> Void,
         onTapComplete: @escaping () -> Void,
         onFinishPraise: @escaping () -> Void
@@ -46,6 +49,7 @@ public struct HouseworkCompleteView: View {
         self.praise = praise
         self.canComplete = canComplete
         self.canClose = canClose
+        self.profileIcon = profileIcon
         self.onTapClose = onTapClose
         self.onTapComplete = onTapComplete
         self.onFinishPraise = onFinishPraise
@@ -120,7 +124,8 @@ private extension HouseworkCompleteView {
             selectableMembers: selectableMembers,
             caption: nil,
             allocation: $allocation,
-            isExpandedAllocation: $isExpandedAllocation
+            isExpandedAllocation: $isExpandedAllocation,
+            profileIcon: profileIcon
         )
     }
 
@@ -144,6 +149,7 @@ private extension HouseworkCompleteView {
             praise: nil,
             canComplete: true,
             canClose: true,
+            profileIcon: ProfileIcon.preview,
             onTapClose: {},
             onTapComplete: {},
             onFinishPraise: {}
@@ -169,6 +175,7 @@ private extension HouseworkCompleteView {
             praise: nil,
             canComplete: true,
             canClose: true,
+            profileIcon: ProfileIcon.preview,
             onTapClose: {},
             onTapComplete: {},
             onFinishPraise: {}

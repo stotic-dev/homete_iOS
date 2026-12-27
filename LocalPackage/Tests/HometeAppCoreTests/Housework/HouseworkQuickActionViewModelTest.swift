@@ -191,7 +191,7 @@ struct HouseworkQuickActionViewModelTest {
         let writeCount = TestBox(value: 0)
         let viewModel = makeViewModel(
             storedItems: [laundry, sameTitle],
-            houseworkClient: .init(insertOrUpdateItemsHandler: { _, _ in writeCount.value += 1 })
+            houseworkClient: .init(insertOrUpdateItemsHandler: { _, _, _ in writeCount.value += 1 })
         )
         let item = HouseworkBoardItem(originalItem: laundry, isRegistered: true)
         viewModel.send(.actionSelected(.postponeToTomorrow, item: item))

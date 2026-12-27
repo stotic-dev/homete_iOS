@@ -31,7 +31,12 @@ enum AppTabExpectations {
             todayHousework: .init(incomplete: [], completedCount: 0, totalCount: 0),
             contributionSummary: .init(members: [
                 .init(userId: "own", point: 0, achievedCount: 0),
-                .init(userId: "partner", point: 0, achievedCount: 0),
+                .init(
+                    userId: "partner",
+                    point: 0,
+                    achievedCount: 0,
+                    profileImageStoragePath: "Account/partner/ProfileImages/partner.jpg"
+                ),
             ]),
             dashboard: .init(showsAdvertisement: true, showsTemplateBanner: true),
             pastIncompleteHousework: .init(sections: []),

@@ -125,16 +125,6 @@ public struct HouseworkRowCompletionInfo: Equatable {
         self.thanksStatus = thanksStatus
     }
 
-    /// 担当者の表示。複数人で担当した家事は「・」でつなぐ。1人も分からなければ`nil`
-    public var executorLabel: String? {
-        guard !executors.isEmpty else { return nil }
-
-        return executors
-            .map(\.userName)
-            .map { LocalizedStringResource.localized("\($0)さん", comment: "担当者の名前に付ける敬称").resolved() }
-            .joined(separator: LocalizedStringResource.localized("・", comment: "担当者の名前を並べるときの区切り").resolved())
-    }
-
 }
 
 private extension HouseBoardListRow {
@@ -154,8 +144,9 @@ private extension HouseBoardListRow {
                         imageIndicator()
                     }
                 }
-                if let completionInfo, let label = completionInfo.executorLabel {
-                    executorLabel(label, executors: completionInfo.executors)
+                if let executors = completionInfo?.executors, !executors.isEmpty {
+                    // 誰が対応したかを画像でも見分けられるようにする
+                    ProfileNameLabel(members: executors, size: .small, showsHonorific: true, icon: profileIcon)
                 } else if let metaData = HouseworkItemMetaData.make(item: houseworkItem) {
                     metaDataLabel(metaData)
                 } else if let postponedFrom = houseworkItem.postponedFrom {
@@ -204,38 +195,6 @@ private extension HouseBoardListRow {
             .font(with: .caption)
             .foregroundStyle(.textSecondary)
             .accessibilityLabel(.localized("画像あり"))
-    }
-
-    /// 担当者のプロフィール画像と名前。誰が対応したかを画像でも見分けられるようにする
-    ///
-    /// 複数人で担当した家事は、画像を少しずつ重ねて並べる。
-    func executorLabel(_ label: String, executors: [CohabitantMember]) -> some View {
-        HStack(spacing: .space4) {
-            HStack(spacing: -Self.executorIconOverlap) {
-                ForEach(executors, id: \.id) { executor in
-                    profileIcon(executor.profileImageStoragePath, Self.executorIconDiameter)
-                        // 重ねたときに、後ろの画像との境目が見えるようにする
-                        .overlay {
-                            Circle()
-                                .stroke(.backgroundCard, lineWidth: 1.5)
-                        }
-                }
-            }
-            .accessibilityHidden(true)
-            Text(label)
-                .font(with: .boldCaption)
-                .foregroundStyle(.textPrimary)
-        }
-    }
-
-    /// 担当者のプロフィール画像の直径。名前の文字（`boldCaption`）と並べて浮かない大きさ
-    static var executorIconDiameter: CGFloat {
-        20
-    }
-
-    /// 複数人で担当した家事で、プロフィール画像を重ねる幅
-    static var executorIconOverlap: CGFloat {
-        6
     }
 
     func thanksStatusLabel(_ status: HouseworkThanksStatus) -> some View {

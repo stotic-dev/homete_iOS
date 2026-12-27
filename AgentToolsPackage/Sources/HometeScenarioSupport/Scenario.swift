@@ -201,11 +201,16 @@ public extension Scenario {
 
     /// 操作している本人
     static let account = Account(id: "own", userName: "たいち", cohabitantId: "fixture-cohabitant")
-    /// グループのメンバー（自分とパートナー）
+    /// グループのメンバー（自分とパートナー）。パートナーだけプロフィール画像を登録している
     static let members = CohabitantMemberList(
-        value: [.init(id: "own", userName: "たいち"), .init(id: "partner", userName: "はなこ")],
+        value: [
+            .init(id: "own", userName: "たいち"),
+            .init(id: "partner", userName: "はなこ", profileImageStoragePath: partnerProfileImageStoragePath),
+        ],
         ownId: "own"
     )
+    /// パートナーのプロフィール画像の保存先
+    static let partnerProfileImageStoragePath = "Account/partner/ProfileImages/partner.jpg"
     /// シナリオの現在日時（2026/1/1 12:00 JST）
     static let now = Date(timeIntervalSince1970: 1_767_236_400)
 
@@ -224,7 +229,8 @@ public extension Scenario {
     static let all: [Scenario] = [
         .empty, .today, .completeFailsOnce, .completedByPartner, .templateRegisteredByPartner, .memoNew, .memoEdit,
         .memoNewPremium, .templateNone, .templateWeekly, .templateOtherEditor, .templateConflict, .houseworkDetail,
-        .houseworkDetailCompleted, .houseworkDetailPostponeSameTitle, .houseworkDetailImages, .contribution,
+        .houseworkDetailCompleted, .houseworkDetailPostponeSameTitle, .houseworkDetailThanksReceived,
+        .houseworkDetailImages, .contribution,
         .contributionPremium, .frequentNone, .frequentRegistered, .frequentLimit, .frequentSaveFailsOnce,
         .frequentLoadFails, .register, .registerFrequentLimit, .registerFailsOnce, .registerFrequentSaveFails,
         .profile, .profileWithImage, .profileSaveFails,
@@ -233,7 +239,7 @@ public extension Scenario {
         .paywallPlanChange,
         .subscriptionManagement, .subscriptionManagementRestoreNotFound, .subscriptionManagementRestoreFails,
         .houseworkBoard, .houseworkBoardPostponeSameTitle, .houseworkBoardWriteFailsOnce, .houseworkBoardOffline,
-        .houseworkBoardTemplate,
+        .houseworkBoardTemplate, .houseworkBoardTemplateRequested,
         .incompleteHouseworkList,
         .dashboard, .dashboardPremium, .dashboardLoadFailsOnce,
         .dashboardManyIncomplete, .dashboardWriteFailsOnce,

@@ -46,7 +46,7 @@ public actor FixtureHouseworkBackend {
             insertOrUpdateItemHandler: { item, _ in
                 try await self.write([item])
             },
-            insertOrUpdateItemsHandler: { items, _ in
+            insertOrUpdateItemsHandler: { items, _, _ in
                 try await self.write(items)
             },
             updateMemoHandler: { houseworkId, memo, _ in
