@@ -48,3 +48,49 @@ public struct ProfileIconStack<Icon: View>: View {
     }
 
 }
+
+#if DEBUG
+#Preview("ProfileIconStack_1人", traits: .sizeThatFitsLayout) {
+    // 1人のときは縁を描かない
+    HStack(spacing: .space16) {
+        ProfileIconStack(
+            members: [.init(id: "1", userName: "はなこ", profileImageStoragePath: "Account/1/ProfileImages/a.jpg")],
+            diameter: 20,
+            icon: ProfileIcon.preview
+        )
+        ProfileIconStack(members: [.init(id: "2", userName: "たろう")], diameter: 20, icon: ProfileIcon.preview)
+    }
+    .padding(.space16)
+    .background(.backgroundCard)
+}
+
+#Preview("ProfileIconStack_複数人", traits: .sizeThatFitsLayout) {
+    // 重ねたときはカードの色の縁で境目を見せる。画像を登録していない人だけ既定のアイコンになる
+    VStack(alignment: .leading, spacing: .space16) {
+        ProfileIconStack(
+            members: [
+                .init(id: "1", userName: "はなこ", profileImageStoragePath: "Account/1/ProfileImages/a.jpg"),
+                .init(id: "2", userName: "たろう"),
+            ],
+            diameter: 20,
+            icon: ProfileIcon.preview
+        )
+        ProfileIconStack(
+            members: [
+                .init(id: "1", userName: "はなこ", profileImageStoragePath: "Account/1/ProfileImages/a.jpg"),
+                .init(id: "2", userName: "たろう", profileImageStoragePath: "Account/2/ProfileImages/b.jpg"),
+                .init(id: "3", userName: "じろう"),
+            ],
+            diameter: 28,
+            icon: ProfileIcon.preview
+        )
+        ProfileIconStack(
+            members: [.init(id: "2", userName: "たろう"), .init(id: "3", userName: "じろう")],
+            diameter: 20,
+            icon: ProfileIcon.preview
+        )
+    }
+    .padding(.space16)
+    .background(.backgroundCard)
+}
+#endif
