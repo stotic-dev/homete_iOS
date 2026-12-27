@@ -13,7 +13,12 @@ struct ContributionBehaviorTests {
     /// 今月（今日）の自分の洗濯10ptと、パートナーの料理30pt
     private let thisMonthSummary = ContributionSummarySnapshot(members: [
         .init(userId: "own", point: 10, achievedCount: 1),
-        .init(userId: "partner", point: 30, achievedCount: 1),
+        .init(
+            userId: "partner",
+            point: 30,
+            achievedCount: 1,
+            profileImageStoragePath: "Account/partner/ProfileImages/partner.jpg"
+        ),
     ])
     /// 最初に表示する直近1ヶ月（2025/12/2〜2026/1/1）の集計
     private let latestMonthAnalytics = ContributionAnalyticsSnapshot.Analytics(

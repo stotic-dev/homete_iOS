@@ -17,7 +17,12 @@ enum DashboardExpectations {
     /// 今月の貢献度。パートナーの料理30ptだけ
     static let contributionAtStart = ContributionSummarySnapshot(members: [
         .init(userId: "own", point: 0, achievedCount: 0),
-        .init(userId: "partner", point: 30, achievedCount: 1),
+        .init(
+            userId: "partner",
+            point: 30,
+            achievedCount: 1,
+            profileImageStoragePath: "Account/partner/ProfileImages/partner.jpg"
+        ),
     ])
     /// 始めた時点のやり残し。昨日のゴミ出しだけ（4ヶ月前の窓拭きは、まだ読み込んでいない）
     static let yesterdaySection = PastIncompleteHouseworkSnapshot.Section(date: "2025-12-31", items: [trash])
