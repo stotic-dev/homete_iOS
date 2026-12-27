@@ -94,14 +94,21 @@ public final class HouseworkQuickActionViewModel {
     }
 
     /// 家事の行のメニューに出す操作
-    /// - Parameter canAddHelper: 手伝った人を足せるかどうか（足せる相手がいないときは出さない）
-    public func menuActions(for item: HouseworkBoardItem, canAddHelper: Bool) -> [HouseworkQuickAction] {
+    /// - Parameters:
+    ///   - canAddHelper: 手伝った人を足せるかどうか（足せる相手がいないときは出さない）
+    ///   - canRequest: お願いできるかどうか（お願いできる相手がいないときと、お願いする画面を出せないときは出さない）
+    public func menuActions(
+        for item: HouseworkBoardItem,
+        canAddHelper: Bool,
+        canRequest: Bool = false
+    ) -> [HouseworkQuickAction] {
         HouseworkQuickAction.menuActions(
             for: item,
             ownUserId: context.account.id,
             canAddHelper: canAddHelper,
             now: context.now,
-            calendar: calendar
+            calendar: calendar,
+            canRequest: canRequest
         )
     }
 
@@ -185,7 +192,7 @@ private extension HouseworkQuickActionViewModel {
                 )
             }
 
-        case .complete, .sendThanks, .addHelper:
+        case .complete, .request, .sendThanks, .addHelper:
             // シートを出す操作は親のViewModelが受け持つ
             break
         }

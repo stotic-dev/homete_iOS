@@ -18,6 +18,7 @@ extension AppIntrospector {
         "selectDate", "selectTab", "openCalendar", "selectCalendarDate", "showPremium", "openTemplate", "add",
         "startSelecting", "stopSelecting", "toggleSelection", "bulk", "complete", "sendThanks", "menu", "retry",
         "confirmPostpone", "cancelPostpone", "dismissError", "dismiss", "close", "closePaywall", "closeTemplate",
+        "selectMember", "request",
     ]
 
     // MARK: - 家事ボード
@@ -31,6 +32,7 @@ extension AppIntrospector {
             currentScreen: houseworkBoardScreen(board),
             availableActions: actions,
             houseworkComplete: board.completion.map(HouseworkCompleteSnapshot.init),
+            houseworkRequest: board.request.map(HouseworkRequestSnapshot.init),
             houseworkBoard: HouseworkBoardSnapshot(board, calendar: calendar)
         )
     }
@@ -38,6 +40,9 @@ extension AppIntrospector {
     func houseworkBoardScreen(_ board: HouseworkBoardViewModel) -> ScreenName {
         if board.completion != nil {
             return .houseworkComplete
+        }
+        if board.request != nil {
+            return .houseworkRequest
         }
         switch board.state.sheet?.kind {
         case .register:
@@ -60,6 +65,9 @@ extension AppIntrospector {
     func houseworkBoardActions(_ board: HouseworkBoardViewModel, calendar: Calendar) -> [AvailableAction] {
         if let completion = board.completion {
             return completionActions(completion) { board.send(.completionDismissed) }
+        }
+        if let request = board.request {
+            return requestActions(request) { board.send(.requestDismissed) }
         }
         if let sheet = board.state.sheet {
             return boardSheetActions(sheet.kind, board: board, calendar: calendar)
@@ -359,7 +367,8 @@ public extension AgentSession.Root {
                 actions: { $0.houseworkBoardActions(board, calendar: calendar) },
                 // 完了にするシート・ボードのシート・全画面・アラートを出している間はタブバーを押せない
                 coversTabBar: { introspector in
-                    board.completion != nil || board.state.sheet != nil || introspector.boardModalActions(board) != nil
+                    board.completion != nil || board.request != nil || board.state.sheet != nil
+                        || introspector.boardModalActions(board) != nil
                 },
                 // 家事ボードの`.task`の`.appeared`（購読中なら購読し直さない）。全画面の下では隠れる。
                 // iOSの`.task`は詳細をpushしたままでもやり直すが、購読中は何もしないので、詳細の下で隠れても変わらない

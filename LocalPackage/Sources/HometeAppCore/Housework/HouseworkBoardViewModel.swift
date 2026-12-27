@@ -12,7 +12,8 @@ import Observation
 /// iOSの`HouseworkBoardScreen`とCLI・行動テストが同じものを使う（doc/adr/0072）。
 /// UIからは`state`を読み、操作は`send(_:)`で送る。状態の変更は`update(_:)`に集め、非同期の結果も`Message`で戻す。
 /// 家事の一覧の正は`HouseworkListStore`で、`boardList`はその写しを選んだ日の分に絞ったもの。
-/// 完了にするシートと、行のクイックアクション（まわす前の確認を含む）は子のViewModel（`completion`・`quickActions`）として持つ。
+/// 完了にするシート・お願いする人を選ぶシートと、行のクイックアクション（まわす前の確認を含む）は
+/// 子のViewModel（`completion`・`request`・`quickActions`）として持つ。
 /// 家事の登録・ありがとう・手伝った人の追加のシートと、家事詳細は、出すかどうか（`State.sheet`・`State.detailPath`）だけを持つ。
 @MainActor
 @Observable
@@ -34,6 +35,8 @@ public final class HouseworkBoardViewModel {
     public private(set) var boardList: HouseworkBoardList = .init(items: [])
     /// 出している、完了にするシート
     public private(set) var completion: HouseworkCompleteViewModel?
+    /// 出している、お願いする人を選ぶシート（`HouseworkBoardViewModel+Request.swift`）
+    public internal(set) var request: HouseworkRequestViewModel?
     /// 家事の行のクイックアクション
     public let quickActions: HouseworkQuickActionViewModel
 
@@ -98,13 +101,18 @@ public final class HouseworkBoardViewModel {
         .init(
             items: boardList.items(matching: state.selectedState),
             selectedIDs: state.selectedIds,
-            ownUserId: context.account.id
+            ownUserId: context.account.id,
+            canRequest: !context.members.others.isEmpty
         )
     }
 
     /// 家事の行のメニューに出す操作
     public func menuActions(for item: HouseworkBoardItem) -> [HouseworkQuickAction] {
-        quickActions.menuActions(for: item, canAddHelper: item.canAddHelper(members: context.members))
+        quickActions.menuActions(
+            for: item,
+            canAddHelper: item.canAddHelper(members: context.members),
+            canRequest: !item.requestCandidates(members: context.members).isEmpty
+        )
     }
 
     public func send(_ action: Action) {
@@ -177,6 +185,9 @@ private extension HouseworkBoardViewModel {
              .completionDismissed:
             handleItem(action)
 
+        case .requestDismissed:
+            requestDismissed()
+
         default:
             handlePresentation(action)
         }
@@ -227,6 +238,9 @@ private extension HouseworkBoardViewModel {
         case let .selectionChanged(ids):
             guard state.isSelecting else { return }
             state.selectedIds = ids
+
+        case .bulkActionTapped(.request):
+            presentRequest(for: selection.targets(for: .request))
 
         case let .bulkActionTapped(quickAction):
             performBulk(quickAction)
@@ -291,6 +305,9 @@ private extension HouseworkBoardViewModel {
         case .addHelper:
             presentSheet(.addHelper(item))
 
+        case .request:
+            presentRequest(for: [item])
+
         case .remove, .redo, .returnToIncomplete, .postponeToTomorrow, .postponeToToday:
             quickActions.send(.actionSelected(quickAction, item: item))
         }
@@ -304,7 +321,7 @@ extension HouseworkBoardViewModel {
 
     /// ボードの上にシートや全画面の画面を出しているか
     var isPresentingModal: Bool {
-        state.sheet != nil || completion != nil || state.fullScreen != nil
+        state.sheet != nil || completion != nil || request != nil || state.fullScreen != nil
     }
 
     func presentCompletion(for item: HouseworkBoardItem) {

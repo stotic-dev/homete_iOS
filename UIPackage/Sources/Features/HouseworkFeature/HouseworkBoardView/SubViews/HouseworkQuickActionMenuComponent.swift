@@ -97,6 +97,10 @@ private extension HouseworkQuickActionMenuComponent {
 
         case .remove, .redo, .returnToIncomplete:
             break
+
+        case .request:
+            // ダッシュボードのメニューにはお願いを出さない（`canRequest`を渡さない）
+            return
         }
         guard let cohabitantId = loginContext.cohabitantId else { return }
 

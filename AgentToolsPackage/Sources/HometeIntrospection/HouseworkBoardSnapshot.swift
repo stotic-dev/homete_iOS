@@ -21,6 +21,8 @@ public struct HouseworkBoardItemSnapshot: Codable, Equatable, Sendable {
     public var executorIds: [String]
     /// 行のメニュー（長押し・その他ボタン）に出す操作（`HouseworkQuickAction`の名前）
     public var menuActions: [String]
+    /// お願いされた人のユーザーID。お願いしていなければ`nil`
+    public var requesteeId: String?
 
     public init(
         id: String,
@@ -29,7 +31,8 @@ public struct HouseworkBoardItemSnapshot: Codable, Equatable, Sendable {
         state: String,
         date: String,
         executorIds: [String],
-        menuActions: [String]
+        menuActions: [String],
+        requesteeId: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -38,6 +41,7 @@ public struct HouseworkBoardItemSnapshot: Codable, Equatable, Sendable {
         self.date = date
         self.executorIds = executorIds
         self.menuActions = menuActions
+        self.requesteeId = requesteeId
     }
 
     init(_ item: HouseworkBoardItem, menuActions: [HouseworkQuickAction], calendar: Calendar) {
@@ -48,7 +52,8 @@ public struct HouseworkBoardItemSnapshot: Codable, Equatable, Sendable {
             state: SnapshotName.houseworkState(item.state),
             date: SnapshotName.day(item.originalItem.indexedDate.value, calendar: calendar),
             executorIds: item.originalItem.executors.map(\.userId),
-            menuActions: menuActions.map(SnapshotName.quickAction)
+            menuActions: menuActions.map(SnapshotName.quickAction),
+            requesteeId: item.request?.requesteeId
         )
     }
 
@@ -248,6 +253,7 @@ extension SnapshotName {
         ("remove", .remove),
         ("sendThanks", .sendThanks),
         ("addHelper", .addHelper),
+        ("request", .request),
         ("redo", .redo),
         ("returnToIncomplete", .returnToIncomplete),
         ("postponeToTomorrow", .postponeToTomorrow),

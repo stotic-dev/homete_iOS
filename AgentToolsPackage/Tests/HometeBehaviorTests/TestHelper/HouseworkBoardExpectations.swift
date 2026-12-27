@@ -35,7 +35,8 @@ func boardItem(
     menuActions: [String],
     date: String = "2026-01-01",
     state: String = "incomplete",
-    executorIds: [String] = []
+    executorIds: [String] = [],
+    requesteeId: String? = nil
 ) -> HouseworkBoardItemSnapshot {
     .init(
         id: id,
@@ -44,13 +45,20 @@ func boardItem(
         state: state,
         date: date,
         executorIds: executorIds,
-        menuActions: menuActions
+        menuActions: menuActions,
+        requesteeId: requesteeId
     )
 }
 
+/// 未完了の家事の一覧（ダッシュボードからpushする）の、今日の未完了の家事のメニュー。お願いは出さない
 let todayIncompleteMenu = ["complete", "postponeToTomorrow", "remove"]
-let boardLaundry = boardItem("laundry", title: "洗濯", point: 10, menuActions: todayIncompleteMenu)
-let boardCleaning = boardItem("cleaning", title: "掃除", point: 20, menuActions: todayIncompleteMenu)
+/// 家事ボードの、今日のお願いしていない未完了の家事のメニュー
+let boardIncompleteMenu = ["complete", "request", "postponeToTomorrow", "remove"]
+let boardLaundry = boardItem("laundry", title: "洗濯", point: 10, menuActions: boardIncompleteMenu)
+let boardCleaning = boardItem("cleaning", title: "掃除", point: 20, menuActions: boardIncompleteMenu)
+/// 未完了の家事の一覧に並ぶ洗濯・掃除
+let listLaundry = boardItem("laundry", title: "洗濯", point: 10, menuActions: todayIncompleteMenu)
+let listCleaning = boardItem("cleaning", title: "掃除", point: 20, menuActions: todayIncompleteMenu)
 /// パートナーが完了にした料理。自分は手伝った人に足せる
 func boardCooking(
     menuActions: [String] = ["sendThanks", "addHelper", "redo", "returnToIncomplete"]
@@ -62,7 +70,7 @@ let boardTrashYesterday = boardItem(
     "trash-yesterday",
     title: "ゴミ出し",
     point: 5,
-    menuActions: ["complete", "postponeToToday", "remove"],
+    menuActions: ["complete", "request", "postponeToToday", "remove"],
     date: "2025-12-31"
 )
 
