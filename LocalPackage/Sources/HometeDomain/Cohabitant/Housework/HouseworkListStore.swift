@@ -762,12 +762,15 @@ private extension HouseworkListStore {
         _ targets: [HouseworkItem],
         cohabitantId: String,
         analyticsAction: (Bool) -> HouseworkRequestAnalyticsAction,
-        operation: () async throws -> Void
+        operation: @escaping @MainActor @Sendable () async throws -> Void
     ) async throws {
         try ensureCanSend(targets)
         let itemCount = targets.count > 1 ? targets.count : nil
         do {
-            try await reloadingIfChangedByOther(targets, cohabitantId: cohabitantId, operation)
+            // 楽観的に出した変更（未完了に戻すなど）より先に届くと、サーバーは前の状態の家事として弾く
+            try await runAfterPreviousCommands {
+                try await self.reloadingIfChangedByOther(targets, cohabitantId: cohabitantId, operation)
+            }
         } catch {
             analyticsClient.log(.houseworkRequest(analyticsAction(false), itemCount: itemCount))
             throw error
@@ -813,9 +816,7 @@ private extension HouseworkListStore {
         pendingChanges.add(edit, for: operationId)
         refreshItems()
 
-        let previous = lastCommand
-        let task = Task {
-            await previous?.value
+        return try await runAfterPreviousCommands {
             self.pendingChanges.markSent(operationId, server: self.serverItems)
             self.refreshItems()
             do {
@@ -828,6 +829,17 @@ private extension HouseworkListStore {
                 self.refreshItems()
                 throw error
             }
+        }
+    }
+
+    /// 先に積んだ操作の関数を呼び終えてから`operation`を呼ぶ（楽観的に出す操作もお願いも、操作した順にサーバーへ届ける）
+    func runAfterPreviousCommands<Value: Sendable>(
+        _ operation: @escaping @MainActor @Sendable () async throws -> Value
+    ) async throws -> Value {
+        let previous = lastCommand
+        let task = Task {
+            await previous?.value
+            return try await operation()
         }
         lastCommand = Task { _ = await task.result }
         return try await task.value

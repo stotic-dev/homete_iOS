@@ -385,6 +385,71 @@ struct HouseworkListStoreOptimisticTest {
 
 }
 
+// MARK: - お願いを送る順番
+
+extension HouseworkListStoreOptimisticTest {
+
+    @Test("未完了に戻した直後にお願いすると、未完了に戻す関数を呼び終えてから、お願いの関数を呼ぶ")
+    func requestAfterReturnToIncomplete_waitsForPreviousCommand() async throws {
+        // Arrange
+
+        let calls = TestBox<[String]>(value: [])
+        let returnStarted = AsyncStream<Void>.makeStream()
+        let releaseReturn = AsyncStream<Void>.makeStream()
+        let store = makeStore(commandClient: .init(
+            returnToIncomplete: { _, _ in
+                calls.value.append("returnToIncomplete:start")
+                returnStarted.continuation.yield()
+                for await _ in releaseReturn.stream {
+                    break
+                }
+                calls.value.append("returnToIncomplete:end")
+            },
+            request: { commands, requesteeId, _ in
+                calls.value.append("request:\(commands.map(\.item.id)):\(requesteeId)")
+            }
+        ))
+        let returned = Task {
+            try await store.returnToIncomplete(
+                target: dishesCompletedByPartner,
+                cohabitantId: "cohabitantId",
+                step: .board
+            )
+        }
+        for await _ in returnStarted.stream {
+            break
+        }
+
+        // Act
+
+        let requested = Task {
+            try await store.request(
+                targets: [dishesCompletedByPartner],
+                requesteeId: "partner",
+                operatorId: "own",
+                cohabitantId: "cohabitantId",
+                step: .board
+            )
+        }
+        // 順番を待たなければ、ここでお願いの関数を呼んでいる
+        for _ in 0 ..< 20 {
+            await Task.yield()
+        }
+        let callsWhileReturning = calls.value
+        releaseReturn.continuation.yield()
+        try await returned.value
+        try await requested.value
+
+        // Assert
+
+        #expect(RequestOrderResult(callsWhileReturning: callsWhileReturning, calls: calls.value) == .init(
+            callsWhileReturning: ["returnToIncomplete:start"],
+            calls: ["returnToIncomplete:start", "returnToIncomplete:end", "request:[\"dishes\"]:partner"]
+        ))
+    }
+
+}
+
 private extension HouseworkListStoreOptimisticTest {
 
     func makeStore(commandClient: HouseworkCommandClient) -> HouseworkListStore {
@@ -432,5 +497,12 @@ private struct SkippedThanksResult: Equatable {
 
     let isFirstThanks: Bool
     let items: StoredAllHouseworkList
+
+}
+
+private struct RequestOrderResult: Equatable {
+
+    let callsWhileReturning: [String]
+    let calls: [String]
 
 }
