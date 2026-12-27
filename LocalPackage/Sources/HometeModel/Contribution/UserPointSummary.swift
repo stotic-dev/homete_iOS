@@ -20,6 +20,9 @@ public struct UserPointSummary: Equatable, Identifiable, Sendable {
     /// 表示名
     public let userName: String
 
+    /// プロフィール画像の保存先。未登録なら`nil`
+    public let profileImageStoragePath: String?
+
     /// 自分かどうか
     public let isMe: Bool
 
@@ -34,10 +37,12 @@ public struct UserPointSummary: Equatable, Identifiable, Sendable {
         userName: String,
         isMe: Bool,
         monthlyPoint: Point,
-        achievedCount: Int
+        achievedCount: Int,
+        profileImageStoragePath: String? = nil
     ) {
         self.userId = userId
         self.userName = userName
+        self.profileImageStoragePath = profileImageStoragePath
         self.isMe = isMe
         self.monthlyPoint = monthlyPoint
         self.achievedCount = achievedCount

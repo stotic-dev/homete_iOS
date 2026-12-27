@@ -6,15 +6,16 @@
 /// 家事詳細に出す、誰から届いたありがとうか
 public struct HouseworkThanksMessage: Equatable, Sendable {
 
-    public let senderName: String
+    /// ありがとうを送った人
+    public let sender: CohabitantMember
     /// 添えられたコメント。メッセージを書かずに伝えたありがとうは`nil`
     public let comment: String?
 
     public init(
-        senderName: String,
+        sender: CohabitantMember,
         comment: String?
     ) {
-        self.senderName = senderName
+        self.sender = sender
         self.comment = comment
     }
 
@@ -29,9 +30,9 @@ public extension HouseworkThanksMessage {
         item.originalItem.thanks
             .sorted { ($0.value.sentAt, $0.key) < ($1.value.sentAt, $1.key) }
             .compactMap { senderId, thanks in
-                guard let senderName = memberList.userName(senderId) else { return nil }
+                guard let sender = memberList.member(senderId) else { return nil }
 
-                return .init(senderName: senderName, comment: thanks.comment)
+                return .init(sender: sender, comment: thanks.comment)
             }
     }
 

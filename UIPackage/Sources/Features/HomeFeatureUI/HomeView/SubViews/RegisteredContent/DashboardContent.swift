@@ -3,10 +3,10 @@
 //  homete
 //
 
-import HouseworkFeatureUI
 import ContributionFeatureUI
 import HometeModel
 import HometeUI
+import HouseworkFeatureUI
 import SwiftUI
 
 /// ダッシュボード（グループ登録済み）のUI
@@ -147,14 +147,15 @@ public struct DashboardContent<
                 onTapItem: { _ in },
                 onTapComplete: { _ in },
                 onTapShowMore: {},
-                rowMenu: { _ in EmptyView() }
+                rowMenu: { _ in EmptyView() },
+                profileIcon: ProfileIcon.preview
             )
         },
         advertisement: {
             EmptyView()
         },
         contributionSummary: {
-            ContributionSummaryContent(summaries: .init(), onTapShowAnalytics: {})
+            ContributionSummaryContent(summaries: .init(), onTapShowAnalytics: {}, profileIcon: ProfileIcon.preview)
         },
         pastIncompleteHousework: {
             PastIncompleteHouseworkContent(

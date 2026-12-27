@@ -39,7 +39,7 @@ struct HouseworkTemplateBehaviorTests {
         let expected = AppSnapshot(
             currentScreen: .houseworkTemplate,
             availableActions: templateListActions(),
-            houseworkTemplate: weeklyTemplate(activeEditorIds: ["partner"])
+            houseworkTemplate: weeklyTemplate(activeEditors: [.partner])
         )
         #expect(driver.snapshot == expected)
     }
@@ -232,7 +232,7 @@ private extension HouseworkTemplateBehaviorTests {
     func weeklyTemplate(
         extraWeekly: [HouseworkTemplateDaySnapshot] = [],
         version: Int = 1,
-        activeEditorIds: [String] = []
+        activeEditors: [MemberSnapshot] = []
     ) -> HouseworkTemplateSnapshot {
         .init(
             content: "editing",
@@ -242,7 +242,7 @@ private extension HouseworkTemplateBehaviorTests {
             ] + extraWeekly,
             monthly: [drain],
             version: version,
-            activeEditorIds: activeEditorIds,
+            activeEditors: activeEditors,
             showsAd: true
         )
     }

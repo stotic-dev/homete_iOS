@@ -51,8 +51,7 @@ public struct ProfileNameLabel<Icon: View>: View {
 
     public var body: some View {
         HStack(spacing: size.spacing) {
-            icons
-                .accessibilityHidden(true)
+            ProfileIconStack(members: members, diameter: size.diameter, icon: icon)
             Text(verbatim: nameText)
                 .font(with: size.font)
                 .foregroundStyle(.textPrimary)
@@ -96,21 +95,6 @@ public extension ProfileNameLabel {
 
 private extension ProfileNameLabel {
 
-    var icons: some View {
-        HStack(spacing: -size.overlap) {
-            ForEach(members, id: \.id) { member in
-                icon(member.profileImageStoragePath, size.diameter)
-                    // 重ねたときに、後ろの画像との境目が見えるようにする
-                    .overlay {
-                        if members.count > 1 {
-                            Circle()
-                                .stroke(.backgroundCard, lineWidth: 1.5)
-                        }
-                    }
-            }
-        }
-    }
-
     var nameText: String {
         members
             .map { member in
@@ -147,11 +131,6 @@ private extension ProfileNameLabel.Size {
         case .large:
             .space16
         }
-    }
-
-    /// 複数人のときに画像を重ねる幅
-    var overlap: CGFloat {
-        diameter * 0.3
     }
 
 }

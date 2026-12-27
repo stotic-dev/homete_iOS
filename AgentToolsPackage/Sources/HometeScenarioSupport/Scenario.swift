@@ -225,8 +225,8 @@ public extension Scenario {
     static let all: [Scenario] = [
         .empty, .today, .completeFailsOnce, .completedByPartner, .templateRegisteredByPartner, .memoNew, .memoEdit,
         .memoNewPremium, .templateNone, .templateWeekly, .templateOtherEditor, .templateConflict, .houseworkDetail,
-        .houseworkDetailCompleted, .houseworkDetailPostponeSameTitle, .houseworkDetailImages, .houseworkDetailRequested,
-        .contribution,
+        .houseworkDetailCompleted, .houseworkDetailPostponeSameTitle, .houseworkDetailThanksReceived,
+        .houseworkDetailImages, .houseworkDetailRequested, .contribution,
         .contributionPremium, .frequentNone, .frequentRegistered, .frequentLimit, .frequentSaveFailsOnce,
         .frequentLoadFails, .register, .registerFrequentLimit, .registerFailsOnce, .registerFrequentSaveFails,
         .profile, .profileWithImage, .profileSaveFails,

@@ -25,8 +25,12 @@ public struct TemplateEditorContext: Equatable, Sendable {
         let activeEditors: [TemplateActiveEditor] = editors
             .filter { $0.isActive(now: now) }
             .compactMap {
-                guard let userName = members.userName($0.userId) else { return nil }
-                return .init(id: $0.userId, userName: userName)
+                guard let member = members.member($0.userId) else { return nil }
+                return .init(
+                    id: member.id,
+                    userName: member.userName,
+                    profileImageStoragePath: member.profileImageStoragePath
+                )
             }
         return .init(currentActiveEditors: activeEditors, currentTemplateVersion: currentTemplateVersion)
     }

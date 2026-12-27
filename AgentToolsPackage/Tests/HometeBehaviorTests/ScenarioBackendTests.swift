@@ -38,6 +38,7 @@ struct ScenarioBackendTests {
         "detail": [.fixture, .emulator],
         "detail-completed": [.fixture, .emulator],
         "detail-postpone-same-title": [.fixture, .emulator],
+        "detail-thanks-received": [.fixture, .emulator],
         "detail-images": [.fixture, .emulator],
         "detail-requested": [.fixture, .emulator],
         "contribution": [.fixture, .emulator],

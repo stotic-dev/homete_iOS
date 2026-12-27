@@ -326,6 +326,7 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `detail` | 家事詳細を開いた状態。今日の未完了の洗濯 `laundry`（メモ: チェック済みの洗剤 `detergent`・未チェックの柔軟剤 `softener`）。ほかにパートナーが完了にした料理 `cooking` がある |
 | `detail-completed` | `detail` と同じ家事で、パートナーが完了にした料理 `cooking` の詳細を開く |
 | `detail-postpone-same-title` | `detail` と同じ。明日にも洗濯 `laundry-tomorrow` があり、明日へまわすと確認のアラートを出す |
+| `detail-thanks-received` | 家事詳細を開いた状態。自分が今日完了にした洗濯 `laundry` に、パートナー（プロフィール画像を登録している）からありがとうが届いている。`houseworkDetail.thanksMessages` に送った人の名前と画像の保存先が出る |
 | `detail-requested` | 家事詳細を開いた状態。パートナーから自分にお願いされている今日の未完了の洗濯 `laundry`（2人暮らしなので、お願いし直す相手はパートナーだけ） |
 | `detail-images` | 家事詳細を開いた状態。プレミアムプランで、自分の画像 `own-image` と同居人の画像 `partner-image` を添えた今日の未完了の洗濯 `laundry`。足した画像のIDは `image-1` から順に振る |
 | `contribution` | ダッシュボード（テンプレート無し）。貢献度のサマリーカードを確かめる。今日に自分の洗濯 `laundry`（10pt）とパートナーの料理 `cooking`（30pt）、40日前に自分の掃除 `cleaning`（20pt）、半年前にパートナーの買い物 `shopping`（15pt）を終えている。起動時に取得済みなのは今日の分だけで、前の期間へ戻ると追加でフェッチする（無料プラン。3ヶ月より前は保存期間の案内を出す） |
