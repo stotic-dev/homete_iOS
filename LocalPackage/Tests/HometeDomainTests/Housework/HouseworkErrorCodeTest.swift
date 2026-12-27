@@ -14,6 +14,7 @@ struct HouseworkErrorCodeTest {
             ("template-housework-already-exists", DomainError.houseworkAlreadyRegistered),
             ("housework-state-mismatch", .houseworkChangedByOther),
             ("housework-not-completed", .houseworkChangedByOther),
+            ("housework-not-incomplete", .houseworkChangedByOther),
             ("executor-point-total-mismatch", .houseworkChangedByOther),
             ("invalid-housework-point", .houseworkChangedByOther),
             ("unknown-code", .houseworkChangedByOther),

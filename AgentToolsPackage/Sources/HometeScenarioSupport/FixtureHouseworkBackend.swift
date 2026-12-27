@@ -119,11 +119,20 @@ private extension FixtureHouseworkBackend {
     }
 
     /// お願いする。未完了でない家事が1件でもあれば、どれもお願いしない（本物の関数と同じく全件成功か全件失敗）
+    ///
+    /// お願いし直すときは、最初にお願いした人を引き継ぐ
     func request(_ commands: [HouseworkRequestCommand], requesteeId: String) throws {
         guard requesteeId != callerId else { throw DomainError.other }
+        try throwIfNotIncomplete(commands.map(\.item.id))
         let bases = try prepare(commands.map { ($0.item, .incomplete) })
-        let request = HouseworkRequest(requesteeId: requesteeId, requesterId: callerId, requestedAt: now)
-        try write(bases.map { $0.replacingRequest(request) })
+        try write(bases.map { base in
+            base.replacingRequest(HouseworkRequest(
+                requesteeId: requesteeId,
+                requesterId: callerId,
+                requestedAt: now,
+                originalRequesterId: base.request?.originalRequesterId
+            ))
+        })
     }
 
     /// お願いを取り下げる。お願いしていない家事はそのままにする
@@ -132,8 +141,14 @@ private extension FixtureHouseworkBackend {
             guard let stored = items.first(where: { $0.id == houseworkId }) else { throw DomainError.other }
             return stored
         }
-        guard stored.allSatisfy({ $0.state == .incomplete }) else { throw preconditionFailed(.houseworkStateMismatch) }
+        try throwIfNotIncomplete(houseworkIds)
         try write(stored.map { $0.replacingRequest(nil) })
+    }
+
+    /// 保存している家事に未完了でないものがあれば、本物の関数と同じ理由のコードで弾く
+    func throwIfNotIncomplete(_ houseworkIds: [String]) throws {
+        let stored = items.filter { houseworkIds.contains($0.id) }
+        guard stored.allSatisfy({ $0.state == .incomplete }) else { throw preconditionFailed(.houseworkNotIncomplete) }
     }
 
     /// 書き換える前の家事をそろえ、前提の状態と、テンプレートの家事の重複を確かめる

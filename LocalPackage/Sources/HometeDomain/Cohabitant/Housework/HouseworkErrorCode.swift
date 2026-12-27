@@ -12,6 +12,8 @@ public enum HouseworkErrorCode: String, Sendable, CaseIterable {
     case templateHouseworkAlreadyExists = "template-housework-already-exists"
     /// 家事の今の状態が`expectedState`と違う（同居人が先に変更した）
     case houseworkStateMismatch = "housework-state-mismatch"
+    /// 未完了の家事にしかできない操作（お願い・お願いの取り下げ）で、家事が未完了でない（ADR-0087）
+    case houseworkNotIncomplete = "housework-not-incomplete"
     /// 完了済みの家事にしかできない操作で、家事が完了済みでない
     case houseworkNotCompleted = "housework-not-completed"
     /// 担当者のポイントの合計が、家事の今の合計ポイントと合わない
