@@ -15,6 +15,7 @@ struct DashboardViewModelTest {
     private let account = Account(id: "own", userName: "たいち", cohabitantId: "cohabitant")
     private let members = CohabitantMemberList(value: [.init(id: "own", userName: "たいち")], ownId: "own")
     private let tasks = TaskTracker()
+    private let noTemplate = HouseworkTemplateContext(metadata: nil, houseworkTemplate: [])
 
     @Test("購読のどれかが初回の読み込みを終えていなければ、読み込み中にする")
     func loadStateChangedWhileLoading() {
@@ -106,7 +107,8 @@ struct DashboardViewModelTest {
             members: members,
             account: account,
             isPremium: false,
-            isAdsEnabled: true
+            isAdsEnabled: true,
+            templateContext: noTemplate
         )
         viewModel.send(.contextChanged(freeContext))
         await tasks.waitUntilIdle()
@@ -198,7 +200,8 @@ struct DashboardViewModelTest {
             members: members,
             account: account,
             isPremium: true,
-            isAdsEnabled: false
+            isAdsEnabled: false,
+            templateContext: noTemplate
         )
 
         // Act
@@ -282,7 +285,8 @@ private extension DashboardViewModelTest {
                 members: members,
                 account: account,
                 isPremium: isPremium,
-                isAdsEnabled: isAdsEnabled
+                isAdsEnabled: isAdsEnabled,
+                templateContext: noTemplate
             ),
             houseworkListStore: HouseworkListStore(),
             contributionStore: .makeForTest(items: [], fetchedRange: today ... today, calendar: .japanese),

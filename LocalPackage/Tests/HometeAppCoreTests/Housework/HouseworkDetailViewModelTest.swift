@@ -118,33 +118,6 @@ struct HouseworkDetailViewModelTest {
         #expect(viewModel.completion == nil)
     }
 
-    @Test(
-        "ありがとうのシートが閉じきったら、初めてありがとうを伝えたときだけ演出を出す",
-        arguments: [(sentFirstThanks: true, expectedCount: 1), (sentFirstThanks: false, expectedCount: 0)]
-    )
-    func thanksFeedback(sentFirstThanks: Bool, expectedCount: Int) {
-        // Arrange
-
-        let viewModel = makeViewModel(item: completedByPartner)
-        viewModel.send(.actionTapped(.sendThanks))
-        if sentFirstThanks {
-            viewModel.send(.firstThanksSent)
-        }
-        viewModel.send(.sheetDismissed)
-
-        // Act
-
-        viewModel.send(.sheetDisappeared(.thanks))
-
-        // Assert
-
-        let expected = HouseworkDetailViewModel.State(
-            item: .init(originalItem: completedByPartner, isRegistered: true),
-            thanksFeedbackCount: expectedCount
-        )
-        #expect(viewModel.state == expected)
-    }
-
     @Test("「やらない」にすると、その家事を「やらない」にして、呼び出し側へ返す")
     func removeFinishes() async {
         // Arrange

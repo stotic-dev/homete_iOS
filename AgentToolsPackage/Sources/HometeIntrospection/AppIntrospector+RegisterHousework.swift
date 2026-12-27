@@ -14,7 +14,8 @@ extension AppIntrospector {
         "openRegister", "selectTab", "toggleFrequent", "manageFrequent", "inputTitle", "selectPoint",
         "toggleSaveAsFrequent", "showFrequentLimit", "selectCategory", "useHistory", "queue", "showPending",
         "removePending", "register", "cancel", "confirmDiscard", "cancelDiscard", "showPremium", "closeAlert",
-        "closePaywall", "closeManagement", "close", "dismiss", "dismissError", "openMemo",
+        "closePaywall", "closeManagement", "close", "dismiss", "dismissError", "openMemo", "addImage", "removeImage",
+        "pickImages", "takePhoto", "confirmRemoveImage", "cancelRemoveImage", "closeImageAlert",
     ]
 
     func registerHouseworkScreen(_ host: any RegisterHouseworkHosting) -> ScreenName {
@@ -47,7 +48,14 @@ extension AppIntrospector {
         // 登録・画像の読み込みの途中は、全画面の通信中の表示で操作できない
         guard !state.isProcessing else { return [] }
         if let presentation = state.presentation {
-            return registerPresentationActions(presentation, register: register)
+            return registerPresentationActions(presentation, register: register, host: host)
+        }
+        if state.imageError != nil {
+            return [
+                AvailableAction("closeImageAlert", summary: "画像を追加できなかったことを伝えるアラートを閉じる") { _ in
+                    register.send(.imageErrorDismissed)
+                },
+            ]
         }
         if state.error != nil {
             return [
@@ -65,15 +73,18 @@ extension AppIntrospector {
 
 private extension AppIntrospector {
 
-    /// 画像を選ぶ画面・画像を外す確認は、CLIでは画像を添える操作を出していないので出てこない
     func registerPresentationActions(
         _ presentation: RegisterHouseworkViewModel.Presentation,
-        register: RegisterHouseworkViewModel
+        register: RegisterHouseworkViewModel,
+        host: any RegisterHouseworkHosting
     ) -> [AvailableAction] {
         let dismissed: @MainActor () -> Void = { register.send(.presentationDismissed(presentation)) }
         switch presentation {
         case .pendingEntries:
             let ids = Set(register.pendingEntries.map { RegisterHouseworkSnapshot.pendingEntryId($0.source) })
+            let close = AvailableAction("close", summary: "登録予定の一覧を閉じる") { _ in dismissed() }
+            // 最後の1件を取り消すと一覧は空のまま残る。消す行が無いので、閉じる操作だけを並べる
+            guard !ids.isEmpty else { return [close] }
             return [
                 AvailableAction(
                     "removePending",
@@ -86,7 +97,7 @@ private extension AppIntrospector {
                     }) else { return }
                     register.send(.pendingEntryRemoved(entry))
                 },
-                AvailableAction("close", summary: "登録予定の一覧を閉じる") { _ in dismissed() },
+                close,
             ]
 
         case .discardConfirmation:
@@ -119,7 +130,7 @@ private extension AppIntrospector {
             return [AvailableAction("closeManagement", summary: "いつもの家事の管理画面を閉じる") { _ in dismissed() }]
 
         case .imagePicker, .imageRemoveConfirmation:
-            return []
+            return registerImagePresentationActions(presentation, register: register, host: host)
         }
     }
 
@@ -218,6 +229,7 @@ private extension AppIntrospector {
                 register.send(.memoTapped)
             },
         ]
+        actions += registerImageActions(register)
         actions += registerSaveAsFrequentActions(register)
         if !register.state.history.items.isEmpty {
             let titles = Set(register.state.history.items.map(\.title))

@@ -59,14 +59,10 @@ public struct HouseworkDetailScreen: View {
         }
         // シートの上ではなく、閉じきった後の詳細画面に演出を出す
         .sheet(
-            isPresented: isPresented(.thanks),
-            onDismiss: { viewModel.send(.sheetDisappeared(.thanks)) },
-            content: {
-                HouseworkThanksScreen(
-                    item: viewModel.state.item,
-                    sentThanks: viewModel.state.item.sentThanks(ownUserId: account.id),
-                    onSentFirstThanks: { viewModel.send(.firstThanksSent) }
-                )
+            item: thanks,
+            onDismiss: { viewModel.send(.thanksDisappeared) },
+            content: { thanks in
+                HouseworkThanksScreen(viewModel: thanks)
             }
         )
         .sheet(item: addHelper) { addHelper in
@@ -131,6 +127,18 @@ private extension HouseworkDetailScreen {
         )
     }
 
+    /// ありがとうを伝えるシートの表示状態。下へのスワイプで閉じたこともViewModelへ伝える
+    var thanks: Binding<HouseworkThanksViewModel?> {
+        .init(
+            get: { viewModel.thanks },
+            set: { newValue in
+                if newValue == nil {
+                    viewModel.send(.thanksDismissed)
+                }
+            }
+        )
+    }
+
     /// 手伝った人を足すシートの表示状態。下へのスワイプで閉じたこともViewModelへ伝える
     var addHelper: Binding<HouseworkAddHelperViewModel?> {
         .init(
@@ -143,7 +151,7 @@ private extension HouseworkDetailScreen {
         )
     }
 
-    /// ありがとう・カレンダーのシートの表示状態。閉じ始めたことをViewModelへ伝える
+    /// カレンダーのシートの表示状態。閉じ始めたことをViewModelへ伝える
     func isPresented(_ sheet: HouseworkDetailViewModel.Sheet) -> Binding<Bool> {
         .init(
             get: { viewModel.state.presentedSheet == sheet },

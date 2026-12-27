@@ -257,6 +257,7 @@ public extension Scenario {
         .templateLoadFailsOnce, .templateSaveFailsOnce,
         .launchNotJoined,
         .launchThanksReceived,
+        .registerPremium,
     ]
 
     static func named(_ name: String) -> Scenario? {

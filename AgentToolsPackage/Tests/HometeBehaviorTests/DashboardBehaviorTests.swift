@@ -87,7 +87,8 @@ struct DashboardBehaviorTests {
 
         let expected = Expected.dashboard(
             availableActions: Expected.dashboardActions(isPremium: false, hasPastIncomplete: false),
-            pastIncompleteHousework: .init(sections: [])
+            pastIncompleteHousework: .init(sections: []),
+            rowMenuActions: ["laundry": ["complete", "postponeToTomorrow", "remove"]]
         )
         #expect(driver.snapshot == expected)
     }
@@ -107,10 +108,10 @@ struct DashboardBehaviorTests {
 
         // Assert
 
-        var expected = Expected.dashboard(availableActions: Expected.dashboardActions(
-            isPremium: false,
-            hasTodayIncomplete: false
-        ))
+        var expected = Expected.dashboard(
+            availableActions: Expected.dashboardActions(isPremium: false, hasTodayIncomplete: false),
+            rowMenuActions: ["trash": ["complete", "postponeToToday", "remove"]]
+        )
         expected.todayHousework = .init(incomplete: [], completedCount: 2, totalCount: 2)
         expected.contributionSummary = .init(members: [
             .init(userId: "own", point: 10, achievedCount: 1),
@@ -138,7 +139,8 @@ struct DashboardBehaviorTests {
             pastIncompleteHousework: .init(
                 sections: [Expected.yesterdaySection, Expected.fourMonthsAgoSection],
                 olderPeriodLoadCount: 1
-            )
+            ),
+            rowMenuActions: Expected.rowMenuActionsAtStart.merging(["window": Expected.windowMenuActions]) { $1 }
         )
         #expect(driver.snapshot == expected)
     }
@@ -164,7 +166,8 @@ struct DashboardBehaviorTests {
                 sections: [Expected.yesterdaySection, Expected.fourMonthsAgoSection],
                 olderPeriod: "reachedEnd",
                 olderPeriodLoadCount: 1
-            )
+            ),
+            rowMenuActions: Expected.rowMenuActionsAtStart.merging(["window": Expected.windowMenuActions]) { $1 }
         )
         #expect(driver.snapshot == expected)
     }
@@ -201,7 +204,12 @@ struct DashboardBehaviorTests {
 
         let expected = Expected.dashboard(
             availableActions: [ActionDescriptor(name: "closePaywall", summary: "ペイウォールを閉じる")],
-            dashboard: .init(showsAdvertisement: true, showsTemplateBanner: true, isShowingPaywall: true)
+            dashboard: .init(
+                showsAdvertisement: true,
+                showsTemplateBanner: true,
+                isShowingPaywall: true,
+                rowMenuActions: Expected.rowMenuActionsAtStart
+            )
         )
         #expect(driver.snapshot == expected)
     }
@@ -241,7 +249,12 @@ struct DashboardBehaviorTests {
             availableActions: [
                 ActionDescriptor(name: "closeHouseworkTemplate", summary: "家事テンプレートの画面を閉じる"),
             ],
-            dashboard: .init(showsAdvertisement: true, showsTemplateBanner: true, isShowingHouseworkTemplate: true)
+            dashboard: .init(
+                showsAdvertisement: true,
+                showsTemplateBanner: true,
+                isShowingHouseworkTemplate: true,
+                rowMenuActions: Expected.rowMenuActionsAtStart
+            )
         )
         #expect(driver.snapshot == expected)
     }
@@ -281,7 +294,12 @@ struct DashboardBehaviorTests {
 
         let expected = Expected.dashboard(
             availableActions: [ActionDescriptor(name: "retry", summary: "読み込みに失敗したときの「再読み込み」を押す")],
-            dashboard: .init(showsAdvertisement: true, showsTemplateBanner: true, loadFailure: "noNetwork")
+            dashboard: .init(
+                showsAdvertisement: true,
+                showsTemplateBanner: true,
+                loadFailure: "noNetwork",
+                rowMenuActions: Expected.rowMenuActionsAtStart
+            )
         )
         #expect(driver.snapshot == expected)
     }

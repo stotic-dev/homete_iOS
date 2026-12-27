@@ -28,6 +28,9 @@ func freePlanBoardDates() -> [String] {
     }
 }
 
+/// 無料プランで選べる日。保存期間の30日前から、7日先まで
+let freePlanSelectableDateRange = HouseworkBoardSnapshot.DateRange(start: "2025-12-02", end: "2026-01-08")
+
 func boardItem(
     _ id: String,
     title: String,
@@ -87,6 +90,7 @@ func freePlanBoard(
     .init(
         selectedDate: selectedDate,
         dates: freePlanBoardDates(),
+        selectableDateRange: freePlanSelectableDateRange,
         hasStorageLimit: true,
         pastIncompleteDates: pastIncompleteDates,
         selectedTab: selectedTab,
@@ -151,7 +155,7 @@ let boardOpenDetailAction = ActionDescriptor(name: "openDetail", summary: "家�
 let boardHeaderActions = [
     ActionDescriptor(
         name: "selectDate",
-        summary: "日付の一覧で日を押す（yyyy-MM-dd。houseworkBoard.dates のどれか）",
+        summary: "日付の一覧で日を押す（yyyy-MM-dd。houseworkBoard.selectableDateRange の範囲の日。両端の選べない日は押せない）",
         arguments: ["date"]
     ),
     ActionDescriptor(name: "selectTab", summary: "タブを切り替える（incomplete・completed）", arguments: ["tab"]),
