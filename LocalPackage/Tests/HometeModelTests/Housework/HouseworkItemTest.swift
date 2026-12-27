@@ -642,7 +642,7 @@ extension HouseworkItemTest.CodableCase {
         #expect(Set(actual) == Set(expected))
     }
 
-    @Test("既存の家事を書き換えるときは、保持期限（expiredAt）と画像の参照（images）を書かない")
+    @Test("既存の家事を書き換えるときは、保持期限（expiredAt）・画像の参照（images）・お願い（request）を書かない")
     func writtenFieldNames_excludesExpiredAt() {
         // Act
         let actual = HouseworkItem.writtenFieldNames
@@ -655,7 +655,7 @@ extension HouseworkItemTest.CodableCase {
         #expect(actual == expected)
     }
 
-    @Test("家事のドキュメントを新しく作るときは、画像の参照も書く")
+    @Test("家事のドキュメントを新しく作るときは、画像の参照も書き、お願い（request）は書かない")
     func creationFieldNames_includesImages() {
         // Act
         let actual = HouseworkItem.creationFieldNames
