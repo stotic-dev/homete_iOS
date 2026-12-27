@@ -100,7 +100,11 @@ struct RegisterHouseworkImageBehaviorTests {
                     templateHouseworkItemId: nil,
                     createdAt: now,
                     images: [
-                        .make(id: "id-1", houseworkId: "id-2", cohabitantId: "fixture-cohabitant", uploaderId: "own"),
+                        HouseworkImage(
+                            id: "id-1",
+                            storagePath: "Cohabitant/fixture-cohabitant/Houseworks/id-2/id-1.jpg",
+                            uploaderId: "own"
+                        ),
                     ]
                 ),
             ]
