@@ -122,7 +122,12 @@ private extension HouseworkTemplateScreen {
             draft: state.editingDraft,
             activeEditors: state.editorContext.currentActiveEditors,
             isShowAd: viewModel.showsAd,
-            actions: templateViewActions
+            actions: templateViewActions,
+            profileIcon: { storagePath, diameter in
+                ProfileImageLoader(storagePath: storagePath, diameter: diameter) { image in
+                    ProfileIcon(image: image, diameter: diameter)
+                }
+            }
         )
         .navigationDestination(isPresented: isPresentedDetail) {
             if let detail = state.detail {
@@ -169,7 +174,7 @@ private extension HouseworkTemplateScreen {
         .init(account: account, members: members, isPremium: subscriptionStore.isPremium, isAdsEnabled: isAdsEnabled)
     }
 
-    var templateViewContent: HouseworkTemplateView.Content {
+    var templateViewContent: HouseworkTemplateViewContent {
         switch viewModel.content {
         case let .loadFailed(error):
             .loadFailed(error)
@@ -182,7 +187,7 @@ private extension HouseworkTemplateScreen {
         }
     }
 
-    var templateViewActions: HouseworkTemplateView.Actions {
+    var templateViewActions: HouseworkTemplateViewActions {
         .init(
             onRetry: { viewModel.send(.retryTapped) },
             onTapItem: { viewModel.send(.itemTapped($0.id)) },

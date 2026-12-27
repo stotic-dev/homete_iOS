@@ -5,8 +5,8 @@
 //  Created by Taichi Sato on 2026/04/25.
 //
 
-@testable import HometeModel
 import Foundation
+@testable import HometeModel
 import Testing
 
 // swiftlint:disable file_length
@@ -160,6 +160,60 @@ extension HouseworkContributionTest.CalculatePointSummariesCase {
             ),
         ]
         #expect(result.items.sorted(by: { $0.userId < $1.userId }) == expected.sorted(by: { $0.userId < $1.userId }))
+    }
+
+    @Test("家事をしたメンバーにも、していないメンバーにも、プロフィール画像の保存先を添える")
+    func calculatePointSummaries_includesProfileImageStoragePath() {
+        // Arrange
+        let jan10 = Date.previewDate(year: 2026, month: 1, day: 10)
+        let items: [HouseworkItem] = [
+            .makeForTest(id: 1, indexedDate: jan10, point: 30, state: .completed, executorId: "alice"),
+        ]
+        let contribution = HouseworkContribution.make(by: items, calendar: calendar)
+        let members = CohabitantMemberList(
+            value: [
+                .init(id: "alice", userName: "アリス", profileImageStoragePath: "Account/alice/ProfileImages/a.jpg"),
+                .init(id: "bob", userName: "ボブ", profileImageStoragePath: "Account/bob/ProfileImages/b.jpg"),
+                .init(id: "carol", userName: "キャロル"),
+            ],
+            ownId: "alice"
+        )
+
+        // Act
+        let result = contribution.calculatePointSummaries(
+            month: jan10,
+            calendar: calendar,
+            members: members,
+            myUserId: "alice"
+        )
+
+        // Assert
+        let expected = AllUserPointSummary(items: [
+            UserPointSummary(
+                userId: "alice",
+                userName: "アリス",
+                isMe: true,
+                monthlyPoint: .init(value: 30),
+                achievedCount: 1,
+                profileImageStoragePath: "Account/alice/ProfileImages/a.jpg"
+            ),
+            UserPointSummary(
+                userId: "bob",
+                userName: "ボブ",
+                isMe: false,
+                monthlyPoint: .init(value: 0),
+                achievedCount: 0,
+                profileImageStoragePath: "Account/bob/ProfileImages/b.jpg"
+            ),
+            UserPointSummary(
+                userId: "carol",
+                userName: "キャロル",
+                isMe: false,
+                monthlyPoint: .init(value: 0),
+                achievedCount: 0
+            ),
+        ])
+        #expect(result == expected)
     }
 
     @Test("対象月外の家事は集計から除外される")

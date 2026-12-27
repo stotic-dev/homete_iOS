@@ -57,6 +57,13 @@ public extension Scenario {
         }
     )
 
+    static let houseworkDetailThanksReceived = Scenario(
+        name: "detail-thanks-received",
+        summary: "家事詳細。自分が今日完了にした洗濯（パートナーからありがとうが届いている）を開く",
+        root: .houseworkDetail(houseworkId: "laundry", isPremium: false),
+        items: thanksReceivedItems
+    )
+
     static let houseworkDetailImages = Scenario(
         name: "detail-images",
         summary: "家事詳細。プレミアムプランで、自分と同居人が画像を1枚ずつ添えた今日の未完了の洗濯を開く",

@@ -115,7 +115,12 @@ struct DashboardBehaviorTests {
         expected.todayHousework = .init(incomplete: [], completedCount: 2, totalCount: 2)
         expected.contributionSummary = .init(members: [
             .init(userId: "own", point: 10, achievedCount: 1),
-            .init(userId: "partner", point: 30, achievedCount: 1),
+            .init(
+                userId: "partner",
+                point: 30,
+                achievedCount: 1,
+                profileImageStoragePath: "Account/partner/ProfileImages/partner.jpg"
+            ),
         ])
         #expect(driver.snapshot == expected)
     }

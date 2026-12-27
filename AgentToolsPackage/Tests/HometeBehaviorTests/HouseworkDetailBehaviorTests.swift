@@ -235,6 +235,36 @@ struct HouseworkDetailBehaviorTests {
     /// 無料プランの、未完了で画像が無い家事の画像の欄
     private let freePlanImage = HouseworkDetailImageSnapshot(addState: "premiumRequired")
 
+    @Test("届いたありがとうを、送った人の名前とプロフィール画像を添えて出す")
+    func thanksMessagesWithSender() async throws {
+        // Act
+
+        let driver = try await BehaviorDriver(.houseworkDetailThanksReceived)
+
+        // Assert
+
+        let laundry = HouseworkDetailItemSnapshot(
+            id: "laundry",
+            title: "洗濯",
+            point: 10,
+            state: "completed",
+            executorIds: ["own"]
+        )
+        let expected = AppSnapshot(
+            currentScreen: .houseworkDetail,
+            availableActions: completedDetailActions(thanksAction: nil),
+            houseworkDetailHost: .init(housework: laundry),
+            houseworkDetail: .init(
+                housework: laundry,
+                image: hiddenImage,
+                primaryAction: nil,
+                menuActions: ["addHelper", "redo", "returnToIncomplete", "remove"],
+                thanksMessages: [.init(sender: .partner)]
+            )
+        )
+        #expect(driver.snapshot == expected)
+    }
+
     /// 完了した家事の画像の欄（追加ボタンを出さない）
     private let hiddenImage = HouseworkDetailImageSnapshot(addState: "hidden")
 

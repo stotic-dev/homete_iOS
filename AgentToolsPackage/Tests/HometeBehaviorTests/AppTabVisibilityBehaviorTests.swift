@@ -144,7 +144,12 @@ private extension AppTabVisibilityBehaviorTests {
             todayHousework: .init(incomplete: [], completedCount: 2, totalCount: 2),
             contributionSummary: .init(members: [
                 .init(userId: "own", point: 10, achievedCount: 1),
-                .init(userId: "partner", point: 30, achievedCount: 1),
+                .init(
+                    userId: "partner",
+                    point: 30,
+                    achievedCount: 1,
+                    profileImageStoragePath: "Account/partner/ProfileImages/partner.jpg"
+                ),
             ]),
             dashboard: .init(showsAdvertisement: true, showsTemplateBanner: true),
             pastIncompleteHousework: .init(sections: []),

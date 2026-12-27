@@ -19,7 +19,11 @@ enum TemplateEditorContextTest {
     static let memberList = CohabitantMemberList(
         value: [
             .init(id: ownUserId, userName: "オーナー"),
-            .init(id: otherUserId1, userName: "Aさん"),
+            .init(
+                id: otherUserId1,
+                userName: "Aさん",
+                profileImageStoragePath: "Account/otherUserId1/ProfileImages/a.jpg"
+            ),
             .init(id: otherUserId2, userName: "Bさん"),
         ],
         ownId: ownUserId
@@ -34,7 +38,7 @@ private typealias TestCase = TemplateEditorContextTest
 
 extension TemplateEditorContextTest.ApplyEditorsWithListCase {
 
-    @Test("アクティブな編集者のうち、メンバー一覧に存在するユーザーをcurrentActiveEditorsに反映する")
+    @Test("アクティブな編集者のうち、メンバー一覧に存在するユーザーを、名前とプロフィール画像の保存先と一緒にcurrentActiveEditorsに反映する")
     func reflectsActiveEditorsThatExistInMembers() {
         // Arrange
         let now = Date(timeIntervalSince1970: 1_000_000)
@@ -56,7 +60,11 @@ extension TemplateEditorContextTest.ApplyEditorsWithListCase {
         )
         let expected = TemplateEditorContext(
             currentActiveEditors: [
-                .init(id: TestCase.otherUserId1, userName: "Aさん"),
+                .init(
+                    id: TestCase.otherUserId1,
+                    userName: "Aさん",
+                    profileImageStoragePath: "Account/otherUserId1/ProfileImages/a.jpg"
+                ),
                 .init(id: TestCase.otherUserId2, userName: "Bさん"),
             ],
             currentTemplateVersion: 3
