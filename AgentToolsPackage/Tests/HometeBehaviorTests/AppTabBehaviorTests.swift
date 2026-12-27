@@ -106,7 +106,7 @@ struct AppTabBehaviorTests {
             availableActions: [
                 ActionDescriptor(
                     name: "selectCalendarDate",
-                    summary: "カレンダーで日を選ぶ（yyyy-MM-dd。houseworkBoard.dates の範囲で、未来は7日先まで）",
+                    summary: "カレンダーで日を選ぶ（yyyy-MM-dd。houseworkBoard.selectableDateRange の範囲の日）",
                     arguments: ["date"]
                 ),
                 ActionDescriptor(name: "showPremium", summary: "カレンダーの「上限を増やす」を押す"),

@@ -111,7 +111,8 @@ public struct HouseworkContribution: Equatable, Sendable {
                         userName: member.userName,
                         isMe: member.id == myUserId,
                         monthlyPoint: .init(value: .zero),
-                        achievedCount: .zero
+                        achievedCount: .zero,
+                        profileImageStoragePath: member.profileImageStoragePath
                     )
                 }
 
@@ -126,7 +127,8 @@ public struct HouseworkContribution: Equatable, Sendable {
                     userName: member.userName,
                     isMe: member.id == myUserId,
                     monthlyPoint: .init(value: monthlyPoint),
-                    achievedCount: achievedCount
+                    achievedCount: achievedCount,
+                    profileImageStoragePath: member.profileImageStoragePath
                 )
             }
 
@@ -140,11 +142,11 @@ private extension HouseworkContribution {
     /// 担当者1人分の、ある日の家事1件の実績
     struct ExecutorContribution {
 
-        public let userId: String
-        public let indexedDay: Date
-        public let point: Int
+        let userId: String
+        let indexedDay: Date
+        let point: Int
 
-        public init(
+        init(
             userId: String,
             indexedDay: Date,
             point: Int

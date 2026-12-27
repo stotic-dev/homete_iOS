@@ -9,7 +9,7 @@ import Testing
 
 struct HouseworkThanksMessageTest {
 
-    @Test("届いたありがとうを、送られた順に送った人の名前とメッセージで並べる")
+    @Test("届いたありがとうを、送られた順に送った人とメッセージで並べる")
     func make_multipleThanks_sortedBySentAt() {
         // Arrange
         let item = HouseworkBoardItem.makeForPreview(
@@ -24,7 +24,11 @@ struct HouseworkThanksMessageTest {
         let memberList = CohabitantMemberList(
             value: [
                 .init(id: "ownUserId", userName: "たろう"),
-                .init(id: "earlierUserId", userName: "はなこ"),
+                .init(
+                    id: "earlierUserId",
+                    userName: "はなこ",
+                    profileImageStoragePath: "Account/earlierUserId/ProfileImages/a.jpg"
+                ),
                 .init(id: "laterUserId", userName: "じろう"),
             ],
             ownId: "ownUserId"
@@ -35,8 +39,15 @@ struct HouseworkThanksMessageTest {
 
         // Assert
         let expected: [HouseworkThanksMessage] = [
-            .init(senderName: "はなこ", comment: "いつもありがとう"),
-            .init(senderName: "じろう", comment: "助かりました"),
+            .init(
+                sender: .init(
+                    id: "earlierUserId",
+                    userName: "はなこ",
+                    profileImageStoragePath: "Account/earlierUserId/ProfileImages/a.jpg"
+                ),
+                comment: "いつもありがとう"
+            ),
+            .init(sender: .init(id: "laterUserId", userName: "じろう"), comment: "助かりました"),
         ]
         #expect(result == expected)
     }
@@ -62,7 +73,7 @@ struct HouseworkThanksMessageTest {
         let result = HouseworkThanksMessage.make(item: item, memberList: memberList)
 
         // Assert
-        #expect(result == [.init(senderName: "はなこ", comment: nil)])
+        #expect(result == [.init(sender: .init(id: "otherUserId", userName: "はなこ"), comment: nil)])
     }
 
     @Test("グループを抜けたなどで名前が分からない人のありがとうは出さない")

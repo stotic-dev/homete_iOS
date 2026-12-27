@@ -30,10 +30,13 @@ public struct ContributionSummaryTutorialContent: View {
                     userName: member.userName,
                     isMe: member.id == members.ownId,
                     monthlyPoint: .init(value: 120 - index * 40),
-                    achievedCount: 6 - index * 2
+                    achievedCount: 6 - index * 2,
+                    profileImageStoragePath: member.profileImageStoragePath
                 )
             }),
-            onTapShowAnalytics: {}
+            onTapShowAnalytics: {},
+            // サンプルのメンバーは画像を登録していないので、読み込まずに既定のアイコンを出す
+            profileIcon: { _, diameter in ProfileIcon(image: nil, diameter: diameter) }
         )
     }
 

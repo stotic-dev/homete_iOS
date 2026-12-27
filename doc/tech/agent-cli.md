@@ -97,7 +97,7 @@ printf '%s\n' \
 {"ok":true,"snapshot":{"availableActions":[{"arguments":[],"name":"dismiss","summary":"シートを下へスワイプして閉じる"}, …],
   "currentScreen":"houseworkComplete",
   "houseworkComplete":{"completedPoint":12,"effort":"hard","executors":[{"percentage":50,"userId":"own"},{"percentage":50,"userId":"partner"}],
-    "houseworkId":"laundry","isCompleting":false,"selectableMemberIds":["own","partner"],"title":"洗濯","totalPoint":12},
+    "houseworkId":"laundry","isCompleting":false,"selectableMembers":[{"userId":"own","userName":"たいち"},{"profileImageStoragePath":"Account/partner/ProfileImages/partner.jpg","userId":"partner","userName":"はなこ"}],"title":"洗濯","totalPoint":12},
   "todayHousework":{"completedCount":2,"incomplete":[{"id":"cleaning","point":20,"title":"掃除"}],"totalCount":3}}}
 ```
 
@@ -224,14 +224,14 @@ printf '%s\n' \
 | `paywall` | `retry`（取得に失敗したときだけ） / `closeAlert`（アラートが出ているときだけ。ほかの操作は並ばない） | `.retryTapped` / `.alertDismissed` |
 | `subscriptionManagement` | `changePlan` / `restorePurchases` / `manageSubscription`、`closeAlert`（復元の結果のアラートが出ているときだけ。ほかの操作は並ばない） | `SubscriptionManagementViewModel.Action.changePlanTapped` / `.restorePurchasesTapped` / `.manageSubscriptionTapped` / `.restoreResultDismissed` |
 | `subscriptionManagementPaywall` | `closePaywall`（プランの一覧の中身は `paywall-plan-change` で動かす） | `.paywallDismissed` |
-| `houseworkBoard` | `selectDate`（`date`: `yyyy-MM-dd`。`houseworkBoard.dates` のどれか） / `selectTab`（`tab`: `incomplete`・`completed`） | `HouseworkBoardViewModel.Action.dateSelected` / `.stateSelected` |
+| `houseworkBoard` | `selectDate`（`date`: `yyyy-MM-dd`。`houseworkBoard.selectableDateRange` の範囲の日。`dates` の両端に並ぶ選べない日は invalidArguments） / `selectTab`（`tab`: `incomplete`・`completed`） | `HouseworkBoardViewModel.Action.dateSelected` / `.stateSelected` |
 | `houseworkBoard` | `openCalendar` / `showPremium`（保存期間の案内を出しているときだけ） / `openTemplate` / `add` / `startSelecting` | `.yearMonthTapped` / `.storageLimitTapped` / `.houseworkTemplateTapped` / `.addTapped` / `.selectingChanged(true)` |
 | `houseworkBoard` | `complete`（`id`。未完了の家事があるときだけ） / `sendThanks`（`id`。ハートが出ている完了の家事だけ） / `menu`（`id`・`action`: その行の `menuActions` のどれか） | `.completeTapped` / `.thanksTapped` / `.menuActionSelected` |
 | `houseworkBoard` | `stopSelecting` / `toggleSelection`（`id`。選べる家事だけ） / `bulk`（`action`: `houseworkBoard.bulkActions` のどれか）（選択モードの間だけ。`startSelecting`・`openTemplate` と行の操作の代わりに並ぶ。日付・タブ・カレンダーの操作と `add` はそのまま並ぶ） | `.selectingChanged(false)` / `.selectionChanged` / `.bulkActionTapped` |
 | `houseworkBoard` | `retry`（読み込みに失敗したときだけ。ほかの操作は並ばない） | `.retryTapped` |
 | `houseworkBoard`・`incompleteHouseworkList` | `confirmPostpone` / `cancelPostpone`（まわす前の確認を出している間だけ） / `dismissError`（エラーが出ているときだけ）（ほかの操作は並ばない） | `HouseworkQuickActionViewModel.Action.postponeConfirmed` / `.postponeConfirmationDismissed` / `.errorDismissed`（ボードの書き込みのエラーは `HouseworkBoardViewModel.Action.errorDismissed`） |
 | `houseworkBoard` | `closePaywall` / `closeTemplate`（ペイウォール・家事テンプレートを全画面で出している間だけ。ほかの操作は並ばない） | `.fullScreenDismissed` |
-| `houseworkBoardDatePicker` | `selectCalendarDate`（`date`。カレンダーで選べる日） / `showPremium`（保存期間の案内を出しているときだけ） / `close` / `dismiss` | `.datePickerDateSelected` / `.datePickerStorageLimitTapped` / `.sheetDismissed` と、カレンダーが閉じきった `.sheetDisappeared` |
+| `houseworkBoardDatePicker` | `selectCalendarDate`（`date`。`houseworkBoard.selectableDateRange` の範囲の日） / `showPremium`（保存期間の案内を出しているときだけ） / `close` / `dismiss` | `.datePickerDateSelected` / `.datePickerStorageLimitTapped` / `.sheetDismissed` と、カレンダーが閉じきった `.sheetDisappeared` |
 | `houseworkRegister`・`houseworkThanks`・`houseworkAddHelper`（家事ボードから開いたとき） | `dismiss` | `.sheetDismissed` と `.sheetDisappeared` |
 | `houseworkComplete`（家事ボード・未完了の家事の一覧から開いたとき） | `houseworkComplete` と同じ。`dismiss` だけ送り先が変わる | `HouseworkBoardViewModel.Action.completionDismissed` / `IncompleteHouseworkListViewModel.Action.completionDismissed` |
 | `incompleteHouseworkList` | `complete`（`id`） / `menu`（`id`・`action`）（家事があるときだけ） | `IncompleteHouseworkListViewModel.Action.completeTapped` / `.menuActionSelected` |
@@ -322,6 +322,7 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `detail` | 家事詳細を開いた状態。今日の未完了の洗濯 `laundry`（メモ: チェック済みの洗剤 `detergent`・未チェックの柔軟剤 `softener`）。ほかにパートナーが完了にした料理 `cooking` がある |
 | `detail-completed` | `detail` と同じ家事で、パートナーが完了にした料理 `cooking` の詳細を開く |
 | `detail-postpone-same-title` | `detail` と同じ。明日にも洗濯 `laundry-tomorrow` があり、明日へまわすと確認のアラートを出す |
+| `detail-thanks-received` | 家事詳細を開いた状態。自分が今日完了にした洗濯 `laundry` に、パートナー（プロフィール画像を登録している）からありがとうが届いている。`houseworkDetail.thanksMessages` に送った人の名前と画像の保存先が出る |
 | `detail-images` | 家事詳細を開いた状態。プレミアムプランで、自分の画像 `own-image` と同居人の画像 `partner-image` を添えた今日の未完了の洗濯 `laundry`。足した画像のIDは `image-1` から順に振る |
 | `contribution` | ダッシュボード（テンプレート無し）。貢献度のサマリーカードを確かめる。今日に自分の洗濯 `laundry`（10pt）とパートナーの料理 `cooking`（30pt）、40日前に自分の掃除 `cleaning`（20pt）、半年前にパートナーの買い物 `shopping`（15pt）を終えている。起動時に取得済みなのは今日の分だけで、前の期間へ戻ると追加でフェッチする（無料プラン。3ヶ月より前は保存期間の案内を出す） |
 | `contribution-premium` | `contribution` と同じ。プレミアムプランを購読中（保存期間の制限と広告が無い） |
@@ -355,6 +356,7 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `board-write-fails-once` | `board` と同じ。最初の書き込みだけ失敗する |
 | `board-offline` | `board` と同じ。端末がオフラインと分かっていて（`NetworkStatusClient`が`false`を返す）、家事の操作はバックエンドを呼ばずにオフラインのエラーで止まる。エミュレーターでも動く |
 | `board-template` | `board` と同じ。今日の曜日の家事テンプレートに、まだ登録していない風呂掃除 `template-bath-20260101`（15pt）がある |
+| `board-template-requested` | `board-template` と同じ。今日のテンプレートの風呂掃除は登録済み（`bath-today`）で、自分がはなこさんにお願いしている。別の日へまわしたときのお願いの引き継ぎを、Emulator のドキュメントで確かめるのに使う |
 | `incomplete-list` | 今日の未完了の家事の一覧。`today` と同じ家事（洗濯 `laundry`・掃除 `cleaning` が未完了） |
 | `dashboard` | ダッシュボード。今日の未完了の洗濯 `laundry`（10pt）とパートナーが完了にした料理 `cooking`（30pt）、昨日のやり残しのゴミ出し `trash`（5pt）、4ヶ月前のやり残しの窓拭き `window`（15pt）。今日より前は3ヶ月分を読み込んだ状態から始めるので、窓拭きはまだ出ない（無料プラン・テンプレート無し） |
 | `dashboard-premium` | `dashboard` と同じ。プレミアムプランを購読中で、テンプレートを登録している。やり残しの末尾までスクロールすると窓拭きを読み込む |
@@ -578,6 +580,35 @@ CI（`ci_agent_tools.yml`）は、Ubuntuで、Dockerの公式イメージ `swift
 - Linuxでは文言の訳を引かない。文言を比べるときは日本語（String Catalogのキー）になる
 - CLI・行動テストが通る経路に、Apple専用のフレームワーク（CoreGraphics・AuthenticationServicesなど）を使うコードを入れると、CIのビルドが落ちる。`#if canImport(...)` で分けるか、経路の外に置く
 - 手元で同じことを確かめるなら、Docker（colima）で `swift:6.3-noble` を使う。GRDBのビルドに `libsqlite3-dev`、`make test-behavior` に `make` が要る（イメージに入っていない）。依存は `Package.linux.resolved` を `Package.resolved` に置いてから解決する（CIと同じ手順は `ci_agent_tools.yml` を見る）
+
+## モンキーテストで探す
+
+`make cli-monkey` は、全シナリオで `ls` に並んだ操作をランダムに選んで `do` し続け、次を探す（方式の判断は [ADR-0088](../adr/0088-cli-monkey-test-as-subprocess-script.md)）。ローカル専用で、CIでは流さない。
+
+| 種類（`kind`） | 見つけるもの |
+|---|---|
+| `crash` | プロセスの異常終了（`fatalError`・`precondition` を含む） |
+| `hang` | 1つのコマンドが `--timeout`（既定20秒）以内に返らない |
+| `notAvailable` | `availableActions` に並んだ操作が `actionNotAvailable`・`unknownAction` で返る |
+| `invalidArguments` | 妥当なつもりの引数が拒否された（推測の外れのこともある。下を参照） |
+| `unexpectedError` | それ以外の `ok:false`、JSONとして読めない出力 |
+| `deadEnd` | 操作が1つも並ばない |
+| `unsettled` | `do` が返したスナップショットと、直後の `ls` が食い違う |
+| `internalError` | モンキーのスクリプト自身の想定外の例外（ほかのシナリオ・シードの結果は残して報告に書く） |
+
+```bash
+make cli-monkey                                    # 全シナリオ × 5シード × 200ステップ（30秒ほど）
+make cli-monkey SEEDS=20 START_SEED=5 STEPS=300    # シードを変えて深く流す
+make cli-monkey SCENARIOS="board dashboard"        # シナリオを絞る
+make cli-monkey-replay INDEX=3                     # report.json の issues[3] の最小の手順を流し直す
+```
+
+- 結果は `Build/cli-monkey/report.json` に、問題の種類・画面ごとにまとめて書く。各件の `scenario`・`seed` と、縮めた手順 `minimal_steps`（`do <JSON>` の並び）があれば、同じことを起こせる。乱数はシナリオ名とシードから作るので、同じシナリオ・シードなら同じ手順になる
+- 引数の値は、スナップショットの値と操作の説明（`summary`）に書いた候補から選び、5%（`--invalid-rate`）はわざと不正な値（空文字・範囲外など）にする。わざと不正にした値の `invalidArguments` は数えない。推測が外れたときは、`invalidArguments` のメッセージが挙げた値（`（a・b）` など）で押し直し、それでも通らないものだけを残す。残った `invalidArguments` は、説明に候補が書かれていない・メッセージに候補が無い操作で推測が外れただけのことが多いので、CLIが正しく拒否しているかを見て切り分ける
+- `deadEnd` には、閉じた後（`isDismissed`・`finished`）・説明画面の通信中・起動の案内画面・空の一覧のように、意図して操作が並ばない終わりも入る
+- 見つけた問題を直したら、その手順を行動テストに書いて固定する
+
+エミュレーター向けは `make emulator-start` の後に `make cli-monkey BACKEND=emulator SCENARIOS="…"` で流す（対象は `ScenarioBackendTests` でエミュレーターに対応させたシナリオ）。CLIは起動のたびにエミュレーターの中身を消すので、`JOBS` に関係なく1本ずつ順に流す。1ステップ0.5秒ほどかかるので、シード・ステップは減らす（27シナリオ × 2シード × 100ステップで20分ほど）。エミュレーターが読む homete_backend は、上の「エミュレーターに向けて行動テストを流す」と同じく、**最新のmainで `npm run build` 済み**のものを指すこと。
 
 ## 画面をまたぐpush
 

@@ -48,6 +48,11 @@ struct TodayHouseworkSummaryComponent: View {
                 HouseworkQuickActionMenuContent(actions: menuActions(item)) {
                     onSelectMenuAction($0, item)
                 }
+            },
+            profileIcon: { storagePath, diameter in
+                ProfileImageLoader(storagePath: storagePath, diameter: diameter) { image in
+                    ProfileIcon(image: image, diameter: diameter)
+                }
             }
         )
         .sheet(isPresented: $isPresentingRegister) {

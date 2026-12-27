@@ -125,6 +125,8 @@ public struct HouseworkDetailSnapshot: Codable, Equatable, Sendable {
     public var error: String?
     /// 初めてありがとうを伝えた演出を出した回数
     public var thanksFeedbackCount: Int
+    /// 家事に届いたありがとう（送られた順）。送った人の名前とプロフィール画像を添えて出す
+    public var thanksMessages: [HouseworkThanksMessageSnapshot]
 
     public init(
         housework: HouseworkDetailItemSnapshot,
@@ -137,7 +139,8 @@ public struct HouseworkDetailSnapshot: Codable, Equatable, Sendable {
         postponeConfirmation: PostponeConfirmation? = nil,
         isPresentedMemoNotEditableAlert: Bool = false,
         error: String? = nil,
-        thanksFeedbackCount: Int = 0
+        thanksFeedbackCount: Int = 0,
+        thanksMessages: [HouseworkThanksMessageSnapshot] = []
     ) {
         self.housework = housework
         self.image = image
@@ -150,6 +153,7 @@ public struct HouseworkDetailSnapshot: Codable, Equatable, Sendable {
         self.isPresentedMemoNotEditableAlert = isPresentedMemoNotEditableAlert
         self.error = error
         self.thanksFeedbackCount = thanksFeedbackCount
+        self.thanksMessages = thanksMessages
     }
 
     @MainActor
@@ -180,8 +184,25 @@ public struct HouseworkDetailSnapshot: Codable, Equatable, Sendable {
             },
             isPresentedMemoNotEditableAlert: state.isPresentedMemoNotEditableAlert,
             error: state.error.map(SnapshotName.error),
-            thanksFeedbackCount: state.thanksFeedbackCount
+            thanksFeedbackCount: state.thanksFeedbackCount,
+            // iOSの家事詳細（HouseworkDetailView）と同じく、家事とメンバー一覧から作る
+            thanksMessages: HouseworkThanksMessage.make(item: state.item, memberList: viewModel.context.members)
+                .map { .init(sender: .init($0.sender), comment: $0.comment) }
         )
+    }
+
+}
+
+/// 家事詳細に出す、誰から届いたありがとうか
+public struct HouseworkThanksMessageSnapshot: Codable, Equatable, Sendable {
+
+    public var sender: MemberSnapshot
+    /// 添えられたコメント。メッセージを書かずに伝えたありがとうは`nil`
+    public var comment: String?
+
+    public init(sender: MemberSnapshot, comment: String? = nil) {
+        self.sender = sender
+        self.comment = comment
     }
 
 }

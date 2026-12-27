@@ -54,6 +54,10 @@ public struct HouseworkItem: Identifiable, Equatable, Sendable, Hashable, Codabl
     /// 旧バージョンのアプリによる上書きで参照が消えるのを、ルールで「一度持った`images`は残す」と検査するため、
     /// 空の配列と区別して持つ（`memo`と同じ考え方）。
     public let images: [HouseworkImage]? // swiftlint:disable:this discouraged_optional_collection
+    /// 同居人へのお願い。お願いしていない家事・取り下げた家事は`nil`（ADR-0087）
+    ///
+    /// 完了・やらない・未完了に戻す・別の日へまわすでは消さずに残す。書くのはhomete_backendの関数だけ。
+    public let request: HouseworkRequest?
 
     public init(
         id: String,
@@ -70,7 +74,8 @@ public struct HouseworkItem: Identifiable, Equatable, Sendable, Hashable, Codabl
         memo: HouseworkMemo? = nil,
         postponedFrom: HouseworkIndexedDate? = nil,
         postponedTo: HouseworkIndexedDate? = nil,
-        images: [HouseworkImage]? = nil // swiftlint:disable:this discouraged_optional_collection
+        images: [HouseworkImage]? = nil, // swiftlint:disable:this discouraged_optional_collection
+        request: HouseworkRequest? = nil
     ) {
         self.id = id
         self.indexedDate = indexedDate
@@ -87,6 +92,7 @@ public struct HouseworkItem: Identifiable, Equatable, Sendable, Hashable, Codabl
         self.postponedFrom = postponedFrom
         self.postponedTo = postponedTo
         self.images = images
+        self.request = request
     }
 
     /// 完了にする
@@ -120,7 +126,8 @@ public struct HouseworkItem: Identifiable, Equatable, Sendable, Hashable, Codabl
             memo: memo,
             postponedFrom: postponedFrom,
             postponedTo: postponedTo,
-            images: images
+            images: images,
+            request: request
         )
     }
 
@@ -156,7 +163,8 @@ public struct HouseworkItem: Identifiable, Equatable, Sendable, Hashable, Codabl
             memo: memo,
             postponedFrom: postponedFrom,
             postponedTo: postponedTo,
-            images: images
+            images: images,
+            request: request
         )
     }
 
@@ -233,7 +241,8 @@ public struct HouseworkItem: Identifiable, Equatable, Sendable, Hashable, Codabl
             memo: memo,
             postponedFrom: postponedFrom,
             postponedTo: postponedTo,
-            images: images
+            images: images,
+            request: request
         )
     }
 
@@ -253,7 +262,8 @@ public struct HouseworkItem: Identifiable, Equatable, Sendable, Hashable, Codabl
             memo: memo,
             postponedFrom: postponedFrom,
             postponedTo: postponedTo,
-            images: images
+            images: images,
+            request: request
         )
     }
 
@@ -274,7 +284,8 @@ public struct HouseworkItem: Identifiable, Equatable, Sendable, Hashable, Codabl
             memo: memo,
             postponedFrom: postponedFrom,
             postponedTo: postponedTo,
-            images: images
+            images: images,
+            request: request
         )
     }
 
@@ -309,7 +320,8 @@ public struct HouseworkItem: Identifiable, Equatable, Sendable, Hashable, Codabl
             memo: memo,
             postponedFrom: postponedFrom,
             postponedTo: postponedTo,
-            images: images
+            images: images,
+            request: request
         )
     }
 
@@ -364,7 +376,8 @@ private extension HouseworkItem {
             memo: memo,
             postponedFrom: postponedFrom,
             postponedTo: postponedTo,
-            images: images
+            images: images,
+            request: request
         )
     }
 
@@ -447,7 +460,8 @@ public extension HouseworkItem {
             memo: memo,
             postponedFrom: indexedDate,
             postponedTo: nil,
-            images: images
+            images: images,
+            request: request
         )
     }
 
@@ -455,6 +469,7 @@ public extension HouseworkItem {
     ///
     /// テンプレートの家事は、その日に同じテンプレートIDの記録が無いと仮想表示で出てしまう（ADR-0003）。
     /// 「やらない」にして`postponedTo`を付け、テンプレートからは出さず、画面にも出さない記録として残す。
+    /// お願い（`request`）は外す。まわす先の家事へ引き継ぐため（ADR-0087）。
     func markedAsPostponed(to destination: HouseworkIndexedDate) -> Self {
         .init(
             id: id,
@@ -471,7 +486,8 @@ public extension HouseworkItem {
             memo: memo,
             postponedFrom: postponedFrom,
             postponedTo: destination,
-            images: images
+            images: images,
+            request: nil
         )
     }
 
@@ -479,6 +495,7 @@ public extension HouseworkItem {
     ///
     /// テンプレートIDは、その日にテンプレートから生成された1件の家事であることを表すため引き継がない
     /// （`makeRedone`と同じ考え方）。メモは引き継ぐ。画像は`makeRedone`と同じ理由で引き継がず、元の日の記録に残る。
+    /// お願い（`request`）は引き継ぐ。お願いは別の日へまわしても残すため（ADR-0087）。
     /// - Parameters:
     ///   - metaData: まわす先の日付
     ///   - now: 作成日時
@@ -496,7 +513,35 @@ public extension HouseworkItem {
             createdAt: now,
             memo: memo,
             postponedFrom: indexedDate,
-            postponedTo: nil
+            postponedTo: nil,
+            request: request
+        )
+    }
+
+    /// テンプレートの家事をまわす先の同じテンプレートの家事にまとめるときに、まとめた先へお願いを引き継ぐ
+    ///
+    /// まとめた先はテンプレートから出している未登録の家事なので、作成日時を付けて新しいドキュメントとして作る。
+    /// - Parameters:
+    ///   - request: 引き継ぐお願い
+    ///   - now: 作成日時
+    func carryingRequest(_ request: HouseworkRequest, at now: Date) -> Self {
+        .init(
+            id: id,
+            indexedDate: indexedDate,
+            title: title,
+            point: point,
+            state: state,
+            executors: executors,
+            effort: effort,
+            executedAt: executedAt,
+            templateHouseworkItemId: templateHouseworkItemId,
+            thanks: thanks,
+            createdAt: now,
+            memo: memo,
+            postponedFrom: postponedFrom,
+            postponedTo: postponedTo,
+            images: images,
+            request: request
         )
     }
 
@@ -517,13 +562,25 @@ public extension HouseworkItem {
     /// 値が無くてエンコードされなかったフィールドは、書き込むときに消す（`executedAt`を未完了で消すときなど）。
     /// 画像の参照（`images`）は含めない。手元の古い記録から家事を書き換えたときに、同居人が足した・消した画像の参照を
     /// 古い内容に戻さないため。画像の参照は配列への追記・取り除きだけで書く（ADR-0067）。
+    /// お願い（`request`）も含めない。homete_backendの関数だけが書くもので、手元の古い記録で同居人がしたお願い・取り下げを
+    /// 巻き戻さないため（ADR-0087）。
     static var writtenFieldNames: [String] {
-        CodingKeys.allCases.filter { $0 != .images }.map(\.stringValue)
+        CodingKeys.allCases.filter { $0 != .images && $0 != .request }.map(\.stringValue)
     }
 
     /// 家事のドキュメントを新しく作るときに書くフィールドの名前（画像の参照を含む）
+    ///
+    /// お願い（`request`）は含めない。お願いは通知と一緒にhomete_backendの関数が書く（ADR-0087）。
     static var creationFieldNames: [String] {
-        CodingKeys.allCases.map(\.stringValue)
+        CodingKeys.allCases.filter { $0 != .request }.map(\.stringValue)
+    }
+
+    /// テンプレートの家事を別の日へまわすときに書くフィールドの名前（`writtenFieldNames`にお願いを足したもの）
+    ///
+    /// まわす先に新しく作る家事へお願いを引き継ぎ、元の日に残す記録からはお願いを消すために、お願いも書く。
+    /// Firestoreのルールは、作成時にお願いを書くことと、更新でお願いを消すことを許す（ADR-0087）。
+    static var templatePostponeFieldNames: [String] {
+        CodingKeys.allCases.filter { $0 != .images }.map(\.stringValue)
     }
 
     internal enum CodingKeys: String, CodingKey, CaseIterable {
@@ -544,6 +601,7 @@ public extension HouseworkItem {
         case postponedFrom
         case postponedTo
         case images
+        case request
 
     }
 
@@ -558,6 +616,7 @@ public extension HouseworkItem {
     /// メモを一度も書いていない家事は`memo`を持たないため、`nil`として読む（ADR-0034）。
     /// 別の日へまわしていない家事は`postponedFrom`・`postponedTo`を持たないため、`nil`として読む。
     /// 画像を一度も添えていない家事は`images`を持たないため、`nil`として読む（ADR-0067）。
+    /// お願いしていない家事は`request`を持たないため、`nil`として読む（ADR-0087）。
     /// 保持期限（`expiredAt`）はCloud Functionsだけが書くフィールドで、アプリでは読まない。
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -583,7 +642,8 @@ public extension HouseworkItem {
             memo: container.decodeIfPresent(HouseworkMemo.self, forKey: .memo),
             postponedFrom: container.decodeIfPresent(HouseworkIndexedDate.self, forKey: .postponedFrom),
             postponedTo: container.decodeIfPresent(HouseworkIndexedDate.self, forKey: .postponedTo),
-            images: container.decodeIfPresent([HouseworkImage].self, forKey: .images)
+            images: container.decodeIfPresent([HouseworkImage].self, forKey: .images),
+            request: container.decodeIfPresent(HouseworkRequest.self, forKey: .request)
         )
     }
 
@@ -609,6 +669,7 @@ public extension HouseworkItem {
         try container.encodeIfPresent(postponedFrom, forKey: .postponedFrom)
         try container.encodeIfPresent(postponedTo, forKey: .postponedTo)
         try container.encodeIfPresent(images, forKey: .images)
+        try container.encodeIfPresent(request, forKey: .request)
     }
 
 }

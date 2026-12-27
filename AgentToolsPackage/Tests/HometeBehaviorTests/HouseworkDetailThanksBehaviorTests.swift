@@ -65,7 +65,12 @@ struct HouseworkDetailThanksBehaviorTests {
                 currentScreen: .houseworkDetail,
                 availableActions: detailActions(primaryAction: "editThanksMessage"),
                 houseworkDetailHost: .init(housework: cooking),
-                houseworkDetail: detail(primaryAction: "editThanksMessage", thanksFeedbackCount: 1)
+                houseworkDetail: detail(
+                    primaryAction: "editThanksMessage",
+                    thanksFeedbackCount: 1,
+                    // 送った自分（プロフィール画像を登録していない）のありがとうとして、詳細に出す
+                    thanksMessages: [.init(sender: .own, comment: "助かったよ")]
+                )
             ),
             ownThanks: .init(comment: "助かったよ", sentAt: sentAt)
         )
@@ -108,13 +113,18 @@ struct HouseworkDetailThanksBehaviorTests {
         executorIds: ["partner"]
     )
 
-    private func detail(primaryAction: String, thanksFeedbackCount: Int = 0) -> HouseworkDetailSnapshot {
+    private func detail(
+        primaryAction: String,
+        thanksFeedbackCount: Int = 0,
+        thanksMessages: [HouseworkThanksMessageSnapshot] = []
+    ) -> HouseworkDetailSnapshot {
         .init(
             housework: cooking,
             image: .init(addState: "hidden"),
             primaryAction: primaryAction,
             menuActions: ["addHelper", "redo", "returnToIncomplete", "remove"],
-            thanksFeedbackCount: thanksFeedbackCount
+            thanksFeedbackCount: thanksFeedbackCount,
+            thanksMessages: thanksMessages
         )
     }
 

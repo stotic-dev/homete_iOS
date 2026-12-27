@@ -63,7 +63,7 @@ struct DashboardBehaviorTests {
             houseworkId: "trash",
             title: "ゴミ出し",
             effort: "normal",
-            selectableMemberIds: ["own", "partner"],
+            selectableMembers: [.own, .partner],
             executors: [.init(userId: "own", percentage: 100)],
             totalPoint: 5
         )
@@ -115,7 +115,12 @@ struct DashboardBehaviorTests {
         expected.todayHousework = .init(incomplete: [], completedCount: 2, totalCount: 2)
         expected.contributionSummary = .init(members: [
             .init(userId: "own", point: 10, achievedCount: 1),
-            .init(userId: "partner", point: 30, achievedCount: 1),
+            .init(
+                userId: "partner",
+                point: 30,
+                achievedCount: 1,
+                profileImageStoragePath: "Account/partner/ProfileImages/partner.jpg"
+            ),
         ])
         #expect(driver.snapshot == expected)
     }
