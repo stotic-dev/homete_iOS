@@ -38,6 +38,14 @@ public struct HouseworkDetailActionMenuContent: View {
     HouseworkDetailActionMenuContent(actions: [.postpone, .remove], onTap: { _ in })
 }
 
+#Preview("HouseworkDetailActionMenuContent_未完了_お願いできる", traits: .sizeThatFitsLayout) {
+    HouseworkDetailActionMenuContent(actions: [.request, .postpone, .remove], onTap: { _ in })
+}
+
+#Preview("HouseworkDetailActionMenuContent_未完了_お願い中", traits: .sizeThatFitsLayout) {
+    HouseworkDetailActionMenuContent(actions: [.reassignRequest, .withdrawRequest, .postpone, .remove], onTap: { _ in })
+}
+
 #Preview("HouseworkDetailActionMenuContent_完了", traits: .sizeThatFitsLayout) {
     HouseworkDetailActionMenuContent(
         actions: [.addHelper, .redo, .returnToIncomplete, .remove],
