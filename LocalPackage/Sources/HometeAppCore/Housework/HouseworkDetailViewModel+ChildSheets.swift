@@ -31,6 +31,26 @@ extension HouseworkDetailViewModel {
         completion = nil
     }
 
+    func presentThanks() {
+        guard thanks == nil else { return }
+        thanks = HouseworkThanksViewModel(
+            item: state.item,
+            sentThanks: state.item.sentThanks(ownUserId: context.account.id),
+            step: .thanks,
+            account: context.account,
+            houseworkListStore: houseworkListStore,
+            tasks: tasks,
+            onFinish: { [weak self] outcome in
+                self?.thanksFinished(outcome)
+            }
+        )
+    }
+
+    func closeThanks() {
+        thanks?.close()
+        thanks = nil
+    }
+
     func presentAddHelper() {
         guard addHelper == nil else { return }
         addHelper = HouseworkAddHelperViewModel(

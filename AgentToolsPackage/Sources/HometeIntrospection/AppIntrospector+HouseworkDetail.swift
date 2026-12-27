@@ -41,6 +41,9 @@ extension AppIntrospector {
         if detail.completion != nil {
             return .houseworkComplete
         }
+        if detail.thanks != nil {
+            return .houseworkThanks
+        }
         if detail.memoEdit != nil {
             return .houseworkMemoEdit
         }
@@ -48,9 +51,6 @@ extension AppIntrospector {
             return .houseworkAddHelper
         }
         switch detail.state.presentedSheet {
-        case .thanks:
-            return .houseworkThanks
-
         case .postponeDatePicker:
             return .houseworkPostponeDatePicker
 
@@ -64,7 +64,7 @@ extension AppIntrospector {
     func houseworkDetailCoversTabBar(_ host: any HouseworkDetailHosting) -> Bool {
         guard let detail = host.detail else { return false }
         let state = detail.state
-        return detail.completion != nil || detail.memoEdit != nil || detail.addHelper != nil
+        return detail.completion != nil || detail.thanks != nil || detail.memoEdit != nil || detail.addHelper != nil
             || state.presentedSheet != nil || detail.image.state.isUploading
             || houseworkDetailImageModalActions(detail.image, host: host) != nil
             || state.isProcessing || state.postponeConfirmation != nil || state.isPresentedMemoNotEditableAlert
@@ -81,6 +81,14 @@ extension AppIntrospector {
         }
         if let completion = detail.completion {
             return completionActions(completion) { detail.send(.completionDismissed) }
+        }
+        if detail.thanks != nil {
+            return [
+                AvailableAction("dismiss", summary: "シートを下へスワイプして閉じる") { _ in
+                    detail.send(.thanksDismissed)
+                    detail.send(.thanksDisappeared)
+                },
+            ]
         }
         if let memoEdit = detail.memoEdit {
             return memoEditActions(memoEdit) { detail.send(.memoEditDismissed) }
@@ -110,7 +118,7 @@ extension AppIntrospector {
 
 private extension AppIntrospector {
 
-    /// ありがとう・カレンダーのシートの操作
+    /// カレンダーのシートの操作
     ///
     /// iOSではシートを閉じ始めた後、閉じきると`sheetDisappeared`が届くので、続けて送る
     func detailSheetActions(
@@ -122,7 +130,6 @@ private extension AppIntrospector {
             detail.send(.sheetDismissed)
             detail.send(.sheetDisappeared(sheet))
         }
-        guard sheet == .postponeDatePicker else { return [dismiss] }
         return [
             AvailableAction(
                 "selectPostponeDate",
