@@ -256,6 +256,43 @@ private extension HouseworkDetailItemListContent {
     .setupEnvironmentForPreview()
 }
 
+#Preview("HouseworkDetailItemListContent_同居人にお願い中", traits: .sizeThatFitsLayout) {
+    HouseworkDetailItemListContent(
+        cohabitantMemberList: .init(
+            value: [.init(id: "own", userName: "たいち"), .init(id: "partner", userName: "はなこ")],
+            ownId: "own"
+        ),
+        profileIcon: ProfileIcon.preview,
+        item: .makeForPreview(
+            title: "ゴミ出し",
+            point: 10,
+            request: .init(requesteeId: "partner", requesterId: "own", requestedAt: .distantPast)
+        )
+    )
+    .padding()
+    .setupEnvironmentForPreview()
+}
+
+#Preview("HouseworkDetailItemListContent_お願いされた家事を済ませた", traits: .sizeThatFitsLayout) {
+    HouseworkDetailItemListContent(
+        cohabitantMemberList: .init(
+            value: [.init(id: "own", userName: "たいち"), .init(id: "partner", userName: "はなこ")],
+            ownId: "own"
+        ),
+        profileIcon: ProfileIcon.preview,
+        item: .makeForPreview(
+            title: "ゴミ出し",
+            point: 10,
+            state: .completed,
+            executorId: "own",
+            executedAt: .distantPast,
+            request: .init(requesteeId: "own", requesterId: "partner", requestedAt: .distantPast)
+        )
+    )
+    .padding()
+    .setupEnvironmentForPreview()
+}
+
 #Preview("HouseworkDetailItemListContent_お願いした家事が済んだ", traits: .sizeThatFitsLayout) {
     HouseworkDetailItemListContent(
         cohabitantMemberList: .init(
