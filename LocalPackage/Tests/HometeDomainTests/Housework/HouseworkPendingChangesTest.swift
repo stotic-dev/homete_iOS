@@ -192,8 +192,8 @@ struct HouseworkPendingChangesTest {
             == .init(applied: reflected, isEmpty: true))
     }
 
-    @Test("成功の応答の後に届いたリスナーの値は、変わっていなくても正として、変更を外す")
-    func receive_afterSucceeded_serverWins() {
+    @Test("成功の応答の後に、その家事の反映を含まないリスナーの値が届いても、変更を出し続ける")
+    func receive_afterSucceeded_withoutReflection_keeps() {
         // Arrange
 
         let server = list([laundry, dishes])
@@ -201,10 +201,38 @@ struct HouseworkPendingChangesTest {
         changes.add(.replacing([laundryCompletedByOwn]), for: 0)
         changes.markSent(0, server: server)
         changes.markSucceeded(0, server: server)
+        // ほかの日の取り直しや同居人の変更で、洗濯がまだ変わっていない値が届いた
+        let dishesDoneByPartner = HouseworkItem.makeForTest(
+            id: "dishes",
+            indexedDate: day,
+            title: "皿洗い",
+            point: 5,
+            state: .completed,
+            executorId: "partner"
+        )
+        let unrelated = list([laundry, dishesDoneByPartner])
 
         // Act
 
-        changes.receive(server)
+        changes.receive(unrelated)
+
+        // Assert
+
+        #expect(changes.applied(to: unrelated) == list([laundryCompletedByOwn, dishesDoneByPartner]))
+    }
+
+    @Test("関数を呼んだ後に、サーバーの家事が楽観的に出した値と同じになったら、変更を外す")
+    func markSent_sameAsServer_settles() {
+        // Arrange
+
+        let server = list([laundryCompletedByOwn, dishes])
+        var changes = HouseworkPendingChanges()
+        // 書き込んでも値が変わらない操作（同じ担当者のまま手伝った人を保存した、など）
+        changes.add(.replacing([laundryCompletedByOwn]), for: 0)
+
+        // Act
+
+        changes.markSent(0, server: server)
 
         // Assert
 
@@ -375,6 +403,37 @@ struct HouseworkPendingChangesTest {
 
         #expect(ChangesResult(applied: changes.applied(to: reflected), isEmpty: changes.isEmpty)
             == .init(applied: reflected, isEmpty: true))
+    }
+
+    @Test("まだ登録されていない家事を完了にした直後にもう一度やると、完了の反映が届いても、足した家事を出し続ける")
+    func inserting_afterCompletingUnregistered_keeps() {
+        // Arrange
+
+        let redoneLocally = HouseworkItem.makeForTest(
+            id: "temporary",
+            indexedDate: day,
+            title: "洗濯",
+            point: 10,
+            state: .completed,
+            executorId: "own"
+        )
+        var changes = HouseworkPendingChanges()
+        // テンプレートから出している洗濯（サーバーには無い）を完了にし、続けてもう一度やるにした
+        changes.add(.replacing([laundryCompletedByOwn]), for: 0)
+        changes.markSent(0, server: list([dishes]))
+        changes.add(.inserting(redoneLocally), for: 1)
+        changes.markSucceeded(0, server: list([dishes]))
+        changes.markSent(1, server: list([dishes]))
+        // 完了の反映だけが届き、その日の洗濯が1件になった
+        let completedReflected = list([dishes, laundryCompletedOnServer])
+
+        // Act
+
+        changes.receive(completedReflected)
+
+        // Assert
+
+        #expect(changes.applied(to: completedReflected) == list([dishes, laundryCompletedOnServer, redoneLocally]))
     }
 
     @Test("足した家事は、反映が届くまで、置き換えずにその日の後ろに出す")

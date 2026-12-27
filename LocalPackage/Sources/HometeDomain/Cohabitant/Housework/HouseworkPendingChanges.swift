@@ -13,11 +13,13 @@ import Foundation
 /// 変更を外すのは次のとき。外すと、その家事はサーバーの値で出る。
 /// - 操作が失敗した。その操作の変更だけを外す（画面が元に戻る）
 /// - 関数を呼んでから、サーバーの家事が変わった（反映がリスナーに届いた）。楽観的に出した値と違っても、サーバーの値を正とする
-/// - 成功の応答の後に、リスナーの値が届いた。サーバーは書き込んでから応答を返すので、応答の後に届く値はその書き込みを含む。
-///   書き込んでも値が変わらなかった家事（同じ担当者で手伝った人を保存したなど）は、ここで外れる
+/// - 関数を呼んだ後に、サーバーの家事が楽観的に出した値と同じになった（書き込んでも値が変わらない操作を含む）
 ///
-/// 同じ家事への前の変更が残っている間は、続けて積んだ変更の「呼んだ時点のサーバーの家事」を決めない。
-/// 前の操作の分だけ変わったサーバーの値を、後の操作の反映と取り違えて外さないようにするため。
+/// 応答が来ただけでは外さない。リスナーの値は、ほかの日の取り直しや同居人の変更でも届くため、
+/// 応答の後に届いた値が、その操作の書き込みを含むとは限らないから。
+///
+/// 同じ家事（足す家事なら、同じ日・同じ名前の家事）への前の変更が残っている間は、続けて積んだ変更の
+/// 「呼んだ時点のサーバーの家事」を決めない。前の操作の分だけ変わったサーバーの値を、後の操作の反映と取り違えて外さないようにするため。
 /// 前の変更が外れたときのサーバーの値を、後の変更の基準にする。
 struct HouseworkPendingChanges: Equatable {
 
@@ -70,7 +72,7 @@ extension HouseworkPendingChanges {
     /// 操作が成功した
     ///
     /// サーバーが決める値（担当者のポイント）は、手元でもサーバーと同じ規則で出しているので、応答では置き換えない。
-    /// 違っていても、応答の後に届くリスナーの値で置き換わる。
+    /// 違っていても、反映がリスナーに届いたときにサーバーの値で置き換わる。
     /// - Parameter skippedIds: サーバーが何もしなかった家事のID。その家事の変更を外す
     mutating func markSucceeded(
         _ operationId: OperationID,
@@ -78,9 +80,6 @@ extension HouseworkPendingChanges {
         skippedIds: Set<String> = []
     ) {
         changes.removeAll { $0.operationId == operationId && skippedIds.contains($0.item.id) }
-        for index in changes.indices where changes[index].operationId == operationId {
-            changes[index].isResponded = true
-        }
         settle(with: server)
     }
 
@@ -92,7 +91,6 @@ extension HouseworkPendingChanges {
 
     /// リスナーでサーバーの家事が届いた
     mutating func receive(_ server: StoredAllHouseworkList) {
-        changes.removeAll(where: \.isResponded)
         settle(with: server)
     }
 
@@ -133,20 +131,18 @@ private extension HouseworkPendingChanges {
         while true {
             captureBaselines(from: server)
             let count = changes.count
-            changes.removeAll { change in
-                change.baseline.map { $0 != Baseline(of: change, in: server) } ?? false
-            }
+            changes.removeAll { $0.isSettled(in: server) }
             guard changes.count != count else { return }
         }
     }
 
-    /// 呼んだ変更のうち、同じ家事への前の変更が残っていないものに、今のサーバーの家事を基準として持たせる
+    /// 呼んだ変更のうち、同じものへの前の変更が残っていないものに、今のサーバーの家事を基準として持たせる
     mutating func captureBaselines(from server: StoredAllHouseworkList) {
         for index in changes.indices where changes[index].isSent && changes[index].baseline == nil {
-            let target = changes[index].target
-            guard !changes[..<index].contains(where: { $0.target == target }) else { continue }
+            let change = changes[index]
+            guard !changes[..<index].contains(where: { $0.overlaps(change) }) else { continue }
 
-            changes[index].baseline = Baseline(of: changes[index], in: server)
+            changes[index].baseline = Baseline(of: change, in: server)
         }
     }
 
@@ -164,24 +160,29 @@ private extension HouseworkPendingChanges {
         var item: HouseworkItem
         /// 関数を呼んだか
         var isSent = false
-        /// 成功の応答が来たか
-        var isResponded = false
         /// 反映が届いたかを比べる、サーバーの家事。呼ぶ前と、同じ家事への前の変更が残っている間は`nil`
         var baseline: Baseline?
 
-        var key: Key {
-            Key(item)
+        /// 外してサーバーの値を出してよいか
+        ///
+        /// 基準を決めた（関数を呼んだ）後に、サーバーの家事が基準から変わったか、楽観的に出した値と同じになったら外す
+        func isSettled(in server: StoredAllHouseworkList) -> Bool {
+            guard let baseline else { return false }
+            if baseline != Baseline(of: self, in: server) {
+                return true
+            }
+            return kind == .replacing && server.item(item) == item
         }
 
-        /// 前の変更と同じものを変えているかを見る単位
-        var target: Target {
-            switch kind {
-            case .replacing:
-                .item(key)
-
-            case .inserting:
-                .sameTitle(item.indexedDate, item.title)
+        /// 前の変更と同じものを変えているか
+        ///
+        /// 足す家事はサーバーが作る家事のIDが分からず、同じ日・同じ名前の件数で反映を見るので、
+        /// 同じ日・同じ名前の家事への変更とも重なるとみなす（未登録の家事を完了にすると、その名前の件数が増えるため）
+        func overlaps(_ other: Change) -> Bool {
+            if kind == .replacing, other.kind == .replacing {
+                return item.indexedDate == other.item.indexedDate && item.id == other.item.id
             }
+            return item.indexedDate == other.item.indexedDate && item.title == other.item.title
         }
 
     }
@@ -190,27 +191,6 @@ private extension HouseworkPendingChanges {
 
         case replacing
         case inserting
-
-    }
-
-    struct Key: Hashable {
-
-        let indexedDate: HouseworkIndexedDate
-        let id: String
-
-        init(_ item: HouseworkItem) {
-            indexedDate = item.indexedDate
-            id = item.id
-        }
-
-    }
-
-    enum Target: Hashable {
-
-        /// 置き換える家事
-        case item(Key)
-        /// 足す家事と同じ日・同じ名前の家事（サーバーが作る家事のIDは分からないため）
-        case sameTitle(HouseworkIndexedDate, String)
 
     }
 
