@@ -34,8 +34,11 @@ struct HouseworkDetailViewModelThanksTest {
 
         // Assert
 
-        #expect(viewModel.thanks?.item == .init(originalItem: completedByPartner, isRegistered: true))
-        #expect(viewModel.thanks?.state == .init(draft: .init(sentThanks: nil)))
+        let expected = ThanksResult(
+            state: .init(item: boardItem),
+            thanks: .init(item: boardItem, state: .init(draft: .init(sentThanks: nil)))
+        )
+        #expect(ThanksResult(viewModel) == expected)
     }
 
     @Test("下へスワイプすると、ありがとうを伝えるシートを閉じ、シートのViewModelも閉じる")
@@ -52,8 +55,8 @@ struct HouseworkDetailViewModelThanksTest {
 
         // Assert
 
-        #expect(viewModel.thanks == nil)
-        #expect(thanks?.isClosed == true)
+        let expected = ThanksResult(state: .init(item: boardItem), thanks: nil, isReleasedSheetClosed: true)
+        #expect(ThanksResult(viewModel, released: thanks) == expected)
     }
 
     @Test("送っている途中は、下へスワイプしても閉じない")
@@ -71,7 +74,14 @@ struct HouseworkDetailViewModelThanksTest {
 
         // Assert
 
-        #expect(viewModel.thanks?.state == .init(draft: .init(message: "ありがとう", sentThanks: nil), isSending: true))
+        let expected = ThanksResult(
+            state: .init(item: boardItem),
+            thanks: .init(
+                item: boardItem,
+                state: .init(draft: .init(message: "ありがとう", sentThanks: nil), isSending: true)
+            )
+        )
+        #expect(ThanksResult(viewModel) == expected)
     }
 
     @Test("シートで初めてありがとうを伝えると、シートを手放し、閉じきるのを待って演出を出す")
@@ -90,13 +100,12 @@ struct HouseworkDetailViewModelThanksTest {
 
         // Assert
 
-        let expected = HouseworkDetailViewModel.State(
-            item: .init(originalItem: completedByPartner, isRegistered: true),
-            hasPendingThanksFeedback: true
+        let expected = ThanksResult(
+            state: .init(item: boardItem, hasPendingThanksFeedback: true),
+            thanks: nil,
+            isReleasedSheetClosed: true
         )
-        #expect(viewModel.thanks == nil)
-        #expect(thanks?.isClosed == true)
-        #expect(viewModel.state == expected)
+        #expect(ThanksResult(viewModel, released: thanks) == expected)
     }
 
     @Test("シートが閉じきると、待っていた演出を出す")
@@ -115,11 +124,8 @@ struct HouseworkDetailViewModelThanksTest {
 
         // Assert
 
-        let expected = HouseworkDetailViewModel.State(
-            item: .init(originalItem: completedByPartner, isRegistered: true),
-            thanksFeedbackCount: 1
-        )
-        #expect(viewModel.state == expected)
+        let expected = ThanksResult(state: .init(item: boardItem, thanksFeedbackCount: 1), thanks: nil)
+        #expect(ThanksResult(viewModel) == expected)
     }
 
     @Test("ありがとうを伝えずに閉じきっても、演出を出さない")
@@ -136,11 +142,46 @@ struct HouseworkDetailViewModelThanksTest {
 
         // Assert
 
-        #expect(viewModel.state == .init(item: .init(originalItem: completedByPartner, isRegistered: true)))
+        #expect(ThanksResult(viewModel) == ThanksResult(state: .init(item: boardItem), thanks: nil))
     }
 
     // MARK: - Helper
 
     private let fixture = HouseworkDetailViewModelFixture()
+    private var boardItem: HouseworkBoardItem {
+        .init(originalItem: completedByPartner, isRegistered: true)
+    }
+
+}
+
+/// 家事詳細の状態と、その上に出しているありがとうを伝えるシートの中身
+private struct ThanksResult: Equatable {
+
+    struct Sheet: Equatable {
+
+        let item: HouseworkBoardItem
+        let state: HouseworkThanksViewModel.State
+
+    }
+
+    let state: HouseworkDetailViewModel.State
+    let thanks: Sheet?
+    /// 手放したシートのViewModelが閉じたか。手放したシートを見ないときは`nil`
+    let isReleasedSheetClosed: Bool?
+
+    init(state: HouseworkDetailViewModel.State, thanks: Sheet?, isReleasedSheetClosed: Bool? = nil) {
+        self.state = state
+        self.thanks = thanks
+        self.isReleasedSheetClosed = isReleasedSheetClosed
+    }
+
+    @MainActor
+    init(_ viewModel: HouseworkDetailViewModel, released: HouseworkThanksViewModel? = nil) {
+        self.init(
+            state: viewModel.state,
+            thanks: viewModel.thanks.map { Sheet(item: $0.item, state: $0.state) },
+            isReleasedSheetClosed: released?.isClosed
+        )
+    }
 
 }

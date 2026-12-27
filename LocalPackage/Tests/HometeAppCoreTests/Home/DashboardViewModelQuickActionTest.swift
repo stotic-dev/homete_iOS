@@ -44,7 +44,15 @@ struct DashboardViewModelQuickActionTest {
 
         // Assert
 
-        #expect(viewModel.today.completion?.item == HouseworkBoardItem(originalItem: laundry, isRegistered: true))
+        let expected = DashboardSheets(
+            today: .init(
+                item: .init(originalItem: laundry, isRegistered: true),
+                state: .init(allocation: .init(memberIds: ["own"], selectedIds: ["own"], basePoint: 10))
+            ),
+            past: nil,
+            quickActions: .init()
+        )
+        #expect(DashboardSheets(viewModel) == expected)
     }
 
     @Test("やり残している家事の行のメニューで「完了にする」を選ぶと、やり残している家事が完了にするシートを出す")
@@ -59,8 +67,15 @@ struct DashboardViewModelQuickActionTest {
 
         // Assert
 
-        let expected = HouseworkBoardItem(originalItem: trash, isRegistered: true)
-        #expect(viewModel.pastIncomplete.completion?.item == expected)
+        let expected = DashboardSheets(
+            today: nil,
+            past: .init(
+                item: .init(originalItem: trash, isRegistered: true),
+                state: .init(allocation: .init(memberIds: ["own"], selectedIds: ["own"], basePoint: 5))
+            ),
+            quickActions: .init()
+        )
+        #expect(DashboardSheets(viewModel) == expected)
     }
 
     @Test("やり残している家事の行のメニューで「やらない」を選ぶと、クイックアクションで「やらない」にする")
@@ -138,6 +153,37 @@ private extension DashboardViewModelQuickActionTest {
             calendar: .japanese,
             tasks: tasks,
             resubscribe: { _ in }
+        )
+    }
+
+}
+
+/// ダッシュボードの上に出しているもの。今日の家事・やり残している家事の完了にするシートと、行のクイックアクションの確認・エラー
+private struct DashboardSheets: Equatable {
+
+    struct Completion: Equatable {
+
+        let item: HouseworkBoardItem
+        let state: HouseworkCompleteViewModel.State
+
+    }
+
+    let today: Completion?
+    let past: Completion?
+    let quickActions: HouseworkQuickActionViewModel.State
+
+    init(today: Completion?, past: Completion?, quickActions: HouseworkQuickActionViewModel.State) {
+        self.today = today
+        self.past = past
+        self.quickActions = quickActions
+    }
+
+    @MainActor
+    init(_ viewModel: DashboardViewModel) {
+        self.init(
+            today: viewModel.today.completion.map { Completion(item: $0.item, state: $0.state) },
+            past: viewModel.pastIncomplete.completion.map { Completion(item: $0.item, state: $0.state) },
+            quickActions: viewModel.quickActions.state
         )
     }
 
