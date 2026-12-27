@@ -162,7 +162,12 @@ private extension HouseworkListStoreOfflineTest {
                 )
 
             case .redo:
-                try await store.redo(target: completedItem, cohabitantId: "cohabitantId", step: .board)
+                try await store.redo(
+                    target: completedItem,
+                    reporter: account,
+                    cohabitantId: "cohabitantId",
+                    step: .board
+                )
 
             case .addHelpers:
                 try await store.addHelpers(

@@ -22,6 +22,19 @@ public struct HouseworkExecutorShare: Equatable, Hashable, Sendable {
 
 }
 
+public extension HouseworkExecutorShare {
+
+    /// 割合をポイントに換算した担当者（並びは`shares`のまま）
+    ///
+    /// 関数の応答を待たずに、サーバーが書く担当者を画面に先に出すのに使う。換算の規則は`points(percentages:totalPoint:)`を参照。
+    static func executors(_ shares: [Self], totalPoint: Int) -> [HouseworkExecutor] {
+        zip(shares, points(percentages: shares.map(\.percentage), totalPoint: totalPoint)).map { share, point in
+            .init(userId: share.userId, percentage: share.percentage, point: point)
+        }
+    }
+
+}
+
 extension HouseworkExecutorShare {
 
     /// 割合を、配るポイントに換算する（`percentages`と同じ順）

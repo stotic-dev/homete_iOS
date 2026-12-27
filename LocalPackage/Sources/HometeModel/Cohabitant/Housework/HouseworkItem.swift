@@ -160,6 +160,39 @@ public struct HouseworkItem: Identifiable, Equatable, Sendable, Hashable, Codabl
         )
     }
 
+    /// ありがとうを記録した家事にする
+    ///
+    /// 関数の応答を待たずに、サーバーが書くありがとうを画面に先に出すのに使う。記録する条件はサーバーと同じで、
+    /// 完了済みで、担当者に送る人以外がいるときだけ記録する。送ったことがあればコメントだけを変え、
+    /// 最初に送った日時は変えない。
+    /// - Returns: 記録しない（完了していない・担当者が送る人だけ・送った家事にコメントなしで送り直した）ときは`nil`
+    public func recordingThanks(from senderId: String, comment: String?, at now: Date) -> Self? {
+        guard state == .completed, executors.contains(where: { $0.userId != senderId }) else { return nil }
+
+        let sentThanks = thanks[senderId]
+        guard sentThanks == nil || comment != nil else { return nil }
+
+        var updatedThanks = thanks
+        updatedThanks[senderId] = HouseworkThanks(comment: comment, sentAt: sentThanks?.sentAt ?? now)
+        return .init(
+            id: id,
+            indexedDate: indexedDate,
+            title: title,
+            point: point,
+            state: state,
+            executors: executors,
+            effort: effort,
+            executedAt: executedAt,
+            templateHouseworkItemId: templateHouseworkItemId,
+            thanks: updatedThanks,
+            createdAt: createdAt,
+            memo: memo,
+            postponedFrom: postponedFrom,
+            postponedTo: postponedTo,
+            images: images
+        )
+    }
+
     /// 同じ家事をもう一度やったものとして、完了済みの別の家事を作る
     ///
     /// 元の家事の完了記録は残したまま、実施した回数分のポイントを積めるように別IDの家事として作る。

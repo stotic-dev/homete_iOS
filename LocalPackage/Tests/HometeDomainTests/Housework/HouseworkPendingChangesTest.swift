@@ -1,0 +1,421 @@
+//
+//  HouseworkPendingChangesTest.swift
+//  LocalPackage
+//
+
+import Foundation
+@testable import HometeDomain
+import Testing
+
+struct HouseworkPendingChangesTest {
+
+    private let day = Date.previewDate(year: 2026, month: 1, day: 1)
+
+    private var laundry: HouseworkItem {
+        .makeForTest(id: "laundry", indexedDate: day, title: "洗濯", point: 10)
+    }
+
+    /// 自分が完了にした洗濯（楽観的に出す値）
+    private var laundryCompletedByOwn: HouseworkItem {
+        .makeForTest(id: "laundry", indexedDate: day, title: "洗濯", point: 10, state: .completed, executorId: "own")
+    }
+
+    /// サーバーに届いた、完了にした洗濯（完了日時が楽観的に出した値と違う）
+    private var laundryCompletedOnServer: HouseworkItem {
+        .makeForTest(
+            id: "laundry",
+            indexedDate: day,
+            title: "洗濯",
+            point: 10,
+            state: .completed,
+            executorId: "own",
+            executedAt: .previewDate(year: 2026, month: 1, day: 1, hour: 9)
+        )
+    }
+
+    private var laundryNotTodo: HouseworkItem {
+        .makeForTest(id: "laundry", indexedDate: day, title: "洗濯", point: 10, state: .notTodo)
+    }
+
+    private var dishes: HouseworkItem {
+        .makeForTest(id: "dishes", indexedDate: day, title: "皿洗い", point: 5)
+    }
+
+    // MARK: - 画面に出す値
+
+    @Test("積んだ変更を、サーバーの家事の並びの位置のまま重ねる")
+    func applied_replacesInPlace() {
+        // Arrange
+
+        var changes = HouseworkPendingChanges()
+
+        // Act
+
+        changes.add(.replacing([laundryCompletedByOwn]), for: 0)
+
+        // Assert
+
+        #expect(changes.applied(to: list([laundry, dishes])) == list([laundryCompletedByOwn, dishes]))
+    }
+
+    @Test("一覧に無い家事（まだ登録されていない家事）への変更は、その日の後ろに足す")
+    func applied_appendsUnregistered() {
+        // Arrange
+
+        var changes = HouseworkPendingChanges()
+
+        // Act
+
+        changes.add(.replacing([laundryCompletedByOwn]), for: 0)
+
+        // Assert
+
+        #expect(changes.applied(to: list([dishes])) == list([dishes, laundryCompletedByOwn]))
+    }
+
+    @Test("サーバーにその日の家事が無ければ、その日のリストを作って足す")
+    func applied_createsDay() {
+        // Arrange
+
+        var changes = HouseworkPendingChanges()
+
+        // Act
+
+        changes.add(.replacing([laundryCompletedByOwn]), for: 0)
+
+        // Assert
+
+        #expect(changes.applied(to: .init(value: [])) == list([laundryCompletedByOwn]))
+    }
+
+    // MARK: - 失敗
+
+    @Test("操作が失敗したら、その操作の変更だけを外して元に戻す")
+    func markFailed_revertsOnlyThatOperation() {
+        // Arrange
+
+        let server = list([laundry, dishes])
+        let dishesDone = HouseworkItem.makeForTest(
+            id: "dishes",
+            indexedDate: day,
+            title: "皿洗い",
+            point: 5,
+            state: .completed,
+            executorId: "own"
+        )
+        var changes = HouseworkPendingChanges()
+        changes.add(.replacing([laundryCompletedByOwn]), for: 0)
+        changes.add(.replacing([dishesDone]), for: 1)
+        changes.markSent(0, server: server)
+
+        // Act
+
+        changes.markFailed(0, server: server)
+
+        // Assert
+
+        #expect(changes.applied(to: server) == list([laundry, dishesDone]))
+    }
+
+    // MARK: - リスナーの反映
+
+    @Test("関数を呼んだ後にサーバーの家事が変わったら、変更を外してサーバーの値を出す")
+    func receive_afterSent_serverWins() {
+        // Arrange
+
+        var changes = HouseworkPendingChanges()
+        changes.add(.replacing([laundryCompletedByOwn]), for: 0)
+        changes.markSent(0, server: list([laundry, dishes]))
+        let reflected = list([laundryCompletedOnServer, dishes])
+
+        // Act
+
+        changes.receive(reflected)
+
+        // Assert
+
+        #expect(ChangesResult(applied: changes.applied(to: reflected), isEmpty: changes.isEmpty)
+            == .init(applied: reflected, isEmpty: true))
+    }
+
+    @Test("関数を呼ぶ順番を待っている間は、サーバーの家事が変わっても変更を出し続ける")
+    func receive_beforeSent_keeps() {
+        // Arrange
+
+        var changes = HouseworkPendingChanges()
+        changes.add(.replacing([laundryNotTodo]), for: 0)
+        let changedByOther = list([laundryCompletedOnServer, dishes])
+
+        // Act
+
+        changes.receive(changedByOther)
+
+        // Assert
+
+        #expect(changes.applied(to: changedByOther) == list([laundryNotTodo, dishes]))
+    }
+
+    @Test("成功の応答の後、反映がまだ届いていなければ変更を出し続ける")
+    func markSucceeded_beforeReflected_keeps() {
+        // Arrange
+
+        let server = list([laundry, dishes])
+        var changes = HouseworkPendingChanges()
+        changes.add(.replacing([laundryCompletedByOwn]), for: 0)
+        changes.markSent(0, server: server)
+
+        // Act
+
+        changes.markSucceeded(0, server: server)
+
+        // Assert
+
+        #expect(changes.applied(to: server) == list([laundryCompletedByOwn, dishes]))
+    }
+
+    @Test("成功の応答の時点で反映が届いていれば、変更を外してサーバーの値を出す")
+    func markSucceeded_afterReflected_serverWins() {
+        // Arrange
+
+        var changes = HouseworkPendingChanges()
+        changes.add(.replacing([laundryCompletedByOwn]), for: 0)
+        changes.markSent(0, server: list([laundry, dishes]))
+        let reflected = list([laundryCompletedOnServer, dishes])
+
+        // Act
+
+        changes.markSucceeded(0, server: reflected)
+
+        // Assert
+
+        #expect(ChangesResult(applied: changes.applied(to: reflected), isEmpty: changes.isEmpty)
+            == .init(applied: reflected, isEmpty: true))
+    }
+
+    @Test("成功の応答の後に届いたリスナーの値は、変わっていなくても正として、変更を外す")
+    func receive_afterSucceeded_serverWins() {
+        // Arrange
+
+        let server = list([laundry, dishes])
+        var changes = HouseworkPendingChanges()
+        changes.add(.replacing([laundryCompletedByOwn]), for: 0)
+        changes.markSent(0, server: server)
+        changes.markSucceeded(0, server: server)
+
+        // Act
+
+        changes.receive(server)
+
+        // Assert
+
+        #expect(ChangesResult(applied: changes.applied(to: server), isEmpty: changes.isEmpty)
+            == .init(applied: server, isEmpty: true))
+    }
+
+    @Test("サーバーが何もしなかった家事の変更は、成功の応答で外す")
+    func markSucceeded_skipped_reverts() {
+        // Arrange
+
+        let server = list([laundry, dishes])
+        let dishesDone = HouseworkItem.makeForTest(
+            id: "dishes",
+            indexedDate: day,
+            title: "皿洗い",
+            point: 5,
+            state: .completed,
+            executorId: "own"
+        )
+        var changes = HouseworkPendingChanges()
+        changes.add(.replacing([laundryCompletedByOwn, dishesDone]), for: 0)
+        changes.markSent(0, server: server)
+
+        // Act
+
+        changes.markSucceeded(0, server: server, skippedIds: ["dishes"])
+
+        // Assert
+
+        #expect(changes.applied(to: server) == list([laundryCompletedByOwn, dishes]))
+    }
+
+    // MARK: - 同じ家事を続けて操作する
+
+    @Test("前の操作の反映だけが届いても、順番を待っている後の操作の変更を出し続ける")
+    func stacked_previousReflected_keepsLater() {
+        // Arrange
+
+        var changes = HouseworkPendingChanges()
+        changes.add(.replacing([laundryCompletedByOwn]), for: 0)
+        changes.markSent(0, server: list([laundry, dishes]))
+        // 完了にした直後に、未完了に戻した
+        changes.add(.replacing([laundry]), for: 1)
+        let firstReflected = list([laundryCompletedOnServer, dishes])
+
+        // Act
+
+        changes.receive(firstReflected)
+
+        // Assert
+
+        #expect(changes.applied(to: firstReflected) == list([laundry, dishes]))
+    }
+
+    @Test("前の操作の応答の後に後の操作を呼び、前の操作の反映だけが届いても、後の操作の変更を出し続ける")
+    func stacked_laterSentBeforePreviousReflected_keepsLater() {
+        // Arrange
+
+        let server = list([laundry, dishes])
+        var changes = HouseworkPendingChanges()
+        changes.add(.replacing([laundryCompletedByOwn]), for: 0)
+        changes.markSent(0, server: server)
+        changes.markSucceeded(0, server: server)
+        changes.add(.replacing([laundry]), for: 1)
+        changes.markSent(1, server: server)
+        let firstReflected = list([laundryCompletedOnServer, dishes])
+
+        // Act
+
+        changes.receive(firstReflected)
+
+        // Assert
+
+        #expect(changes.applied(to: firstReflected) == list([laundry, dishes]))
+    }
+
+    @Test("後の操作の反映が届いたら、後の操作の変更も外してサーバーの値を出す")
+    func stacked_laterReflected_serverWins() {
+        // Arrange
+
+        let server = list([laundry, dishes])
+        var changes = HouseworkPendingChanges()
+        changes.add(.replacing([laundryCompletedByOwn]), for: 0)
+        changes.markSent(0, server: server)
+        changes.markSucceeded(0, server: server)
+        changes.add(.replacing([laundry]), for: 1)
+        changes.markSent(1, server: server)
+        changes.receive(list([laundryCompletedOnServer, dishes]))
+        let laundryReturned = HouseworkItem.makeForTest(
+            id: "laundry",
+            indexedDate: day,
+            title: "洗濯",
+            point: 10,
+            createdAt: .previewDate(year: 2026, month: 1, day: 1, hour: 10)
+        )
+        let latest = list([laundryReturned, dishes])
+
+        // Act
+
+        changes.receive(latest)
+
+        // Assert
+
+        #expect(ChangesResult(applied: changes.applied(to: latest), isEmpty: changes.isEmpty)
+            == .init(applied: latest, isEmpty: true))
+    }
+
+    @Test("前の操作の古い応答が届いても、後の操作の変更を出し続ける")
+    func stacked_oldResponse_keepsLater() {
+        // Arrange
+
+        let server = list([laundry, dishes])
+        var changes = HouseworkPendingChanges()
+        changes.add(.replacing([laundryCompletedByOwn]), for: 0)
+        changes.markSent(0, server: server)
+        changes.add(.replacing([laundryNotTodo]), for: 1)
+
+        // Act
+
+        changes.markSucceeded(0, server: server)
+
+        // Assert
+
+        #expect(changes.applied(to: server) == list([laundryNotTodo, dishes]))
+    }
+
+    // MARK: - 家事を足す
+
+    @Test("足した家事は、同じ日に同じ名前の家事がサーバーに増えたら、応答の前でも外す")
+    func inserting_reflectedBeforeResponse_serverWins() {
+        // Arrange
+
+        let laundryDone = HouseworkItem.makeForTest(
+            id: "laundry",
+            indexedDate: day,
+            title: "洗濯",
+            point: 10,
+            state: .completed,
+            executorId: "partner"
+        )
+        let redoneLocally = HouseworkItem.makeForTest(
+            id: "temporary",
+            indexedDate: day,
+            title: "洗濯",
+            point: 10,
+            state: .completed,
+            executorId: "own"
+        )
+        let redoneOnServer = HouseworkItem.makeForTest(
+            id: "server",
+            indexedDate: day,
+            title: "洗濯",
+            point: 10,
+            state: .completed,
+            executorId: "own"
+        )
+        var changes = HouseworkPendingChanges()
+        changes.add(.inserting(redoneLocally), for: 0)
+        changes.markSent(0, server: list([laundryDone]))
+        let reflected = list([laundryDone, redoneOnServer])
+
+        // Act
+
+        changes.receive(reflected)
+
+        // Assert
+
+        #expect(ChangesResult(applied: changes.applied(to: reflected), isEmpty: changes.isEmpty)
+            == .init(applied: reflected, isEmpty: true))
+    }
+
+    @Test("足した家事は、反映が届くまで、置き換えずにその日の後ろに出す")
+    func inserting_appends() {
+        // Arrange
+
+        let redoneLocally = HouseworkItem.makeForTest(
+            id: "temporary",
+            indexedDate: day,
+            title: "洗濯",
+            point: 10,
+            state: .completed,
+            executorId: "own"
+        )
+        var changes = HouseworkPendingChanges()
+        changes.add(.inserting(redoneLocally), for: 0)
+        let server = list([laundryCompletedOnServer, dishes])
+        changes.markSent(0, server: server)
+
+        // Act
+
+        changes.receive(server)
+
+        // Assert
+
+        #expect(changes.applied(to: server) == list([laundryCompletedOnServer, dishes, redoneLocally]))
+    }
+
+}
+
+private extension HouseworkPendingChangesTest {
+
+    func list(_ items: [HouseworkItem]) -> StoredAllHouseworkList {
+        .init(value: [.init(items: items, metaData: .init(indexedDate: .init(value: day)))])
+    }
+
+}
+
+private struct ChangesResult: Equatable {
+
+    let applied: StoredAllHouseworkList
+    let isEmpty: Bool
+
+}
