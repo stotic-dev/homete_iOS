@@ -32,6 +32,8 @@ public struct HouseworkBoardView<RowMenu: View, ProfileIconContent: View>: View 
     let loadFailure: DomainError?
     /// 昨日以前で、まだ終わっていない家事がある日付。日付の行に印を付ける
     var pastIncompleteDates: Set<Date> = []
+    /// 選んだ家事を同居人にお願いできるか（一括操作に「お願いする…」を並べるか）。判断はViewModelが行う
+    var canRequest = false
     let onTapRetry: () -> Void
     let onTapAdd: () -> Void
     let onTapItem: (HouseworkBoardItem) -> Void
@@ -55,6 +57,7 @@ public struct HouseworkBoardView<RowMenu: View, ProfileIconContent: View>: View 
         ownUserId: String,
         loadFailure: DomainError?,
         pastIncompleteDates: Set<Date> = [],
+        canRequest: Bool = false,
         onTapRetry: @escaping () -> Void,
         onTapAdd: @escaping () -> Void,
         onTapItem: @escaping (HouseworkBoardItem) -> Void,
@@ -76,6 +79,7 @@ public struct HouseworkBoardView<RowMenu: View, ProfileIconContent: View>: View 
         self.ownUserId = ownUserId
         self.loadFailure = loadFailure
         self.pastIncompleteDates = pastIncompleteDates
+        self.canRequest = canRequest
         self.onTapRetry = onTapRetry
         self.onTapAdd = onTapAdd
         self.onTapItem = onTapItem
@@ -131,7 +135,8 @@ private extension HouseworkBoardView {
         .init(
             items: houseworkBoardList.items(matching: selectedHouseworkState),
             selectedIDs: selectedHouseworkIDs,
-            ownUserId: ownUserId
+            ownUserId: ownUserId,
+            canRequest: canRequest
         )
     }
 
@@ -298,6 +303,52 @@ private extension HouseworkBoardView {
             profileIcon: ProfileIcon.preview,
             ownUserId: "ownUserId",
             loadFailure: nil,
+            onTapRetry: {},
+            onTapAdd: {},
+            onTapItem: { _ in },
+            onTapComplete: { _ in },
+            onTapThanks: { _ in },
+            onTapYearMonth: {},
+            onTapStorageLimit: {},
+            onTapHouseworkTemplate: {},
+            onTapBulkAction: { _ in },
+            rowMenu: { _ in EmptyView() }
+        )
+    }
+    .apply(theme: .init())
+    .setupEnvironmentForPreview()
+    .environment(\.now, .distantPast)
+}
+
+#Preview("HouseworkBoardView_選択モード_お願いできる") {
+    let list = HouseworkBoardList(items: [
+        .makeForPreview(
+            id: "1",
+            title: "洗濯",
+            point: 20
+        ),
+        .makeForPreview(
+            id: "2",
+            title: "掃除",
+            point: 100
+        ),
+    ])
+    NavigationStack {
+        HouseworkBoardView(
+            dateList: .constant(.init(
+                anchorDate: .distantPast,
+                selectedDate: .distantPast,
+                calendar: .japanese
+            )),
+            selectedHouseworkState: .constant(.incomplete),
+            isSelecting: .constant(true),
+            selectedHouseworkIDs: .constant(["1", "2"]),
+            houseworkBoardList: list,
+            members: .init(value: [], ownId: "ownUserId"),
+            profileIcon: ProfileIcon.preview,
+            ownUserId: "ownUserId",
+            loadFailure: nil,
+            canRequest: true,
             onTapRetry: {},
             onTapAdd: {},
             onTapItem: { _ in },
