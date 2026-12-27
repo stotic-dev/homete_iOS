@@ -44,14 +44,16 @@ struct HouseworkDetailViewModelFixture {
         )
     }
 
+    /// - Parameter isRegistered: `false`なら、まだ登録されていない家事（テンプレートから出している家事）として開く
     func makeViewModel(
         item: HouseworkItem,
         store: HouseworkListStore,
         isPremium: Bool = false,
+        isRegistered: Bool = true,
         onFinish: @escaping @MainActor (HouseworkDetailViewModel.Outcome) -> Void = { _ in }
     ) -> HouseworkDetailViewModel {
         HouseworkDetailViewModel(
-            item: .init(originalItem: item, isRegistered: true),
+            item: .init(originalItem: item, isRegistered: isRegistered),
             context: .init(
                 account: account,
                 members: members,

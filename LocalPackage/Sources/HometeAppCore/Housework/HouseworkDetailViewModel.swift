@@ -51,6 +51,10 @@ public final class HouseworkDetailViewModel {
     @ObservationIgnored let houseworkListStore: HouseworkListStore
     @ObservationIgnored let makeMemoItemId: @MainActor () -> String
     @ObservationIgnored let tasks: TaskTracker
+    /// 開いた家事が、まだ登録されていない家事（テンプレートから出している家事）だったときの、その家事
+    ///
+    /// 完了・「やらない」を楽観的に一覧へ出すと、登録済みとして取り込む。操作が失敗して一覧から消えたら、これに戻す
+    @ObservationIgnored private let unregisteredItem: HouseworkBoardItem?
     /// 結果を返したら手放す。iOSの呼び出し側はViewで、`dismiss`などを捕まえるため
     @ObservationIgnored private var onFinish: (@MainActor (Outcome) -> Void)?
 
@@ -69,6 +73,7 @@ public final class HouseworkDetailViewModel {
         onFinish: @escaping @MainActor (Outcome) -> Void
     ) {
         state = State(item: item)
+        unregisteredItem = item.isRegistered ? nil : item
         self.context = context
         image = HouseworkDetailImageViewModel(
             item: item,
@@ -292,8 +297,15 @@ private extension HouseworkDetailViewModel {
     func syncItemWithStore() {
         // テンプレートの家事を別の日へまわすと、元の日に同じIDの記録が残る。画面を閉じる前にその記録
         // （「やらない」）へ切り替わって見えないよう、反映しない
-        guard let storedItem = houseworkListStore.items.item(state.item.originalItem),
-              !storedItem.isPostponedRecord else { return }
+        guard let storedItem = houseworkListStore.items.item(state.item.originalItem) else {
+            // 未登録の家事への操作が失敗し、楽観的に出した家事が一覧から消えた。未登録のまま開いた状態に戻す
+            if let unregisteredItem, state.item.isRegistered {
+                state.item = unregisteredItem
+                storeSyncCount += 1
+            }
+            return
+        }
+        guard !storedItem.isPostponedRecord else { return }
         state.item = .init(originalItem: storedItem, isRegistered: true)
         storeSyncCount += 1
     }
