@@ -54,7 +54,7 @@ struct AppIntentEnvironmentTest {
 
         // Assert
 
-        #expect(thrown?.localizedStringResource == AppIntentMessageError.noNetwork.localizedStringResource)
+        #expect(thrown == .noNetwork)
     }
 
     @Test("聞き返しをユーザーが選ばずに閉じたときは、イベントを送らずに元のエラーを投げる")

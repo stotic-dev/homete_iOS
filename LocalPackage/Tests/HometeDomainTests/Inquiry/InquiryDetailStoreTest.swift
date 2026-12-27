@@ -197,9 +197,11 @@ struct InquiryDetailStoreTest {
         await sut.load()
 
         // Assert
-        #expect(await markReadCount.value == 0)
-        #expect(MarkReadObservation(inquiry: sut.state.inquiry, updates: updatedInquiries.value)
-            == .init(inquiry: unread, updates: []))
+        let markReadCalls = await markReadCount.value
+        #expect(OfflineMarkReadResult(
+            observation: .init(inquiry: sut.state.inquiry, updates: updatedInquiries.value),
+            markReadCalls: markReadCalls
+        ) == .init(observation: .init(inquiry: unread, updates: []), markReadCalls: 0))
     }
 
     @Test("問い合わせが見つからなければ、見つからない失敗として入れる")
@@ -331,5 +333,12 @@ private struct MarkReadObservation: Equatable {
 
     let inquiry: Inquiry?
     let updates: [Inquiry]
+
+}
+
+private struct OfflineMarkReadResult: Equatable {
+
+    let observation: MarkReadObservation
+    let markReadCalls: Int
 
 }

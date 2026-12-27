@@ -173,14 +173,16 @@ struct AnnouncementStoreTest {
         await sut.markListRead()
 
         // Assert
-        let expected = AnnouncementState(
-            announcements: [.makeForTest(id: "1", publishedAt: 100, isUnread: true)],
-            unreadCount: 1,
-            modalAnnouncement: .makeForTest(id: "1", publishedAt: 100, isUnread: true),
-            hasLoaded: true
+        let expected = OfflineMarkReadResult(
+            state: AnnouncementState(
+                announcements: [.makeForTest(id: "1", publishedAt: 100, isUnread: true)],
+                unreadCount: 1,
+                modalAnnouncement: .makeForTest(id: "1", publishedAt: 100, isUnread: true),
+                hasLoaded: true
+            ),
+            markCount: 0
         )
-        #expect(sut.state == expected)
-        #expect(markCount.value == 0)
+        #expect(OfflineMarkReadResult(state: sut.state, markCount: markCount.value) == expected)
     }
 
     @Test("お知らせが1件も無ければ、既読にしない")
@@ -438,5 +440,12 @@ struct AnnouncementStoreTest {
         // Assert
         #expect(sut.state.modalAnnouncement == nil)
     }
+
+}
+
+private struct OfflineMarkReadResult: Equatable {
+
+    let state: AnnouncementState
+    let markCount: Int
 
 }

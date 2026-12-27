@@ -7,7 +7,7 @@ import AppIntents
 import HometeDomain
 
 /// Intentを実行できなかったときに、Siriやショートカットに出す文言
-struct AppIntentMessageError: Error, CustomLocalizedStringResourceConvertible {
+struct AppIntentMessageError: Error, Equatable, CustomLocalizedStringResourceConvertible {
 
     let localizedStringResource: LocalizedStringResource
 
