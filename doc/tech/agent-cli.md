@@ -353,6 +353,7 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `board` | 家事ボード。`today` と同じ今日の家事3件と、昨日の未完了のゴミ出し `trash-yesterday`（無料プラン。日付の一覧の先頭に保存期間の案内を出す） |
 | `board-postpone-same-title` | `board` と同じ。明日にも洗濯 `laundry-tomorrow` があり、今日の洗濯を明日へまわすと確認のアラートを出す |
 | `board-write-fails-once` | `board` と同じ。最初の書き込みだけ失敗する |
+| `board-offline` | `board` と同じ。端末がオフラインと分かっていて（`NetworkStatusClient`が`false`を返す）、家事の操作はバックエンドを呼ばずにオフラインのエラーで止まる。エミュレーターでも動く |
 | `board-template` | `board` と同じ。今日の曜日の家事テンプレートに、まだ登録していない風呂掃除 `template-bath-20260101`（15pt）がある |
 | `incomplete-list` | 今日の未完了の家事の一覧。`today` と同じ家事（洗濯 `laundry`・掃除 `cleaning` が未完了） |
 | `dashboard` | ダッシュボード。今日の未完了の洗濯 `laundry`（10pt）とパートナーが完了にした料理 `cooking`（30pt）、昨日のやり残しのゴミ出し `trash`（5pt）、4ヶ月前のやり残しの窓拭き `window`（15pt）。今日より前は3ヶ月分を読み込んだ状態から始めるので、窓拭きはまだ出ない（無料プラン・テンプレート無し） |
