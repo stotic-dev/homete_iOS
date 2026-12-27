@@ -28,6 +28,13 @@ public extension Scenario {
         root: .inquiry(.init(sendFails: true))
     )
 
+    static let inquiriesOffline = Scenario(
+        name: "inquiries-offline",
+        summary: "inquiriesと同じ。端末がオフラインと分かっているが、問い合わせの取得は通る（取得の後に経路が切れた）",
+        root: .inquiry(.init()),
+        isOffline: true
+    )
+
     static let inquiriesLoadFailsOnce = Scenario(
         name: "inquiries-load-fails-once",
         summary: "inquiriesと同じ。最初の一覧の取得だけ失敗し、読み込みに失敗した画面から始まる",
@@ -54,7 +61,11 @@ extension Scenario {
     @MainActor
     func makeInquiryRoot(_ setup: InquirySetup, tasks: TaskTracker) -> AgentSession.Root {
         let backend = FixtureInquiryBackend(setup: setup)
-        let host = FixtureInquiryHost(inquiryClient: backend.client, tasks: tasks)
+        let host = FixtureInquiryHost(
+            inquiryClient: backend.client,
+            networkStatusClient: networkStatusClient,
+            tasks: tasks
+        )
         host.list.send(.appeared)
         return .inquiry(host)
     }
@@ -72,7 +83,7 @@ final class FixtureInquiryHost: InquiryHosting {
 
     private let stack = DetailStack()
 
-    init(inquiryClient: InquiryClient, tasks: TaskTracker) {
+    init(inquiryClient: InquiryClient, networkStatusClient: NetworkStatusClient, tasks: TaskTracker) {
         let inquiryListStore = InquiryListStore(inquiryClient: inquiryClient)
         let requestIds = RequestIdSequence()
         let stack = stack
@@ -86,6 +97,7 @@ final class FixtureInquiryHost: InquiryHosting {
                     store: InquiryDetailStore(
                         inquiryId: inquiryId,
                         inquiryClient: inquiryClient,
+                        networkStatusClient: networkStatusClient,
                         makeRequestId: { requestIds.next() },
                         onUpdate: { inquiryListStore.apply($0) }
                     ),

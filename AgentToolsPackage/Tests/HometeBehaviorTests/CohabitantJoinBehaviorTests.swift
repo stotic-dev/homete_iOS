@@ -116,6 +116,27 @@ struct CohabitantJoinBehaviorTests {
         #expect(driver.snapshot == expected)
     }
 
+    @Test("オフラインと分かっていれば、「参加する」を押しても関数を呼ばず、オフラインの失敗を出す")
+    func joinOffline() async throws {
+        // Arrange
+
+        let driver = try await settledJoinDriver(.cohabitantJoinOffline)
+
+        // Act
+
+        try await driver.performAndSettle("join")
+
+        // Assert
+
+        let expected = AppSnapshot(
+            currentScreen: .cohabitantJoin,
+            availableActions: closeActions,
+            cohabitantJoinHost: .init(),
+            cohabitantJoin: .init(state: "failed", failure: "offline")
+        )
+        #expect(driver.snapshot == expected)
+    }
+
     @Test("招待リンクの有効期限が切れていれば、参加ボタンを押す前に失敗を出す")
     func startExpired() async throws {
         // Act
