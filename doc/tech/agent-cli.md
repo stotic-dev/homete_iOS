@@ -364,6 +364,7 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `dashboard-premium` | `dashboard` と同じ。プレミアムプランを購読中で、テンプレートを登録している。やり残しの末尾までスクロールすると窓拭きを読み込む |
 | `dashboard-load-fails-once` | `dashboard` と同じ。最初のグループの購読だけ失敗し、読み込みに失敗した画面から始まる |
 | `dashboard-thanks-received` | ダッシュボード。今日の家事が2件とも完了済みで、自分の洗濯 `laundry` にはなこさんからありがとうが届いていて、パートナーの料理 `cooking` には自分がありがとうを伝えた。励ましのカードに、ねぎらいのコメント（AIが作った決まった文）と届いたありがとうが出る |
+| `dashboard-requested` | `dashboard` と同じ家事に、はなこさんから自分へお願いされた今日の掃除 `cleaning`（未完了）を足す。励ましのカードの先頭にあなたへのお願い（`encouragement.lead` が `receivedRequest`）が出る |
 | `setting` | 設定画面。グループに参加している無料プランのアカウント（Apple連携済み）。問い合わせは `inquiries` と同じで、未読が1件ある。招待のトークンは `invitation-token`。開いた画面（push・全画面・シート）を上に重ねて動かせる |
 | `setting-anonymous` | `setting` と同じ。匿名のまま（Apple連携の行が出て、招待を送るとApple連携のシートを出す） |
 | `setting-premium` | `setting` と同じ。自動更新中のプレミアムプランを契約している（退会の確認に解約手続きへの導線が出る） |
