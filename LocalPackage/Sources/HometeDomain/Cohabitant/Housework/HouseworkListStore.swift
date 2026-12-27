@@ -26,6 +26,8 @@ public final class HouseworkListStore {
     private let calendar: Calendar
     let now: @MainActor @Sendable () -> Date
     private let idGenerator: @MainActor @Sendable () -> String
+    /// 成功の応答の後、反映が届いたと分からなくても変更を外すまで待つ（`HouseworkPendingChanges.expire`）
+    private let waitBeforeExpiringChange: @Sendable () async -> Void
     /// 最後にふりかえり通知へ反映した「日付と、その日に完了した家事の件数」
     /// - Note: スナップショットは家事が1件変わるたびに届くため、結果が変わったときだけ予約し直す。
     ///         件数で見るのは、1日1回の制限を外している間（デバッグ用）に完了のたびに予約を積むため
@@ -58,7 +60,8 @@ public final class HouseworkListStore {
         calendar: Calendar = .autoupdatingCurrent,
         now: @escaping @MainActor @Sendable () -> Date = { .now },
         items: [DailyHouseworkList] = [],
-        idGenerator: @escaping @MainActor @Sendable () -> String = { UUID().uuidString }
+        idGenerator: @escaping @MainActor @Sendable () -> String = { UUID().uuidString },
+        waitBeforeExpiringChange: @escaping @Sendable () async -> Void = { try? await Task.sleep(for: .seconds(10)) }
     ) {
         self.houseworkClient = houseworkClient
         self.houseworkCommandClient = houseworkCommandClient
@@ -70,6 +73,7 @@ public final class HouseworkListStore {
         self.calendar = calendar
         self.now = now
         self.idGenerator = idGenerator
+        self.waitBeforeExpiringChange = waitBeforeExpiringChange
         serverItems = .init(value: items)
         self.items = .init(value: items)
         commandUseCase = .init(
@@ -767,12 +771,24 @@ private extension HouseworkListStore {
                 let value = try await operation()
                 self.pendingChanges.markSucceeded(operationId, server: self.serverItems, skippedIds: skippedIds(value))
                 self.refreshItems()
+                self.expireAfterWaiting(operationId)
                 return value
             } catch {
                 self.pendingChanges.markFailed(operationId, server: self.serverItems)
                 self.refreshItems()
                 throw error
             }
+        }
+    }
+
+    /// 待っても反映が届いたと分からなければ、操作の変更を外してサーバーの値を出す
+    func expireAfterWaiting(_ operationId: HouseworkPendingChanges.OperationID) {
+        Task { [weak self, waitBeforeExpiringChange] in
+            await waitBeforeExpiringChange()
+            guard let self else { return }
+
+            pendingChanges.expire(operationId, server: serverItems)
+            refreshItems()
         }
     }
 
