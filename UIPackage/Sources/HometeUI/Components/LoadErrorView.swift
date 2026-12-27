@@ -60,7 +60,7 @@ private extension LoadErrorView {
             .localized("アカウント情報を確認できませんでした。アプリを再起動して、もう一度お試しください。")
 
         // 家事の操作の失敗は読み込みでは起きないため、不明なエラーと同じ文言にする
-        case .other, .houseworkChangedByOther, .houseworkAlreadyRegistered:
+        case .other, .houseworkChangedByOther, .houseworkAlreadyRegistered, .houseworkNotSavedYet:
             .localized("時間をおいて、もう一度お試しください。")
         }
     }

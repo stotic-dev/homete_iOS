@@ -436,6 +436,56 @@ struct HouseworkPendingChangesTest {
         #expect(changes.applied(to: completedReflected) == list([dishes, laundryCompletedOnServer, redoneLocally]))
     }
 
+    @Test("続けてもう一度やった2回分の反映が、1つのスナップショットにまとめて届いても、足した家事を両方外す")
+    func inserting_twiceReflectedTogether_settlesBoth() {
+        // Arrange
+
+        let first = HouseworkItem.makeForTest(
+            id: "temporary1",
+            indexedDate: day,
+            title: "洗濯",
+            point: 10,
+            state: .completed,
+            executorId: "own"
+        )
+        let second = HouseworkItem.makeForTest(
+            id: "temporary2",
+            indexedDate: day,
+            title: "洗濯",
+            point: 10,
+            state: .completed,
+            executorId: "own"
+        )
+        let server = list([laundryCompletedOnServer])
+        var changes = HouseworkPendingChanges()
+        changes.add(.inserting(first), for: 0)
+        changes.markSent(0, server: server)
+        changes.add(.inserting(second), for: 1)
+        changes.markSucceeded(0, server: server)
+        changes.markSent(1, server: server)
+        changes.markSucceeded(1, server: server)
+        let redoneOnServer = ["server1", "server2"].map { id in
+            HouseworkItem.makeForTest(
+                id: id,
+                indexedDate: day,
+                title: "洗濯",
+                point: 10,
+                state: .completed,
+                executorId: "own"
+            )
+        }
+        let reflected = list([laundryCompletedOnServer] + redoneOnServer)
+
+        // Act
+
+        changes.receive(reflected)
+
+        // Assert
+
+        #expect(ChangesResult(applied: changes.applied(to: reflected), isEmpty: changes.isEmpty)
+            == .init(applied: reflected, isEmpty: true))
+    }
+
     @Test("足した家事は、反映が届くまで、置き換えずにその日の後ろに出す")
     func inserting_appends() {
         // Arrange

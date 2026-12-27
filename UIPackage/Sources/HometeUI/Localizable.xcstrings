@@ -909,6 +909,16 @@
         }
       }
     },
+    "この家事を保存しています。少し待ってから、もう一度お試しください。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This chore is still being saved. Wait a moment and try again."
+          }
+        }
+      }
+    },
     "オフラインです。インターネットにつながってから、もう一度お試しください。" : {
       "localizations" : {
         "en" : {

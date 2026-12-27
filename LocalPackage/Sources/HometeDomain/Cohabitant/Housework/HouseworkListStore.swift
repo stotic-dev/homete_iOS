@@ -108,7 +108,7 @@ public final class HouseworkListStore {
         isRegistered: Bool,
         step: HouseworkAnalyticsStep
     ) async throws -> [HouseworkExecutor] {
-        try ensureOnline()
+        try ensureCanSend([target])
         let current = isRegistered ? items.item(target) ?? target : target
         let completed = completedItem(
             current,
@@ -150,7 +150,7 @@ public final class HouseworkListStore {
         cohabitantId: String,
         step: HouseworkAnalyticsStep
     ) async throws {
-        try ensureOnline()
+        try ensureCanSend([target])
         let redone = target.makeRedone(id: idGenerator(), at: now(), executor: reporter.id)
         do {
             try await runOptimistically(.inserting(redone)) { [houseworkCommandClient] in
@@ -175,7 +175,7 @@ public final class HouseworkListStore {
         cohabitantId: String,
         step: HouseworkAnalyticsStep
     ) async throws {
-        try ensureOnline()
+        try ensureCanSend([target])
         let current = items.item(target) ?? target
         // 画面には、今の合計ポイントをサーバーと同じ規則で配分した担当者を先に出す
         let helped = current.updateExecutors(
@@ -214,7 +214,7 @@ public final class HouseworkListStore {
         cohabitantId: String,
         step: HouseworkAnalyticsStep
     ) async throws -> Bool {
-        try ensureOnline()
+        try ensureCanSend([target])
         let current = items.item(target) ?? target
         // サーバーが記録しないと分かっている家事（完了していない・担当者が自分だけなど）は、画面も変えない
         let thanked = current.recordingThanks(from: sender.id, comment: comment, at: now())
@@ -240,7 +240,7 @@ public final class HouseworkListStore {
         cohabitantId: String,
         step: HouseworkAnalyticsStep
     ) async throws {
-        try ensureOnline()
+        try ensureCanSend([target])
         let current = items.item(target) ?? target
         do {
             try await runOptimistically(.replacing([current.updateIncomplete()])) { [houseworkCommandClient] in
@@ -262,7 +262,7 @@ public final class HouseworkListStore {
         isRegistered: Bool,
         step: HouseworkAnalyticsStep
     ) async throws {
-        try ensureOnline()
+        try ensureCanSend([target])
         // 手元の家事は画面を開いた時点のものなので、画面に出している最新の家事の状態を前提として送る
         let current = isRegistered ? items.item(target) ?? target : target
         let skipped = newDocumentIfNeeded(current.updateNotTodo(), isRegistered: isRegistered)
@@ -587,7 +587,7 @@ public extension HouseworkListStore {
             )
         }
         guard !commands.isEmpty else { return }
-        try ensureOnline()
+        try ensureCanSend(targets)
         let completedItems = bulkTargets.map { current, isRegistered in
             completedItem(current, reporterId: reporter.id, executors: nil, effort: .normal, isRegistered: isRegistered)
         }
@@ -607,7 +607,7 @@ public extension HouseworkListStore {
     ) async throws {
         let commands = bulkTargets(targets).map { HouseworkSkipCommand(item: $0, isRegistered: $1) }
         guard !commands.isEmpty else { return }
-        try ensureOnline()
+        try ensureCanSend(targets)
         let skippedItems = commands.map { newDocumentIfNeeded($0.item.updateNotTodo(), isRegistered: $0.isRegistered) }
 
         try await runBulk(targets, edit: .replacing(skippedItems), cohabitantId: cohabitantId) {
@@ -627,7 +627,7 @@ public extension HouseworkListStore {
         let registeredItems = bulkTargets(targets).filter(\.isRegistered).map(\.current)
         let houseworkIds = registeredItems.map(\.id)
         guard !houseworkIds.isEmpty else { return }
-        try ensureOnline()
+        try ensureCanSend(targets)
 
         try await runBulk(
             targets,
@@ -656,7 +656,7 @@ public extension HouseworkListStore {
     ) async throws -> Bool {
         let houseworkIds = targets.map(\.id)
         guard !houseworkIds.isEmpty else { return false }
-        try ensureOnline()
+        try ensureCanSend(targets)
         let currentDate = now()
         let thankedItems = targets.compactMap { target in
             (items.item(target) ?? target).recordingThanks(from: sender.id, comment: nil, at: currentDate)
@@ -806,12 +806,19 @@ private extension HouseworkListStore {
         isRegistered ? item : item.updateCreatedAt(now())
     }
 
-    /// オフラインと分かっていれば、関数を呼ばずに`DomainError.offline`を投げる
+    /// 関数を呼べないと分かっていれば、呼ばずにエラーを投げる
+    ///
+    /// - オフラインなら`DomainError.offline`
+    /// - 「もう一度やる」で足した家事がまだサーバーに無い（仮のID）なら`DomainError.houseworkNotSavedYet`。
+    ///   仮のIDで呼んでも、サーバーに無い家事として失敗するため
     ///
     /// 画面も変えず、Analyticsも送らない（操作を試していないため）。呼んでから通信に失敗したときは、
     /// 今までどおりClientが投げる`DomainError.noNetwork`になり、失敗としてAnalyticsを送る
-    func ensureOnline() throws {
+    func ensureCanSend(_ targets: [HouseworkItem]) throws {
         guard networkStatusClient.isOnline() else { throw DomainError.offline }
+        guard !targets.contains(where: pendingChanges.isInsertedLocally) else {
+            throw DomainError.houseworkNotSavedYet
+        }
     }
 
     /// 状態を変えた家事のうち、リスナーで届かない日の家事を取り直す（`HouseworkManager.reloadUnobservedDays`）
