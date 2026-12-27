@@ -23,6 +23,7 @@ public struct HomeView: View {
     @Environment(\.appDependencies.houseworkManager) var houseworkManager
     @Environment(\.appDependencies.notificationPermissionUseCase) var notificationPermissionUseCase
     @Environment(\.appDependencies.adsSetupUseCase) var adsSetupUseCase
+    @Environment(\.appDependencies.ageRangeUseCase) var ageRangeUseCase
     @Environment(\.appDependencies.pasteboardClient) var pasteboardClient
     @Environment(\.appDependencies.analyticsClient) var analyticsClient
     @Environment(\.now) var now
@@ -221,8 +222,10 @@ private extension HomeView {
     /// - Note: オンボーディングを途中で抜けたユーザーにも権限を案内するため、着地のたびに実行する。
     ///         ただし通知権限はオンボーディングで案内済みなら`requestIfNeeded`側でスキップされる（直前のスキップ操作を尊重するため）。
     ///         いずれもOSの仕様上、決定済みの場合はダイアログが出ずに即座に完了する。
-    ///         ダイアログが重ならないよう、通知権限 → 広告の同意（ATT含む）の順に直列で実行する
+    ///         ダイアログが重ならないよう、年齢区分の共有 → 通知権限 → 広告の同意（ATT含む）の順に直列で実行する。
+    ///         年齢区分は法令で求められる利用者にだけ求め、共有済みならシートは出ない
     func onAppear() async {
+        await ageRangeUseCase.requestIfRequired()
         await notificationPermissionUseCase.requestIfNeeded()
         await adsSetupUseCase.setup()
     }
