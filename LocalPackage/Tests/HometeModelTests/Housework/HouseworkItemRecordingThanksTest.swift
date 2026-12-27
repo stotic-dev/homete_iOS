@@ -86,4 +86,34 @@ struct HouseworkItemRecordingThanksTest {
         #expect(actual == nil)
     }
 
+    @Test("お願いされていた家事に送っても、お願いの情報は変えずに残す")
+    func requestedItem_keepsRequest() {
+        // Arrange
+
+        let request = HouseworkRequest(requesteeId: "partner", requesterId: "own", requestedAt: day)
+        let item = HouseworkItem.makeForTest(
+            id: "laundry",
+            indexedDate: day,
+            state: .completed,
+            executorId: "partner",
+            request: request
+        )
+
+        // Act
+
+        let actual = item.recordingThanks(from: "own", comment: "助かったよ", at: now)
+
+        // Assert
+
+        let expected = HouseworkItem.makeForTest(
+            id: "laundry",
+            indexedDate: day,
+            state: .completed,
+            executorId: "partner",
+            thanks: ["own": .init(comment: "助かったよ", sentAt: now)],
+            request: request
+        )
+        #expect(actual == expected)
+    }
+
 }

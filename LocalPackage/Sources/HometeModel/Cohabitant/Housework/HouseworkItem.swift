@@ -197,7 +197,8 @@ public struct HouseworkItem: Identifiable, Equatable, Sendable, Hashable, Codabl
             memo: memo,
             postponedFrom: postponedFrom,
             postponedTo: postponedTo,
-            images: images
+            images: images,
+            request: request
         )
     }
 
