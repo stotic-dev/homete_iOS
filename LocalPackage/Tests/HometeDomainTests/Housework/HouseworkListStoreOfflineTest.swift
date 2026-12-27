@@ -148,84 +148,90 @@ private extension HouseworkListStoreOfflineTest {
     /// 操作を実行し、投げたエラーを返す
     func run(_ operation: OfflineCheckedOperation, on store: HouseworkListStore) async -> DomainError? {
         do {
-            switch operation {
-            case .complete:
-                try await store.complete(
-                    target: incompleteItem,
-                    reporter: account,
-                    executors: nil,
-                    effort: .normal,
-                    comment: "",
-                    cohabitantId: "cohabitantId",
-                    isRegistered: true,
-                    step: .board
-                )
-
-            case .redo:
-                try await store.redo(
-                    target: completedItem,
-                    reporter: account,
-                    cohabitantId: "cohabitantId",
-                    step: .board
-                )
-
-            case .addHelpers:
-                try await store.addHelpers(
-                    target: completedItem,
-                    executors: [.init(userId: "partner", percentage: 50), .init(userId: "own", percentage: 50)],
-                    cohabitantId: "cohabitantId",
-                    step: .board
-                )
-
-            case .sendThanks:
-                try await store.sendThanks(
-                    target: completedItem,
-                    sender: account,
-                    comment: "ありがとう",
-                    cohabitantId: "cohabitantId",
-                    step: .board
-                )
-
-            case .returnToIncomplete:
-                try await store.returnToIncomplete(target: completedItem, cohabitantId: "cohabitantId", step: .board)
-
-            case .remove:
-                try await store.remove(
-                    target: incompleteItem,
-                    cohabitantId: "cohabitantId",
-                    isRegistered: true,
-                    step: .board
-                )
-
-            case .completeBulk:
-                try await store.completeBulk(
-                    targets: [incompleteItem],
-                    reporter: account,
-                    cohabitantId: "cohabitantId",
-                    step: .board
-                )
-
-            case .removeBulk:
-                try await store.removeBulk(targets: [incompleteItem], cohabitantId: "cohabitantId", step: .board)
-
-            case .returnToIncompleteBulk:
-                try await store.returnToIncompleteBulk(
-                    targets: [completedItem],
-                    cohabitantId: "cohabitantId",
-                    step: .board
-                )
-
-            case .sendThanksBulk:
-                try await store.sendThanksBulk(
-                    targets: [completedItem],
-                    sender: account,
-                    cohabitantId: "cohabitantId",
-                    step: .board
-                )
-            }
+            try await perform(operation, on: store)
             return nil
         } catch {
             return DomainError.make(error)
+        }
+    }
+
+    // 操作ごとに呼び方を並べた表なので、長さは分けずにまとめる
+    // swiftlint:disable:next function_body_length
+    func perform(_ operation: OfflineCheckedOperation, on store: HouseworkListStore) async throws {
+        switch operation {
+        case .complete:
+            try await store.complete(
+                target: incompleteItem,
+                reporter: account,
+                executors: nil,
+                effort: .normal,
+                comment: "",
+                cohabitantId: "cohabitantId",
+                isRegistered: true,
+                step: .board
+            )
+
+        case .redo:
+            try await store.redo(
+                target: completedItem,
+                reporter: account,
+                cohabitantId: "cohabitantId",
+                step: .board
+            )
+
+        case .addHelpers:
+            try await store.addHelpers(
+                target: completedItem,
+                executors: [.init(userId: "partner", percentage: 50), .init(userId: "own", percentage: 50)],
+                cohabitantId: "cohabitantId",
+                step: .board
+            )
+
+        case .sendThanks:
+            try await store.sendThanks(
+                target: completedItem,
+                sender: account,
+                comment: "ありがとう",
+                cohabitantId: "cohabitantId",
+                step: .board
+            )
+
+        case .returnToIncomplete:
+            try await store.returnToIncomplete(target: completedItem, cohabitantId: "cohabitantId", step: .board)
+
+        case .remove:
+            try await store.remove(
+                target: incompleteItem,
+                cohabitantId: "cohabitantId",
+                isRegistered: true,
+                step: .board
+            )
+
+        case .completeBulk:
+            try await store.completeBulk(
+                targets: [incompleteItem],
+                reporter: account,
+                cohabitantId: "cohabitantId",
+                step: .board
+            )
+
+        case .removeBulk:
+            try await store.removeBulk(targets: [incompleteItem], cohabitantId: "cohabitantId", step: .board)
+
+        case .returnToIncompleteBulk:
+            try await store.returnToIncompleteBulk(
+                targets: [completedItem],
+                cohabitantId: "cohabitantId",
+                step: .board
+            )
+
+        case .sendThanksBulk:
+            try await store.sendThanksBulk(
+                targets: [completedItem],
+                sender: account,
+                cohabitantId: "cohabitantId",
+                step: .board
+            )
         }
     }
 
