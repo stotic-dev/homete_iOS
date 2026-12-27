@@ -150,6 +150,39 @@ struct AnnouncementStoreTest {
         #expect(marked.value.map(\.1) == [.list])
     }
 
+    @Test("オフラインと分かっていれば、未読の数とモーダルを残したまま、既読にする関数を呼ばない")
+    func markListRead_offline_keepsUnread() async {
+        // Arrange
+        let markCount = TestBox(value: 0)
+        let sut = AnnouncementStore(
+            announcementClient: .init(
+                list: {
+                    .init(
+                        announcements: [.makeForTest(id: "1", publishedAt: 100, isUnread: true)],
+                        unreadCount: 1,
+                        modalAnnouncementId: "1"
+                    )
+                },
+                markRead: { _, _ in markCount.value += 1 }
+            ),
+            networkStatusClient: .init(isOnline: { false })
+        )
+        await sut.refresh()
+
+        // Act
+        await sut.markListRead()
+
+        // Assert
+        let expected = AnnouncementState(
+            announcements: [.makeForTest(id: "1", publishedAt: 100, isUnread: true)],
+            unreadCount: 1,
+            modalAnnouncement: .makeForTest(id: "1", publishedAt: 100, isUnread: true),
+            hasLoaded: true
+        )
+        #expect(sut.state == expected)
+        #expect(markCount.value == 0)
+    }
+
     @Test("お知らせが1件も無ければ、既読にしない")
     func markListRead_noAnnouncements_doesNotMark() async {
         // Arrange
