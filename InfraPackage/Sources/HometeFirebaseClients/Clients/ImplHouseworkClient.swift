@@ -5,19 +5,19 @@
 import FirebaseFirestore
 import HometeDomain
 
-extension HouseworkClient {
+public extension HouseworkClient {
 
-    public static let liveValue = HometeDomain.HouseworkClient { item, cohabitantId in
+    static let liveValue = HometeDomain.HouseworkClient { item, cohabitantId in
         // 保持期限（expiredAt）はCloud Functionsだけが書くため、アプリが書くフィールドだけを上書きする
         try await FirestoreService.shared.insertOrUpdate(data: item, fieldNames: HouseworkItem.writtenFieldNames) {
             $0
                 .houseworkListRef(id: cohabitantId)
                 .document(item.id)
         }
-    } insertOrUpdateItemsHandler: { items, cohabitantId in
+    } insertOrUpdateItemsHandler: { items, cohabitantId, writesRequest in
         try await FirestoreService.shared.batchInsertOrUpdate(
             data: items,
-            fieldNames: HouseworkItem.writtenFieldNames
+            fieldNames: writesRequest ? HouseworkItem.templatePostponeFieldNames : HouseworkItem.writtenFieldNames
         ) { firestore, item in
             firestore
                 .houseworkListRef(id: cohabitantId)

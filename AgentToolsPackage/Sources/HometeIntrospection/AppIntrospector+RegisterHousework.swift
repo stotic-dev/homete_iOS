@@ -82,6 +82,9 @@ private extension AppIntrospector {
         switch presentation {
         case .pendingEntries:
             let ids = Set(register.pendingEntries.map { RegisterHouseworkSnapshot.pendingEntryId($0.source) })
+            let close = AvailableAction("close", summary: "登録予定の一覧を閉じる") { _ in dismissed() }
+            // 最後の1件を取り消すと一覧は空のまま残る。消す行が無いので、閉じる操作だけを並べる
+            guard !ids.isEmpty else { return [close] }
             return [
                 AvailableAction(
                     "removePending",
@@ -94,7 +97,7 @@ private extension AppIntrospector {
                     }) else { return }
                     register.send(.pendingEntryRemoved(entry))
                 },
-                AvailableAction("close", summary: "登録予定の一覧を閉じる") { _ in dismissed() },
+                close,
             ]
 
         case .discardConfirmation:
