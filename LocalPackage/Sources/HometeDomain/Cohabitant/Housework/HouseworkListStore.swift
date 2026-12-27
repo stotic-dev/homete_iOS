@@ -287,13 +287,19 @@ public final class HouseworkListStore {
         await reloadUnobservedDays(of: [target], cohabitantId: cohabitantId)
     }
 
+}
+
+// MARK: - メモ・前の期間の取得
+
+public extension HouseworkListStore {
+
     /// 家事のメモ（テキスト・チェックリストの項目）を保存する
     ///
     /// メモの追加・更新は同居人に通知しない。
     /// - Parameter limitPolicy: 上限の判定に使う、操作している本人のプラン
     /// - Throws: 画面を開いている間に同居人が完了・「やらない」にして、メモを編集できなくなっていた場合は
     ///           `HouseworkMemoError.notEditable`。上限を超えている場合は`HouseworkMemoError.limitExceeded`
-    public func updateMemo(
+    func updateMemo(
         target: HouseworkItem,
         memo: HouseworkMemo,
         cohabitantId: String,
@@ -322,7 +328,7 @@ public final class HouseworkListStore {
     /// 同居人が同時に別の項目をチェックしたときに消しにくくするため、リスナーで受け取った最新のメモに対して切り替える。
     /// 読んでから書くまでの間に同居人が書いた分は上書きしうる。
     /// - Throws: メモを編集できなくなっていた場合は`HouseworkMemoError.notEditable`
-    public func toggleMemoChecklistItem(
+    func toggleMemoChecklistItem(
         target: HouseworkItem,
         itemId: HouseworkMemoChecklistItem.ID,
         cohabitantId: String,
@@ -343,7 +349,7 @@ public final class HouseworkListStore {
     ///
     /// 取得した家事は購読中のストリーム経由で`items`に反映される。
     /// - Returns: 追加で取得した家事の件数。失敗した場合などは`nil`
-    public func fetchOlderPeriod(cohabitantId: String) async -> Int? {
+    func fetchOlderPeriod(cohabitantId: String) async -> Int? {
         await houseworkManager.fetchOlderPeriod(
             months: Self.olderPeriodMonths,
             cohabitantId: cohabitantId,
