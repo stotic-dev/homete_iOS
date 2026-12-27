@@ -50,16 +50,23 @@ struct HouseworkOfflineBehaviorTests {
         // Act
 
         try await driver.performAndSettle("save")
-        try driver.perform("dismissError")
-        try driver.perform("close")
 
         // Assert
 
         let actual = try await OfflineResult(snapshot: driver.snapshot, serverItems: driver.serverItems())
         let expected = OfflineResult(
             snapshot: AppSnapshot(
-                currentScreen: .houseworkBoard,
-                availableActions: boardDefaultActions(),
+                currentScreen: .houseworkComplete,
+                availableActions: completionActions(hasError: true),
+                houseworkComplete: .init(
+                    houseworkId: "laundry",
+                    title: "洗濯",
+                    effort: "normal",
+                    selectableMemberIds: ["own", "partner"],
+                    executors: [.init(userId: "own", percentage: 100)],
+                    totalPoint: 10,
+                    error: "offline"
+                ),
                 houseworkBoard: freePlanBoard()
             ),
             serverItems: serverItemsBefore
