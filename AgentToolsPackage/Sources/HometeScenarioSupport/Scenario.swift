@@ -145,12 +145,11 @@ public struct Scenario: Sendable {
         let today = Self.startOfToday
         // 起動時のフェッチは今日以降の分を終えた状態から始める。それより前の家事は、遡ったときに追加でフェッチする
         // （明日以降の家事は、家事詳細で別の日へまわす先にあるかを確かめるのに要る）
-        let fetchedRange = today ... Self.now
         let fetchedItems = items(today).filter { $0.indexedDate.value >= today }
         let houseworkManager = HouseworkManager(
             houseworkClient: clients.houseworkClient,
             allItems: fetchedItems,
-            fetchedRange: fetchedRange
+            fetchedRange: today ... Self.now
         )
         let houseworkListStore = HouseworkListStore(
             houseworkClient: clients.houseworkClient,
