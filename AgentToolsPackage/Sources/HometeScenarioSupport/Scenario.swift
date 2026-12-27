@@ -73,6 +73,8 @@ public struct Scenario: Sendable {
     /// サーバーに保存されている家事。画面（`items`）より新しい状態から始めるときだけ渡す
     private let serverItems: (@Sendable (_ today: Date) -> [HouseworkItem])?
     let writeFailures: Int
+    /// 端末がオフラインと分かっている状態から始めるか。バックエンドを呼ぶ前に止める振る舞いを確かめる
+    let isOffline: Bool
     /// 本人が入っているグループのID。エミュレーターではシナリオを始めるたびに変える（`inCohabitant(_:)`）
     public internal(set) var ownCohabitantId = Scenario.cohabitantId
 
@@ -82,6 +84,7 @@ public struct Scenario: Sendable {
         root: Root = .today,
         template: HouseworkTemplateDay? = nil,
         writeFailures: Int = 0,
+        isOffline: Bool = false,
         items: @escaping @Sendable (_ today: Date) -> [HouseworkItem] = { _ in [] },
         serverItems: (@Sendable (_ today: Date) -> [HouseworkItem])? = nil
     ) {
@@ -90,6 +93,7 @@ public struct Scenario: Sendable {
         self.root = root
         self.template = template
         self.writeFailures = writeFailures
+        self.isOffline = isOffline
         self.items = items
         self.serverItems = serverItems
     }
@@ -151,6 +155,7 @@ public struct Scenario: Sendable {
         let houseworkListStore = HouseworkListStore(
             houseworkClient: clients.houseworkClient,
             houseworkCommandClient: clients.houseworkCommandClient,
+            networkStatusClient: .init(isOnline: { [isOffline] in !isOffline }),
             houseworkManager: houseworkManager,
             calendar: calendar,
             now: { Self.now },
@@ -228,7 +233,8 @@ public extension Scenario {
         .paywall, .paywallCancel, .paywallPending, .paywallFails, .paywallRestorable, .paywallLoadFailsOnce,
         .paywallPlanChange,
         .subscriptionManagement, .subscriptionManagementRestoreNotFound, .subscriptionManagementRestoreFails,
-        .houseworkBoard, .houseworkBoardPostponeSameTitle, .houseworkBoardWriteFailsOnce, .houseworkBoardTemplate,
+        .houseworkBoard, .houseworkBoardPostponeSameTitle, .houseworkBoardWriteFailsOnce, .houseworkBoardOffline,
+        .houseworkBoardTemplate,
         .incompleteHouseworkList,
         .dashboard, .dashboardPremium, .dashboardLoadFailsOnce,
         .dashboardManyIncomplete, .dashboardWriteFailsOnce,
