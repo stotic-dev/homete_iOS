@@ -40,6 +40,54 @@ extension HouseworkBoardViewModelPresentationTest.ItemCase {
         #expect(viewModel.state == expected)
     }
 
+    @Test("もう一度やって保存される前の仮の行を押しても、詳細を開かずに、保存を待つよう伝える", .timeLimit(.minutes(1)))
+    func unsavedItemTapped_showsNotSavedYet() async throws {
+        // Arrange
+
+        let fixture = HouseworkBoardViewModelFixture()
+        let release = AsyncStream<Void>.makeStream()
+        let store = HouseworkListStore(
+            houseworkCommandClient: .init(redo: { _, _ in
+                for await _ in release.stream {
+                    break
+                }
+            }),
+            calendar: .japanese,
+            now: { [today = fixture.today] in today },
+            items: [.init(items: [fixture.cooking], metaData: .init(indexedDate: fixture.cooking.indexedDate))],
+            idGenerator: { "temporary" }
+        )
+        let viewModel = fixture.makeViewModel(store: store)
+        viewModel.send(.stateSelected(.completed))
+        let redo = Task {
+            try await store.redo(
+                target: fixture.cooking,
+                reporter: fixture.account,
+                cohabitantId: "cohabitant",
+                step: .board
+            )
+        }
+        // 楽観的に足した仮の行が、ボードに並ぶまで待つ
+        while !viewModel.boardList.items.contains(where: { $0.id == "temporary" }) {
+            await Task.yield()
+        }
+
+        // Act
+
+        viewModel.send(.itemTapped(id: "temporary"))
+
+        // Assert
+
+        let expected = HouseworkBoardViewModel.State(
+            dateList: fixture.dateList(),
+            selectedState: .completed,
+            error: .houseworkNotSavedYet
+        )
+        #expect(viewModel.state == expected)
+        release.continuation.yield()
+        try await redo.value
+    }
+
     @Test("「完了にする」を押すと、その家事を完了にするシートを出す")
     func completeTapped() {
         // Arrange

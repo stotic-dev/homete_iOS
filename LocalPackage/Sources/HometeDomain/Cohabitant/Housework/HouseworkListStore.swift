@@ -690,6 +690,19 @@ public extension HouseworkListStore {
 
 }
 
+// MARK: - 保存を待っている家事
+
+public extension HouseworkListStore {
+
+    /// 「もう一度やる」で足した家事が、まだサーバーに保存されていない（仮のIDで出している）か
+    ///
+    /// 仮のIDで詳細を開くと、保存されて行が実際のIDに替わった後も、詳細は無い家事を指したままになる
+    func isSaving(_ item: HouseworkItem) -> Bool {
+        pendingChanges.isInsertedLocally(item)
+    }
+
+}
+
 private extension HouseworkListStore {
 
     /// 一括操作の家事を、画面に出している最新の家事にそろえる
