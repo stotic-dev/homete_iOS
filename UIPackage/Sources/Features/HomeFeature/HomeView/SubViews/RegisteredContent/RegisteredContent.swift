@@ -58,7 +58,11 @@ struct RegisteredContent: View {
                 EncouragementCommentComponent(viewModel: viewModel.encouragement)
             },
             todaySummary: {
-                TodayHouseworkSummaryComponent(viewModel: viewModel.today)
+                TodayHouseworkSummaryComponent(
+                    viewModel: viewModel.today,
+                    menuActions: viewModel.menuActions(for:),
+                    onSelectMenuAction: { viewModel.send(.menuActionSelected($0, itemId: $1.id)) }
+                )
             },
             advertisement: {
                 adComponentResolver.resolve(.banner(.dashboardTop))
@@ -67,9 +71,19 @@ struct RegisteredContent: View {
                 ContributionSummaryComponent(viewModel: viewModel.contributionSummary)
             },
             pastIncompleteHousework: {
-                PastIncompleteHouseworkComponent(viewModel: viewModel.pastIncomplete)
+                PastIncompleteHouseworkComponent(
+                    viewModel: viewModel.pastIncomplete,
+                    menuActions: viewModel.menuActions(for:),
+                    onSelectMenuAction: { viewModel.send(.menuActionSelected($0, itemId: $1.id)) }
+                )
             }
         )
+        .houseworkPostponeConfirmation(
+            viewModel.quickActions.state.postponeConfirmation,
+            onConfirm: { viewModel.quickActions.send(.postponeConfirmed($0)) },
+            onDismiss: { viewModel.quickActions.send(.postponeConfirmationDismissed) }
+        )
+        .commonError(content: quickActionErrorContent)
         .fullScreenCoverOnIOS(isPresented: isShowingHouseworkTemplate) {
             router.resolve(.houseworkTemplate)
         }
@@ -147,6 +161,19 @@ private extension RegisteredContent {
         )
     }
 
+    /// 行のクイックアクションの書き込みで起きたエラー
+    var quickActionErrorContent: Binding<DomainErrorAlertContent> {
+        let error = viewModel.quickActions.state.error
+        return .init(
+            get: { .init(isPresenting: error != nil, error: error) },
+            set: { newValue in
+                if !newValue.isPresenting {
+                    viewModel.quickActions.send(.errorDismissed)
+                }
+            }
+        )
+    }
+
     /// 家事テンプレートの画面の表示状態。閉じたこともViewModelへ伝える
     var isShowingHouseworkTemplate: Binding<Bool> {
         .init(
@@ -191,7 +218,8 @@ private extension DashboardViewModel.Context {
             members: members,
             account: account,
             isPremium: isPremium,
-            isAdsEnabled: isAdsEnabled
+            isAdsEnabled: isAdsEnabled,
+            templateContext: templateContext
         )
     }
 

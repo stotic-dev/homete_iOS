@@ -36,8 +36,6 @@ public extension HouseworkDetailViewModel {
     /// 中身のViewModelをまだ持たない、詳細から開くシート
     enum Sheet: Equatable, Sendable {
 
-        /// ありがとうを伝える・コメントを書き足す・編集する
-        case thanks
         /// まわす日を選ぶカレンダー
         case postponeDatePicker
 
@@ -47,7 +45,7 @@ public extension HouseworkDetailViewModel {
 
         /// 表示している家事。家事の一覧が変わったら最新の記録に合わせる
         public var item: HouseworkBoardItem
-        /// 出しているシート（子のViewModelを持つ、完了にするシート・メモの編集シート・手伝った人を足すシートを除く）
+        /// 出しているシート（子のViewModelを持つ、完了にする・ありがとうを伝える・メモの編集・手伝った人を足すシートを除く）
         public var presentedSheet: Sheet?
         /// カレンダーで選んだ、まわす先の日。カレンダーが閉じきるのを待ってからまわす
         public var pendingPostponeDate: Date?
@@ -99,12 +97,14 @@ public extension HouseworkDetailViewModel {
         case contextChanged(Context)
         /// ナビゲーションバー・メニューのアクションを押した
         case actionTapped(HouseworkDetailAction)
-        /// ありがとう・カレンダーのシートを閉じ始めた（下へのスワイプ・シートの中の操作）
+        /// カレンダーのシートを閉じ始めた（下へのスワイプ・シートの中の操作）
         case sheetDismissed
-        /// ありがとう・カレンダーのシートが閉じきった
+        /// カレンダーのシートが閉じきった
         case sheetDisappeared(Sheet)
-        /// ありがとうのシートで、この家事に初めてありがとうを伝えた
-        case firstThanksSent
+        /// ありがとうを伝えるシートを下へスワイプして閉じた
+        case thanksDismissed
+        /// ありがとうを伝えるシートが閉じきった
+        case thanksDisappeared
         /// カレンダーで、まわす先の日を選んだ
         case postponeDateSelected(Date)
         /// 確認のアラートで「まわす」「まとめる」を押した
