@@ -133,6 +133,7 @@ struct ScenarioBackendTests {
         "template-save-fails-once": [.fixture],
         "launch-not-joined": [.fixture],
         "launch-thanks-received": [.fixture],
+        "register-premium": [.fixture],
     ]
 
 }
