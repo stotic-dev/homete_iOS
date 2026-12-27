@@ -54,6 +54,24 @@ public extension Scenario {
         items: dashboardItems
     )
 
+    static let dashboardRequested = Scenario(
+        name: "dashboard-requested",
+        summary: "dashboardと同じ家事に、パートナーから自分へお願いされた今日の掃除（未完了）を足す。励ましのカードにあなたへのお願いが出る",
+        root: .dashboard(.init(loadsPastHousework: true)),
+        items: { today in
+            dashboardItems(today: today) + [
+                item(
+                    id: "cleaning",
+                    title: "掃除",
+                    point: 20,
+                    today: today,
+                    createdOrder: 2,
+                    request: .init(requesteeId: "own", requesterId: "partner", requestedAt: today)
+                ),
+            ]
+        }
+    )
+
     static let dashboardThanksReceived = Scenario(
         name: "dashboard-thanks-received",
         summary: "ダッシュボード。今日の家事が2件とも完了済み（自分の洗濯にパートナーからありがとうが届いていて、パートナーの料理には自分がありがとうを伝えた）。励ましのカードにねぎらいと、届いたありがとうが出る",

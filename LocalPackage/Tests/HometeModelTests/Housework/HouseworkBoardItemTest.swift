@@ -368,4 +368,69 @@ extension HouseworkBoardItemTest.RequestCandidatesCase {
         #expect(actual.isEmpty)
     }
 
+    @Test("1件だけまとめてお願いするときは、その家事にお願いし直せる人から選ぶ")
+    func requestCandidatesForItems_single_excludesCurrentRequestee() {
+        // Arrange
+        let item = HouseworkBoardItem.makeForPreview(
+            id: "1",
+            state: .incomplete,
+            request: .init(
+                requesteeId: "partnerId",
+                requesterId: "ownUserId",
+                requestedAt: .previewDate(year: 2026, month: 1, day: 1)
+            )
+        )
+
+        // Act
+        let actual = HouseworkBoardItem.requestCandidates(for: [item], members: Self.members)
+
+        // Assert
+        #expect(actual == [.init(id: "childId", userName: "じろう")])
+    }
+
+    @Test("2人暮らしで、相手にお願い中の家事を1件だけまとめてお願いするときは、選べる人がいない")
+    func requestCandidatesForItems_singleInTwoPersonHousehold_returnsEmpty() {
+        // Arrange
+        let members = CohabitantMemberList(
+            value: [.init(id: "ownUserId", userName: "たろう"), .init(id: "partnerId", userName: "はなこ")],
+            ownId: "ownUserId"
+        )
+        let item = HouseworkBoardItem.makeForPreview(
+            id: "1",
+            state: .incomplete,
+            request: .init(
+                requesteeId: "partnerId",
+                requesterId: "ownUserId",
+                requestedAt: .previewDate(year: 2026, month: 1, day: 1)
+            )
+        )
+
+        // Act
+        let actual = HouseworkBoardItem.requestCandidates(for: [item], members: members)
+
+        // Assert
+        #expect(actual.isEmpty)
+    }
+
+    @Test("複数件をまとめてお願いするときは、お願い中の家事があっても自分以外のメンバー全員から選ぶ")
+    func requestCandidatesForItems_multiple_returnsOthers() {
+        // Arrange
+        let requested = HouseworkBoardItem.makeForPreview(
+            id: "1",
+            state: .incomplete,
+            request: .init(
+                requesteeId: "partnerId",
+                requesterId: "ownUserId",
+                requestedAt: .previewDate(year: 2026, month: 1, day: 1)
+            )
+        )
+        let notRequested = HouseworkBoardItem.makeForPreview(id: "2", state: .incomplete)
+
+        // Act
+        let actual = HouseworkBoardItem.requestCandidates(for: [requested, notRequested], members: Self.members)
+
+        // Assert
+        #expect(actual == [.init(id: "childId", userName: "じろう"), .init(id: "partnerId", userName: "はなこ")])
+    }
+
 }

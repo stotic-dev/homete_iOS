@@ -137,7 +137,7 @@ struct HouseworkWriteFailureBehaviorTests {
         let expected = AppSnapshot(
             currentScreen: .incompleteHouseworkList,
             availableActions: [dismissError],
-            incompleteHouseworkList: .init(items: [boardCleaning, boardLaundry], error: "noNetwork")
+            incompleteHouseworkList: .init(items: [listCleaning, listLaundry], error: "noNetwork")
         )
         #expect(driver.snapshot == expected)
     }

@@ -87,11 +87,7 @@ public final class HouseworkRequestViewModel: Identifiable {
     ) {
         id = items.map(\.id).joined(separator: ",")
         self.items = items
-        let selectableMembers = if let item = items.first, items.count == 1 {
-            item.requestCandidates(members: members)
-        } else {
-            members.others
-        }
+        let selectableMembers = HouseworkBoardItem.requestCandidates(for: items, members: members)
         self.selectableMembers = selectableMembers
         // 2人暮らしのように選べる人が1人だけなら、最初から選んでおく
         state = State(selectedMemberId: selectableMembers.count == 1 ? selectableMembers.first?.id : nil)

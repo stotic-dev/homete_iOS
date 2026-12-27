@@ -10,6 +10,10 @@ public enum HouseworkQuickAction: Identifiable, Equatable, CaseIterable, Sendabl
 
     /// 完了にする（未完了 → 完了）
     case complete
+    /// お願いする（未完了の家事を同居人にお願いする。お願い中ならお願いし直す。ADR-0087）
+    ///
+    /// お願いする人を選ぶハーフモーダルを出す。一括操作では、選んだ家事をまとめて同じ人にお願いする。
+    case request
     /// やらない（未完了 → やらない）
     case remove
     /// ありがとう（完了した家事に感謝を伝える。ステータスは変わらない）
@@ -46,7 +50,7 @@ public extension HouseworkQuickAction {
         switch self {
         case .redo, .addHelper, .postponeToTomorrow, .postponeToToday:
             false
-        case .complete, .remove, .sendThanks, .returnToIncomplete:
+        case .complete, .request, .remove, .sendThanks, .returnToIncomplete:
             true
         }
     }
@@ -58,11 +62,18 @@ public extension HouseworkQuickAction {
     /// 家事の状態・実施者に応じて、その家事に対して行えるクイックアクションを返す
     ///
     /// 並び順はメニューに出す順番。
-    /// - Parameter canAddHelper: 手伝った人を足せるかどうか（足せる相手がいないときは出さない）
-    static func actions(for item: HouseworkBoardItem, ownUserId: String, canAddHelper: Bool) -> [Self] {
+    /// - Parameters:
+    ///   - canAddHelper: 手伝った人を足せるかどうか（足せる相手がいないときは出さない）
+    ///   - canRequest: お願いできるかどうか（お願いできる相手がいないときと、お願いする画面を出せないときは出さない）
+    static func actions(
+        for item: HouseworkBoardItem,
+        ownUserId: String,
+        canAddHelper: Bool,
+        canRequest: Bool = false
+    ) -> [Self] {
         switch item.state {
         case .incomplete:
-            return [.complete, .remove]
+            return canRequest ? [.complete, .request, .remove] : [.complete, .remove]
 
         case .completed:
             var actions: [Self] = []
@@ -83,17 +94,20 @@ public extension HouseworkQuickAction {
 
     /// 1件の家事のメニュー（長押し・その他ボタン）に出すクイックアクションを返す
     ///
-    /// `actions(for:ownUserId:canAddHelper:)`に、家事の日付で出し分ける「まわす」を「やらない」の前に足す。
-    /// 「まわす」は複数選択の判定に含めないため、`actions(for:ownUserId:canAddHelper:)`には入れない。
-    /// - Parameter canAddHelper: 手伝った人を足せるかどうか（足せる相手がいないときは出さない）
+    /// `actions(for:ownUserId:canAddHelper:canRequest:)`に、家事の日付で出し分ける「まわす」を「やらない」の前に足す。
+    /// 「まわす」は複数選択の判定に含めないため、`actions(for:ownUserId:canAddHelper:canRequest:)`には入れない。
+    /// - Parameters:
+    ///   - canAddHelper: 手伝った人を足せるかどうか（足せる相手がいないときは出さない）
+    ///   - canRequest: お願いできるかどうか（お願いできる相手がいないときと、お願いする画面を出せないときは出さない）
     static func menuActions(
         for item: HouseworkBoardItem,
         ownUserId: String,
         canAddHelper: Bool,
         now: Date,
-        calendar: Calendar
+        calendar: Calendar,
+        canRequest: Bool = false
     ) -> [Self] {
-        var result = Self.actions(for: item, ownUserId: ownUserId, canAddHelper: canAddHelper)
+        var result = Self.actions(for: item, ownUserId: ownUserId, canAddHelper: canAddHelper, canRequest: canRequest)
         guard let postpone = Self.postponeAction(for: item, now: now, calendar: calendar),
               let removeIndex = result.firstIndex(of: .remove) else { return result }
 

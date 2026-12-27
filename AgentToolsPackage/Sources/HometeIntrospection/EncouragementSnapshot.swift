@@ -24,9 +24,10 @@ public struct EncouragementSnapshot: Codable, Equatable, Sendable {
 
     }
 
-    /// 上の段に出すもの。`thanksPrompt`（今日のありがとうの促し）・`pastThanksPrompt`（過去の促し）・`encouragement`（ねぎらい）
+    /// 上の段に出すもの。`receivedRequest`（あなたへのお願い）・`thanksPrompt`（今日のありがとうの促し）・
+    /// `pastThanksPrompt`（過去の促し）・`encouragement`（ねぎらい）
     public var lead: String
-    /// 促しのとき、まだありがとうを伝えていない家事の件数。ねぎらいなら`nil`
+    /// 促しのとき、まだありがとうを伝えていない家事の件数。あなたへのお願いのとき、お願いされている家事の件数。ねぎらいなら`nil`
     public var promptCount: Int?
     /// ねぎらいのコメント。ねぎらいでないときと、生成を待っている間は`nil`
     public var comment: String?
@@ -55,6 +56,9 @@ public struct EncouragementSnapshot: Codable, Equatable, Sendable {
             ReceivedThanks(count: $0.count, senderNames: $0.senderNames)
         }
         switch viewModel.leadMessage {
+        case let .receivedRequest(request):
+            self.init(lead: "receivedRequest", promptCount: request.count, receivedThanks: receivedThanks)
+
         case let .thanksPrompt(prompt):
             self.init(lead: "thanksPrompt", promptCount: prompt.notSentCount, receivedThanks: receivedThanks)
 
