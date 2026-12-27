@@ -91,6 +91,11 @@ public extension RegisterHouseworkViewModel {
         context.members.others
     }
 
+    /// お願いする人を選べるか。お願いできる同居人がいて、お願いの対象になる家事（その日の家事）が登録予定にあるとき
+    var canSelectRequestee: Bool {
+        !requestCandidates.isEmpty && pendingEntries.requestScope != .none
+    }
+
 }
 
 extension RegisterHouseworkViewModel {

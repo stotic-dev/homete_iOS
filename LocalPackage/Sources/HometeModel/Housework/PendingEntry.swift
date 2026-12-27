@@ -97,3 +97,35 @@ public extension PendingEntry {
     }
 
 }
+
+/// 登録予定リストのうち、同居人へのお願いの対象（ADR-0087）
+///
+/// くり返す家事はテンプレートに登録し、その日の家事にはならないため、お願いしない。
+public enum PendingEntryRequestScope: Equatable, Sendable {
+
+    /// お願いできる家事が無い（登録予定が無いか、くり返す家事だけ）
+    case none
+    /// 登録予定をすべてお願いする
+    case all
+    /// その日の家事だけをお願いし、くり返す家事はお願いしない
+    case oneOffOnly
+
+}
+
+public extension [PendingEntry] {
+
+    /// 登録予定のうち、どれをお願いするか
+    var requestScope: PendingEntryRequestScope {
+        let hasOneOff = contains { $0.recurrence == nil }
+        let hasRecurring = contains { $0.recurrence != nil }
+        switch (hasOneOff, hasRecurring) {
+        case (false, _):
+            return .none
+        case (true, false):
+            return .all
+        case (true, true):
+            return .oneOffOnly
+        }
+    }
+
+}

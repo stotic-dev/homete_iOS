@@ -1495,6 +1495,16 @@
         }
       }
     },
+    "くり返す家事はお願いしません" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repeating chores won't be requested."
+          }
+        }
+      }
+    },
     "お願いしない" : {
       "localizations" : {
         "en" : {

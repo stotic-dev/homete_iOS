@@ -200,10 +200,11 @@ private extension AppIntrospector {
     }
 
     /// お願いする人を選ぶ操作
-    /// - Note: iOSでは、登録予定があってお願いできる同居人がいるときだけ、お願いする人を選ぶボタンが浮かぶ
+    /// - Note: iOSでは、お願いの対象になる家事（その日の家事）が登録予定にあって、お願いできる同居人がいるときだけ、
+    ///   お願いする人を選ぶボタンが浮かぶ（くり返す家事だけのときは出さない）
     func registerSelectRequesteeAction(_ register: RegisterHouseworkViewModel) -> AvailableAction? {
+        guard register.canSelectRequestee else { return nil }
         let candidateIds = Set(register.requestCandidates.map(\.id))
-        guard !candidateIds.isEmpty, !register.pendingEntries.isEmpty else { return nil }
 
         return AvailableAction(
             "selectRequestee",

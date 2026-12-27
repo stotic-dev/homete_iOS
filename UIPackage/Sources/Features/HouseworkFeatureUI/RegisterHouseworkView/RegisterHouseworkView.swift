@@ -101,7 +101,8 @@ public struct RegisterHouseworkView<Thumbnail: View, TutorialCard: View>: View {
             // 中身がボタンの裏に回らず透けて見えなくなるため、`overlay`で浮かせる
             .overlay(alignment: .bottomTrailing) {
                 VStack(alignment: .trailing, spacing: .space16) {
-                    if !requestCandidates.isEmpty, !pendingEntries.isEmpty {
+                    // くり返す家事はお願いしないので、その日の家事が登録予定にあるときだけ出す
+                    if !requestCandidates.isEmpty, pendingEntries.requestScope != .none {
                         requesteeMenu()
                     }
                     if selectedTab == .manual {
@@ -286,6 +287,9 @@ private extension RegisterHouseworkView {
     ///         くり返す家事はテンプレートに登録するので、お願いしない
     func requesteeMenu() -> some View {
         Menu {
+            if pendingEntries.requestScope == .oneOffOnly {
+                Text("くり返す家事はお願いしません", bundle: #bundle)
+            }
             Picker(selection: .init(get: { requesteeId }, set: { actions.onSelectRequestee($0) })) {
                 Text("お願いしない", bundle: #bundle)
                     .tag(String?.none)
@@ -494,6 +498,37 @@ enum RegisterHouseworkPreviewData {
         tutorialStep: nil,
         requestCandidates: [.init(id: "partner", userName: "はなこ"), .init(id: "child", userName: "じろう")],
         requesteeId: "partner",
+        actions: .init(),
+        thumbnail: { _ in EmptyView() },
+        tutorialCard: { EmptyView() }
+    )
+    #if canImport(Prefire)
+    .snapshot(perceptualPrecision: 0.95)
+    #endif
+}
+
+// - Note: くり返す家事だけが登録予定のときは、お願いしないので、お願いする人を選ぶボタンを出さない
+#Preview("RegisterHouseworkView_お願いする人を選ぶ_くり返す家事だけ") {
+    RegisterHouseworkView(
+        draft: .init(queuedEntries: [
+            .init(
+                id: "1",
+                title: "ゴミ出し",
+                point: 10,
+                categoryId: nil,
+                savesAsFrequent: false,
+                recurrenceInput: .init(kind: .daily)
+            ),
+        ]),
+        input: .constant(.initial),
+        selectedTab: .constant(.manual),
+        frequentHouseworkContext: .init(),
+        isPremium: false,
+        canSetRecurrence: true,
+        history: [],
+        isCameraAvailable: false,
+        tutorialStep: nil,
+        requestCandidates: [.init(id: "partner", userName: "はなこ"), .init(id: "child", userName: "じろう")],
         actions: .init(),
         thumbnail: { _ in EmptyView() },
         tutorialCard: { EmptyView() }
