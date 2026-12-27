@@ -1516,6 +1516,37 @@
           }
         }
       }
+    },
+    "お願いしない" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don't Ask Anyone"
+          }
+        }
+      }
+    },
+    "お願いする人を選ぶ" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask Someone"
+          }
+        }
+      }
+    },
+    "%@さんにお願いする" : {
+      "comment" : "お願いする人の名前",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

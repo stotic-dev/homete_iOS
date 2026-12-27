@@ -55,7 +55,8 @@ struct RegisterHouseworkBehaviorTests {
                 selectedTab: "frequent",
                 frequentSections: registerFrequentSections,
                 categories: registerCategories,
-                history: [.init(title: "ゴミ出し", point: 5)]
+                history: [.init(title: "ゴミ出し", point: 5)],
+                requestCandidateIds: ["partner"]
             )
         )
         #expect(driver.snapshot == expected)
@@ -136,6 +137,7 @@ struct RegisterHouseworkBehaviorTests {
                 history: [.init(title: "ゴミ出し", point: 5)],
                 canQueue: true,
                 canRegister: true,
+                requestCandidateIds: ["partner"],
                 presentation: "pendingEntries"
             )
         )
@@ -203,6 +205,7 @@ struct RegisterHouseworkBehaviorTests {
                 pendingEntries: [.init(id: "frequent:laundry", title: "洗濯", point: 10)],
                 history: [.init(title: "ゴミ出し", point: 5)],
                 canRegister: true,
+                requestCandidateIds: ["partner"],
                 error: "noNetwork"
             )
         )

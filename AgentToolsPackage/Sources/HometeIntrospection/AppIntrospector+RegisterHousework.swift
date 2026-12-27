@@ -14,7 +14,7 @@ extension AppIntrospector {
         "openRegister", "selectTab", "toggleFrequent", "manageFrequent", "inputTitle", "selectPoint",
         "toggleSaveAsFrequent", "showFrequentLimit", "selectCategory", "useHistory", "queue", "showPending",
         "removePending", "register", "cancel", "confirmDiscard", "cancelDiscard", "showPremium", "closeAlert",
-        "closePaywall", "closeManagement", "close", "dismiss", "dismissError", "openMemo",
+        "closePaywall", "closeManagement", "close", "dismiss", "dismissError", "openMemo", "selectRequestee",
     ]
 
     func registerHouseworkScreen(_ host: any RegisterHouseworkHosting) -> ScreenName {
@@ -112,6 +112,11 @@ private extension AppIntrospector {
                 },
             ]
 
+        case let .requestFailureAlert(alsoFrequentSaveFailed):
+            return [AvailableAction("closeAlert", summary: "お願いできなかったことを伝えるアラートで「OK」を押す") { _ in
+                register.send(.requestFailureConfirmed(alsoFrequentSaveFailed: alsoFrequentSaveFailed))
+            }]
+
         case .frequentLimitPaywall, .imagePaywall:
             return [AvailableAction("closePaywall", summary: "ペイウォールを閉じる") { _ in dismissed() }]
 
@@ -158,6 +163,9 @@ private extension AppIntrospector {
         case .manual:
             actions += registerManualTabActions(register)
         }
+        if let selectRequestee = registerSelectRequesteeAction(register) {
+            actions.append(selectRequestee)
+        }
         if !register.pendingEntries.isEmpty {
             actions.append(AvailableAction("showPending", summary: "登録予定のボタンを押す（登録予定の一覧を出す）") { _ in
                 register.send(.pendingEntriesTapped)
@@ -178,6 +186,25 @@ private extension AppIntrospector {
             })
         }
         return actions
+    }
+
+    /// お願いする人を選ぶ操作
+    /// - Note: iOSでは、登録予定があってお願いできる同居人がいるときだけ、お願いする人を選ぶボタンが浮かぶ
+    func registerSelectRequesteeAction(_ register: RegisterHouseworkViewModel) -> AvailableAction? {
+        let candidateIds = Set(register.requestCandidates.map(\.id))
+        guard !candidateIds.isEmpty, !register.pendingEntries.isEmpty else { return nil }
+
+        return AvailableAction(
+            "selectRequestee",
+            summary: "お願いする人を選ぶ（userIdはrequestCandidateIdsのどれか。空ならお願いしない。くり返す家事はお願いしない）",
+            arguments: ["userId"]
+        ) { arguments throws(IntrospectionError) in
+            let userId = arguments["userId", default: ""]
+            guard userId.isEmpty || candidateIds.contains(userId) else {
+                throw IntrospectionError(code: .invalidArguments, message: "userId は requestCandidateIds のどれかか、空です")
+            }
+            register.send(.requesteeSelected(userId.isEmpty ? nil : userId))
+        }
     }
 
     func registerFrequentTabActions(_ register: RegisterHouseworkViewModel) -> [AvailableAction] {

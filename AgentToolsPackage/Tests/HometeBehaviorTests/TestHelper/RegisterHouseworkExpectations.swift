@@ -68,6 +68,11 @@ let registerUseHistoryAction = ActionDescriptor(
 )
 
 let registerQueueAction = ActionDescriptor(name: "queue", summary: "「続けて入力する」を押す（入力中の家事を登録予定に積む）")
+let registerSelectRequesteeAction = ActionDescriptor(
+    name: "selectRequestee",
+    summary: "お願いする人を選ぶ（userIdはrequestCandidateIdsのどれか。空ならお願いしない。くり返す家事はお願いしない）",
+    arguments: ["userId"]
+)
 let registerShowPendingAction = ActionDescriptor(name: "showPending", summary: "登録予定のボタンを押す（登録予定の一覧を出す）")
 let registerRegisterAction = ActionDescriptor(name: "register", summary: "登録ボタンを押す（登録予定をまとめて登録する）")
 let registerCancelAction = ActionDescriptor(name: "cancel", summary: "閉じるボタンを押す（入力していれば破棄の確認を出す）")

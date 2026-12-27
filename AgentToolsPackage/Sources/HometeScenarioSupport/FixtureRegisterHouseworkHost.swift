@@ -55,7 +55,8 @@ public final class FixtureRegisterHouseworkHost: RegisterHouseworkHosting {
                 account: Scenario.account,
                 frequentHouseworkContext: frequentHouseworkStore.context,
                 isPremium: isPremium,
-                canSetRecurrence: false
+                canSetRecurrence: false,
+                members: Scenario.members
             ),
             dependencies: .init(
                 houseworkListStore: houseworkListStore,

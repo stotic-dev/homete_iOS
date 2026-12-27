@@ -35,6 +35,10 @@ public struct RegisterHouseworkView<Thumbnail: View, TutorialCard: View>: View {
     let isCameraAvailable: Bool
     /// 出しているチュートリアルのステップ
     let tutorialStep: RegisterHouseworkTutorialStep?
+    /// お願いする人として選べるメンバー。空ならお願いする人を選ぶボタンを出さない（ADR-0087）
+    let requestCandidates: [CohabitantMember]
+    /// 選んでいる、お願いする人のユーザーID。お願いしないなら`nil`
+    let requesteeId: String?
     let actions: Actions
     /// 添えた画像のサムネイル
     @ViewBuilder let thumbnail: (HouseworkImageUpload) -> Thumbnail
@@ -51,6 +55,8 @@ public struct RegisterHouseworkView<Thumbnail: View, TutorialCard: View>: View {
         history: [HouseworkEntryHistoryItem],
         isCameraAvailable: Bool,
         tutorialStep: RegisterHouseworkTutorialStep?,
+        requestCandidates: [CohabitantMember] = [],
+        requesteeId: String? = nil,
         actions: Actions,
         @ViewBuilder thumbnail: @escaping (HouseworkImageUpload) -> Thumbnail,
         @ViewBuilder tutorialCard: @escaping () -> TutorialCard
@@ -64,6 +70,8 @@ public struct RegisterHouseworkView<Thumbnail: View, TutorialCard: View>: View {
         self.history = history
         self.isCameraAvailable = isCameraAvailable
         self.tutorialStep = tutorialStep
+        self.requestCandidates = requestCandidates
+        self.requesteeId = requesteeId
         self.actions = actions
         self.thumbnail = thumbnail
         self.tutorialCard = tutorialCard
@@ -93,6 +101,9 @@ public struct RegisterHouseworkView<Thumbnail: View, TutorialCard: View>: View {
             // 中身がボタンの裏に回らず透けて見えなくなるため、`overlay`で浮かせる
             .overlay(alignment: .bottomTrailing) {
                 VStack(alignment: .trailing, spacing: .space16) {
+                    if !requestCandidates.isEmpty, !pendingEntries.isEmpty {
+                        requesteeMenu()
+                    }
                     if selectedTab == .manual {
                         queueButton()
                     }
@@ -136,6 +147,8 @@ public extension RegisterHouseworkView {
         let onTapAddImage: (HouseworkImagePickSource) -> Void
         let onTapImagePremium: () -> Void
         let onTapImage: (HouseworkImageUpload.ID) -> Void
+        /// お願いする人を選んだ。`nil`ならお願いしない
+        let onSelectRequestee: (String?) -> Void
 
         public init(
             onTapCancel: @escaping () -> Void = {},
@@ -149,7 +162,8 @@ public extension RegisterHouseworkView {
             onTapMemo: @escaping () -> Void = {},
             onTapAddImage: @escaping (HouseworkImagePickSource) -> Void = { _ in },
             onTapImagePremium: @escaping () -> Void = {},
-            onTapImage: @escaping (HouseworkImageUpload.ID) -> Void = { _ in }
+            onTapImage: @escaping (HouseworkImageUpload.ID) -> Void = { _ in },
+            onSelectRequestee: @escaping (String?) -> Void = { _ in }
         ) {
             self.onTapCancel = onTapCancel
             self.onTapRegister = onTapRegister
@@ -163,6 +177,7 @@ public extension RegisterHouseworkView {
             self.onTapAddImage = onTapAddImage
             self.onTapImagePremium = onTapImagePremium
             self.onTapImage = onTapImage
+            self.onSelectRequestee = onSelectRequestee
         }
 
     }
@@ -264,6 +279,38 @@ private extension RegisterHouseworkView {
         .floatingButtonStyle()
         .disabled(!draft.canQueueCurrentInput)
         .tutorialSpotlightTarget(.registerHouseworkQueueButton)
+    }
+
+    /// 登録する家事をお願いする人を選ぶボタン
+    /// - Note: 「いつもの家事」「新しく入力」のどちらで選んだ家事にも効くので、タブの外に浮かせる。
+    ///         くり返す家事はテンプレートに登録するので、お願いしない
+    func requesteeMenu() -> some View {
+        Menu {
+            Picker(selection: .init(get: { requesteeId }, set: { actions.onSelectRequestee($0) })) {
+                Text("お願いしない", bundle: #bundle)
+                    .tag(String?.none)
+                ForEach(requestCandidates, id: \.id) { member in
+                    Text(verbatim: member.userName)
+                        .tag(String?.some(member.id))
+                }
+            } label: {
+                Text("お願いする人", bundle: #bundle)
+            }
+        } label: {
+            HStack(spacing: .space4) {
+                Image(systemName: requesteeId == nil ? "hand.raised" : "hand.raised.fill")
+                Text(requesteeLabel)
+            }
+            .font(with: .headLineS)
+        }
+        .floatingButtonStyle()
+    }
+
+    var requesteeLabel: LocalizedStringResource {
+        guard let requestee = requestCandidates.first(where: { $0.id == requesteeId }) else {
+            return .localized("お願いする人を選ぶ")
+        }
+        return .localized("\(requestee.userName)さんにお願いする", comment: "お願いする人の名前")
     }
 
     func pendingEntriesButton() -> some View {

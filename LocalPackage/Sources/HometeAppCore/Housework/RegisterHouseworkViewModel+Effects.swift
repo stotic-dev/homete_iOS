@@ -86,6 +86,11 @@ public extension RegisterHouseworkViewModel {
         .init(isPremium: context.isPremium)
     }
 
+    /// お願いする人として選べるメンバー（自分以外）
+    var requestCandidates: [CohabitantMember] {
+        context.members.others
+    }
+
 }
 
 extension RegisterHouseworkViewModel {
@@ -159,6 +164,7 @@ extension RegisterHouseworkViewModel {
         let request = RegisterRequest(
             cohabitantId: cohabitantId,
             uploaderId: context.account.id,
+            requesteeId: state.requesteeId,
             step: step,
             memoLimitPolicy: memoLimitPolicy,
             imagePolicy: imagePolicy,
@@ -187,7 +193,10 @@ private extension RegisterHouseworkViewModel {
     struct RegisterRequest {
 
         let cohabitantId: String
+        /// 操作している本人
         let uploaderId: String
+        /// 登録する家事をお願いする人。お願いしないなら`nil`
+        let requesteeId: String?
         let step: HouseworkAnalyticsStep
         let memoLimitPolicy: HouseworkMemoLimitPolicy
         let imagePolicy: HouseworkImagePolicy
@@ -205,7 +214,10 @@ private extension RegisterHouseworkViewModel {
 
     }
 
-    /// 繰り返しなしはその日の家事として一括で、繰り返しありはテンプレートに追加し、そのあといつもの家事に保存する
+    /// 繰り返しなしはその日の家事として一括で、繰り返しありはテンプレートに追加し、そのあと繰り返しなしの家事をお願いして、
+    /// いつもの家事に保存する
+    ///
+    /// お願いといつもの家事への保存は、家事の登録とは別に失敗しうる。家事は登録できているので、知らせたうえで閉じる
     static func register(
         newItems: [NewHouseworkEntry],
         templateItems: [TemplateEntry],
@@ -238,8 +250,52 @@ private extension RegisterHouseworkViewModel {
             return .failed(error)
         }
 
+        let isRequested = await requestRegisteredItems(newItems, request: request, dependencies: dependencies)
+        let isFrequentSaved = await saveFrequent(frequentInputs, request: request, dependencies: dependencies)
+        return switch (isRequested, isFrequentSaved) {
+        case (true, true):
+            .registered
+
+        case (true, false):
+            .frequentSaveFailed
+
+        case let (false, isFrequentSaved):
+            .requestFailed(alsoFrequentSaveFailed: !isFrequentSaved)
+        }
+    }
+
+    /// 登録した、繰り返しなしの家事をお願いする
+    /// - Returns: お願いできたか（お願いしない・お願いする家事が無い場合も`true`）
+    static func requestRegisteredItems(
+        _ newItems: [NewHouseworkEntry],
+        request: RegisterRequest,
+        dependencies: Dependencies
+    ) async -> Bool {
+        guard let requesteeId = request.requesteeId, !newItems.isEmpty else { return true }
+        do {
+            try await dependencies.houseworkListStore.request(
+                targets: newItems.map(\.item),
+                requesteeId: requesteeId,
+                operatorId: request.uploaderId,
+                cohabitantId: request.cohabitantId,
+                step: .register,
+                justRegistered: true
+            )
+            return true
+        } catch {
+            print("Failed requesting registered housework: \(error)")
+            return false
+        }
+    }
+
+    /// - Returns: 保存できたか（保存するものが無い場合も`true`）
+    static func saveFrequent(
+        _ frequentInputs: [FrequentHouseworkInput],
+        request: RegisterRequest,
+        dependencies: Dependencies
+    ) async -> Bool {
         guard !frequentInputs.isEmpty, let frequentHouseworkStore = dependencies.frequentHouseworkStore else {
-            return .registered
+            return true
         }
         do {
             try await frequentHouseworkStore.add(
@@ -249,10 +305,10 @@ private extension RegisterHouseworkViewModel {
                 step: .register,
                 cohabitantId: request.cohabitantId
             )
-            return .registered
+            return true
         } catch {
             print("Failed saving frequent housework: \(error)")
-            return .frequentSaveFailed
+            return false
         }
     }
 
