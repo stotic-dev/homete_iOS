@@ -214,7 +214,8 @@ extension Scenario {
             members: Self.members,
             account: ownAccount,
             isPremium: setup.isPremium,
-            isAdsEnabled: true
+            isAdsEnabled: true,
+            templateContext: Self.templateContext(hasTemplate: setup.hasTemplate, calendar: Self.calendar)
         )
     }
 
