@@ -97,7 +97,7 @@ printf '%s\n' \
 {"ok":true,"snapshot":{"availableActions":[{"arguments":[],"name":"dismiss","summary":"シートを下へスワイプして閉じる"}, …],
   "currentScreen":"houseworkComplete",
   "houseworkComplete":{"completedPoint":12,"effort":"hard","executors":[{"percentage":50,"userId":"own"},{"percentage":50,"userId":"partner"}],
-    "houseworkId":"laundry","isCompleting":false,"selectableMemberIds":["own","partner"],"title":"洗濯","totalPoint":12},
+    "houseworkId":"laundry","isCompleting":false,"selectableMembers":[{"userId":"own","userName":"たいち"},{"profileImageStoragePath":"Account/partner/ProfileImages/partner.jpg","userId":"partner","userName":"はなこ"}],"title":"洗濯","totalPoint":12},
   "todayHousework":{"completedCount":2,"incomplete":[{"id":"cleaning","point":20,"title":"掃除"}],"totalCount":3}}}
 ```
 
