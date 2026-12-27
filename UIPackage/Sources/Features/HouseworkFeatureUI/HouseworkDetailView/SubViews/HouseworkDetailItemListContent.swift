@@ -142,13 +142,22 @@ private extension HouseworkDetailItemListContent {
         .accessibilityElement(children: .combine)
     }
 
+    /// ありがとうを送った人のプロフィール画像の直径。「〜さんから」の文字（`boldCaption`）と並べて浮かない、
+    /// `ProfileNameLabel`の`.small`と同じ大きさ
+    static var thanksSenderIconDiameter: CGFloat {
+        20
+    }
+
     func thanksMessageRow(_ thanksMessage: HouseworkThanksMessage) -> some View {
         VStack(alignment: .leading, spacing: .space4) {
-            Label {
-                Text("\(thanksMessage.senderName)さんから", bundle: #bundle)
-            } icon: {
+            // 「〜さんから」という文の中に名前があるので、ProfileNameLabelではなく画像だけを文の前に置く
+            HStack(spacing: .space4) {
                 Image(systemName: "heart.fill")
                     .foregroundStyle(.fillThanks)
+                profileIcon(thanksMessage.sender.profileImageStoragePath, Self.thanksSenderIconDiameter)
+                    .accessibilityHidden(true)
+                Text("\(thanksMessage.sender.userName)さんから", bundle: #bundle)
+                    .lineLimit(1)
             }
             .font(with: .boldCaption)
             .foregroundStyle(.textPrimary)
@@ -246,8 +255,15 @@ private extension HouseworkDetailItemListContent {
             executedAt: .distantPast
         ),
         thanksMessages: [
-            .init(senderName: "はなこ", comment: "いつも洗濯してくれてありがとう！助かっています。"),
-            .init(senderName: "じろう", comment: nil),
+            .init(
+                sender: .init(
+                    id: "partner",
+                    userName: "はなこ",
+                    profileImageStoragePath: "Account/partner/ProfileImages/a.jpg"
+                ),
+                comment: "いつも洗濯してくれてありがとう！助かっています。"
+            ),
+            .init(sender: .init(id: "child", userName: "じろう"), comment: nil),
         ]
     )
     .padding()
