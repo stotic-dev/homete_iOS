@@ -84,6 +84,9 @@ extension HouseworkPendingChanges {
         skippedIds: Set<String> = []
     ) {
         changes.removeAll { $0.operationId == operationId && skippedIds.contains($0.item.id) }
+        for index in changes.indices where changes[index].operationId == operationId {
+            changes[index].isResponded = true
+        }
         settle(with: server)
     }
 
@@ -95,6 +98,9 @@ extension HouseworkPendingChanges {
 
     /// リスナーでサーバーの家事が届いた
     mutating func receive(_ server: StoredAllHouseworkList) {
+        for index in changes.indices where changes[index].isResponded {
+            changes[index].hasReceivedAfterResponse = true
+        }
         settle(with: server)
     }
 
@@ -141,10 +147,27 @@ private extension HouseworkPendingChanges {
     mutating func settle(with server: StoredAllHouseworkList) {
         while true {
             let count = changes.count
-            changes.removeAll { $0.isSettled(in: server) }
+            removeSettled(in: server)
             let hasCaptured = captureBaselines(from: server)
             guard changes.count != count || hasCaptured else { return }
         }
+    }
+
+    /// 反映が届いた変更を外す
+    ///
+    /// 同じ家事への後の変更が外れるなら、前の変更もまとめて外す。続けて操作した途中の値が届かず、
+    /// 最後の値だけが届いたとき（「やらない」→「未完了に戻す」で、元と同じ値に戻ったなど）、前の変更は
+    /// 基準から変わったと分からないまま残ってしまうため
+    mutating func removeSettled(in server: StoredAllHouseworkList) {
+        let settledIndices = changes.indices.filter { changes[$0].isSettled(in: server) }
+        let removedIndices = Set(changes.indices.filter { index in
+            settledIndices.contains { settled in
+                settled == index
+                    || (index < settled && changes[index].kind == .replacing
+                        && changes[settled].kind == .replacing && changes[index].key == changes[settled].key)
+            }
+        })
+        changes = changes.indices.filter { !removedIndices.contains($0) }.map { changes[$0] }
     }
 
     /// 呼んだ変更のうち、同じ家事への前の変更が残っていないものに、今のサーバーの家事を基準として持たせる
@@ -186,6 +209,10 @@ private extension HouseworkPendingChanges {
         var item: HouseworkItem
         /// 関数を呼んだか
         var isSent = false
+        /// 成功の応答が来たか
+        var isResponded = false
+        /// 成功の応答の後に、リスナーから値が届いたか
+        var hasReceivedAfterResponse = false
         /// 反映が届いたかを比べる、サーバーの家事。呼ぶ前と、同じ家事への前の変更が残っている間は`nil`
         var baseline: Baseline?
 
@@ -200,7 +227,9 @@ private extension HouseworkPendingChanges {
         func isSettled(in server: StoredAllHouseworkList) -> Bool {
             switch baseline {
             case nil:
-                false
+                // 同じ家事への前の変更を待って基準を決めていなくても、成功の応答の後にリスナーから届いた値が
+                // 楽観的な値と同じなら外す。応答の前や、応答の時点で持っていた値は、前の操作の反映を待つ前の古い値のことがある
+                hasReceivedAfterResponse && kind == .replacing && server.item(item) == item
 
             case let .item(serverItem):
                 server.item(item) != serverItem || server.item(item) == item
