@@ -23,6 +23,17 @@ struct HouseworkListStoreOfflineTest {
         state: .completed,
         executorId: "partner"
     )
+    /// 同居人にお願いしている、未完了の家事
+    private let requestedItem = HouseworkItem.makeForTest(
+        id: 3,
+        indexedDate: .previewDate(year: 2026, month: 1, day: 1),
+        point: 10,
+        request: .init(
+            requesteeId: "partner",
+            requesterId: "own",
+            requestedAt: .previewDate(year: 2026, month: 1, day: 1)
+        )
+    )
 
     @Test(
         "オフラインと分かっていれば、関数を呼ばず、Analyticsも送らず、一覧も変えずにオフラインのエラーを投げる",
@@ -34,7 +45,7 @@ struct HouseworkListStoreOfflineTest {
         let calls = TestBox<[String]>(value: [])
         let logged = TestBox<[AnalyticsEvent]>(value: [])
         let storedItems = [DailyHouseworkList(
-            items: [incompleteItem, completedItem],
+            items: [incompleteItem, completedItem, requestedItem],
             metaData: .init(indexedDate: incompleteItem.indexedDate)
         )]
         let store = HouseworkListStore(
@@ -68,7 +79,7 @@ struct HouseworkListStoreOfflineTest {
             houseworkCommandClient: recordingCommandClient(calls),
             networkStatusClient: .init(isOnline: { true }),
             items: [DailyHouseworkList(
-                items: [incompleteItem, completedItem],
+                items: [incompleteItem, completedItem, requestedItem],
                 metaData: .init(indexedDate: incompleteItem.indexedDate)
             )]
         )
@@ -97,6 +108,8 @@ enum OfflineCheckedOperation: CaseIterable {
     case removeBulk
     case returnToIncompleteBulk
     case sendThanksBulk
+    case request
+    case withdrawRequest
 
     /// 呼ぶはずのバックエンドの関数
     var functionName: String {
@@ -118,6 +131,12 @@ enum OfflineCheckedOperation: CaseIterable {
 
         case .remove, .removeBulk:
             "skip"
+
+        case .request:
+            "request"
+
+        case .withdrawRequest:
+            "withdrawRequest"
         }
     }
 
@@ -141,7 +160,9 @@ private extension HouseworkListStoreOfflineTest {
                 return []
             },
             returnToIncomplete: { _, _ in calls.value.append("returnToIncomplete") },
-            skip: { _, _ in calls.value.append("skip") }
+            skip: { _, _ in calls.value.append("skip") },
+            request: { _, _, _ in calls.value.append("request") },
+            withdrawRequest: { _, _ in calls.value.append("withdrawRequest") }
         )
     }
 
@@ -156,7 +177,7 @@ private extension HouseworkListStoreOfflineTest {
     }
 
     // 操作ごとに呼び方を並べた表なので、長さは分けずにまとめる
-    // swiftlint:disable:next function_body_length
+    // swiftlint:disable:next function_body_length cyclomatic_complexity
     func perform(_ operation: OfflineCheckedOperation, on store: HouseworkListStore) async throws {
         switch operation {
         case .complete:
@@ -229,6 +250,23 @@ private extension HouseworkListStoreOfflineTest {
             try await store.sendThanksBulk(
                 targets: [completedItem],
                 sender: account,
+                cohabitantId: "cohabitantId",
+                step: .board
+            )
+
+        case .request:
+            try await store.request(
+                targets: [incompleteItem],
+                requesteeId: "partner",
+                operatorId: "own",
+                cohabitantId: "cohabitantId",
+                step: .board
+            )
+
+        case .withdrawRequest:
+            try await store.withdrawRequest(
+                targets: [requestedItem],
+                operatorId: "own",
                 cohabitantId: "cohabitantId",
                 step: .board
             )

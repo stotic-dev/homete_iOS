@@ -362,6 +362,26 @@
           }
         }
       }
+    },
+    "お願いできませんでした" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't Send the Request"
+          }
+        }
+      }
+    },
+    "家事は登録できています。家事の詳細から、もう一度お願いしてください。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The chore was added. Please ask again from the chore details."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

@@ -170,7 +170,197 @@ struct RegisterHouseworkViewModelRegisterTest {
         #expect(outcomes == [.registered])
     }
 
+    @Test("お願いする人を選んで登録すると、登録した家事を登録済みとしてお願いし、登録したことを返す")
+    func registerWithRequestee() async {
+        // Arrange
+
+        let sent = TestBox<[RequestCall]>(value: [])
+        var outcomes: [RegisterHouseworkViewModel.Outcome] = []
+        let viewModel = fixture.makeViewModel(
+            commandClient: .init(request: { commands, requesteeId, cohabitantId in
+                sent.value.append(.init(commands: commands, requesteeId: requesteeId, cohabitantId: cohabitantId))
+            }),
+            onFinish: { outcomes.append($0) }
+        )
+        viewModel.send(.titleChanged("ゴミ出し"))
+        viewModel.send(.requesteeSelected("partner"))
+
+        // Act
+
+        viewModel.send(.registerTapped)
+        await fixture.tasks.waitUntilIdle()
+
+        // Assert
+
+        let expectedItem = HouseworkItem(
+            id: "id-1",
+            indexedDate: .init(value: fixture.today),
+            title: "ゴミ出し",
+            point: 10,
+            state: .incomplete,
+            executors: [],
+            effort: .normal,
+            executedAt: nil,
+            templateHouseworkItemId: nil
+        )
+        let expected = [RequestCall(
+            commands: [.init(item: expectedItem, isRegistered: true)],
+            requesteeId: "partner",
+            cohabitantId: "cohabitant"
+        )]
+        #expect(sent.value == expected)
+        #expect(outcomes == [.registered])
+    }
+
+    @Test("お願いする人を選ばずに登録すると、お願いしない")
+    func registerWithoutRequestee() async {
+        // Arrange
+
+        let sent = TestBox<[RequestCall]>(value: [])
+        let viewModel = fixture.makeViewModel(commandClient: .init(request: { commands, requesteeId, cohabitantId in
+            sent.value.append(.init(commands: commands, requesteeId: requesteeId, cohabitantId: cohabitantId))
+        }))
+        viewModel.send(.titleChanged("ゴミ出し"))
+
+        // Act
+
+        viewModel.send(.registerTapped)
+        await fixture.tasks.waitUntilIdle()
+
+        // Assert
+
+        #expect(sent.value == [])
+    }
+
+    @Test("その日の家事を入力していれば、お願いする人を選べる")
+    func canSelectRequestee_withOneOffEntry() {
+        // Arrange
+
+        let viewModel = fixture.makeViewModel()
+
+        // Act
+
+        viewModel.send(.titleChanged("ゴミ出し"))
+
+        // Assert
+
+        #expect(viewModel.canSelectRequestee)
+    }
+
+    @Test("くり返す家事だけを入力しているときは、お願いしないので、お願いする人を選べない")
+    func canSelectRequestee_recurringOnly() {
+        // Arrange
+
+        let viewModel = fixture.makeViewModel()
+        viewModel.send(.titleChanged("ゴミ出し"))
+
+        // Act
+
+        viewModel.send(.recurrenceChanged(.init(kind: .daily)))
+
+        // Assert
+
+        #expect(!viewModel.canSelectRequestee)
+    }
+
+    @Test("自分をお願いする人に選ぼうとしても、選ばない")
+    func requesteeSelectedIgnoresOwn() {
+        // Arrange
+
+        let viewModel = fixture.makeViewModel()
+
+        // Act
+
+        viewModel.send(.requesteeSelected("own"))
+
+        // Assert
+
+        let expected = RegisterHouseworkViewModel.State(
+            draft: .init(input: fixture.initialInput),
+            selectedTab: .manual
+        )
+        #expect(viewModel.state == expected)
+    }
+
+    @Test("お願いだけ失敗したら、お願いできなかったことを伝える")
+    func requestFailed() async {
+        // Arrange
+
+        var outcomes: [RegisterHouseworkViewModel.Outcome] = []
+        let viewModel = fixture.makeViewModel(
+            commandClient: .init(request: { _, _, _ in throw DomainError.noNetwork }),
+            onFinish: { outcomes.append($0) }
+        )
+        viewModel.send(.titleChanged("ゴミ出し"))
+        viewModel.send(.requesteeSelected("partner"))
+
+        // Act
+
+        viewModel.send(.registerTapped)
+        await fixture.tasks.waitUntilIdle()
+
+        // Assert
+
+        var input = fixture.initialInput
+        input.title = "ゴミ出し"
+        let expected = RegisterHouseworkViewModel.State(
+            draft: .init(input: input),
+            selectedTab: .manual,
+            presentation: .requestFailureAlert(alsoFrequentSaveFailed: false),
+            history: .init(items: [.init(title: "ゴミ出し", point: 10)]),
+            requesteeId: "partner"
+        )
+        #expect(viewModel.state == expected)
+        #expect(outcomes == [])
+    }
+
+    @Test("お願いできなかったことを伝えるアラートでOKを押すと、登録した結果として閉じる")
+    func requestFailureConfirmedFinishes() {
+        // Arrange
+
+        var outcomes: [RegisterHouseworkViewModel.Outcome] = []
+        let viewModel = fixture.makeViewModel(onFinish: { outcomes.append($0) })
+
+        // Act
+
+        viewModel.send(.requestFailureConfirmed(alsoFrequentSaveFailed: false))
+
+        // Assert
+
+        #expect(outcomes == [.registered])
+    }
+
+    @Test("いつもの家事への保存にも失敗していたら、OKの後に保存できなかったことを続けて伝える")
+    func requestFailureConfirmedShowsFrequentSaveFailure() {
+        // Arrange
+
+        var outcomes: [RegisterHouseworkViewModel.Outcome] = []
+        let viewModel = fixture.makeViewModel(onFinish: { outcomes.append($0) })
+
+        // Act
+
+        viewModel.send(.requestFailureConfirmed(alsoFrequentSaveFailed: true))
+
+        // Assert
+
+        let expected = RegisterHouseworkViewModel.State(
+            draft: .init(input: fixture.initialInput),
+            selectedTab: .manual,
+            presentation: .frequentSaveFailureAlert
+        )
+        #expect(viewModel.state == expected)
+        #expect(outcomes == [])
+    }
+
     // MARK: - Helper
+
+    private struct RequestCall: Equatable {
+
+        let commands: [HouseworkRequestCommand]
+        let requesteeId: String
+        let cohabitantId: String
+
+    }
 
     private let fixture = RegisterHouseworkViewModelFixture()
 

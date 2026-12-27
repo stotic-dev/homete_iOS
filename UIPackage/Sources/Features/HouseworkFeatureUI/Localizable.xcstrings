@@ -1339,6 +1339,202 @@
           }
         }
       }
+    },
+    "お願いする…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask Someone…"
+          }
+        }
+      }
+    },
+    "ほかの人にお願いする…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask Someone Else…"
+          }
+        }
+      }
+    },
+    "お願いを取り下げる" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Withdraw Request"
+          }
+        }
+      }
+    },
+    "お願い" : {
+      "comment" : "家事詳細の、お願いされた人を出す欄の見出し",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Request"
+          }
+        }
+      }
+    },
+    "あなたにお願い中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requested of you"
+          }
+        }
+      }
+    },
+    "%@さんにお願い中" : {
+      "comment" : "お願いされた人の名前",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requested of %@"
+          }
+        }
+      }
+    },
+    "あなたにお願いした家事" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This chore was requested of you"
+          }
+        }
+      }
+    },
+    "%@さんにお願いした家事" : {
+      "comment" : "お願いされた人の名前",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This chore was requested of %@"
+          }
+        }
+      }
+    },
+    "お願いする人" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask"
+          }
+        }
+      }
+    },
+    "ほかの人にお願いする" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask Someone Else"
+          }
+        }
+      }
+    },
+    "お願いする" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask Someone"
+          }
+        }
+      }
+    },
+    "選んだ%lld件の家事を、同じ人にお願いします。お願いされた人に通知が届きます。" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The selected %lld chore will be requested of the same person. They'll get a notification."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The selected %lld chores will be requested of the same person. They'll get a notification."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "お願いされた人に通知が届きます。お願いされた人も、ほかの人へお願いし直せます。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They'll get a notification. They can also pass the request on to someone else."
+          }
+        }
+      }
+    },
+    "あなたへのお願い" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For you"
+          }
+        }
+      }
+    },
+    "くり返す家事はお願いしません" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repeating chores won't be requested."
+          }
+        }
+      }
+    },
+    "お願いしない" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don't Ask Anyone"
+          }
+        }
+      }
+    },
+    "お願いする人を選ぶ" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask Someone"
+          }
+        }
+      }
+    },
+    "%@さんにお願いする" : {
+      "comment" : "お願いする人の名前",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

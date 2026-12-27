@@ -13,6 +13,11 @@ struct RegisterHouseworkViewModelFixture {
 
     let today = Date.previewDate(year: 2026, month: 1, day: 1)
     let account = Account(id: "own", userName: "たいち", cohabitantId: "cohabitant")
+    /// 自分とパートナーのグループ
+    let members = CohabitantMemberList(
+        value: [.init(id: "own", userName: "たいち"), .init(id: "partner", userName: "はなこ")],
+        ownId: "own"
+    )
     let tasks = TaskTracker()
     /// 作ったIDの数。`id-1`から順に振る
     private let idCount = TestBox(value: 0)
@@ -52,6 +57,7 @@ struct RegisterHouseworkViewModelFixture {
         isPremium: Bool = false,
         canSetRecurrence: Bool = true,
         houseworkClient: HouseworkClient = .previewValue,
+        commandClient: HouseworkCommandClient = .previewValue,
         frequentClient: FrequentHouseworkClient = .previewValue,
         historyClient: HouseworkEntryHistoryClient = .init(),
         loadImages: (@Sendable ([@Sendable () async -> Data?]) async throws -> [HouseworkImageUpload])? = nil,
@@ -67,11 +73,13 @@ struct RegisterHouseworkViewModelFixture {
                 account: account,
                 frequentHouseworkContext: frequentHouseworkContext,
                 isPremium: isPremium,
-                canSetRecurrence: canSetRecurrence
+                canSetRecurrence: canSetRecurrence,
+                members: members
             ),
             dependencies: .init(
                 houseworkListStore: HouseworkListStore(
                     houseworkClient: houseworkClient,
+                    houseworkCommandClient: commandClient,
                     calendar: .japanese,
                     now: { today }
                 ),

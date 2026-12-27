@@ -120,7 +120,7 @@ struct HouseworkImageFailureBehaviorTests {
                 housework: laundry,
                 image: image,
                 primaryAction: "complete",
-                menuActions: ["postpone", "remove"]
+                menuActions: ["request", "postpone", "remove"]
             )
         )
     }

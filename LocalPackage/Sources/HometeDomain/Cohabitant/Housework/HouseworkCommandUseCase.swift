@@ -87,8 +87,18 @@ public struct HouseworkCommandUseCase: Sendable {
             executorIds: executors?.map(\.userId) ?? [],
             reporterId: reporterId
         )
+        // お願いされていた家事を、お願いされた人が済ませたか（ADR-0087）
+        let requestRole = current.request.map { request -> HouseworkRequestAnalyticsRole in
+            request.requesteeId == reporterId ? .requestee : .other
+        }
         let analyticsAction = { (isSuccess: Bool) -> HouseworkAnalyticsAction in
-            .complete(step: step, executorType: executorType, effort: effort, isSuccess: isSuccess)
+            .complete(
+                step: step,
+                executorType: executorType,
+                effort: effort,
+                isSuccess: isSuccess,
+                requestRole: requestRole
+            )
         }
         let results: [HouseworkCompletionResult]
         do {
