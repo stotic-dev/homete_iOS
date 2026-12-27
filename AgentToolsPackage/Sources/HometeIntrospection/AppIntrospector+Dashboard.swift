@@ -13,7 +13,7 @@ extension AppIntrospector {
     static let dashboardActionNames: Set<String> = [
         "retry", "openHouseworkTemplate", "closeHouseworkTemplate", "completePast", "scrollToEnd",
         "openThanksPrompt", "openPastThanksPrompt", "showMoreIncomplete", "openHouseworkDetail",
-        "openPastHouseworkDetail",
+        "openPastHouseworkDetail", "menu", "confirmPostpone", "cancelPostpone", "dismissError",
     ]
 
     func dashboardSnapshot(
@@ -30,7 +30,7 @@ extension AppIntrospector {
                 .map(HouseworkCompleteSnapshot.init),
             contributionSummary: ContributionSummarySnapshot(summary),
             contributionAnalytics: summary.analytics.map { ContributionAnalyticsSnapshot($0, calendar: calendar) },
-            dashboard: DashboardSnapshot(dashboard),
+            dashboard: DashboardSnapshot(dashboard, calendar: calendar),
             pastIncompleteHousework: PastIncompleteHouseworkSnapshot(dashboard.pastIncomplete, calendar: calendar),
             encouragement: EncouragementSnapshot(dashboard.encouragement)
         )
@@ -56,6 +56,10 @@ extension AppIntrospector {
         }
         if let completion = dashboard.pastIncomplete.completion {
             return completionActions(completion) { dashboard.pastIncomplete.send(.completionDismissed) }
+        }
+        // 行のクイックアクションの、まわす前の確認・エラーのアラート
+        if let actions = quickActionModalActions(dashboard.quickActions) {
+            return actions
         }
         if dashboard.contributionSummary.analytics != nil {
             return contributionActions(dashboard.contributionSummary)
@@ -98,6 +102,7 @@ extension AppIntrospector {
                 summary: "やり残している家事の行を押す（家事詳細を開く）",
                 items: dashboard.pastIncomplete.list.sections.flatMap(\.items)
             ) { push(.houseworkDetail($0)) }
+            + dashboardMenuActions(dashboard)
     }
 
 }
@@ -177,6 +182,17 @@ private extension AppIntrospector {
         ]
     }
 
+    /// 今日の家事・やり残している家事の行のメニュー（長押し・その他ボタン）。並んでいる家事があるときだけ出る
+    func dashboardMenuActions(_ dashboard: DashboardViewModel) -> [AvailableAction] {
+        let items = dashboard.menuRowItems
+        guard !items.isEmpty else { return [] }
+        return [
+            menuAction(items: items, menuActions: dashboard.menuActions(for:)) { action, id in
+                dashboard.send(.menuActionSelected(action, itemId: id))
+            },
+        ]
+    }
+
     func pastIncompleteActions(_ pastIncomplete: PastIncompleteHouseworkViewModel) -> [AvailableAction] {
         // 一覧が空なら、家事の行も一覧の末尾も出ない
         guard !pastIncomplete.list.sections.isEmpty else { return [] }
@@ -249,11 +265,19 @@ extension DashboardViewModel {
         contributionSummary.analytics == nil && !state.isShowingPaywall && !state.isShowingHouseworkTemplate
     }
 
-    /// 完了にするシート・ペイウォール・家事テンプレートの画面（全画面）を出しているか。分析画面はpushなのでタブバーは出たまま
+    /// 行のメニューを出せる家事。今日の家事に並ぶ未完了の家事と、やり残している家事
+    @MainActor
+    var menuRowItems: [HouseworkBoardItem] {
+        today.summary.displayIncompleteItems + pastIncomplete.list.sections.flatMap(\.items)
+    }
+
+    /// 完了にするシート・まわす前の確認・エラーのアラート・ペイウォール・家事テンプレートの画面（全画面）を出しているか。
+    /// 分析画面はpushなのでタブバーは出たまま
     @MainActor
     var coversTabBar: Bool {
         if today.completion != nil || pastIncomplete.completion != nil
-            || state.isShowingPaywall || state.isShowingHouseworkTemplate {
+            || state.isShowingPaywall || state.isShowingHouseworkTemplate
+            || quickActions.state.postponeConfirmation != nil || quickActions.state.error != nil {
             return true
         }
         return contributionSummary.analytics?.state.isPresentedPaywall ?? false

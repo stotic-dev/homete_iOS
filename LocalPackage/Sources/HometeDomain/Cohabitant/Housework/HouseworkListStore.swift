@@ -218,15 +218,19 @@ public final class HouseworkListStore {
         let current = items.item(target) ?? target
         // サーバーが記録しないと分かっている家事（完了していない・担当者が自分だけなど）は、画面も変えない
         let thanked = current.recordingThanks(from: sender.id, comment: comment, at: now())
-        let isFirstThanks = try await runOptimistically(.replacing(thanked.map { [$0] } ?? [])) { [commandUseCase] in
-            try await commandUseCase.sendThanks(
+        let result = try await runOptimistically(.replacing(thanked.map { [$0] } ?? [])) { [commandUseCase] in
+            try await commandUseCase.sendThanksResult(
                 current: current,
                 senderId: sender.id,
                 comment: comment,
                 cohabitantId: cohabitantId,
                 step: step
             )
+        } skippedIds: { result in
+            // サーバーが記録しなかった（手元と違い、未完了に戻されていたなど）ら、出したありがとうを取り消す
+            result == .skipped ? [current.id] : []
         }
+        let isFirstThanks = result == .recorded
         await reloadUnobservedDays(of: [current], cohabitantId: cohabitantId)
         if isFirstThanks {
             intentDonationClient.donateSendThanks()

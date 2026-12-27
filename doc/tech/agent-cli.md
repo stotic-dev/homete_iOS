@@ -57,7 +57,7 @@
 家事の登録シートも、ダッシュボード・家事ボードの「＋」から開くので、開く元の画面は代役（`FixtureRegisterHouseworkHost`。画面名 `registerHouseworkHost`）にしている。代役は、シートを出すときにその時点のいつもの家事・プランを渡すことと、登録した・登録せずに閉じた結果を `registerHouseworkHost.lastOutcome` に出すことだけをする。家事テンプレートのStoreは渡していないので、繰り返しは設定できない（iOSでテンプレートを読み込めていないときと同じ）。
 
 ダッシュボード（`DashboardViewModel`。画面名 `dashboard`）は、今日の家事・貢献度のサマリーカード・やり残している家事を子のViewModelに持ち、一番下の画面になる。貢献度のサマリーカードと分析画面は、ダッシュボードから確かめる。
-グループの購読はfixture（`FixtureCohabitantBackend`）にしていて、購読のたびにグループを1回届けて終わる（終わらない購読を残さない）。家事詳細・今日の未完了の家事の一覧・ありがとうの一覧へは、ダッシュボードの上にpushで重ねて開ける（下の「画面をまたぐpush」）。行のクイックアクションは、まだダッシュボードから動かせない（家事ボード・今日の未完了の家事の一覧からは動かせる）。
+グループの購読はfixture（`FixtureCohabitantBackend`）にしていて、購読のたびにグループを1回届けて終わる（終わらない購読を残さない）。家事詳細・今日の未完了の家事の一覧・ありがとうの一覧へは、ダッシュボードの上にpushで重ねて開ける（下の「画面をまたぐpush」）。今日の家事・やり残している家事の行のメニュー（クイックアクション）は、家事ボード・今日の未完了の家事の一覧と同じ `menu` で動かせ、行ごとに選べる操作は `dashboard.rowMenuActions` に出る。
 `today` などの「今日の家事」だけのシナリオは、今日の家事（`TodayHouseworkViewModel`。画面名 `todayHousework`）を一番下の画面にしたまま残している。
 
 ## CLIを動かす
@@ -162,7 +162,7 @@ printf '%s\n' \
 | `houseworkDetail` | `dismissError`（エラーが出ているときだけ） | `.errorDismissed` |
 | `houseworkPostponeDatePicker` | `selectPostponeDate`（`date`: `yyyy-MM-dd`。`houseworkDetail.postponeDateRange` の範囲で、今の日以外） | `.postponeDateSelected` と、カレンダーが閉じきった `.sheetDisappeared` |
 | `houseworkPostponeDatePicker` | `close` / `dismiss` | `.sheetDismissed` と `.sheetDisappeared` |
-| `houseworkThanks` | `dismiss` | `.sheetDismissed` と `.sheetDisappeared` |
+| `houseworkThanks`（家事詳細から開いたとき） | `inputMessage`（`message`） / `send`（送れるメッセージのときだけ） / `dismiss` / `dismissError`（エラーが出ているときだけ。ほかの操作は並ばない）。中身は `houseworkThanks` に出る | `HouseworkThanksViewModel.Action.messageChanged` / `.sendTapped` / `.errorDismissed`、`dismiss` は `HouseworkDetailViewModel.Action.thanksDismissed`＋`.thanksDisappeared` |
 | `houseworkAddHelper` | `toggleMember`（`userId`。もともとの担当者は外せない） | `HouseworkAddHelperViewModel.Action.memberToggled` |
 | `houseworkAddHelper` | `save`（担当者が変わり、配分を確定できるときだけ） / `close` | `.saveTapped` / `.closeTapped` |
 | `houseworkAddHelper` | `dismiss` | `HouseworkDetailViewModel.Action.addHelperDismissed`（シートを下へスワイプ） |
@@ -211,6 +211,8 @@ printf '%s\n' \
 | `registerHousework`（「いつもの家事」タブ） | `toggleFrequent`（`id`。無料プランで上限を超えた家事は押せない） / `manageFrequent` | `.frequentItemToggled` / `.manageFrequentTapped` |
 | `registerHousework`（「新しく入力」タブ） | `inputTitle`（`title`） / `selectPoint`（`point`: 1〜100） / `openMemo`（シートの操作は `houseworkMemoEdit` と同じ） / `useHistory`（`title`。入力履歴があるときだけ） / `queue`（続けて入力できるときだけ） | `.titleChanged` / `.pointChanged` / `.memoTapped` / `.historyTapped` / `.queueTapped` |
 | `registerHousework`（「新しく入力」タブ） | `toggleSaveAsFrequent`（同じ名前のいつもの家事が無いときだけ） / `selectCategory`（`id`。保存をオンにしているときだけ。「その他」は `uncategorized`） / `showFrequentLimit`（無料プランで上限に達しているときだけ） | `.savesAsFrequentChanged` / `.categoryChanged` / `.frequentLimitTapped` |
+| `registerHousework`（「新しく入力」タブ） | `addImage`（`source`: `library`・`camera`。プレミアムプランで、まだ画像を足せるときだけ） / `showPremium`（無料プランのときだけ。ペイウォールを出す） / `removeImage`（`id`: `registerHousework.input.imageIds` のどれか。外す前の確認を出す） | `.addImageTapped` / `.imagePremiumTapped` / `.imageTapped` |
+| `registerHousework`（画像を選ぶ・外す確認） | `pickImages`（`count`: 1〜足せる残りの枚数。fixtureの画像を選んだことにする） / `takePhoto` / `cancel`（写真の選択・カメラ） / `confirmRemoveImage` / `cancelRemoveImage`（外す確認） / `closeImageAlert`（画像を読み込めなかったアラート） | `.imagesPicked`（撮った写真も1枚選んだことにする） / `.presentationDismissed` / `.imageRemoveConfirmed` / `.presentationDismissed` / `.imageErrorDismissed` |
 | `registerHousework`（上に出したもの） | `removePending`（`id`: `pendingEntries` の `id`） / `close`（登録予定の一覧） / `confirmDiscard` / `cancelDiscard`（破棄の確認） / `showPremium` / `closeAlert`（上限の案内、いつもの家事に保存できなかったアラート） / `closePaywall` / `closeManagement` / `dismissError` | `.pendingEntryRemoved` / `.discardConfirmed` / `.frequentLimitPaywallTapped` / `.frequentSaveFailureConfirmed` / `.presentationDismissed` / `.errorDismissed` |
 | `houseworkImageViewer` | `showImage`（`id`。画像が2枚以上のときだけ） / `deleteImage`（表示している画像を消せるときだけ） | `.pageChanged` / `.deleteTapped` |
 | `houseworkImageViewer` | `confirmDeleteImage` / `cancelDeleteImage`（消す前の確認を出している間だけ。ほかの操作は並ばない）、`closeImageAlert` / `dismissError`（アラートが出ているときだけ） | `.deleteConfirmed`＋`.deleteConfirmationDismissed` / `.deleteConfirmationDismissed`、`.imageErrorDismissed` / `.errorDismissed` |
@@ -240,6 +242,7 @@ printf '%s\n' \
 | `dashboard` | `dismissReceivedThanks`（励ましのカードに届いたありがとうを出しているときだけ。スナップショットの `encouragement` にカードの中身が出る。AIのコメントの評価は、評価したかをViewが覚えているポップアップの中にあるので並べない） | `EncouragementCommentViewModel.Action.receivedThanksDismissed` |
 | `dashboard` | `openThanksPrompt` / `openPastThanksPrompt`（励ましのカードの先頭が、ありがとうの促し・過去のありがとうの促しのときだけ） / `showMoreIncomplete`（今日の家事に並べきれない未完了の家事があるときだけ）。押すと、ダッシュボードの上にありがとうの一覧（今日・過去）・今日の未完了の家事の一覧を重ねる（下の「画面をまたぐpush」） | `EncouragementCommentViewModel.Action.thanksTapped` / `.pastThanksTapped` のあと、`ScreenNavigationPath.push` |
 | `dashboard` | `openHouseworkDetail`（`id`。今日の家事に並んでいる未完了の家事） / `openPastHouseworkDetail`（`id`。やり残している家事）。押すと、ダッシュボードの上に家事詳細を重ねる | `ScreenNavigationPath.push(.houseworkDetail)` |
+| `dashboard` | `menu`（`id`・`action`: `dashboard.rowMenuActions` のその行の操作のどれか。今日の家事・やり残している家事が並んでいるときだけ。「完了にする」は完了にするシートを出す） / `confirmPostpone` / `cancelPostpone`（まわす前の確認を出している間だけ） / `dismissError`（行の操作のエラーが出ているときだけ）（確認・エラーの間は、ほかの操作は並ばない） | `DashboardViewModel.Action.menuActionSelected`、`HouseworkQuickActionViewModel.Action.postponeConfirmed` / `.postponeConfirmationDismissed` / `.errorDismissed` |
 | `incompleteHouseworkList`（ダッシュボードから開いたとき） | `openHouseworkDetail`（`id`）。押すと、さらに家事詳細を重ねる | `ScreenNavigationPath.push(.houseworkDetail)` |
 | `thanksTargetList`（ダッシュボードから開いたとき） | `openPastList`（シート・エラー・複数選択モードでないときだけ）。押すと、さらに過去のありがとう漏れの一覧を重ねる | `ScreenNavigationPath.push(.pastThanksTargetList)` |
 | `houseworkBoard` | `openDetail`（`id`。表示中のタブに家事が並んでいるときだけ）。押すと、家事ボードの上に家事詳細を重ねる | `HouseworkBoardViewModel.Action.itemTapped` |
@@ -282,15 +285,15 @@ printf '%s\n' \
 | `cohabitantRegistration` | 相手がいなければ `invite`、いれば `startRegistration` / `cancelStartRegistration`（「登録を開始する」の確認で「OK」・「キャンセル」。確定する前だけ）、`tick`（登録を終える前。相手の端末の送り直しも進める） / `close`（完了の画面では `finish`）。アラートを出しているときは `closeAlert`、エラーのときは `dismissError`、終了の確認では `confirmClose` / `continueRegistration` だけ。通信中は何も並ばない（全画面で出すので `dismiss` は無い） | `.inviteTapped` / `.membersConfirmed(isOK:)` / `.tick` / `.closeTapped` / `.completionCloseTapped` / `.registrationAlertDismissed` / `.errorDismissed` / `.cancelConfirmed` / `.cancelConfirmDismissed` |
 | `cohabitantRegistrationShareSheet` | `finishShare`（`completed`: `true`・`false`） | `.shareSheetClosed` → `.shareSheetFinished` |
 
-Sign in with Appleのシートは出さず、閉じたときの結果を `signInWithApple` の `result` で渡す（`success` なら決まったサインインの情報）。認証との境界の`AccountAuthClient`はfixture（`FixtureAuthBackend`）で、サインインすると認証状態のリスナーへ新しい認証を流す。サインインに成功しても、iOSのようにRootViewが起動状態（launching → login → loggedIn）を切り替えて画面を差し替えることはしない（AppRootはCLIの対象外）。通信中の表示のまま、`auth`（`AccountAuthStore.currentAuth`）が変わったことで確かめる。アカウントを取得できなかったときのエラー（RootViewから届く`accountLoadFailure`）もCLIには無く、`WelcomeViewModelTest`で確かめている。アカウント連携の画面を開く元は代役で、閉じるボタンはiOSで閉じられる場所（やることリスト・設定・Paywallの前）から開いたときだけ出る。
+Sign in with Appleのシートは出さず、閉じたときの結果を `signInWithApple` の `result` で渡す（`success` なら決まったサインインの情報）。認証との境界の`AccountAuthClient`はfixture（`FixtureAuthBackend`）で、サインインすると認証状態のリスナーへ新しい認証を流す。`login` などの説明画面だけのシナリオでは、サインインに成功しても画面は差し替わらない。通信中の表示のまま、`auth`（`AccountAuthStore.currentAuth`）が変わったことで確かめる。起動状態（launching → login → loggedIn）の切り替えは、`launch-*` のシナリオで、RootViewの代わりの `FixtureAppLaunchHost` が `AppLaunchViewModel` を動かして確かめる。アカウントを取得できなかったときのエラー（`accountLoadFailure`）も、`launch-account-load-fails` で失敗を添えた説明画面に戻るところから再現できる。アカウント連携の画面を開く元は代役で、閉じるボタンはiOSで閉じられる場所（やることリスト・設定・Paywallの前）から開いたときだけ出る。
 
-オンボーディングは、ニックネームの登録から始まる（`onboarding`・`onboarding-apple`・`onboarding-fails`）。OSの共有シートは出さず、閉じたときの結果を `finishShare` の `result` で渡す。通知の許可のダイアログも出さず、`NotificationPermissionClient` のfixtureが許可を返す。招待への参加確認・P2Pでの登録・Paywallは別のFeatureの画面なので、閉じる操作だけの代役を置く。参加確認・P2Pでの登録の代役は、`result` で参加した（登録した）ことにすると、アカウントにグループID `fixture-cohabitant-id` を入れてから閉じる。全ステップを終えたときも、iOSのようにRootViewがホームへ差し替えることはしない。入るはずのログイン状態を `onboarding.finished` で見せ、操作は並ばなくなる。ニックネームの登録の失敗は、`RegistrationAccountViewModelTest` で確かめている。
+オンボーディングは、ニックネームの登録から始まる（`onboarding`・`onboarding-apple`・`onboarding-fails`）。OSの共有シートは出さず、閉じたときの結果を `finishShare` の `result` で渡す。通知の許可のダイアログも出さず、`NotificationPermissionClient` のfixtureが許可を返す。招待への参加確認・P2Pでの登録・Paywallは別のFeatureの画面なので、閉じる操作だけの代役を置く。参加確認・P2Pでの登録の代役は、`result` で参加した（登録した）ことにすると、アカウントにグループID `fixture-cohabitant-id` を入れてから閉じる。`onboarding` などのシナリオでは、全ステップを終えてもホームへ差し替えない。入るはずのログイン状態を `onboarding.finished` で見せ、操作は並ばなくなる（ホームに入るところは `launch-not-registered` で確かめる）。ニックネームの登録の失敗は、`RegistrationAccountViewModelTest` で確かめている。
 
 ペイウォールは全画面で出すので、下へのスワイプで閉じる操作は無い。購入・復元の途中は全画面の通信中の表示で、操作が並ばない。iOSでペイウォールの前に出す`PaywallGate`（匿名のときのApple連携、購入者をアカウントに結び付ける準備）はCLIには無く、準備が済んだ状態から始める。StoreKitとの境界の`PurchaseClient`はfixture（`FixturePurchaseBackend`）で、購入・復元の結果はシナリオで決める。
 
 設定画面からpushで開く画面（通知設定・問い合わせ・サブスクリプション管理など）と、全画面で出す画面（家事テンプレート・いつもの家事・ペイウォール）・プロフィール設定のシートの中身は、設定画面のViewModelが持たないので、戻る・閉じる操作だけが並ぶ。通知設定は `setting-notification` などのシナリオで、プロフィール設定は `profile` のシナリオで動かす。規約のページを開く・サインアウトする・退会する・設定アプリを開くといった画面の外で起きることは、代役が数えて `setting`・`settingNotification` に出す。
 
-家事の登録シートで画像を添える操作は、CLIにはまだ無い（`RegisterHouseworkViewModelTest`で確かめている）。登録・画像の読み込みの途中は、iOSの全画面の通信中の表示と同じく操作が並ばない。
+家事の登録シートで画像を添える操作は、プレミアムプランの `register-premium` で動かす。写真の選択・カメラのシートは出さず、`pickImages` の `count` 枚だけfixtureの画像（`FixtureImageData.png`）を選んだことにする。カメラが使えない端末ではiOSに「カメラ」が出ないが、CLIでは `addImage` の `source` に `camera` を選べる。登録・画像の読み込みの途中は、iOSの全画面の通信中の表示と同じく操作が並ばない。
 
 家事ボードの行を押して家事詳細を開く操作（pushする家事詳細）は、CLIには並べない。家事詳細は `detail` のシナリオで動かす。家事の登録・ありがとう・手伝った人のシートと、家事テンプレート・ペイウォールの全画面の画面は、中身をボードのViewModelが持たないので閉じる操作だけが並ぶ。家事ボードのシナリオはiOSのリアルタイムリスナーを張らず、開いたときに7日前まで遡って家事を取り、選んだ日の家事も取るだけにする（`Scenario+HouseworkBoard.swift`）。
 
@@ -298,7 +301,7 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 
 シートの上でプレミアムプランを購読して戻る操作は、CLIには無い（購読はペイウォールの中で行われ、ViewModelは`.planChanged`を受け取るだけのため）。上限がその場で変わることは`HometeAppCoreTests`の`HouseworkMemoEditViewModelTest`で確かめている。
 
-家事詳細から開く、ありがとうを伝えるシート・手伝った人を足すシートの中身は、まだViewModelになっていないのでCLIでは動かせない（閉じる操作だけが並ぶ）。初めてありがとうを伝えた後の演出（`thanksFeedbackCount`）は`HouseworkDetailViewModelTest`で確かめている。カメラが使えない端末ではiOSに「カメラ」が出ないが、CLIでは `addImage` の `source` に `camera` を選べる。画像を上げている途中は、iOSの全画面の通信中の表示と同じく操作が並ばない。
+家事詳細から開く、ありがとうを伝えるシート（`houseworkThanks`）・手伝った人を足すシート（`houseworkAddHelper`）の中身は、詳細の子のViewModelとして動かせる。初めてありがとうを伝えてシートが閉じきると、詳細に演出を出す（`houseworkDetail.thanksFeedbackCount`）。カメラが使えない端末ではiOSに「カメラ」が出ないが、CLIでは `addImage` の `source` に `camera` を選べる。画像を上げている途中は、iOSの全画面の通信中の表示と同じく操作が並ばない。
 
 ### シナリオ
 
@@ -413,7 +416,8 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `template-load-fails-once` | `template-weekly` と同じ。最初のテンプレートの取得だけ失敗し、読み込めなかった画面を出す（`retry` で読み直す） |
 | `template-save-fails-once` | `template-weekly` と同じ。最初の保存だけ失敗し、変更を残したままエラーを出す |
 | `dashboard-many-incomplete` | ダッシュボード。今日の未完了の家事が5件あり、「もっと表示する」から今日の未完了の家事の一覧を開ける。明日にも洗濯があり、今日の洗濯を明日へまわすと確認のアラートを出す |
-| `dashboard-write-fails-once` | `dashboard` と同じ。最初の書き込みだけ失敗する |
+| `dashboard-write-fails-once` | `dashboard` と同じ。最初の書き込みだけ失敗する（行のメニューの操作で、ダッシュボードにエラーを出す） |
+| `register-premium` | `register` と同じ。プレミアムプランで、入力中の家事に画像を添えられる（画像のIDは `id-1` から順に振る） |
 
 現在日時は2026/1/1 12:00（JST）に固定している。プロセスごとに新しい保存先を作るので、起動をまたいで完了は残らない。
 

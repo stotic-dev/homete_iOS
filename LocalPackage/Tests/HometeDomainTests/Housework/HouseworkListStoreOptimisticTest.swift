@@ -316,6 +316,30 @@ struct HouseworkListStoreOptimisticTest {
         #expect(observed.value == expected)
     }
 
+    @Test("ありがとうを送って、サーバーが記録しなかったら、出したありがとうを応答で取り消す")
+    func sendThanks_skipped_reverts() async throws {
+        // Arrange
+
+        let store = makeStore(commandClient: .init(sendThanks: { houseworkIds, _, _ in
+            houseworkIds.map { _ in .skipped }
+        }))
+
+        // Act
+
+        let isFirstThanks = try await store.sendThanks(
+            target: dishesCompletedByPartner,
+            sender: account,
+            comment: nil,
+            cohabitantId: "cohabitantId",
+            step: .board
+        )
+
+        // Assert
+
+        #expect(SkippedThanksResult(isFirstThanks: isFirstThanks, items: store.items)
+            == .init(isFirstThanks: false, items: list([laundry, dishesCompletedByPartner])))
+    }
+
     @Test("まとめてありがとうを送ったとき、サーバーが記録しなかった家事は、応答で元に戻す")
     func sendThanksBulk_skipped_reverts() async throws {
         // Arrange
@@ -401,5 +425,12 @@ private struct TemporaryResult: Equatable {
 
     let error: DomainError?
     let calls: [String]
+
+}
+
+private struct SkippedThanksResult: Equatable {
+
+    let isFirstThanks: Bool
+    let items: StoredAllHouseworkList
 
 }
