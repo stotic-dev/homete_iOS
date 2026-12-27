@@ -294,8 +294,8 @@ public struct HouseworkCompleteSnapshot: Codable, Equatable, Sendable {
     public var title: String
     /// `HouseworkEffort`の名前（`normal`・`hard`・`veryHard`）
     public var effort: String
-    /// 担当者として選べるメンバーのユーザーID（メンバー一覧の並び順）
-    public var selectableMemberIds: [String]
+    /// 担当者として選べるメンバー（メンバー一覧の並び順）。名前とプロフィール画像を並べて出す
+    public var selectableMembers: [MemberSnapshot]
     /// 選んでいる担当者と、ポイントの割合
     public var executors: [Executor]
     /// 頑張り度を反映した、担当者に配るポイントの合計
@@ -310,7 +310,7 @@ public struct HouseworkCompleteSnapshot: Codable, Equatable, Sendable {
         houseworkId: String,
         title: String,
         effort: String,
-        selectableMemberIds: [String],
+        selectableMembers: [MemberSnapshot],
         executors: [Executor],
         totalPoint: Int,
         isCompleting: Bool = false,
@@ -320,7 +320,7 @@ public struct HouseworkCompleteSnapshot: Codable, Equatable, Sendable {
         self.houseworkId = houseworkId
         self.title = title
         self.effort = effort
-        self.selectableMemberIds = selectableMemberIds
+        self.selectableMembers = selectableMembers
         self.executors = executors
         self.totalPoint = totalPoint
         self.isCompleting = isCompleting
@@ -335,7 +335,7 @@ public struct HouseworkCompleteSnapshot: Codable, Equatable, Sendable {
             houseworkId: viewModel.item.id,
             title: viewModel.item.title,
             effort: SnapshotName.effort(state.allocation.effort),
-            selectableMemberIds: viewModel.selectableMembers.map(\.id),
+            selectableMembers: viewModel.selectableMembers.map(MemberSnapshot.init),
             executors: state.allocation.entries.map { .init(userId: $0.userId, percentage: $0.percentage) },
             totalPoint: state.allocation.totalPoint,
             isCompleting: state.isCompleting,

@@ -109,7 +109,7 @@ private extension HouseworkDetailItemListContent {
     /// お願いされた人と、お願いした人。未完了ならお願い中、済んだ後はお願いした家事として出す
     func requestRow(requestee: CohabitantMember) -> some View {
         HStack(spacing: .space8) {
-            profileIcon(requestee.profileImageStoragePath, Self.executorIconDiameter)
+            profileIcon(requestee.profileImageStoragePath, ProfileNameLabel<ProfileIconContent>.Size.medium.diameter)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: .space4) {
                 Text(requestLabel(requestee: requestee))
@@ -185,24 +185,13 @@ private extension HouseworkDetailItemListContent {
     /// 担当者のプロフィール画像と名前。画像が未登録の人は既定のアイコンを出す
     func executorRow(_ executor: HouseworkExecutor, member: CohabitantMember) -> some View {
         HStack(spacing: .space16) {
-            HStack(spacing: .space8) {
-                profileIcon(member.profileImageStoragePath, Self.executorIconDiameter)
-                    .accessibilityHidden(true)
-                Text(member.userName)
-                    .font(with: .body)
-                    .foregroundStyle(.textPrimary)
-            }
+            ProfileNameLabel(member: member, size: .medium, icon: profileIcon)
             Spacer(minLength: .zero)
             if let shareLabel = executorShareLabel(executor) {
                 valueText(shareLabel)
             }
         }
         .accessibilityElement(children: .combine)
-    }
-
-    /// 担当者のプロフィール画像の直径。名前の文字（`body`）と並べて浮かない大きさ
-    static var executorIconDiameter: CGFloat {
-        28
     }
 
     func thanksMessageRow(_ thanksMessage: HouseworkThanksMessage) -> some View {

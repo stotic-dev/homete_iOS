@@ -130,7 +130,11 @@ public final class HouseworkCompleteViewModel: Identifiable {
         self.item = item
         // メンバーの読み込み前に開かれても自分だけは選べるようにする
         let selectableMembers = members.value.isEmpty
-            ? [.init(id: account.id, userName: account.userName)]
+            ? [.init(
+                id: account.id,
+                userName: account.userName,
+                profileImageStoragePath: account.profileImageStoragePath
+            )]
             : members.value
         self.selectableMembers = selectableMembers
         // お願いされた家事は、お願いされた人を担当者の初期値にする。お願いされた人がメンバーにいなければ自分（ADR-0087）

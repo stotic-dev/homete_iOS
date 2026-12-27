@@ -90,6 +90,29 @@ struct HouseworkCompleteViewModelTest {
         #expect(viewModel.state == expected)
     }
 
+    @Test("メンバーの読み込み前に開いたら、自分のアカウントの名前とプロフィール画像で自分だけを選べるようにする")
+    func selectableMembers_beforeMembersLoaded() {
+        // Arrange
+
+        let account = Account(
+            id: "own",
+            userName: "たいち",
+            cohabitantId: "cohabitant",
+            profileImageStoragePath: "Account/own/ProfileImages/own.jpg"
+        )
+
+        // Act
+
+        let viewModel = makeViewModel(account: account, members: CohabitantMemberList(value: [], ownId: "own"))
+
+        // Assert
+
+        let expected: [CohabitantMember] = [
+            .init(id: "own", userName: "たいち", profileImageStoragePath: "Account/own/ProfileImages/own.jpg"),
+        ]
+        #expect(viewModel.selectableMembers == expected)
+    }
+
     @Test("完了にできたら、サーバーが担当者に配ったポイントの合計でほめる演出に切り替える")
     func completeSucceeded() async {
         // Arrange
@@ -331,6 +354,7 @@ struct HouseworkCompleteViewModelTest {
     private func makeViewModel(
         item: HouseworkBoardItem? = nil,
         account: Account? = nil,
+        members: CohabitantMemberList? = nil,
         commandClient: HouseworkCommandClient = .init(complete: { commands, _ in
             // サーバーと同じく、自分だけの担当者に「ふつう」の10ptを配って返す
             commands.map { .init(houseworkId: $0.item.id, executors: [.solo(userId: "own", point: 10)]) }
@@ -340,7 +364,7 @@ struct HouseworkCompleteViewModelTest {
         HouseworkCompleteViewModel(
             item: item ?? self.item,
             step: .dashboard,
-            members: members,
+            members: members ?? self.members,
             account: account ?? self.account,
             houseworkListStore: HouseworkListStore(houseworkCommandClient: commandClient),
             tasks: tasks,

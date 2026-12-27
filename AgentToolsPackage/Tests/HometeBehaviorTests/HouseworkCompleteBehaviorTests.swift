@@ -83,7 +83,7 @@ struct HouseworkCompleteBehaviorTests {
                 houseworkId: "laundry",
                 title: "洗濯",
                 effort: "normal",
-                selectableMemberIds: ["own", "partner"],
+                selectableMembers: [.own, .partner],
                 executors: [.init(userId: "own", percentage: 100)],
                 totalPoint: 10,
                 completedPoint: 10
@@ -113,7 +113,7 @@ struct HouseworkCompleteBehaviorTests {
                 houseworkId: "laundry",
                 title: "洗濯",
                 effort: "normal",
-                selectableMemberIds: ["own", "partner"],
+                selectableMembers: [.own, .partner],
                 executors: [.init(userId: "own", percentage: 100)],
                 totalPoint: 10,
                 error: "noNetwork"
@@ -144,7 +144,7 @@ struct HouseworkCompleteBehaviorTests {
                 houseworkId: "laundry",
                 title: "洗濯",
                 effort: "normal",
-                selectableMemberIds: ["own", "partner"],
+                selectableMembers: [.own, .partner],
                 executors: [.init(userId: "own", percentage: 100)],
                 totalPoint: 10,
                 error: "houseworkChangedByOther"
@@ -201,7 +201,7 @@ struct HouseworkCompleteBehaviorTests {
                 houseworkId: "template-trash-20260101",
                 title: "ゴミ出し",
                 effort: "normal",
-                selectableMemberIds: ["own", "partner"],
+                selectableMembers: [.own, .partner],
                 executors: [.init(userId: "own", percentage: 100)],
                 totalPoint: 5,
                 error: "houseworkAlreadyRegistered"
