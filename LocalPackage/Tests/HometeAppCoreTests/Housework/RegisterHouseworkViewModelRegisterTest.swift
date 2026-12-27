@@ -232,6 +232,37 @@ struct RegisterHouseworkViewModelRegisterTest {
         #expect(sent.value == [])
     }
 
+    @Test("その日の家事を入力していれば、お願いする人を選べる")
+    func canSelectRequestee_withOneOffEntry() {
+        // Arrange
+
+        let viewModel = fixture.makeViewModel()
+
+        // Act
+
+        viewModel.send(.titleChanged("ゴミ出し"))
+
+        // Assert
+
+        #expect(viewModel.canSelectRequestee)
+    }
+
+    @Test("くり返す家事だけを入力しているときは、お願いしないので、お願いする人を選べない")
+    func canSelectRequestee_recurringOnly() {
+        // Arrange
+
+        let viewModel = fixture.makeViewModel()
+        viewModel.send(.titleChanged("ゴミ出し"))
+
+        // Act
+
+        viewModel.send(.recurrenceChanged(.init(kind: .daily)))
+
+        // Assert
+
+        #expect(!viewModel.canSelectRequestee)
+    }
+
     @Test("自分をお願いする人に選ぼうとしても、選ばない")
     func requesteeSelectedIgnoresOwn() {
         // Arrange
