@@ -909,6 +909,16 @@
         }
       }
     },
+    "オフラインです。インターネットにつながってから、もう一度お試しください。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're offline. Connect to the internet and try again."
+          }
+        }
+      }
+    },
     "通信状態をご確認のうえ、もう一度お試しください。" : {
       "localizations" : {
         "en" : {

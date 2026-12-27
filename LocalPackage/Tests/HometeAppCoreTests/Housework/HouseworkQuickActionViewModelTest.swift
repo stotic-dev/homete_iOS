@@ -104,6 +104,30 @@ struct HouseworkQuickActionViewModelTest {
         #expect(viewModel.state == .init(error: .noNetwork))
     }
 
+    @Test("オフラインと分かっていれば、やらないの関数を呼ばずに、オフラインのエラーを出す")
+    func removeSelectedOffline() async {
+        // Arrange
+
+        let calls = TestBox<[[HouseworkSkipCommand]]>(value: [])
+        let viewModel = makeViewModel(
+            storedItems: [laundry],
+            commandClient: .init(skip: { commands, _ in calls.value.append(commands) }),
+            networkStatusClient: .init(isOnline: { false })
+        )
+
+        // Act
+
+        viewModel.send(.actionSelected(.remove, item: .init(originalItem: laundry, isRegistered: true)))
+        await tasks.waitUntilIdle()
+
+        // Assert
+
+        #expect(OfflineResult(calls: calls.value, state: viewModel.state) == .init(
+            calls: [],
+            state: .init(error: .offline)
+        ))
+    }
+
     @Test("シートを出す操作（完了にする）は、このViewModelでは何もしない")
     func completeSelectedIsIgnored() async {
         // Arrange
@@ -231,7 +255,8 @@ struct HouseworkQuickActionViewModelTest {
     private func makeViewModel(
         storedItems: [HouseworkItem],
         houseworkClient: HouseworkClient = .previewValue,
-        commandClient: HouseworkCommandClient = .previewValue
+        commandClient: HouseworkCommandClient = .previewValue,
+        networkStatusClient: NetworkStatusClient = .previewValue
     ) -> HouseworkQuickActionViewModel {
         HouseworkQuickActionViewModel(
             context: .init(account: account, now: today, templateContext: .init(metadata: nil, houseworkTemplate: [])),
@@ -239,6 +264,7 @@ struct HouseworkQuickActionViewModelTest {
             houseworkListStore: HouseworkListStore(
                 houseworkClient: houseworkClient,
                 houseworkCommandClient: commandClient,
+                networkStatusClient: networkStatusClient,
                 calendar: .japanese,
                 now: { [today] in today },
                 items: storedItems.map { DailyHouseworkList(items: [$0], metaData: .init(indexedDate: $0.indexedDate)) }
@@ -247,5 +273,12 @@ struct HouseworkQuickActionViewModelTest {
             tasks: tasks
         )
     }
+
+}
+
+private struct OfflineResult: Equatable {
+
+    let calls: [[HouseworkSkipCommand]]
+    let state: HouseworkQuickActionViewModel.State
 
 }

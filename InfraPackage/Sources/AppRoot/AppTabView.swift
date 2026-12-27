@@ -364,6 +364,7 @@ private extension AppTabView {
         houseworkListStore = .init(
             houseworkClient: appDependencies.houseworkClient,
             houseworkCommandClient: appDependencies.houseworkCommandClient,
+            networkStatusClient: appDependencies.networkStatusClient,
             houseworkImageClient: appDependencies.houseworkImageClient,
             houseworkManager: appDependencies.houseworkManager,
             analyticsClient: appDependencies.analyticsClient,

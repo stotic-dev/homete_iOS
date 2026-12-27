@@ -28,6 +28,7 @@ public final class HouseworkListStore {
 
     private let houseworkClient: HouseworkClient
     private let houseworkCommandClient: HouseworkCommandClient
+    private let networkStatusClient: NetworkStatusClient
     private let houseworkManager: HouseworkManager
     private let analyticsClient: AnalyticsClient
     private let dailyCompletionReminderUseCase: DailyCompletionReminderUseCase
@@ -40,6 +41,7 @@ public final class HouseworkListStore {
     public init(
         houseworkClient: HouseworkClient = .previewValue,
         houseworkCommandClient: HouseworkCommandClient = .previewValue,
+        networkStatusClient: NetworkStatusClient = .previewValue,
         houseworkImageClient: HouseworkImageClient = .previewValue,
         houseworkManager: HouseworkManager = .init(houseworkClient: .previewValue),
         analyticsClient: AnalyticsClient = .previewValue,
@@ -52,6 +54,7 @@ public final class HouseworkListStore {
     ) {
         self.houseworkClient = houseworkClient
         self.houseworkCommandClient = houseworkCommandClient
+        self.networkStatusClient = networkStatusClient
         self.houseworkManager = houseworkManager
         self.analyticsClient = analyticsClient
         self.dailyCompletionReminderUseCase = dailyCompletionReminderUseCase
@@ -95,6 +98,7 @@ public final class HouseworkListStore {
         isRegistered: Bool,
         step: HouseworkAnalyticsStep
     ) async throws -> [HouseworkExecutor] {
+        try ensureOnline()
         var savedExecutors: [HouseworkExecutor] = []
         try await reloadingIfChangedByOther([target], cohabitantId: cohabitantId) {
             savedExecutors = try await commandUseCase.complete(
@@ -122,6 +126,7 @@ public final class HouseworkListStore {
         cohabitantId: String,
         step: HouseworkAnalyticsStep
     ) async throws {
+        try ensureOnline()
         do {
             try await houseworkCommandClient.redo(target.id, cohabitantId)
         } catch {
@@ -143,6 +148,7 @@ public final class HouseworkListStore {
         cohabitantId: String,
         step: HouseworkAnalyticsStep
     ) async throws {
+        try ensureOnline()
         // 完了済みか（画面を開いている間に未完了へ戻されていないか）はサーバーが判断し、
         // 違えば`DomainError.houseworkChangedByOther`を投げるので、画面で同居人が先に変えたことを伝える
         do {
@@ -174,6 +180,7 @@ public final class HouseworkListStore {
         cohabitantId: String,
         step: HouseworkAnalyticsStep
     ) async throws -> Bool {
+        try ensureOnline()
         let current = items.item(target) ?? target
         let isFirstThanks = try await commandUseCase.sendThanks(
             current: current,
@@ -194,6 +201,7 @@ public final class HouseworkListStore {
         cohabitantId: String,
         step: HouseworkAnalyticsStep
     ) async throws {
+        try ensureOnline()
         do {
             try await houseworkCommandClient.returnToIncomplete([target.id], cohabitantId)
         } catch {
@@ -212,6 +220,7 @@ public final class HouseworkListStore {
         isRegistered: Bool,
         step: HouseworkAnalyticsStep
     ) async throws {
+        try ensureOnline()
         // 手元の家事は画面を開いた時点のものなので、リスナーで受け取った最新の記録の状態を前提として送る
         let current = isRegistered ? items.item(target) ?? target : target
         do {
@@ -528,6 +537,7 @@ public extension HouseworkListStore {
             )
         }
         guard !commands.isEmpty else { return }
+        try ensureOnline()
 
         try await runBulk(targets, cohabitantId: cohabitantId) {
             .complete(step: step, executorType: .ownOnly, effort: .normal, isSuccess: $0)
@@ -544,6 +554,7 @@ public extension HouseworkListStore {
     ) async throws {
         let commands = bulkTargets(targets).map { HouseworkSkipCommand(item: $0, isRegistered: $1) }
         guard !commands.isEmpty else { return }
+        try ensureOnline()
 
         try await runBulk(targets, cohabitantId: cohabitantId) {
             .delete(step: step, isSuccess: $0)
@@ -561,6 +572,7 @@ public extension HouseworkListStore {
     ) async throws {
         let houseworkIds = bulkTargets(targets).filter(\.isRegistered).map(\.current.id)
         guard !houseworkIds.isEmpty else { return }
+        try ensureOnline()
 
         try await runBulk(targets, cohabitantId: cohabitantId, itemCount: houseworkIds.count) {
             .returnIncomplete(step: step, isSuccess: $0)
@@ -584,6 +596,7 @@ public extension HouseworkListStore {
     ) async throws -> Bool {
         let houseworkIds = targets.map(\.id)
         guard !houseworkIds.isEmpty else { return false }
+        try ensureOnline()
 
         let results: [HouseworkThanksCommandResult]
         do {
@@ -654,6 +667,14 @@ private extension HouseworkListStore {
             await reloadUnobservedDays(of: targets, cohabitantId: cohabitantId)
             throw error
         }
+    }
+
+    /// オフラインと分かっていれば、関数を呼ばずに`DomainError.offline`を投げる
+    ///
+    /// 画面も変えず、Analyticsも送らない（操作を試していないため）。呼んでから通信に失敗したときは、
+    /// 今までどおりClientが投げる`DomainError.noNetwork`になり、失敗としてAnalyticsを送る
+    func ensureOnline() throws {
+        guard networkStatusClient.isOnline() else { throw DomainError.offline }
     }
 
     /// 状態を変えた家事のうち、リスナーで届かない日の家事を取り直す（`HouseworkManager.reloadUnobservedDays`）

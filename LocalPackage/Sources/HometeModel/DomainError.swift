@@ -9,6 +9,10 @@ public enum DomainError: Error, Equatable, Sendable {
 
     case failAuth
     case noNetwork
+    /// 端末がオフラインと分かっていたので、バックエンドの関数を呼ばなかった
+    ///
+    /// 呼んでから通信に失敗した`noNetwork`と分け、画面を変えずに「オフラインです」と伝えるのに使う
+    case offline
     /// ログイン中にFirestore上のアカウントが見つからない（サーバ側で消えているなど）
     case accountNotFound
     /// 家事の状態が、操作したときに見ていた状態と違っていた（同居人が先に変えた）

@@ -369,6 +369,9 @@ enum SnapshotName {
         case .noNetwork:
             "noNetwork"
 
+        case .offline:
+            "offline"
+
         case .accountNotFound:
             "accountNotFound"
 
