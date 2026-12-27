@@ -734,6 +734,7 @@ private extension HouseworkListStore {
         analyticsAction: (Bool) -> HouseworkRequestAnalyticsAction,
         operation: () async throws -> Void
     ) async throws {
+        try ensureOnline()
         let itemCount = targets.count > 1 ? targets.count : nil
         do {
             try await reloadingIfChangedByOther(targets, cohabitantId: cohabitantId, operation)
