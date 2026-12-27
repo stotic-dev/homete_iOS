@@ -23,6 +23,10 @@ public extension RegisterHouseworkViewModel {
         public var imageError: HouseworkImageError?
         /// 直前の登録が失敗した理由。閉じる操作（`.errorDismissed`）で消える
         public var error: DomainError?
+        /// 登録する家事をお願いする人。お願いしないなら`nil`（ADR-0087）
+        ///
+        /// くり返す家事はテンプレートに登録するので、お願いしない。登録予定リストの、くり返さない家事すべてをこの人にお願いする
+        public var requesteeId: String?
 
         public init(
             draft: RegisterHouseworkDraft,
@@ -31,7 +35,8 @@ public extension RegisterHouseworkViewModel {
             history: HouseworkHistoryList = .init(items: []),
             isProcessing: Bool = false,
             imageError: HouseworkImageError? = nil,
-            error: DomainError? = nil
+            error: DomainError? = nil,
+            requesteeId: String? = nil
         ) {
             self.draft = draft
             self.selectedTab = selectedTab
@@ -40,6 +45,7 @@ public extension RegisterHouseworkViewModel {
             self.isProcessing = isProcessing
             self.imageError = imageError
             self.error = error
+            self.requesteeId = requesteeId
         }
 
     }
@@ -98,6 +104,12 @@ public extension RegisterHouseworkViewModel {
         case discardConfirmed
         /// いつもの家事に保存できなかったことを伝えるアラートで「OK」を押した
         case frequentSaveFailureConfirmed
+        /// お願いする人を選んだ。`nil`ならお願いしない
+        case requesteeSelected(String?)
+        /// 家事をお願いできなかったことを伝えるアラートで「OK」を押した
+        /// - Note: アラートが閉じたこと（`.presentationDismissed`）と、どちらが先に届いても続けて知らせられるよう、
+        ///         いつもの家事への保存にも失敗したかを受け取る
+        case requestFailureConfirmed(alsoFrequentSaveFailed: Bool)
         /// 出していたシート・アラート・全画面を閉じた
         /// - Note: アラートのボタンの操作と、どちらが先に届いても次に出すものを消さないよう、閉じたものを受け取る
         case presentationDismissed(Presentation)
@@ -136,6 +148,9 @@ extension RegisterHouseworkViewModel {
         case registered
         /// 家事は登録できたが、いつもの家事への保存に失敗した
         case frequentSaveFailed
+        /// 家事は登録できたが、お願いに失敗した
+        /// - Parameter alsoFrequentSaveFailed: いつもの家事への保存にも失敗したか
+        case requestFailed(alsoFrequentSaveFailed: Bool)
         /// 家事を登録できなかった。登録予定リストは残す
         case failed(any Error)
 

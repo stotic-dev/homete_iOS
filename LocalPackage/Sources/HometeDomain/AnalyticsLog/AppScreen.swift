@@ -62,6 +62,8 @@ public enum AppScreen: String, Equatable, Sendable, CaseIterable {
     case houseworkComplete = "housework_complete"
     /// 完了した家事に手伝った人を追加する画面（担当者とポイントの配分を入力するハーフモーダル）
     case houseworkAddHelper = "housework_add_helper"
+    /// 家事をお願いする人を選ぶ画面（ハーフモーダル）
+    case houseworkRequest = "housework_request"
     /// 完了した家事にありがとうを伝える画面
     case houseworkThanks = "housework_thanks"
     /// 家事メモの編集

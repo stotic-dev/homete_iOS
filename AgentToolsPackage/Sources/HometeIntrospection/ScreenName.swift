@@ -28,6 +28,8 @@ public enum ScreenName: String, Codable, Equatable, Sendable {
     case houseworkThanks
     /// 家事詳細から開く、手伝った人を足すシート
     case houseworkAddHelper
+    /// 家事詳細から開く、お願いする人を選ぶシート
+    case houseworkRequest
     /// 家事詳細から開く、まわす日を選ぶカレンダー
     case houseworkPostponeDatePicker
     /// 家事詳細の画像の欄から開く、画像を選ぶ画面（フォトライブラリ・カメラ）

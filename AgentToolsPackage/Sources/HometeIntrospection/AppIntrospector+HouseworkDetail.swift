@@ -15,7 +15,7 @@ extension AppIntrospector {
     static let houseworkDetailActionNames: Set<String> = Set(SnapshotName.detailActions.map(\.name))
         .union([
             "openDetail", "back", "editMemo", "toggleMemoItem", "selectPostponeDate", "confirmPostpone",
-            "cancelPostpone", "closeMemoAlert",
+            "cancelPostpone", "closeMemoAlert", "selectMember",
         ])
         .union(houseworkDetailImageActionNames)
 
@@ -32,6 +32,7 @@ extension AppIntrospector {
             houseworkDetailHost: HouseworkDetailHostSnapshot(host),
             houseworkDetail: detail.map { HouseworkDetailSnapshot($0, host: host) },
             houseworkAddHelper: detail?.addHelper.map(HouseworkAddHelperSnapshot.init),
+            houseworkRequest: detail?.request.map(HouseworkRequestSnapshot.init),
             houseworkThanks: detail?.thanks.map(HouseworkThanksSnapshot.init)
         )
     }
@@ -50,6 +51,9 @@ extension AppIntrospector {
         if detail.addHelper != nil {
             return .houseworkAddHelper
         }
+        if detail.request != nil {
+            return .houseworkRequest
+        }
         switch detail.state.presentedSheet {
         case .postponeDatePicker:
             return .houseworkPostponeDatePicker
@@ -65,6 +69,7 @@ extension AppIntrospector {
         guard let detail = host.detail else { return false }
         let state = detail.state
         return detail.completion != nil || detail.thanks != nil || detail.memoEdit != nil || detail.addHelper != nil
+            || detail.request != nil
             || state.presentedSheet != nil || detail.image.state.isUploading
             || houseworkDetailImageModalActions(detail.image, host: host) != nil
             || state.isProcessing || state.postponeConfirmation != nil || state.isPresentedMemoNotEditableAlert
@@ -94,6 +99,9 @@ extension AppIntrospector {
         }
         if let addHelper = detail.addHelper {
             return addHelperActions(addHelper) { detail.send(.addHelperDismissed) }
+        }
+        if let request = detail.request {
+            return requestActions(request) { detail.send(.requestDismissed) }
         }
         if let sheet = detail.state.presentedSheet {
             return detailSheetActions(sheet, detail: detail, host: host)
@@ -211,6 +219,8 @@ private extension AppIntrospector {
         return actions
     }
 
+    // アクションごとに文言を返すだけの分岐で、アクションの数だけ増える
+    // swiftlint:disable:next cyclomatic_complexity
     static func summary(of action: HouseworkDetailAction) -> String {
         switch action {
         case .complete:
@@ -227,6 +237,15 @@ private extension AppIntrospector {
 
         case .addHelper:
             "「手伝った人を追加」を押す（手伝った人を足すシートを出す）"
+
+        case .request:
+            "「お願いする…」を押す（お願いする人を選ぶシートを出す）"
+
+        case .reassignRequest:
+            "「ほかの人にお願いする…」を押す（お願いする人を選ぶシートを出す）"
+
+        case .withdrawRequest:
+            "「お願いを取り下げる」を押す"
 
         case .redo:
             "「もう一度やった」を押す"

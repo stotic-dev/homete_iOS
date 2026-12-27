@@ -60,7 +60,7 @@ struct PushedHouseworkDetailBehaviorTests {
                 housework: laundry,
                 image: HouseworkDetailImageSnapshot(addState: "premiumRequired"),
                 primaryAction: "complete",
-                menuActions: ["postpone", "remove"]
+                menuActions: ["request", "postpone", "remove"]
             )
         )
         expected.screenStack = [

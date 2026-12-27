@@ -11,7 +11,8 @@ import Observation
 ///
 /// iOSの`HouseworkDetailScreen`とCLI・行動テストが同じものを使う（doc/adr/0072）。
 /// UIからは`state`を読み、操作は`send(_:)`で送る。状態の変更は`update(_:)`に集め、非同期の結果も`Message`で戻す。
-/// 完了にする・ありがとうを伝える・メモの編集・手伝った人を足すシートは、子のViewModel（`completion`・`thanks`・`memoEdit`・`addHelper`）として持つ。
+/// 完了にする・ありがとうを伝える・メモの編集・手伝った人を足す・お願いする人を選ぶシートは、
+/// 子のViewModel（`completion`・`thanks`・`memoEdit`・`addHelper`・`request`）として持つ。
 /// まわす日のカレンダーは、まだ中身のViewModelが無いため、出すかどうか（`State.presentedSheet`）だけを持つ。
 /// 画像の欄は、子のViewModel（`image`）として持つ。表示している家事とプランは、変わるたびに子へ渡す。
 @MainActor
@@ -42,6 +43,8 @@ public final class HouseworkDetailViewModel {
     public internal(set) var memoEdit: HouseworkMemoEditViewModel?
     /// 出している、手伝った人を足すシート。出し入れは`HouseworkDetailViewModel+ChildSheets.swift`
     public internal(set) var addHelper: HouseworkAddHelperViewModel?
+    /// 出している、お願いする人を選ぶシート。出し入れは`HouseworkDetailViewModel+ChildSheets.swift`
+    public internal(set) var request: HouseworkRequestViewModel?
     /// 結果を返したか、呼び出し側が提示をやめたか。以降に届いた操作・非同期の結果は捨てる
     public private(set) var isClosed = false
     /// 家事の一覧の変化で、表示している家事を最新の記録に合わせた回数
@@ -102,6 +105,8 @@ public final class HouseworkDetailViewModel {
         memoEdit = nil
         addHelper?.close()
         addHelper = nil
+        request?.close()
+        request = nil
         image.close()
     }
 
@@ -168,7 +173,7 @@ private extension HouseworkDetailViewModel {
         case .thanksDismissed, .thanksDisappeared:
             handleThanksSheet(action)
 
-        case .completionDismissed, .addHelperDismissed, .editMemoTapped, .memoEditDismissed:
+        case .completionDismissed, .addHelperDismissed, .requestDismissed, .editMemoTapped, .memoEditDismissed:
             handleChild(action)
 
         case let .memoChecklistItemToggled(checklistItemId):
@@ -195,10 +200,13 @@ private extension HouseworkDetailViewModel {
         case .addHelper:
             presentAddHelper()
 
+        case .request, .reassignRequest:
+            presentRequest()
+
         case .postpone:
             state.presentedSheet = .postponeDatePicker
 
-        case .redo, .returnToIncomplete, .remove:
+        case .redo, .returnToIncomplete, .withdrawRequest, .remove:
             guard let cohabitantId = context.account.cohabitantId else { return }
             state.isProcessing = true
             startCommand(action, target: state.item, cohabitantId: cohabitantId)
@@ -276,6 +284,11 @@ private extension HouseworkDetailViewModel {
             // 保存している途中は全画面の通信中の表示で、シートを閉じられない
             guard let addHelper, !addHelper.state.isSaving else { return }
             closeAddHelper()
+
+        case .requestDismissed:
+            // お願いしている途中は全画面の通信中の表示で、シートを閉じられない
+            guard let request, !request.state.isSaving else { return }
+            closeRequest()
 
         case .editMemoTapped:
             presentMemoEdit()

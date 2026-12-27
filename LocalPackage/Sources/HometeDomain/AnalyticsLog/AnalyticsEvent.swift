@@ -122,6 +122,17 @@ public extension AnalyticsEvent {
         )
     }
 
+    /// 家事のお願いに関する行動
+    /// - Note: 意図は`HouseworkRequestAnalyticsAction`を参照
+    /// - Parameter itemCount: まとめてお願い・取り下げた家事の件数。1件ずつの操作では渡さない
+    static func houseworkRequest(_ action: HouseworkRequestAnalyticsAction, itemCount: Int? = nil) -> Self {
+        .init(
+            name: "housework_request",
+            parameters: action.parameters,
+            numericParameters: itemCount.map { ["item_count": $0] } ?? [:]
+        )
+    }
+
     /// 家事テンプレートに関する行動
     /// - Note: 行動ごとにイベント名を増やさず、`action` / `result` パラメータで区別する。
     ///         意図は`HouseworkTemplateAnalyticsAction`を参照

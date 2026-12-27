@@ -114,6 +114,7 @@ struct DashboardNavigationBehaviorTests {
             currentScreen: .houseworkDetail,
             availableActions: [
                 ActionDescriptor(name: "complete", summary: "「完了にする」を押す（完了にするシートを出す）"),
+                ActionDescriptor(name: "request", summary: "「お願いする…」を押す（お願いする人を選ぶシートを出す）"),
                 ActionDescriptor(name: "postpone", summary: "「別の日にまわす…」を押す（まわす日を選ぶカレンダーを出す）"),
                 ActionDescriptor(name: "remove", summary: "「やらない」を押す"),
                 ActionDescriptor(name: "editMemo", summary: "メモの「編集」を押す（メモの編集シートを出す）"),
@@ -125,7 +126,7 @@ struct DashboardNavigationBehaviorTests {
                 housework: laundry,
                 image: HouseworkDetailImageSnapshot(addState: "premiumRequired"),
                 primaryAction: "complete",
-                menuActions: ["postpone", "remove"]
+                menuActions: ["request", "postpone", "remove"]
             )
         )
         expected.screenStack = [
@@ -196,6 +197,7 @@ struct DashboardNavigationBehaviorTests {
             currentScreen: .houseworkDetail,
             availableActions: [
                 ActionDescriptor(name: "complete", summary: "「完了にする」を押す（完了にするシートを出す）"),
+                ActionDescriptor(name: "request", summary: "「お願いする…」を押す（お願いする人を選ぶシートを出す）"),
                 ActionDescriptor(name: "postpone", summary: "「別の日にまわす…」を押す（まわす日を選ぶカレンダーを出す）"),
                 ActionDescriptor(name: "remove", summary: "「やらない」を押す"),
                 ActionDescriptor(name: "editMemo", summary: "メモの「編集」を押す（メモの編集シートを出す）"),
@@ -208,7 +210,7 @@ struct DashboardNavigationBehaviorTests {
                 housework: bath,
                 image: HouseworkDetailImageSnapshot(addState: "premiumRequired"),
                 primaryAction: "complete",
-                menuActions: ["postpone", "remove"]
+                menuActions: ["request", "postpone", "remove"]
             )
         )
         expected.screenStack = [
@@ -249,7 +251,7 @@ struct DashboardNavigationBehaviorTests {
                 housework: bath,
                 image: HouseworkDetailImageSnapshot(addState: "premiumRequired"),
                 primaryAction: "complete",
-                menuActions: ["postpone", "remove"],
+                menuActions: ["request", "postpone", "remove"],
                 postponeConfirmation: .init(destination: "2026-01-08", reason: "merge")
             )
         )

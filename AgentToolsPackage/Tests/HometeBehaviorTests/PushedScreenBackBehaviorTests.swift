@@ -140,7 +140,7 @@ struct PushedScreenBackBehaviorTests {
                 housework: laundry,
                 image: HouseworkDetailImageSnapshot(addState: "premiumRequired"),
                 primaryAction: "complete",
-                menuActions: ["postpone", "remove"],
+                menuActions: ["request", "postpone", "remove"],
                 postponeConfirmation: .init(destination: "2026-01-02", reason: "sameTitle")
             )
         )
