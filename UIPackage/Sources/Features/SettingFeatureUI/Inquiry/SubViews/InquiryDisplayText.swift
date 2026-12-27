@@ -53,7 +53,10 @@ public enum InquiryDisplayText: Sendable {
         }
     }
 
-    public static func submitFailureMessage(_ failure: InquiryFailure, context: SubmitContext) -> LocalizedStringResource {
+    public static func submitFailureMessage(
+        _ failure: InquiryFailure,
+        context: SubmitContext
+    ) -> LocalizedStringResource {
         switch failure {
         case .rateLimited:
             switch context {
@@ -72,6 +75,9 @@ public enum InquiryDisplayText: Sendable {
 
         case .domain(.noNetwork):
             .localized("通信状態をご確認のうえ、もう一度お試しください。入力した内容はそのまま残っています。")
+
+        case .domain(.offline):
+            .localized("オフラインです。インターネットにつながってから、もう一度お試しください。入力した内容はそのまま残っています。")
 
         case .domain(.failAuth):
             .localized("認証に失敗しました。再度サインインをお試しください。")

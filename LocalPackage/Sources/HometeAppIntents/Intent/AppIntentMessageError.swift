@@ -64,7 +64,8 @@ extension AppIntentEnvironment {
         } catch let failure as AppIntentFailure {
             analyticsClient.log(.appIntent(intent, result: .init(failure)))
             throw AppIntentMessageError(failure)
-        } catch DomainError.noNetwork {
+        } catch let error as DomainError where error == .noNetwork || error == .offline {
+            // オフラインと分かって関数を呼ばなかったときも、通信できなかったときと同じく記録できていないと伝える
             analyticsClient.log(.appIntent(intent, result: .failure))
             throw AppIntentMessageError.noNetwork
         } catch let error as DomainError

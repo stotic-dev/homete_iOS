@@ -35,6 +35,28 @@ struct AppIntentEnvironmentTest {
         }
     }
 
+    @Test(
+        "通信できなかったときも、オフラインと分かって関数を呼ばなかったときも、記録できていないと伝える",
+        arguments: [DomainError.noNetwork, .offline]
+    )
+    func perform_noNetworkOrOffline(error: DomainError) async {
+        // Arrange
+
+        let sut = makeSUT(log: { _ in })
+
+        // Act
+
+        let thrown = await #expect(throws: AppIntentMessageError.self) {
+            try await sut.perform(.completeHousework) { () async throws in
+                throw error
+            }
+        }
+
+        // Assert
+
+        #expect(thrown?.localizedStringResource == AppIntentMessageError.noNetwork.localizedStringResource)
+    }
+
     @Test("聞き返しをユーザーが選ばずに閉じたときは、イベントを送らずに元のエラーを投げる")
     func perform_userInteractionInterrupted() async {
         // Arrange
