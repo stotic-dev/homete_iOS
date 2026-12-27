@@ -83,6 +83,52 @@ struct HouseworkBoardListTest {
         #expect(actual == expected)
     }
 
+    @Test("テンプレートがある日は、テンプレートから出した家事だけを未登録とし、登録済みのテンプレートの家事は登録済みとする")
+    func initialize_withTemplate_marksOnlyTemplateItemsAsUnregistered() {
+        // Arrange
+        let selectedDate = Date.previewDate(year: 2026, month: 1, day: 1)
+        let calendar = Calendar.japanese
+        let laundry = HouseworkItem.makeForTest(id: "laundry", indexedDate: selectedDate, title: "洗濯")
+        let registeredBath = HouseworkItem.makeForTest(
+            id: "bath-today",
+            indexedDate: selectedDate,
+            title: "風呂掃除",
+            templateHouseworkItemId: .init(id: "bath")
+        )
+        let template = HouseworkTemplateDay(
+            dayOfWeek: .thursday,
+            items: [
+                .init(id: .init(id: "bath"), title: "風呂掃除", point: 15, updatedAt: selectedDate),
+                .init(id: .init(id: "dishes"), title: "皿洗い", point: 10, updatedAt: selectedDate),
+            ]
+        )
+
+        // Act
+        let actual = HouseworkBoardList(
+            dailyList: [.makeForTest(items: [laundry, registeredBath])],
+            selectedDateTemplate: template,
+            selectedDate: selectedDate,
+            calendar: calendar
+        )
+
+        // Assert
+        let expected = HouseworkBoardList(items: [
+            .init(originalItem: laundry, isRegistered: true),
+            .init(originalItem: registeredBath, isRegistered: true),
+            .init(
+                originalItem: .makeForTest(
+                    id: "template-dishes-20260101",
+                    indexedDate: selectedDate,
+                    title: "皿洗い",
+                    point: 10,
+                    templateHouseworkItemId: .init(id: "dishes")
+                ),
+                isRegistered: false
+            ),
+        ])
+        #expect(actual == expected)
+    }
+
     @Test(
         "指定した状態にマッチする家事を取得する",
         arguments: HouseworkState.allCases

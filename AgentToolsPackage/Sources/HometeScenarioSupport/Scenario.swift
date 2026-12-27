@@ -235,6 +235,7 @@ public extension Scenario {
         .paywallPlanChange,
         .subscriptionManagement, .subscriptionManagementRestoreNotFound, .subscriptionManagementRestoreFails,
         .houseworkBoard, .houseworkBoardPostponeSameTitle, .houseworkBoardWriteFailsOnce, .houseworkBoardTemplate,
+        .houseworkBoardTemplateRequested,
         .incompleteHouseworkList,
         .dashboard, .dashboardPremium, .dashboardLoadFailsOnce,
         .dashboardManyIncomplete, .dashboardWriteFailsOnce,

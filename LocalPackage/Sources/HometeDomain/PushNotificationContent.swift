@@ -18,15 +18,19 @@ public struct PushNotificationContent: Equatable, Sendable {
     public let completedData: HouseworkCompletedNotificationData?
     /// 通知をタップしたときに、ありがとうが届いた家事の詳細画面を開くためのデータ。ありがとうの通知以外は`nil`
     public let thanksData: HouseworkThanksNotificationData?
+    /// 通知をタップしたときに、お願いした・された家事の詳細画面を開くためのデータ。1件の家事のお願いの通知以外は`nil`
+    public let requestData: HouseworkRequestNotificationData?
 
     public init(
         message: Message,
         completedData: HouseworkCompletedNotificationData? = nil,
-        thanksData: HouseworkThanksNotificationData? = nil
+        thanksData: HouseworkThanksNotificationData? = nil,
+        requestData: HouseworkRequestNotificationData? = nil
     ) {
         self.message = message
         self.completedData = completedData
         self.thanksData = thanksData
+        self.requestData = requestData
     }
 
 }
@@ -47,6 +51,30 @@ public extension PushNotificationContent {
         case completedBulk(executorName: String, count: Int)
         /// ありがとうが届いた
         case thanks(senderName: String, houseworkTitle: String, comment: String)
+        /// 家事をお願いされた（お願いし直されて、新しくお願いされた人になったときも含む）
+        case requested(requesterName: String, houseworkTitle: String)
+        /// 家事をまとめてお願いされた
+        case requestedBulk(requesterName: String, count: Int)
+        /// お願いされていた・お願いしていた家事が、ほかの人にお願いし直された
+        /// - Parameters:
+        ///   - reassignerName: お願いし直した人の名前
+        ///   - requesteeName: 新しくお願いされた人の名前
+        case requestReassigned(reassignerName: String, requesteeName: String, houseworkTitle: String)
+        /// お願いされていた・お願いしていた家事が、まとめてほかの人にお願いし直された
+        case requestReassignedBulk(reassignerName: String, requesteeName: String, count: Int)
+        /// お願いが取り下げられた
+        /// - Parameter withdrawerName: 取り下げた人の名前
+        case requestWithdrawn(withdrawerName: String, houseworkTitle: String)
+        /// お願いがまとめて取り下げられた
+        case requestWithdrawnBulk(withdrawerName: String, count: Int)
+        /// お願いした家事が済んだ
+        /// - Parameters:
+        ///   - reporterName: 完了にした人の名前
+        ///   - executorNames: 担当者の名前（完了にした人が含まれることもある）
+        ///   - comment: 完了時に添えたコメント。空なら本文に付けない
+        case requestCompleted(reporterName: String, executorNames: [String], houseworkTitle: String, comment: String)
+        /// お願いした家事が、まとめて済んだ
+        case requestCompletedBulk(reporterName: String, count: Int)
 
     }
 
@@ -67,6 +95,33 @@ public extension PushNotificationContent {
                 comment: "1つめは送った人の名前、2つめは家事の名前"
             )
             .resolved(locale: locale)
+
+        case let .requested(requesterName, _),
+             let .requestedBulk(requesterName, _):
+            LocalizedStringResource.localized(
+                "\(requesterName)さんからお願いが届きました",
+                comment: "お願いした人の名前"
+            )
+            .resolved(locale: locale)
+
+        case let .requestReassigned(reassignerName, _, _),
+             let .requestReassignedBulk(reassignerName, _, _):
+            LocalizedStringResource.localized(
+                "\(reassignerName)さんがお願いし直しました",
+                comment: "お願いし直した人の名前"
+            )
+            .resolved(locale: locale)
+
+        case let .requestWithdrawn(withdrawerName, _),
+             let .requestWithdrawnBulk(withdrawerName, _):
+            LocalizedStringResource.localized(
+                "\(withdrawerName)さんがお願いを取り下げました",
+                comment: "取り下げた人の名前"
+            )
+            .resolved(locale: locale)
+
+        case .requestCompleted, .requestCompletedBulk:
+            LocalizedStringResource.localized("お願いした家事が終わりました").resolved(locale: locale)
         }
     }
 
@@ -95,12 +150,20 @@ public extension PushNotificationContent {
 
         case let .thanks(_, _, comment):
             comment
+
+        case .requested, .requestedBulk, .requestReassigned, .requestReassignedBulk, .requestWithdrawn,
+             .requestWithdrawnBulk, .requestCompleted, .requestCompletedBulk:
+            requestBody(locale: locale)
         }
     }
 
     /// 通知のdataとして送る文字列の辞書
     var payload: [String: String] {
-        var payload = (completedData?.payload ?? [:]).merging(thanksData?.payload ?? [:]) { current, _ in current }
+        var payload = [completedData?.payload, thanksData?.payload, requestData?.payload]
+            .compactMap(\.self)
+            .reduce(into: [String: String]()) { result, payload in
+                result.merge(payload) { current, _ in current }
+            }
         if let encoded = try? JSONEncoder().encode(message),
            let messageJSON = String(data: encoded, encoding: .utf8) {
             payload[Self.messageKey] = messageJSON
@@ -117,7 +180,8 @@ public extension PushNotificationContent {
         self.init(
             message: message,
             completedData: HouseworkCompletedNotificationData(userInfo: userInfo),
-            thanksData: HouseworkThanksNotificationData(userInfo: userInfo)
+            thanksData: HouseworkThanksNotificationData(userInfo: userInfo),
+            requestData: HouseworkRequestNotificationData(userInfo: userInfo)
         )
     }
 
@@ -188,6 +252,65 @@ public extension PushNotificationContent {
 private extension PushNotificationContent {
 
     static let messageKey = "message"
+
+    /// お願いの通知の本文（ADR-0087）。文面はhomete_backendの予備の文面にそろえる
+    func requestBody(locale: Locale?) -> String {
+        switch message {
+        case let .requested(_, houseworkTitle):
+            LocalizedStringResource.localized(
+                "「\(houseworkTitle)」をお願いされました",
+                comment: "家事の名前"
+            )
+            .resolved(locale: locale)
+
+        case let .requestedBulk(_, count):
+            LocalizedStringResource.localized("\(count)件の家事をお願いされました").resolved(locale: locale)
+
+        case let .requestReassigned(_, requesteeName, houseworkTitle):
+            LocalizedStringResource.localized(
+                "「\(houseworkTitle)」を\(requesteeName)さんにお願いし直しました",
+                comment: "1つめは家事の名前、2つめは新しくお願いされた人の名前"
+            )
+            .resolved(locale: locale)
+
+        case let .requestReassignedBulk(_, requesteeName, count):
+            LocalizedStringResource.localized(
+                "\(count)件の家事を\(requesteeName)さんにお願いし直しました",
+                comment: "1つめは家事の件数、2つめは新しくお願いされた人の名前"
+            )
+            .resolved(locale: locale)
+
+        case let .requestWithdrawn(_, houseworkTitle):
+            LocalizedStringResource.localized(
+                "「\(houseworkTitle)」のお願いが取り下げられました",
+                comment: "家事の名前"
+            )
+            .resolved(locale: locale)
+
+        case let .requestWithdrawnBulk(_, count):
+            LocalizedStringResource.localized("\(count)件の家事のお願いが取り下げられました").resolved(locale: locale)
+
+        case let .requestCompleted(_, executorNames, houseworkTitle, comment):
+            Self.withComment(
+                LocalizedStringResource.localized(
+                    "\(Self.executorsLabel(executorNames, locale: locale))が「\(houseworkTitle)」を済ませました",
+                    comment: "1つめは担当者の名前を並べたもの（例: Aさん・Bさん）、2つめは家事の名前"
+                )
+                .resolved(locale: locale),
+                comment: comment
+            )
+
+        case let .requestCompletedBulk(reporterName, count):
+            LocalizedStringResource.localized(
+                "\(reporterName)さんがお願いした家事を\(count)件済ませました",
+                comment: "1つめは完了にした人の名前、2つめは家事の件数"
+            )
+            .resolved(locale: locale)
+
+        case .completed, .proxyCompleted, .completedBulk, .thanks:
+            ""
+        }
+    }
 
     static func withComment(_ message: String, comment: String) -> String {
         comment.isEmpty ? message : "\(message)\n\(comment)"

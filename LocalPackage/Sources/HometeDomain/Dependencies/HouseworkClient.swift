@@ -12,7 +12,13 @@ public struct HouseworkClient: Sendable {
     public let insertOrUpdateItem: @Sendable (_ item: HouseworkItem, _ cohabitantId: String) async throws -> Void
     /// 家事をまとめて作成または上書きする
     /// - Note: `WriteBatch`で一括書き込みし、全件成功か全件失敗かのどちらかにする
-    public let insertOrUpdateItems: @Sendable (_ items: [HouseworkItem], _ cohabitantId: String) async throws -> Void
+    /// - Parameter writesRequest: お願い（`request`）も書くか。テンプレートの家事を別の日へまわすときだけ`true`にする
+    ///   （`HouseworkItem.templatePostponeFieldNames`。ADR-0087）
+    public let insertOrUpdateItems: @Sendable (
+        _ items: [HouseworkItem],
+        _ cohabitantId: String,
+        _ writesRequest: Bool
+    ) async throws -> Void
     public let removeItem: @Sendable (_ item: HouseworkItem, _ cohabitantId: String) async throws -> Void
     /// 家事に送ったありがとうを記録する（送った人の分だけを書き換え、ほかの人の記録には触れない）
     public let upsertThanks: @Sendable (
@@ -83,8 +89,9 @@ public extension HouseworkClient {
         ) async throws -> Void = { _, _ in },
         insertOrUpdateItemsHandler: @escaping @Sendable (
             _ items: [HouseworkItem],
-            _ cohabitantId: String
-        ) async throws -> Void = { _, _ in },
+            _ cohabitantId: String,
+            _ writesRequest: Bool
+        ) async throws -> Void = { _, _, _ in },
         removeItemHandler: @escaping @Sendable (
             _ item: HouseworkItem,
             _ cohabitantId: String

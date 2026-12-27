@@ -15,6 +15,11 @@ import Foundation
 ///
 /// テンプレートの家事は仮想表示（ADR-0003）なので、元の日に記録を残さないとテンプレートからまた出てしまう。
 /// 書き込む家事は1回の`WriteBatch`でまとめて書き、元の日だけ消えてまわす先に無い状態を作らない。
+///
+/// お願い（`request`）はまわしても残す（ADR-0087）。単発の家事は同じドキュメントなのでそのまま残る。
+/// テンプレートの家事は、元の日の記録から外し、まわす先に作る単発の家事へ引き継ぐ。
+/// まとめるときは、まとめた先がテンプレートから出している未登録の家事で、お願いが無ければ、お願いを付けて作る。
+/// まとめた先が登録済みなら、まとめた先のお願いを残す（お願いが無くても、アプリは更新でお願いを足せないので付けない）。
 public struct HouseworkPostponePlan: Equatable, Sendable {
 
     public enum Outcome: Equatable, Sendable {
@@ -35,6 +40,14 @@ public struct HouseworkPostponePlan: Equatable, Sendable {
 }
 
 public extension HouseworkPostponePlan {
+
+    /// お願い（`request`）も書くか
+    ///
+    /// テンプレートの家事をまわすときだけ書く（元の日の記録を含むときに当たる）。単発の家事は同じドキュメントの日付を
+    /// 書き換えるだけなので、お願いは書かない。手元の古い記録で、同居人がしたお願い・取り下げを巻き戻さないため。
+    var writesRequest: Bool {
+        writes.contains(where: \.isPostponedRecord)
+    }
 
     /// 添えた画像が、画面に出ない元の日の記録に残るか
     ///
@@ -67,11 +80,15 @@ public extension HouseworkPostponePlan {
         newItemId: String
     ) -> Self {
         let metaData = DailyHouseworkMetaData(selectedDate: destination, calendar: calendar)
+        let registeredItems = Self.registeredItems(on: metaData.indexedDate.value, storedItems: storedItems)
+        // まとめた先の未登録の家事へお願いを引き継ぐときは、そのまま新しいドキュメントとして作るので、
+        // 画面がその家事に振るのと同じIDにする（家事ボードの家事と同じドキュメントになるように）
         let destinationItems = Self.items(
             on: metaData.indexedDate.value,
-            storedItems: storedItems,
+            registeredItems: registeredItems,
             templateContext: templateContext,
-            calendar: calendar
+            calendar: calendar,
+            idGenerator: { $0.unregisteredItemId(occurrenceDate: metaData.indexedDate.value, calendar: calendar) }
         )
         let conflictingTitle = destinationItems.contains { $0.title == target.title && $0.id != target.id }
             ? target.title
@@ -84,11 +101,18 @@ public extension HouseworkPostponePlan {
         let markedTarget = target.markedAsPostponed(to: metaData.indexedDate)
         // テンプレートから出している家事は、まだドキュメントが無いので作成日時を付けて新しく作る
         let originalRecord = isRegistered ? markedTarget : markedTarget.updateCreatedAt(now)
-        let canMerge = destinationItems.contains {
+        if let mergeDestination = destinationItems.first(where: {
             $0.templateHouseworkItemId == templateItemId && $0.state == .incomplete
-        }
-        if canMerge {
-            return .init(writes: [originalRecord], outcome: .merged, conflictingTitle: nil)
+        }) {
+            let isUnregistered = !registeredItems.contains { $0.id == mergeDestination.id }
+            guard let request = target.request, isUnregistered, mergeDestination.request == nil else {
+                return .init(writes: [originalRecord], outcome: .merged, conflictingTitle: nil)
+            }
+            return .init(
+                writes: [originalRecord, mergeDestination.carryingRequest(request, at: now)],
+                outcome: .merged,
+                conflictingTitle: nil
+            )
         }
         return .init(
             writes: [originalRecord, target.makePostponedCopy(id: newItemId, to: metaData, at: now)],
@@ -101,25 +125,30 @@ public extension HouseworkPostponePlan {
 
 private extension HouseworkPostponePlan {
 
-    /// その日の家事を、テンプレートから出る家事も含めて返す（元の日に残した記録は含めない）
-    static func items(
-        on day: Date,
-        storedItems: StoredAllHouseworkList,
-        templateContext: HouseworkTemplateContext,
-        calendar: Calendar
-    ) -> [HouseworkItem] {
-        let registeredItems = storedItems.value
+    /// その日の登録済みの家事
+    static func registeredItems(on day: Date, storedItems: StoredAllHouseworkList) -> [HouseworkItem] {
+        storedItems.value
             .first { $0.metaData.indexedDate.value == day }?
             .items ?? []
+    }
+
+    /// その日の家事を、テンプレートから出る家事も含めて返す（元の日に残した記録は含めない）
+    /// - Parameter idGenerator: テンプレートから出る未登録の家事のID
+    static func items(
+        on day: Date,
+        registeredItems: [HouseworkItem],
+        templateContext: HouseworkTemplateContext,
+        calendar: Calendar,
+        idGenerator: (HouseworkTemplateItem) -> String
+    ) -> [HouseworkItem] {
         guard let template = templateContext.templateOfDay(by: day, calendar: calendar) else {
             return registeredItems.filter { !$0.isPostponedRecord }
         }
-        // IDは名前の比較とテンプレートIDの照合にしか使わないため、テンプレートの家事のIDをそのまま使う
         return template.applyTemplate(
             registeredItems: registeredItems,
             selectedDate: day,
             calendar: calendar,
-            idGenerator: { "template-\($0.id.id)" }
+            idGenerator: idGenerator
         )
     }
 
