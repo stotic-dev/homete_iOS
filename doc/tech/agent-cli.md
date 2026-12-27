@@ -224,14 +224,14 @@ printf '%s\n' \
 | `paywall` | `retry`（取得に失敗したときだけ） / `closeAlert`（アラートが出ているときだけ。ほかの操作は並ばない） | `.retryTapped` / `.alertDismissed` |
 | `subscriptionManagement` | `changePlan` / `restorePurchases` / `manageSubscription`、`closeAlert`（復元の結果のアラートが出ているときだけ。ほかの操作は並ばない） | `SubscriptionManagementViewModel.Action.changePlanTapped` / `.restorePurchasesTapped` / `.manageSubscriptionTapped` / `.restoreResultDismissed` |
 | `subscriptionManagementPaywall` | `closePaywall`（プランの一覧の中身は `paywall-plan-change` で動かす） | `.paywallDismissed` |
-| `houseworkBoard` | `selectDate`（`date`: `yyyy-MM-dd`。`houseworkBoard.dates` のどれか） / `selectTab`（`tab`: `incomplete`・`completed`） | `HouseworkBoardViewModel.Action.dateSelected` / `.stateSelected` |
+| `houseworkBoard` | `selectDate`（`date`: `yyyy-MM-dd`。`houseworkBoard.selectableDateRange` の範囲の日。`dates` の両端に並ぶ選べない日は invalidArguments） / `selectTab`（`tab`: `incomplete`・`completed`） | `HouseworkBoardViewModel.Action.dateSelected` / `.stateSelected` |
 | `houseworkBoard` | `openCalendar` / `showPremium`（保存期間の案内を出しているときだけ） / `openTemplate` / `add` / `startSelecting` | `.yearMonthTapped` / `.storageLimitTapped` / `.houseworkTemplateTapped` / `.addTapped` / `.selectingChanged(true)` |
 | `houseworkBoard` | `complete`（`id`。未完了の家事があるときだけ） / `sendThanks`（`id`。ハートが出ている完了の家事だけ） / `menu`（`id`・`action`: その行の `menuActions` のどれか） | `.completeTapped` / `.thanksTapped` / `.menuActionSelected` |
 | `houseworkBoard` | `stopSelecting` / `toggleSelection`（`id`。選べる家事だけ） / `bulk`（`action`: `houseworkBoard.bulkActions` のどれか）（選択モードの間だけ。`startSelecting`・`openTemplate` と行の操作の代わりに並ぶ。日付・タブ・カレンダーの操作と `add` はそのまま並ぶ） | `.selectingChanged(false)` / `.selectionChanged` / `.bulkActionTapped` |
 | `houseworkBoard` | `retry`（読み込みに失敗したときだけ。ほかの操作は並ばない） | `.retryTapped` |
 | `houseworkBoard`・`incompleteHouseworkList` | `confirmPostpone` / `cancelPostpone`（まわす前の確認を出している間だけ） / `dismissError`（エラーが出ているときだけ）（ほかの操作は並ばない） | `HouseworkQuickActionViewModel.Action.postponeConfirmed` / `.postponeConfirmationDismissed` / `.errorDismissed`（ボードの書き込みのエラーは `HouseworkBoardViewModel.Action.errorDismissed`） |
 | `houseworkBoard` | `closePaywall` / `closeTemplate`（ペイウォール・家事テンプレートを全画面で出している間だけ。ほかの操作は並ばない） | `.fullScreenDismissed` |
-| `houseworkBoardDatePicker` | `selectCalendarDate`（`date`。カレンダーで選べる日） / `showPremium`（保存期間の案内を出しているときだけ） / `close` / `dismiss` | `.datePickerDateSelected` / `.datePickerStorageLimitTapped` / `.sheetDismissed` と、カレンダーが閉じきった `.sheetDisappeared` |
+| `houseworkBoardDatePicker` | `selectCalendarDate`（`date`。`houseworkBoard.selectableDateRange` の範囲の日） / `showPremium`（保存期間の案内を出しているときだけ） / `close` / `dismiss` | `.datePickerDateSelected` / `.datePickerStorageLimitTapped` / `.sheetDismissed` と、カレンダーが閉じきった `.sheetDisappeared` |
 | `houseworkRegister`・`houseworkThanks`・`houseworkAddHelper`（家事ボードから開いたとき） | `dismiss` | `.sheetDismissed` と `.sheetDisappeared` |
 | `houseworkComplete`（家事ボード・未完了の家事の一覧から開いたとき） | `houseworkComplete` と同じ。`dismiss` だけ送り先が変わる | `HouseworkBoardViewModel.Action.completionDismissed` / `IncompleteHouseworkListViewModel.Action.completionDismissed` |
 | `incompleteHouseworkList` | `complete`（`id`） / `menu`（`id`・`action`）（家事があるときだけ） | `IncompleteHouseworkListViewModel.Action.completeTapped` / `.menuActionSelected` |
