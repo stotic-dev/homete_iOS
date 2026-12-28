@@ -49,7 +49,7 @@ struct AgentSessionSettleTests {
                 houseworkId: "laundry",
                 title: "洗濯",
                 effort: "normal",
-                selectableMemberIds: ["own", "partner"],
+                selectableMembers: [.own, .partner],
                 executors: [.init(userId: "own", percentage: 100)],
                 totalPoint: 10,
                 completedPoint: 10

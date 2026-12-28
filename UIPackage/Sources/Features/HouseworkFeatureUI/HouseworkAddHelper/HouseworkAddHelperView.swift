@@ -10,7 +10,7 @@ import SwiftUI
 
 /// 完了した家事に手伝った人を追加するハーフモーダルの中身
 /// - Note: 保存は`HouseworkAddHelperSheet`が受け持つ。`NavigationStack`の中に置かれる前提でツールバーの項目を並べる
-public struct HouseworkAddHelperView: View {
+public struct HouseworkAddHelperView<ProfileIconContent: View>: View {
 
     /// 担当者として選べるメンバー（メンバー一覧の並び順。自分が先頭）
     let selectableMembers: [CohabitantMember]
@@ -18,6 +18,8 @@ public struct HouseworkAddHelperView: View {
     @Binding var isExpandedAllocation: Bool
     /// 保存できるか（配分が確定でき、保存済みの担当者から変わっている）
     let canSave: Bool
+    /// メンバーのプロフィール画像。保存先から読み込むため、ロジックを持つ側（`HouseworkFeature`）が渡す
+    let profileIcon: (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
     let onTapClose: () -> Void
     let onTapSave: () -> Void
 
@@ -26,6 +28,7 @@ public struct HouseworkAddHelperView: View {
         allocation: Binding<HouseworkExecutorAllocation>,
         isExpandedAllocation: Binding<Bool>,
         canSave: Bool,
+        @ViewBuilder profileIcon: @escaping (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent,
         onTapClose: @escaping () -> Void,
         onTapSave: @escaping () -> Void
     ) {
@@ -33,6 +36,7 @@ public struct HouseworkAddHelperView: View {
         _allocation = allocation
         _isExpandedAllocation = isExpandedAllocation
         self.canSave = canSave
+        self.profileIcon = profileIcon
         self.onTapClose = onTapClose
         self.onTapSave = onTapSave
     }
@@ -66,7 +70,8 @@ private extension HouseworkAddHelperView {
             selectableMembers: selectableMembers,
             caption: .localized("手伝ってくれた人を選ぶと、この家事のポイントを分け合えます。もともとの担当者は外せません。"),
             allocation: $allocation,
-            isExpandedAllocation: $isExpandedAllocation
+            isExpandedAllocation: $isExpandedAllocation,
+            profileIcon: profileIcon
         )
     }
 
@@ -102,6 +107,7 @@ private extension HouseworkAddHelperView {
             )),
             isExpandedAllocation: .constant(false),
             canSave: false,
+            profileIcon: ProfileIcon.preview,
             onTapClose: {},
             onTapSave: {}
         )
@@ -137,6 +143,7 @@ private extension HouseworkAddHelperView {
             )),
             isExpandedAllocation: .constant(true),
             canSave: false,
+            profileIcon: ProfileIcon.preview,
             onTapClose: {},
             onTapSave: {}
         )

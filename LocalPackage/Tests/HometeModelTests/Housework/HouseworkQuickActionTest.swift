@@ -144,6 +144,46 @@ extension HouseworkQuickActionTest.ActionsForItemCase {
         #expect(actual == [.complete, .remove])
     }
 
+    @Test("未完了の家事は、お願いできるなら完了にするの次にお願いするを出す")
+    func actions_incompleteAndCanRequest_returnsCompleteRequestAndRemove() {
+        // Arrange
+
+        let item = HouseworkBoardItem.makeForPreview(id: "1", state: .incomplete)
+
+        // Act
+
+        let actual = HouseworkQuickAction.actions(
+            for: item,
+            ownUserId: "ownUserId",
+            canAddHelper: false,
+            canRequest: true
+        )
+
+        // Assert
+
+        #expect(actual == [.complete, .request, .remove])
+    }
+
+    @Test("完了済みの家事には、お願いできる状態でもお願いするを出さない")
+    func actions_completedAndCanRequest_hasNoRequest() {
+        // Arrange
+
+        let item = HouseworkBoardItem.makeForPreview(id: "1", state: .completed, executorId: "ownUserId")
+
+        // Act
+
+        let actual = HouseworkQuickAction.actions(
+            for: item,
+            ownUserId: "ownUserId",
+            canAddHelper: false,
+            canRequest: true
+        )
+
+        // Assert
+
+        #expect(actual == [.redo, .returnToIncomplete])
+    }
+
     @Test("やらない扱いの家事はクイックアクションを行えない")
     func actions_notTodo_returnsEmpty() {
         // Arrange
@@ -291,6 +331,7 @@ extension HouseworkQuickActionTest.IsAvailableInBulkCase {
         "1件ずつ入力を決めるアクションは、複数選択の一括操作で行えない",
         arguments: [
             (HouseworkQuickAction.complete, true),
+            (.request, true),
             (.remove, true),
             (.sendThanks, true),
             (.addHelper, false),

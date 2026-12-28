@@ -114,3 +114,24 @@ extension AppIntrospector {
     }
 
 }
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// 家事メモの編集シートを開く元の画面
+    static func memoEdit(_ host: any MemoEditHosting) -> Self {
+        Self(
+            screen: { _ in host.memoEdit == nil ? .memoEditHost : .houseworkMemoEdit },
+            snapshot: { introspector, actions in
+                AppSnapshot(
+                    currentScreen: introspector.currentScreen,
+                    availableActions: actions,
+                    memoEditHost: MemoEditHostSnapshot(host),
+                    houseworkMemoEdit: host.memoEdit.map(HouseworkMemoEditSnapshot.init)
+                )
+            },
+            actions: { $0.memoEditHostActions(host) }
+        )
+    }
+
+}

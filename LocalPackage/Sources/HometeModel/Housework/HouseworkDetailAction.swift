@@ -23,6 +23,12 @@ public enum HouseworkDetailAction: Identifiable, Equatable, CaseIterable, Sendab
     case redo
     /// 未完了に戻す（完了 → 未完了）
     case returnToIncomplete
+    /// 同居人にお願いする（未完了で、お願いしていない家事。ADR-0087）
+    case request
+    /// ほかの人にお願いし直す（未完了で、お願い中の家事）
+    case reassignRequest
+    /// お願いを取り下げる（未完了で、お願い中の家事）
+    case withdrawRequest
     /// 別の日にまわす（日付を選んで、未完了の家事をその日へ移す）
     case postpone
     /// やらない（家事を一覧から取り下げる）
@@ -45,7 +51,7 @@ public extension HouseworkDetailAction {
         case .complete, .sendThanks, .addThanksMessage, .editThanksMessage:
             true
 
-        case .addHelper, .redo, .returnToIncomplete, .postpone, .remove:
+        case .addHelper, .redo, .returnToIncomplete, .request, .reassignRequest, .withdrawRequest, .postpone, .remove:
             false
         }
     }
@@ -57,15 +63,24 @@ public extension HouseworkDetailAction {
     /// 家事の状態・ありがとうの送信状況に応じて、その家事に対して行えるアクションを返す
     ///
     /// 並び順はナビゲーションバーとメニューに出す順番。
-    /// - Parameter canAddHelper: 手伝った人を足せるかどうか（足せる相手がいないときは出さない）
+    /// - Parameters:
+    ///   - canAddHelper: 手伝った人を足せるかどうか（足せる相手がいないときは出さない）
+    ///   - canRequest: お願いできる相手がいるかどうか（`HouseworkBoardItem.requestCandidates`）。いないときは
+    ///     「お願いする」「ほかの人にお願いする」を出さない。お願い中なら、取り下げはいつでも出す
     static func actions(
         for item: HouseworkBoardItem,
         ownUserId: String,
-        canAddHelper: Bool
+        canAddHelper: Bool,
+        canRequest: Bool = false
     ) -> [Self] {
         switch item.state {
         case .incomplete:
-            return [.complete, .postpone, .remove]
+            let requestActions: [Self] = if item.request == nil {
+                canRequest ? [.request] : []
+            } else {
+                (canRequest ? [.reassignRequest] : []) + [.withdrawRequest]
+            }
+            return [.complete] + requestActions + [.postpone, .remove]
 
         case .completed:
             var actions: [Self] = []

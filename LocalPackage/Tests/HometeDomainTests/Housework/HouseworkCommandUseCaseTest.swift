@@ -76,6 +76,55 @@ extension HouseworkCommandUseCaseTest {
         #expect(actual == expected)
     }
 
+    @Test(
+        "お願いされていた家事を完了にすると、完了にした人がお願いされた人かどうかをAnalyticsに載せる",
+        arguments: [("own", "requestee"), ("partner", "other")]
+    )
+    func complete_requestedItem_logsRole(requesteeId: String, expectedRole: String) async throws {
+        // Arrange
+
+        let inputItem = HouseworkItem.makeForTest(
+            id: "laundry",
+            indexedDate: today,
+            title: "洗濯",
+            point: 20,
+            request: .init(requesteeId: requesteeId, requesterId: "child", requestedAt: today)
+        )
+        let loggedEvents = TestBox<[AnalyticsEvent]>(value: [])
+        let sut = makeSUT(
+            commandClient: .init(complete: { _, _ in [] }),
+            log: { loggedEvents.value.append($0) }
+        )
+        let expected = [AnalyticsEvent(
+            name: "housework",
+            parameters: [
+                "action": "complete",
+                "step": "detail",
+                "executor_type": "self",
+                "effort": "normal",
+                "role": expectedRole,
+                "result": "success",
+            ]
+        )]
+
+        // Act
+
+        try await sut.complete(
+            current: inputItem,
+            reporterId: "own",
+            executors: [.init(userId: "own", percentage: 100)],
+            effort: .normal,
+            comment: "",
+            cohabitantId: "cohabitant",
+            isRegistered: true,
+            step: .detail
+        )
+
+        // Assert
+
+        #expect(loggedEvents.value == expected)
+    }
+
     @Test("関数の呼び出しに失敗したら、失敗のAnalyticsを送ってエラーを投げる")
     func complete_failure() async {
         // Arrange

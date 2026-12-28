@@ -62,6 +62,11 @@ public struct HouseworkDetailItemListContent<ProfileIconContent: View>: View {
                     }
                 }
             }
+            if let requestee {
+                SectionCard(.localized("お願い")) {
+                    requestRow(requestee: requestee)
+                }
+            }
             if !executors.isEmpty {
                 SectionCard(.localized("担当者")) {
                     ForEach(Array(executors.enumerated()), id: \.element.executor.userId) { index, executor in
@@ -94,6 +99,53 @@ private extension HouseworkDetailItemListContent {
         item.executors.compactMap { executor in
             cohabitantMemberList.member(executor.userId).map { (executor, $0) }
         }
+    }
+
+    /// お願いされた人（グループを抜けたメンバーは名前が分からないため出さない。ADR-0087）
+    var requestee: CohabitantMember? {
+        item.request.flatMap { cohabitantMemberList.member($0.requesteeId) }
+    }
+
+    /// お願いされた人と、お願いした人。未完了ならお願い中、済んだ後はお願いした家事として出す
+    func requestRow(requestee: CohabitantMember) -> some View {
+        HStack(spacing: .space8) {
+            profileIcon(requestee.profileImageStoragePath, ProfileNameLabel<ProfileIconContent>.Size.medium.diameter)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: .space4) {
+                Text(requestLabel(requestee: requestee))
+                    .font(with: .body)
+                    .foregroundStyle(.textPrimary)
+                if let requesterName {
+                    Text("\(requesterName)さんから", bundle: #bundle)
+                        .font(with: .caption)
+                        .foregroundStyle(.textSecondary)
+                }
+            }
+            Spacer(minLength: .zero)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    func requestLabel(requestee: CohabitantMember) -> LocalizedStringResource {
+        let isOwn = requestee.id == cohabitantMemberList.ownId
+        return switch (item.state == .incomplete, isOwn) {
+        case (true, true):
+            .localized("あなたにお願い中")
+        case (true, false):
+            .localized("\(requestee.userName)さんにお願い中", comment: "お願いされた人の名前")
+        case (false, true):
+            .localized("あなたにお願いした家事")
+        case (false, false):
+            .localized("\(requestee.userName)さんにお願いした家事", comment: "お願いされた人の名前")
+        }
+    }
+
+    /// お願いした人の名前。自分がお願いした・グループを抜けたメンバーなら出さない
+    var requesterName: String? {
+        guard let requesterId = item.request?.requesterId, requesterId != cohabitantMemberList.ownId else {
+            return nil
+        }
+        return cohabitantMemberList.userName(requesterId)
     }
 
     /// 完了した家事の頑張り度。上乗せしたときはポイントの内訳を添える（例: `がんばった（10pt → 12pt）`）
@@ -133,13 +185,7 @@ private extension HouseworkDetailItemListContent {
     /// 担当者のプロフィール画像と名前。画像が未登録の人は既定のアイコンを出す
     func executorRow(_ executor: HouseworkExecutor, member: CohabitantMember) -> some View {
         HStack(spacing: .space16) {
-            HStack(spacing: .space8) {
-                profileIcon(member.profileImageStoragePath, Self.executorIconDiameter)
-                    .accessibilityHidden(true)
-                Text(member.userName)
-                    .font(with: .body)
-                    .foregroundStyle(.textPrimary)
-            }
+            ProfileNameLabel(member: member, size: .medium, icon: profileIcon)
             Spacer(minLength: .zero)
             if let shareLabel = executorShareLabel(executor) {
                 valueText(shareLabel)
@@ -148,18 +194,22 @@ private extension HouseworkDetailItemListContent {
         .accessibilityElement(children: .combine)
     }
 
-    /// 担当者のプロフィール画像の直径。名前の文字（`body`）と並べて浮かない大きさ
-    static var executorIconDiameter: CGFloat {
-        28
+    /// ありがとうを送った人のプロフィール画像の直径。「〜さんから」の文字（`boldCaption`）と並べて浮かない、
+    /// `ProfileNameLabel`の`.small`と同じ大きさ
+    static var thanksSenderIconDiameter: CGFloat {
+        20
     }
 
     func thanksMessageRow(_ thanksMessage: HouseworkThanksMessage) -> some View {
         VStack(alignment: .leading, spacing: .space4) {
-            Label {
-                Text("\(thanksMessage.senderName)さんから", bundle: #bundle)
-            } icon: {
+            // 「〜さんから」という文の中に名前があるので、ProfileNameLabelではなく画像だけを文の前に置く
+            HStack(spacing: .space4) {
                 Image(systemName: "heart.fill")
                     .foregroundStyle(.fillThanks)
+                profileIcon(thanksMessage.sender.profileImageStoragePath, Self.thanksSenderIconDiameter)
+                    .accessibilityHidden(true)
+                Text("\(thanksMessage.sender.userName)さんから", bundle: #bundle)
+                    .lineLimit(1)
             }
             .font(with: .boldCaption)
             .foregroundStyle(.textPrimary)
@@ -181,6 +231,80 @@ private extension HouseworkDetailItemListContent {
         item: .makeForPreview(
             title: "洗濯",
             point: 10
+        )
+    )
+    .padding()
+    .setupEnvironmentForPreview()
+}
+
+#Preview("HouseworkDetailItemListContent_お願い中", traits: .sizeThatFitsLayout) {
+    HouseworkDetailItemListContent(
+        cohabitantMemberList: .init(
+            value: [.init(id: "own", userName: "たいち"), .init(id: "partner", userName: "はなこ")],
+            ownId: "own"
+        ),
+        profileIcon: ProfileIcon.preview,
+        item: .makeForPreview(
+            title: "ゴミ出し",
+            point: 10,
+            request: .init(requesteeId: "own", requesterId: "partner", requestedAt: .distantPast)
+        )
+    )
+    .padding()
+    .setupEnvironmentForPreview()
+}
+
+#Preview("HouseworkDetailItemListContent_同居人にお願い中", traits: .sizeThatFitsLayout) {
+    HouseworkDetailItemListContent(
+        cohabitantMemberList: .init(
+            value: [.init(id: "own", userName: "たいち"), .init(id: "partner", userName: "はなこ")],
+            ownId: "own"
+        ),
+        profileIcon: ProfileIcon.preview,
+        item: .makeForPreview(
+            title: "ゴミ出し",
+            point: 10,
+            request: .init(requesteeId: "partner", requesterId: "own", requestedAt: .distantPast)
+        )
+    )
+    .padding()
+    .setupEnvironmentForPreview()
+}
+
+#Preview("HouseworkDetailItemListContent_お願いされた家事を済ませた", traits: .sizeThatFitsLayout) {
+    HouseworkDetailItemListContent(
+        cohabitantMemberList: .init(
+            value: [.init(id: "own", userName: "たいち"), .init(id: "partner", userName: "はなこ")],
+            ownId: "own"
+        ),
+        profileIcon: ProfileIcon.preview,
+        item: .makeForPreview(
+            title: "ゴミ出し",
+            point: 10,
+            state: .completed,
+            executorId: "own",
+            executedAt: .distantPast,
+            request: .init(requesteeId: "own", requesterId: "partner", requestedAt: .distantPast)
+        )
+    )
+    .padding()
+    .setupEnvironmentForPreview()
+}
+
+#Preview("HouseworkDetailItemListContent_お願いした家事が済んだ", traits: .sizeThatFitsLayout) {
+    HouseworkDetailItemListContent(
+        cohabitantMemberList: .init(
+            value: [.init(id: "own", userName: "たいち"), .init(id: "partner", userName: "はなこ")],
+            ownId: "own"
+        ),
+        profileIcon: ProfileIcon.preview,
+        item: .makeForPreview(
+            title: "ゴミ出し",
+            point: 10,
+            state: .completed,
+            executorId: "partner",
+            executedAt: .distantPast,
+            request: .init(requesteeId: "partner", requesterId: "own", requestedAt: .distantPast)
         )
     )
     .padding()
@@ -257,8 +381,15 @@ private extension HouseworkDetailItemListContent {
             executedAt: .distantPast
         ),
         thanksMessages: [
-            .init(senderName: "はなこ", comment: "いつも洗濯してくれてありがとう！助かっています。"),
-            .init(senderName: "じろう", comment: nil),
+            .init(
+                sender: .init(
+                    id: "partner",
+                    userName: "はなこ",
+                    profileImageStoragePath: "Account/partner/ProfileImages/a.jpg"
+                ),
+                comment: "いつも洗濯してくれてありがとう！助かっています。"
+            ),
+            .init(sender: .init(id: "child", userName: "じろう"), comment: nil),
         ]
     )
     .padding()

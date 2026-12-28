@@ -26,6 +26,17 @@
         }
       }
     },
+    "%@さん" : {
+      "comment" : "メンバーの名前に付ける敬称",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        }
+      }
+    },
     "%@の割合" : {
       "localizations" : {
         "en" : {
@@ -456,6 +467,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Points"
+          }
+        }
+      }
+    },
+    "・" : {
+      "comment" : "メンバーの名前を並べるときの区切り",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", "
           }
         }
       }
@@ -905,6 +927,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connection failed"
+          }
+        }
+      }
+    },
+    "この家事を保存しています。少し待ってから、もう一度お試しください。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This chore is still being saved. Wait a moment and try again."
+          }
+        }
+      }
+    },
+    "オフラインです。インターネットにつながってから、もう一度お試しください。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're offline. Connect to the internet and try again."
           }
         }
       }

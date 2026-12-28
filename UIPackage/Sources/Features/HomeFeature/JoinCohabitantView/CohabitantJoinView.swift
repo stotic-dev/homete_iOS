@@ -3,9 +3,10 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
 import HomeFeatureUI
+import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import SwiftUI
 
@@ -13,6 +14,9 @@ import SwiftUI
 ///
 /// Storeの生成と招待情報の取得を担い、見た目は `CohabitantJoinContent` に状態を渡して描画する。
 /// 表示直後に取得を始めるため、この画面自体はPreview（VRT）の対象にしない（常に取得中の見た目になる）。
+/// 招待リンクからグループに参加する画面（シート）
+///
+/// 招待の概要の取得・参加・閉じることは`CohabitantJoinViewModel`が持ち（doc/adr/0072）、見た目は`CohabitantJoinContent`に任せる。
 public struct CohabitantJoinView: View {
 
     @Environment(\.dismiss) var dismiss
@@ -20,7 +24,7 @@ public struct CohabitantJoinView: View {
     @Environment(\.appDependencies.analyticsClient) var analyticsClient
     @Environment(AccountStore.self) var accountStore
 
-    @State var store: CohabitantJoinStore?
+    @State var viewModel: CohabitantJoinViewModel?
 
     let token: String
 
@@ -31,47 +35,40 @@ public struct CohabitantJoinView: View {
     public var body: some View {
         NavigationStack {
             CohabitantJoinContent(
-                state: store?.state ?? .loading,
-                onTapJoin: onTapJoin,
-                onTapClose: { dismiss() }
+                state: viewModel?.state ?? .loading,
+                onTapJoin: { viewModel?.send(.joinTapped) },
+                onTapClose: { viewModel?.send(.closeTapped) ?? dismiss() }
             )
             // 参加を終えた演出を出したことを、画面の表示として送る
             .overlay {
-                if case .completed = store?.state {
+                if case .completed = viewModel?.state {
                     Color.clear
                         .trackScreenView(.cohabitantCompletion)
                 }
             }
         }
         .task {
-            await setupStoreAndLoad()
+            await setupViewModelAndAppear()
         }
         .trackScreenView(.cohabitantJoin)
     }
 
 }
 
-// MARK: プレゼンテーションロジック
-
 private extension CohabitantJoinView {
 
-    func setupStoreAndLoad() async {
-        if store == nil {
-            store = .init(
+    func setupViewModelAndAppear() async {
+        if viewModel == nil {
+            viewModel = .init(
                 token: token,
                 cohabitantInvitationClient: cohabitantInvitationClient,
                 analyticsClient: analyticsClient,
-                accountStore: accountStore
+                accountStore: accountStore,
+                tasks: TaskTracker(),
+                onClose: { dismiss() }
             )
         }
-        await store?.load()
-    }
-
-    func onTapJoin() {
-        guard let store else { return }
-        Task {
-            await store.join()
-        }
+        await viewModel?.appear()
     }
 
 }

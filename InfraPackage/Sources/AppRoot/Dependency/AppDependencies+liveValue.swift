@@ -26,6 +26,7 @@ public extension AppDependencies {
         sentInvitationClient: .liveValue,
         houseworkClient: .liveValue,
         houseworkCommandClient: .liveValue,
+        networkStatusClient: .liveValue,
         houseworkImageClient: .liveValue,
         signInWithAppleClient: .liveValue,
         purchaseClient: livePurchaseClient,
@@ -39,6 +40,7 @@ public extension AppDependencies {
         appReviewStateClient: .liveValue,
         registrationTutorialStateClient: .liveValue,
         screenTutorialStateClient: .liveValue,
+        encouragementDisplayRecordClient: .liveValue,
         pasteboardClient: livePasteboardClient,
         dailyCompletionReminderClient: .liveValue,
         remoteConfigClient: .liveValue,
@@ -52,6 +54,7 @@ public extension AppDependencies {
         thanksLiveActivityClient: liveThanksLiveActivityClient,
         liveActivityTokenClient: .liveValue,
         thanksLiveActivityPreferenceClient: .liveValue,
+        p2pSessionClient: .liveValue,
         debugAuthClient: liveDebugAuthClient,
         debugLocalDataClient: liveDebugLocalDataClient,
         debugLiveActivityClient: liveDebugLiveActivityClient

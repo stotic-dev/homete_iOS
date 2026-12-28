@@ -30,6 +30,9 @@ public struct DomainErrorAlertContent: Sendable {
         case .noNetwork:
             .localized("通信に失敗しました")
 
+        case .offline:
+            .localized("オフラインです。インターネットにつながってから、もう一度お試しください。")
+
         case .accountNotFound:
             .localized("アカウント情報を確認できませんでした。アプリを再起動して、もう一度お試しください。")
 
@@ -38,6 +41,9 @@ public struct DomainErrorAlertContent: Sendable {
 
         case .houseworkAlreadyRegistered:
             .localized("同居人が先にこの家事を登録しました。最新の状態を確認して、もう一度お試しください。")
+
+        case .houseworkNotSavedYet:
+            .localized("この家事を保存しています。少し待ってから、もう一度お試しください。")
 
         case .other:
             .localized("不明のエラーが発生しました")

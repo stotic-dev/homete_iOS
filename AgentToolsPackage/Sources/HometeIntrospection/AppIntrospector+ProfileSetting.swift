@@ -136,3 +136,23 @@ private extension AppIntrospector {
     }
 
 }
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// 設定画面から開くプロフィール設定。`AccountStore`はほかの画面が読む自分のアカウント
+    static func profileSetting(_ profileSetting: ProfileSettingViewModel, _ accountStore: AccountStore) -> Self {
+        Self(
+            screen: { _ in profileSetting.state.cropping == nil ? .profileSetting : .profileImageCrop },
+            snapshot: { introspector, actions in
+                AppSnapshot(
+                    currentScreen: introspector.currentScreen,
+                    availableActions: actions,
+                    profileSetting: ProfileSettingSnapshot(profileSetting, accountStore: accountStore)
+                )
+            },
+            actions: { $0.profileSettingActions(profileSetting) }
+        )
+    }
+
+}

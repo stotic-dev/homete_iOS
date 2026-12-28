@@ -22,6 +22,12 @@ public struct DashboardSnapshot: Codable, Equatable, Sendable {
     public var isShowingHouseworkTemplate: Bool
     /// 広告を消すためのペイウォールを出しているか
     public var isShowingPaywall: Bool
+    /// 今日の家事・やり残している家事の行のメニューに出す操作。キーは家事のID
+    public var rowMenuActions: [String: [String]]
+    /// 行のクイックアクションで、別の日へまわす前に確かめている内容。出していなければ`nil`
+    public var postponeConfirmation: HouseworkDetailSnapshot.PostponeConfirmation?
+    /// 行のクイックアクションで起きた、書き込みの`DomainError`の名前
+    public var quickActionError: String?
 
     public init(
         showsAdvertisement: Bool,
@@ -29,7 +35,10 @@ public struct DashboardSnapshot: Codable, Equatable, Sendable {
         loadFailure: String? = nil,
         isLoading: Bool = false,
         isShowingHouseworkTemplate: Bool = false,
-        isShowingPaywall: Bool = false
+        isShowingPaywall: Bool = false,
+        rowMenuActions: [String: [String]] = [:],
+        postponeConfirmation: HouseworkDetailSnapshot.PostponeConfirmation? = nil,
+        quickActionError: String? = nil
     ) {
         self.loadFailure = loadFailure
         self.isLoading = isLoading
@@ -37,17 +46,32 @@ public struct DashboardSnapshot: Codable, Equatable, Sendable {
         self.showsTemplateBanner = showsTemplateBanner
         self.isShowingHouseworkTemplate = isShowingHouseworkTemplate
         self.isShowingPaywall = isShowingPaywall
+        self.rowMenuActions = rowMenuActions
+        self.postponeConfirmation = postponeConfirmation
+        self.quickActionError = quickActionError
     }
 
     @MainActor
-    init(_ dashboard: DashboardViewModel) {
+    init(_ dashboard: DashboardViewModel, calendar: Calendar) {
+        let quickActions = dashboard.quickActions.state
         self.init(
             showsAdvertisement: dashboard.showsAdvertisement,
             showsTemplateBanner: dashboard.showsTemplateBanner,
             loadFailure: dashboard.state.loadFailure.map(SnapshotName.error),
             isLoading: dashboard.state.isLoading,
             isShowingHouseworkTemplate: dashboard.state.isShowingHouseworkTemplate,
-            isShowingPaywall: dashboard.state.isShowingPaywall
+            isShowingPaywall: dashboard.state.isShowingPaywall,
+            rowMenuActions: Dictionary(
+                dashboard.menuRowItems.map { ($0.id, dashboard.menuActions(for: $0).map(SnapshotName.quickAction)) },
+                uniquingKeysWith: { first, _ in first }
+            ),
+            postponeConfirmation: quickActions.postponeConfirmation.map {
+                .init(
+                    destination: SnapshotName.day($0.destination, calendar: calendar),
+                    reason: SnapshotName.postponeReason($0.reason)
+                )
+            },
+            quickActionError: quickActions.error.map(SnapshotName.error)
         )
     }
 

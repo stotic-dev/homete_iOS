@@ -12,6 +12,7 @@ import Observation
 /// iOSの`RegisteredContent`とCLI・行動テストが同じものを使う（doc/adr/0072）。
 /// 「今日の家事」・貢献度のサマリーカード・「やり残している家事」は子のViewModelにし、
 /// 画面の外から決まる値（`Context`）はこのViewModelから子へ渡す。
+/// 今日の家事・やり残している家事の行のクイックアクション（まわす前の確認を含む）は、子のViewModel（`quickActions`）として1つだけ持つ。
 /// 購読の状態（読み込み中・失敗）と、家事テンプレート・ペイウォールを出すかは、このViewModelを唯一の正にする。
 /// UIからは`state`を読み、操作は`send(_:)`で送る。状態の変更は`update(_:)`に集める。
 @MainActor
@@ -32,6 +33,8 @@ public final class DashboardViewModel {
         public var isPremium: Bool
         /// アプリ全体で広告を出すか（Remote Configの`ads_enabled`）
         public var isAdsEnabled: Bool
+        /// 行のクイックアクションで別の日へまわすときに、まわす先のテンプレートの家事を見るのに使う
+        public var templateContext: HouseworkTemplateContext
 
         public init(
             now: Date,
@@ -40,7 +43,8 @@ public final class DashboardViewModel {
             members: CohabitantMemberList,
             account: Account,
             isPremium: Bool,
-            isAdsEnabled: Bool
+            isAdsEnabled: Bool,
+            templateContext: HouseworkTemplateContext
         ) {
             self.now = now
             self.template = template
@@ -49,6 +53,7 @@ public final class DashboardViewModel {
             self.account = account
             self.isPremium = isPremium
             self.isAdsEnabled = isAdsEnabled
+            self.templateContext = templateContext
         }
 
     }
@@ -94,6 +99,8 @@ public final class DashboardViewModel {
         case templateBannerTapped
         /// 家事テンプレートの画面を閉じた
         case houseworkTemplateDismissed
+        /// 今日の家事・やり残している家事の行のメニューで操作を選んだ
+        case menuActionSelected(HouseworkQuickAction, itemId: String)
 
     }
 
@@ -113,6 +120,10 @@ public final class DashboardViewModel {
     public let contributionSummary: ContributionSummaryViewModel
     /// ダッシュボードの「やり残している家事」
     public let pastIncomplete: PastIncompleteHouseworkViewModel
+    /// ダッシュボードの励ましのカード
+    public let encouragement: EncouragementCommentViewModel
+    /// 今日の家事・やり残している家事の行のクイックアクション
+    public let quickActions: HouseworkQuickActionViewModel
 
     @ObservationIgnored private let houseworkListStore: HouseworkListStore
     @ObservationIgnored private let contributionStore: ContributionStore
@@ -129,6 +140,8 @@ public final class DashboardViewModel {
         houseworkListStore: HouseworkListStore,
         contributionStore: ContributionStore,
         cohabitantStore: CohabitantStore,
+        encouragementCommentStore: EncouragementCommentStore,
+        encouragementDisplayRecordClient: EncouragementDisplayRecordClient,
         analyticsClient: AnalyticsClient,
         intentDonationClient: IntentDonationClient,
         calendar: Calendar,
@@ -162,6 +175,21 @@ public final class DashboardViewModel {
             calendar: calendar,
             tasks: tasks
         )
+        encouragement = .init(
+            context: Self.encouragementContext(context),
+            houseworkListStore: houseworkListStore,
+            encouragementCommentStore: encouragementCommentStore,
+            displayRecordClient: encouragementDisplayRecordClient,
+            analyticsClient: analyticsClient,
+            calendar: calendar
+        )
+        quickActions = .init(
+            context: Self.quickActionContext(context),
+            step: .dashboard,
+            houseworkListStore: houseworkListStore,
+            calendar: calendar,
+            tasks: tasks
+        )
     }
 
     /// 広告を出すか
@@ -172,6 +200,12 @@ public final class DashboardViewModel {
     /// 家事テンプレートを勧めるバナーを出すか
     public var showsTemplateBanner: Bool {
         !context.hasTemplate
+    }
+
+    /// 今日の家事・やり残している家事の行のメニューに出す操作
+    /// - Note: 未完了の家事だけを並べるため、ありがとうと手伝った人の追加は出ない
+    public func menuActions(for item: HouseworkBoardItem) -> [HouseworkQuickAction] {
+        quickActions.menuActions(for: item, canAddHelper: false)
     }
 
     public func send(_ action: Action) {
@@ -201,6 +235,8 @@ private extension DashboardViewModel {
             today.send(.contextChanged(Self.todayContext(context)))
             contributionSummary.send(.contextChanged(Self.contributionContext(context)))
             pastIncomplete.send(.contextChanged(Self.pastIncompleteContext(context)))
+            encouragement.send(.contextChanged(Self.encouragementContext(context)))
+            quickActions.send(.contextChanged(Self.quickActionContext(context)))
 
         case .loadStateChanged:
             applyLoadStates()
@@ -226,6 +262,29 @@ private extension DashboardViewModel {
 
         case .houseworkTemplateDismissed:
             state.isShowingHouseworkTemplate = false
+
+        case let .menuActionSelected(quickAction, itemId):
+            menuActionSelected(quickAction, itemId: itemId)
+        }
+    }
+
+    /// 「完了にする」は、その行を持つ子のViewModelが完了にするシートを出す。それ以外はその場で書き込む
+    func menuActionSelected(_ quickAction: HouseworkQuickAction, itemId: String) {
+        if let item = today.summary.incompleteItems.first(where: { $0.id == itemId }) {
+            if quickAction == .complete {
+                today.send(.completeTapped(itemId: itemId))
+            } else {
+                quickActions.send(.actionSelected(quickAction, item: item))
+            }
+            return
+        }
+        guard let item = pastIncomplete.list.sections.lazy.flatMap(\.items).first(where: { $0.id == itemId }) else {
+            return
+        }
+        if quickAction == .complete {
+            pastIncomplete.send(.completeTapped(itemId: itemId))
+        } else {
+            quickActions.send(.actionSelected(quickAction, item: item))
         }
     }
 
@@ -259,6 +318,14 @@ private extension DashboardViewModel {
             isPremium: context.isPremium,
             isAdsEnabled: context.isAdsEnabled
         )
+    }
+
+    static func encouragementContext(_ context: Context) -> EncouragementCommentViewModel.Context {
+        .init(now: context.now, template: context.template, members: context.members, account: context.account)
+    }
+
+    static func quickActionContext(_ context: Context) -> HouseworkQuickActionViewModel.Context {
+        .init(account: context.account, now: context.now, templateContext: context.templateContext)
     }
 
     static func pastIncompleteContext(_ context: Context) -> PastIncompleteHouseworkViewModel.Context {

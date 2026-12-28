@@ -11,8 +11,9 @@ import Observation
 ///
 /// iOSの`HouseworkDetailScreen`とCLI・行動テストが同じものを使う（doc/adr/0072）。
 /// UIからは`state`を読み、操作は`send(_:)`で送る。状態の変更は`update(_:)`に集め、非同期の結果も`Message`で戻す。
-/// 完了にするシート・メモの編集シート・手伝った人を足すシートは、子のViewModel（`completion`・`memoEdit`・`addHelper`）として持つ。
-/// ありがとう・まわす日のカレンダーは、まだ中身のViewModelが無いため、出すかどうか（`State.presentedSheet`）だけを持つ。
+/// 完了にする・ありがとうを伝える・メモの編集・手伝った人を足す・お願いする人を選ぶシートは、
+/// 子のViewModel（`completion`・`thanks`・`memoEdit`・`addHelper`・`request`）として持つ。
+/// まわす日のカレンダーは、まだ中身のViewModelが無いため、出すかどうか（`State.presentedSheet`）だけを持つ。
 /// 画像の欄は、子のViewModel（`image`）として持つ。表示している家事とプランは、変わるたびに子へ渡す。
 @MainActor
 @Observable
@@ -36,10 +37,14 @@ public final class HouseworkDetailViewModel {
     public let image: HouseworkDetailImageViewModel
     /// 出している、完了にするシート。出し入れは`HouseworkDetailViewModel+ChildSheets.swift`
     public internal(set) var completion: HouseworkCompleteViewModel?
+    /// 出している、ありがとうを伝えるシート。出し入れは`HouseworkDetailViewModel+ChildSheets.swift`
+    public internal(set) var thanks: HouseworkThanksViewModel?
     /// 出している、メモの編集シート。出し入れは`HouseworkDetailViewModel+ChildSheets.swift`
     public internal(set) var memoEdit: HouseworkMemoEditViewModel?
     /// 出している、手伝った人を足すシート。出し入れは`HouseworkDetailViewModel+ChildSheets.swift`
     public internal(set) var addHelper: HouseworkAddHelperViewModel?
+    /// 出している、お願いする人を選ぶシート。出し入れは`HouseworkDetailViewModel+ChildSheets.swift`
+    public internal(set) var request: HouseworkRequestViewModel?
     /// 結果を返したか、呼び出し側が提示をやめたか。以降に届いた操作・非同期の結果は捨てる
     public private(set) var isClosed = false
     /// 家事の一覧の変化で、表示している家事を最新の記録に合わせた回数
@@ -51,6 +56,10 @@ public final class HouseworkDetailViewModel {
     @ObservationIgnored let houseworkListStore: HouseworkListStore
     @ObservationIgnored let makeMemoItemId: @MainActor () -> String
     @ObservationIgnored let tasks: TaskTracker
+    /// 開いた家事が、まだ登録されていない家事（テンプレートから出している家事）だったときの、その家事
+    ///
+    /// 完了・「やらない」を楽観的に一覧へ出すと、登録済みとして取り込む。操作が失敗して一覧から消えたら、これに戻す
+    @ObservationIgnored private let unregisteredItem: HouseworkBoardItem?
     /// 結果を返したら手放す。iOSの呼び出し側はViewで、`dismiss`などを捕まえるため
     @ObservationIgnored private var onFinish: (@MainActor (Outcome) -> Void)?
 
@@ -69,6 +78,7 @@ public final class HouseworkDetailViewModel {
         onFinish: @escaping @MainActor (Outcome) -> Void
     ) {
         state = State(item: item)
+        unregisteredItem = item.isRegistered ? nil : item
         self.context = context
         image = HouseworkDetailImageViewModel(
             item: item,
@@ -94,10 +104,14 @@ public final class HouseworkDetailViewModel {
         onFinish = nil
         completion?.close()
         completion = nil
+        thanks?.close()
+        thanks = nil
         memoEdit?.close()
         memoEdit = nil
         addHelper?.close()
         addHelper = nil
+        request?.close()
+        request = nil
         image.close()
     }
 
@@ -155,13 +169,16 @@ private extension HouseworkDetailViewModel {
         case let .actionTapped(detailAction):
             tapped(detailAction)
 
-        case .sheetDismissed, .sheetDisappeared, .firstThanksSent:
+        case .sheetDismissed, .sheetDisappeared:
             handleSheet(action)
 
         case .postponeDateSelected, .postponeConfirmed, .postponeConfirmationDismissed:
             handlePostpone(action)
 
-        case .completionDismissed, .addHelperDismissed, .editMemoTapped, .memoEditDismissed:
+        case .thanksDismissed, .thanksDisappeared:
+            handleThanksSheet(action)
+
+        case .completionDismissed, .addHelperDismissed, .requestDismissed, .editMemoTapped, .memoEditDismissed:
             handleChild(action)
 
         case let .memoChecklistItemToggled(checklistItemId):
@@ -183,32 +200,29 @@ private extension HouseworkDetailViewModel {
             presentCompletion()
 
         case .sendThanks, .addThanksMessage, .editThanksMessage:
-            state.presentedSheet = .thanks
+            presentThanks()
 
         case .addHelper:
             presentAddHelper()
 
+        case .request, .reassignRequest:
+            presentRequest()
+
         case .postpone:
             state.presentedSheet = .postponeDatePicker
 
-        case .redo, .returnToIncomplete, .remove:
+        case .redo, .returnToIncomplete, .withdrawRequest, .remove:
             guard let cohabitantId = context.account.cohabitantId else { return }
             state.isProcessing = true
             startCommand(action, target: state.item, cohabitantId: cohabitantId)
         }
     }
 
-    /// ありがとう・カレンダーのシートの操作
+    /// カレンダーのシートの操作
     func handleSheet(_ action: Action) {
         switch action {
         case .sheetDismissed:
             state.presentedSheet = nil
-
-        case .sheetDisappeared(.thanks):
-            // シートの上ではなく、閉じた後の詳細画面に演出を出す。シートを閉じるのを演出で待たせないため
-            guard state.hasPendingThanksFeedback else { return }
-            state.hasPendingThanksFeedback = false
-            state.thanksFeedbackCount += 1
 
         case .sheetDisappeared(.postponeDatePicker):
             // 確認のアラートを出すことがあるため、カレンダーが閉じきってからまわす。閉じている途中に出すと表示されないことがある
@@ -217,9 +231,6 @@ private extension HouseworkDetailViewModel {
             guard let cohabitantId = context.account.cohabitantId else { return }
             state.isProcessing = true
             startPostponeIfNeeded(state.item, to: date, cohabitantId: cohabitantId)
-
-        case .firstThanksSent:
-            state.hasPendingThanksFeedback = true
 
         default:
             break
@@ -247,7 +258,26 @@ private extension HouseworkDetailViewModel {
         }
     }
 
-    /// 完了にするシート・手伝った人を足すシート・メモの編集シート（子のViewModel）の出し入れ
+    /// ありがとうを伝えるシート（子のViewModel）を閉じる操作
+    func handleThanksSheet(_ action: Action) {
+        switch action {
+        case .thanksDismissed:
+            // 送っている途中は全画面の通信中の表示で、シートを閉じられない
+            guard let thanks, !thanks.state.isSending else { return }
+            closeThanks()
+
+        case .thanksDisappeared:
+            // シートの上ではなく、閉じた後の詳細画面に演出を出す。シートを閉じるのを演出で待たせないため
+            guard state.hasPendingThanksFeedback else { return }
+            state.hasPendingThanksFeedback = false
+            state.thanksFeedbackCount += 1
+
+        default:
+            break
+        }
+    }
+
+    /// 完了にする・手伝った人を足す・メモの編集シート（子のViewModel）の出し入れ
     func handleChild(_ action: Action) {
         switch action {
         case .completionDismissed:
@@ -259,6 +289,11 @@ private extension HouseworkDetailViewModel {
             // 保存している途中は全画面の通信中の表示で、シートを閉じられない
             guard let addHelper, !addHelper.state.isSaving else { return }
             closeAddHelper()
+
+        case .requestDismissed:
+            // お願いしている途中は全画面の通信中の表示で、シートを閉じられない
+            guard let request, !request.state.isSaving else { return }
+            closeRequest()
 
         case .editMemoTapped:
             presentMemoEdit()
@@ -292,8 +327,15 @@ private extension HouseworkDetailViewModel {
     func syncItemWithStore() {
         // テンプレートの家事を別の日へまわすと、元の日に同じIDの記録が残る。画面を閉じる前にその記録
         // （「やらない」）へ切り替わって見えないよう、反映しない
-        guard let storedItem = houseworkListStore.items.item(state.item.originalItem),
-              !storedItem.isPostponedRecord else { return }
+        guard let storedItem = houseworkListStore.items.item(state.item.originalItem) else {
+            // 未登録の家事への操作が失敗し、楽観的に出した家事が一覧から消えた。未登録のまま開いた状態に戻す
+            if let unregisteredItem, state.item.isRegistered {
+                state.item = unregisteredItem
+                storeSyncCount += 1
+            }
+            return
+        }
+        guard !storedItem.isPostponedRecord else { return }
         state.item = .init(originalItem: storedItem, isRegistered: true)
         storeSyncCount += 1
     }
@@ -346,6 +388,13 @@ private extension HouseworkDetailViewModel {
 // MARK: - 子のシートの結果
 
 extension HouseworkDetailViewModel {
+
+    func thanksFinished(_ outcome: HouseworkThanksViewModel.Outcome) {
+        if outcome == .sent(isFirstThanks: true) {
+            state.hasPendingThanksFeedback = true
+        }
+        closeThanks()
+    }
 
     func memoEditFinished(_ outcome: HouseworkMemoEditViewModel.Outcome) {
         // シートのViewModelは結果を返したときに自分で閉じている

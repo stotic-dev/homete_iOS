@@ -31,7 +31,7 @@ struct HouseworkDetailBehaviorTests {
                 housework: laundry,
                 image: freePlanImage,
                 primaryAction: "complete",
-                menuActions: ["postpone", "remove"]
+                menuActions: ["request", "postpone", "remove"]
             )
         )
         #expect(driver.snapshot == expected)
@@ -60,7 +60,7 @@ struct HouseworkDetailBehaviorTests {
                 housework: laundry,
                 image: freePlanImage,
                 primaryAction: "complete",
-                menuActions: ["postpone", "remove"]
+                menuActions: ["request", "postpone", "remove"]
             )
         )
         #expect(driver.snapshot == expected)
@@ -139,7 +139,7 @@ struct HouseworkDetailBehaviorTests {
                 housework: laundry(),
                 image: freePlanImage,
                 primaryAction: "complete",
-                menuActions: ["postpone", "remove"],
+                menuActions: ["request", "postpone", "remove"],
                 postponeConfirmation: .init(destination: "2026-01-02", reason: "sameTitle")
             )
         )
@@ -215,39 +215,6 @@ struct HouseworkDetailBehaviorTests {
         #expect(error == expected)
     }
 
-    @Test("ありがとうのシートは中身を動かせないので、下へスワイプして閉じることだけができる")
-    func thanksSheetCanOnlyBeDismissed() async throws {
-        // Arrange
-
-        let driver = try await BehaviorDriver(.houseworkDetailCompleted)
-
-        // Act
-
-        try driver.perform("sendThanks")
-
-        // Assert
-
-        let cooking = HouseworkDetailItemSnapshot(
-            id: "cooking",
-            title: "料理",
-            point: 30,
-            state: "completed",
-            executorIds: ["partner"]
-        )
-        let expected = AppSnapshot(
-            currentScreen: .houseworkThanks,
-            availableActions: [ActionDescriptor(name: "dismiss", summary: "シートを下へスワイプして閉じる")],
-            houseworkDetailHost: .init(housework: cooking),
-            houseworkDetail: .init(
-                housework: cooking,
-                image: hiddenImage,
-                primaryAction: "sendThanks",
-                menuActions: ["addHelper", "redo", "returnToIncomplete", "remove"]
-            )
-        )
-        #expect(driver.snapshot == expected)
-    }
-
     // MARK: - Helper
 
     /// 家事詳細を開く元の画面（代役）で実行できる操作
@@ -256,6 +223,7 @@ struct HouseworkDetailBehaviorTests {
     /// detailの、未完了の洗濯の詳細で実行できる操作
     private let incompleteDetailActions = [
         ActionDescriptor(name: "complete", summary: "「完了にする」を押す（完了にするシートを出す）"),
+        ActionDescriptor(name: "request", summary: "「お願いする…」を押す（お願いする人を選ぶシートを出す）"),
         ActionDescriptor(name: "postpone", summary: "「別の日にまわす…」を押す（まわす日を選ぶカレンダーを出す）"),
         ActionDescriptor(name: "remove", summary: "「やらない」を押す"),
         ActionDescriptor(name: "editMemo", summary: "メモの「編集」を押す（メモの編集シートを出す）"),
@@ -266,6 +234,36 @@ struct HouseworkDetailBehaviorTests {
 
     /// 無料プランの、未完了で画像が無い家事の画像の欄
     private let freePlanImage = HouseworkDetailImageSnapshot(addState: "premiumRequired")
+
+    @Test("届いたありがとうを、送った人の名前とプロフィール画像を添えて出す")
+    func thanksMessagesWithSender() async throws {
+        // Act
+
+        let driver = try await BehaviorDriver(.houseworkDetailThanksReceived)
+
+        // Assert
+
+        let laundry = HouseworkDetailItemSnapshot(
+            id: "laundry",
+            title: "洗濯",
+            point: 10,
+            state: "completed",
+            executorIds: ["own"]
+        )
+        let expected = AppSnapshot(
+            currentScreen: .houseworkDetail,
+            availableActions: completedDetailActions(thanksAction: nil),
+            houseworkDetailHost: .init(housework: laundry),
+            houseworkDetail: .init(
+                housework: laundry,
+                image: hiddenImage,
+                primaryAction: nil,
+                menuActions: ["addHelper", "redo", "returnToIncomplete", "remove"],
+                thanksMessages: [.init(sender: .partner)]
+            )
+        )
+        #expect(driver.snapshot == expected)
+    }
 
     /// 完了した家事の画像の欄（追加ボタンを出さない）
     private let hiddenImage = HouseworkDetailImageSnapshot(addState: "hidden")

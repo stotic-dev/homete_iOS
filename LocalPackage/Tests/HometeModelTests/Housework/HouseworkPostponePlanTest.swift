@@ -11,6 +11,7 @@ enum HouseworkPostponePlanTest {
 
     struct SingleItemCase {}
     struct TemplateItemCase {}
+    struct RequestCase {}
 
     /// まわす前の日（2026/1/10 土曜日）
     static let sourceDate = Date.previewDate(year: 2026, month: 1, day: 10)

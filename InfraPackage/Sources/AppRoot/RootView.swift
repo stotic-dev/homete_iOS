@@ -3,6 +3,7 @@
 //
 
 import AuthFeature
+import HometeAppCore
 import HometeDomain
 import HometeDomainUI
 import HometeUI
@@ -12,6 +13,7 @@ public struct RootView: View {
 
     let authSubscriptionSyncUseCase: AuthSubscriptionSyncUseCase
     let remoteConfigSyncUseCase: RemoteConfigSyncUseCase
+    @State var viewModel: AppLaunchViewModel
 
     @State var theme = Theme()
     @State var hasEnteredBackground = false
@@ -25,61 +27,62 @@ public struct RootView: View {
     @Environment(CohabitantStore.self) var cohabitantStore
     @Environment(PendingInvitationStore.self) var pendingInvitationStore
     @Environment(PendingRouteStore.self) var pendingRouteStore
-    @Environment(LaunchStateStore.self) var launchStateStore
     @Environment(AdvertisementStore.self) var advertisementStore
-    @Environment(ForceUpdateStore.self) var forceUpdateStore
     @Environment(MaintenanceStore.self) var maintenanceStore
 
     public var body: some View {
         ZStack {
             // 他の画面に進めないよう、ログイン状態に関係なく画面ごと差し替える。
             // 差し替えると表示中のシートなども閉じられるため、案内が別の画面の裏に隠れない
-            switch appAvailability {
-            case .underMaintenance:
+            switch viewModel.screen {
+            case .maintenance:
                 MaintenanceView()
                     .trackScreenView(.maintenance)
-            case .updateRequired:
+
+            case .forceUpdate:
                 ForceUpdateView()
                     .trackScreenView(.forceUpdate)
-            case .available:
-                switch launchStateStore.launchState {
-                case .launching:
-                    LaunchScreenView()
-                        .trackScreenView(.launch)
-                case let .preLoggedIn(auth):
-                    OnboardingFlowView(authInfo: auth, authSubscriptionSyncUseCase: authSubscriptionSyncUseCase)
-                        .transition(.asymmetric(
-                            insertion: .push(from: .leading),
-                            removal: .opacity
-                        ))
-                case let .loggedIn(context):
-                    AppTabView.make()
-                        .environment(\.loginContext, context)
-                        .transition(.scale)
-                case .accountLinkRequired:
-                    // 匿名のままグループに参加している。連携を終えるまでホームに入れないため、閉じる導線を出さない
-                    AccountLinkScreen(entry: .required)
-                case .notLoggedIn:
-                    // アプリの価値が伝わる前にログインで離脱しないよう、先に説明画面を出す。
-                    // すでにアカウントを持っている人は、説明画面からApple IDでのログインへ進む
-                    WelcomeScreen(
-                        accountLoadFailure: launchStateStore.accountLoadFailure,
-                        onReceiveAccountLoadFailure: { launchStateStore.clearAccountLoadFailure() }
-                    )
-                }
+
+            case .launching:
+                LaunchScreenView()
+                    .trackScreenView(.launch)
+
+            case let .onboarding(auth):
+                OnboardingFlowView(authInfo: auth, authSubscriptionSyncUseCase: authSubscriptionSyncUseCase)
+                    .transition(.asymmetric(
+                        insertion: .push(from: .leading),
+                        removal: .opacity
+                    ))
+
+            case let .home(context):
+                AppTabView.make(pendingInvitationStore: pendingInvitationStore, pendingRouteStore: pendingRouteStore)
+                    .environment(\.loginContext, context)
+                    .transition(.scale)
+
+            case .accountLink:
+                // 匿名のままグループに参加している。連携を終えるまでホームに入れないため、閉じる導線を出さない
+                AccountLinkScreen(entry: .required)
+
+            case .welcome:
+                // アプリの価値が伝わる前にログインで離脱しないよう、先に説明画面を出す。
+                // すでにアカウントを持っている人は、説明画面からApple IDでのログインへ進む
+                WelcomeScreen(
+                    accountLoadFailure: viewModel.accountLoadFailure,
+                    onReceiveAccountLoadFailure: { viewModel.send(.accountLoadFailureReceived) }
+                )
             }
         }
-        .animation(.spring, value: launchStateStore.launchState)
+        .animation(.spring, value: viewModel.launchState)
         .onChange(of: accountAuthStore.currentAuth) {
-            launchStateStore.syncAuthChange(accountAuthStore.currentAuth)
+            viewModel.send(.authChanged(accountAuthStore.currentAuth))
         }
         .onChange(of: accountStore.account) {
-            launchStateStore.syncAccountChange(accountStore.account)
+            viewModel.send(.accountChanged(accountStore.account))
             if let account = accountStore.account {
                 cohabitantStore.applyOwnAccount(account)
             }
         }
-        .onChange(of: launchStateStore.launchState) {
+        .onChange(of: viewModel.launchState) {
             onChangeLaunchState()
         }
         .onChange(of: maintenanceStore.isUnderMaintenance) {
@@ -98,7 +101,7 @@ public struct RootView: View {
             onChangeScenePhase()
         }
         .apply(theme: theme)
-        .environment(\.launchStateProxy, .init { launchStateStore.update($0) })
+        .environment(\.launchStateProxy, .init { viewModel.send(.launchStateRequested($0)) })
         .environment(\.isAdsEnabled, advertisementStore.isAdsEnabled)
     }
 
@@ -167,7 +170,12 @@ public extension RootView {
 
             RootView(
                 authSubscriptionSyncUseCase: authSubscriptionSyncUseCase,
-                remoteConfigSyncUseCase: remoteConfigSyncUseCase
+                remoteConfigSyncUseCase: remoteConfigSyncUseCase,
+                viewModel: AppLaunchViewModel(
+                    launchStateStore: launchStateStore,
+                    forceUpdateStore: forceUpdateStore,
+                    maintenanceStore: maintenanceStore
+                )
             )
             .environment(accountStore)
             .environment(accountAuthStore)
@@ -203,13 +211,6 @@ public extension RootView {
 
 private extension RootView {
 
-    var appAvailability: AppAvailability {
-        .init(
-            isUnderMaintenance: maintenanceStore.isUnderMaintenance,
-            isForceUpdateRequired: forceUpdateStore.isForceUpdateRequired
-        )
-    }
-
     /// 招待リンク（Universal Link / カスタムURLスキーム）と、Live Activityのタップで開いたURLを受け取る
     /// - Note: Live Activityから開く画面は、通知のタップと同じく`pendingRouteStore`に退避し、表示できる状態になってから開く。
     ///         招待リンクはログイン前にも開かれるため、ここではトークンを退避するだけにして、
@@ -219,7 +220,7 @@ private extension RootView {
         guard !maintenanceStore.isUnderMaintenance else { return }
         if let route = PendingRoute(url: url) {
             // ログアウトした後に残ったLive Activityから開いた場合は、次にログインしたときに急に画面が開かないよう受け取らない
-            guard launchStateStore.launchState != .notLoggedIn else { return }
+            guard viewModel.launchState != .notLoggedIn else { return }
             if ThanksLiveActivityLink.matches(url) {
                 analyticsClient.log(.thanksLiveActivity(.opened))
             }
@@ -262,13 +263,13 @@ private extension RootView {
     /// 前のアカウントの家事に添えた画像・Live Activityも、端末に残さないよう消す
     /// - Note: 起動時はログイン済みなら`launching`から直接`loggedIn`になるため、起動のきっかけになった通知は消さない
     func onChangeLaunchState() {
-        if case .loggedIn = launchStateStore.launchState {
+        if case .loggedIn = viewModel.launchState {
             // ログインしたアカウントにLive Activityのトークンを登録する。起動時に受け取ったトークンはここで初めて書ける
             Task {
                 await thanksLiveActivityUseCase.refresh(now: .now)
             }
         }
-        guard case .notLoggedIn = launchStateStore.launchState else { return }
+        guard case .notLoggedIn = viewModel.launchState else { return }
         pendingRouteStore.clear()
         // 退会・アカウントの取得失敗などでサインアウトしたときも、前のアカウントのLive Activityを残さない
         Task {
@@ -290,7 +291,7 @@ private extension RootView {
 
     func onReceiveFcmToken(_ notification: NotificationCenter.Publisher.Output) {
         guard let fcmToken = notification.object as? String else { return }
-        launchStateStore.receive(fcmToken: fcmToken)
+        viewModel.send(.fcmTokenReceived(fcmToken))
     }
 
 }

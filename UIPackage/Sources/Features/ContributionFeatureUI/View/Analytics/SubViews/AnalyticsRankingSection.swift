@@ -9,26 +9,36 @@ import HometeModel
 import HometeUI
 import SwiftUI
 
-public struct AnalyticsRankingSection: View {
+public struct AnalyticsRankingSection<ProfileIconContent: View>: View {
 
     let pointRanking: [ContributionAnalyticsRankItem]
     let achievementRanking: [ContributionAnalyticsRankItem]
     let selectedPriodType: DisplayPointPeriod.PeriodType
+    /// プロフィール画像の保存先を引くためのメンバー一覧
+    let members: CohabitantMemberList
+    /// メンバーのプロフィール画像。保存先から読み込むため、ロジックを持つ側（`ContributionFeature`）が渡す
+    let profileIcon: (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
 
     @State private var selectedCriterion: ContributionAnalyticsRankingCriterion = .point
 
-    /// ランキング行の高さ
-    private static let rowHeight: CGFloat = 70
+    /// ランキング行の高さ。プロフィール画像（40pt）と上下の余白が収まる高さ
+    private static var rowHeight: CGFloat {
+        72
+    }
 
     public init(
         pointRanking: [ContributionAnalyticsRankItem],
         achievementRanking: [ContributionAnalyticsRankItem],
         selectedPriodType: DisplayPointPeriod.PeriodType,
+        members: CohabitantMemberList,
+        @ViewBuilder profileIcon: @escaping (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent,
         selectedCriterion: ContributionAnalyticsRankingCriterion = .point
     ) {
         self.pointRanking = pointRanking
         self.achievementRanking = achievementRanking
         self.selectedPriodType = selectedPriodType
+        self.members = members
+        self.profileIcon = profileIcon
         _selectedCriterion = State(initialValue: selectedCriterion)
     }
 
@@ -72,7 +82,9 @@ private extension AnalyticsRankingSection {
                 AnalyticsRankingRow(
                     item: item,
                     criterion: criterion,
-                    averageDenominator: averageDenominator
+                    averageDenominator: averageDenominator,
+                    profileImageStoragePath: members.member(item.userId)?.profileImageStoragePath,
+                    profileIcon: profileIcon
                 )
                 .padding(.vertical, .space16)
                 .frame(height: Self.rowHeight)
@@ -89,7 +101,7 @@ private extension AnalyticsRankingSection {
         return CGFloat(rowCount) * (Self.rowHeight + 1)
     }
 
-    var averageDenominator: AnalyticsRankingRow.AverageDenominator {
+    var averageDenominator: AnalyticsRankingRow<ProfileIconContent>.AverageDenominator {
         switch selectedPriodType {
         case .week, .month: .day
         case .year: .month
@@ -113,7 +125,12 @@ private extension AnalyticsRankingSection {
             .init(rank: 3, userId: "user3", userName: "佐藤", isMe: false, totalValue: 50, averageValue: 8.2),
             .init(rank: 4, userId: "user4", userName: "佐藤", isMe: false, totalValue: 40, averageValue: 8.1),
         ],
-        selectedPriodType: .week
+        selectedPriodType: .week,
+        members: .init(
+            value: [.init(id: "user1", userName: "田中", profileImageStoragePath: "Account/user1/ProfileImages/a.jpg")],
+            ownId: "user1"
+        ),
+        profileIcon: ProfileIcon.preview
     )
     .setupEnvironmentForPreview()
 }
@@ -128,7 +145,12 @@ private extension AnalyticsRankingSection {
             .init(rank: 1, userId: "user1", userName: "田中", isMe: true, totalValue: 24, averageValue: 2.0),
             .init(rank: 2, userId: "user2", userName: "佐藤", isMe: false, totalValue: 18, averageValue: 1.5),
         ],
-        selectedPriodType: .year
+        selectedPriodType: .year,
+        members: .init(
+            value: [.init(id: "user1", userName: "田中", profileImageStoragePath: "Account/user1/ProfileImages/a.jpg")],
+            ownId: "user1"
+        ),
+        profileIcon: ProfileIcon.preview
     )
     .setupEnvironmentForPreview()
 }

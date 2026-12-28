@@ -103,7 +103,8 @@ private extension CohabitantInvitationAnalyticsAction {
             case .invalidLink: "invalid_link"
             case .expired: "expired"
             case .alreadyJoined: "already_joined"
-            case .unknown: "failure"
+            // オフラインは通信できなかったときと同じく、それ以外の失敗として数える
+            case .offline, .unknown: "failure"
             }
         }
     }

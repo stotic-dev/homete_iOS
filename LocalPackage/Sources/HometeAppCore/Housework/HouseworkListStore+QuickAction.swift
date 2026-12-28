@@ -46,6 +46,7 @@ public extension HouseworkListStore {
         case .redo:
             try await redo(
                 target: item.originalItem,
+                reporter: account,
                 cohabitantId: cohabitantId,
                 step: step
             )
@@ -69,6 +70,10 @@ public extension HouseworkListStore {
         case .addHelper:
             // 担当者とポイントの配分をハーフモーダルで決めてから`addHelpers`を呼ぶアクションなので、
             // 入力なしで実行できるこの経路では何もしない（一括操作の対象にもしていない）
+            break
+
+        case .request:
+            // お願いする人をハーフモーダルで選んでから`request(targets:requesteeId:...)`を呼ぶので、ここでは何もしない
             break
 
         case .postponeToTomorrow, .postponeToToday:
@@ -123,6 +128,10 @@ public extension HouseworkListStore {
 
         case .redo, .addHelper, .postponeToTomorrow, .postponeToToday:
             // 一括操作の対象にしていない（`HouseworkQuickAction.isAvailableInBulk`）
+            break
+
+        case .request:
+            // お願いする人を選ぶシートを出してから、`request(targets:requesteeId:...)`でお願いする
             break
         }
         return false

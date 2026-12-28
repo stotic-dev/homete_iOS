@@ -10,7 +10,7 @@ import HometeUI
 import SwiftUI
 
 /// 設定画面
-/// - Note: メニューの操作・ログアウト・退会などの処理は`SettingMenuScreen`が受け持つ
+/// - Note: メニューの操作・ログアウト・退会などの処理は`SettingViewModel`が受け持つ
 public struct SettingView<ProfileIconContent: View>: View {
 
     let userName: String
@@ -71,9 +71,7 @@ public struct SettingView<ProfileIconContent: View>: View {
                 VStack(spacing: .space24) {
                     profileRow
                     planSection(plan: plan)
-                    GroupMemberListView(members: otherMembers) { member in
-                        profileIcon(member.profileImageStoragePath, Self.memberIconDiameter)
-                    }
+                    GroupMemberListView(members: otherMembers, profileIcon: profileIcon)
                     Spacer()
                         .frame(height: .space16)
                     ForEach(menuGroups) { group in
@@ -142,11 +140,6 @@ private extension SettingView {
     /// 自分のプロフィール画像の直径
     static var ownIconDiameter: CGFloat {
         56
-    }
-
-    /// メンバーの一覧に出すプロフィール画像の直径
-    static var memberIconDiameter: CGFloat {
-        40
     }
 
     func badgeCount(for item: SettingMenuItem) -> Int {

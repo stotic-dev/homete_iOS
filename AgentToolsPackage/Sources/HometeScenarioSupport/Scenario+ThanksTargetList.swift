@@ -39,12 +39,14 @@ extension Scenario {
     /// ありがとうの一覧を一番下の画面にする
     ///
     /// 過去の一覧は、iOSで起動時に取得している昨日より前の家事を、開いた時点で取得する（シナリオの起動時のフェッチは今日以降だけのため）
+    /// - Parameter openPastList: 今日の一覧から過去の一覧をpushする処理。ダッシュボードから開いたときだけ渡す
     @MainActor
     func makeThanksTargetListRoot(
         _ isPast: Bool,
         store houseworkListStore: HouseworkListStore,
         manager houseworkManager: HouseworkManager,
-        tasks: TaskTracker
+        tasks: TaskTracker,
+        openPastList: (@MainActor () -> Void)? = nil
     ) -> AgentSession.Root {
         let calendar = Self.calendar
         guard isPast else {
@@ -55,7 +57,8 @@ extension Scenario {
                     calendar: calendar,
                     tasks: tasks
                 )),
-                calendar: calendar
+                calendar: calendar,
+                openPastList: openPastList
             )
         }
         let pastDay = calendar.date(byAdding: .day, value: -PastThanksPromptSummary.pastDays, to: Self.startOfToday)

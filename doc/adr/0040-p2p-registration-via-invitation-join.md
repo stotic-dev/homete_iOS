@@ -78,3 +78,4 @@ STGへはmainへのマージでルールが自動デプロイされるため、�
 * [`firebase/functions/src/models/InvitationManager.ts`](https://github.com/stotic-dev/homete_backend/blob/main/firebase/functions/src/models/InvitationManager.ts)
 * `LocalPackage/Sources/HometeDomain/Cohabitant/CohabitantRegistration/CohabitantRegistrationStateMachine.swift`
 * `LocalPackage/Sources/HometeDomain/Cohabitant/CohabitantRegistration/CohabitantRegistrationMessage.swift`
+* P2Pでつなぐ部分（MultipeerConnectivity）の境界と実体の置き場所は、[ADR-0084](0084-p2p-session-client-boundary.md) で改めた

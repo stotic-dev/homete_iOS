@@ -55,7 +55,8 @@ public final class FixtureRegisterHouseworkHost: RegisterHouseworkHosting {
                 account: Scenario.account,
                 frequentHouseworkContext: frequentHouseworkStore.context,
                 isPremium: isPremium,
-                canSetRecurrence: false
+                canSetRecurrence: false,
+                members: Scenario.members
             ),
             dependencies: .init(
                 houseworkListStore: houseworkListStore,
@@ -84,6 +85,11 @@ public final class FixtureRegisterHouseworkHost: RegisterHouseworkHosting {
     public func dismissRegister() {
         register?.close()
         register = nil
+    }
+
+    public func pickedImages(count: Int) -> [@Sendable () async -> Data?] {
+        let data = FixtureImageData.png
+        return (0 ..< count).map { _ in { data } }
     }
 
 }

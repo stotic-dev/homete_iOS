@@ -7,75 +7,6 @@ import Foundation
 import HometeAppCore
 import HometeDomain
 
-public enum ScreenName: String, Codable, Equatable, Sendable {
-
-    /// ダッシュボードの「今日の家事」
-    case todayHousework
-    /// 家事を完了にするハーフモーダル
-    case houseworkComplete
-    /// 家事メモの編集シートを開く元の画面（代役）。シートを閉じた後に出る
-    case memoEditHost
-    /// 家事メモの編集シート
-    case houseworkMemoEdit
-    /// 家事テンプレートの画面
-    case houseworkTemplate
-    /// テンプレートの家事の詳細（テンプレートからpushで開く）
-    case houseworkTemplateDetail
-    /// テンプレートの家事の追加・編集モーダル
-    case houseworkTemplateItemEdit
-    /// 家事詳細を開く元の画面（代役）。詳細を閉じた後に出る
-    case houseworkDetailHost
-    /// 家事詳細
-    case houseworkDetail
-    /// ありがとうを伝えるシート（ありがとうの一覧から開いたときだけ中身を動かせる。家事詳細から開いたものは閉じるだけ）
-    case houseworkThanks
-    /// 家事詳細から開く、手伝った人を足すシート
-    case houseworkAddHelper
-    /// 家事詳細から開く、まわす日を選ぶカレンダー
-    case houseworkPostponeDatePicker
-    /// 家事詳細の画像の欄から開く、画像を選ぶ画面（フォトライブラリ・カメラ）
-    case houseworkImagePicker
-    /// 家事詳細の画像の欄から開く、画像の拡大表示
-    case houseworkImageViewer
-    /// 貢献度の分析画面（家事の記録）
-    case contributionAnalytics
-    /// プロフィール設定
-    case profileSetting
-    /// プロフィール画像にする範囲を決める画面（プロフィール設定で写真を選ぶと出る）
-    case profileImageCrop
-    /// いつもの家事の管理画面
-    case frequentHouseworkManagement
-    /// いつもの家事のカテゴリ管理（管理画面からpushで開く）
-    case frequentHouseworkCategory
-    /// いつもの家事の追加・編集モーダル
-    case frequentHouseworkEdit
-    /// テンプレートの家事をいつもの家事に取り込むシート
-    case frequentHouseworkImport
-    /// 家事の登録シートを開く元の画面（代役）
-    case registerHouseworkHost
-    /// 家事の登録シート
-    case registerHousework
-    /// ありがとうを伝えられる今日の家事の一覧
-    case thanksTargetList
-    /// 過去のありがとう漏れの一覧
-    case pastThanksTargetList
-    /// ペイウォールを開く元の画面（代役）
-    case paywallHost
-    /// ペイウォール
-    case paywall
-    /// 家事ボード
-    case houseworkBoard
-    /// 家事ボードから開く、家事の登録のシート（中身はCLIでは動かせない）
-    case houseworkRegister
-    /// 家事ボードの年月ラベルから開く、日付を選ぶカレンダー
-    case houseworkBoardDatePicker
-    /// 今日の未完了の家事の一覧
-    case incompleteHouseworkList
-    /// ダッシュボード（グループに所属しているとき）
-    case dashboard
-
-}
-
 /// 今の画面・状態・実行できる操作
 public struct AppSnapshot: Codable, Equatable, Sendable {
 
@@ -101,6 +32,10 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var profileSetting: ProfileSettingSnapshot?
     /// 今の画面で実行できる操作
     public var availableActions: [ActionDescriptor]
+    /// 重ねて出している画面の並び（一番下から一番上まで）。画面をまたぐpushで2つ以上重ねているときだけ入れ、それ以外は`nil`（doc/adr/0086）
+    ///
+    /// 重ねていないときはJSONに出さず、今までのシナリオの出力を変えないため、空の配列ではなく`nil`にする
+    public var screenStack: [ScreenLayer]? // swiftlint:disable:this discouraged_optional_collection
     /// 一番下が家事テンプレートの画面でなければ`nil`
     public var houseworkTemplate: HouseworkTemplateSnapshot?
     /// テンプレートの家事の追加・編集モーダルを出していなければ`nil`
@@ -109,6 +44,8 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var frequentHousework: FrequentHouseworkManagementSnapshot?
     /// 手伝った人を足すシートを出していなければ`nil`
     public var houseworkAddHelper: HouseworkAddHelperSnapshot?
+    /// お願いする人を選ぶシートを出していなければ`nil`
+    public var houseworkRequest: HouseworkRequestSnapshot?
     /// 一番下が家事の登録シートを開く元の画面でなければ`nil`
     public var registerHouseworkHost: RegisterHouseworkHostSnapshot?
     /// 家事の登録シートを出していなければ`nil`
@@ -129,7 +66,63 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
     public var dashboard: DashboardSnapshot?
     /// 一番下がダッシュボードでなければ`nil`
     public var pastIncompleteHousework: PastIncompleteHouseworkSnapshot?
+    /// 一番下がダッシュボードでなければ`nil`
+    public var encouragement: EncouragementSnapshot?
+    /// 一番下がお知らせの一覧を開く元の画面でなければ`nil`
+    public var announcementListHost: AnnouncementListHostSnapshot?
+    /// お知らせの一覧を出していなければ`nil`
+    public var announcementList: AnnouncementListSnapshot?
+    /// お知らせの詳細を開いていなければ`nil`
+    public var announcementDetail: AnnouncementDetailSnapshot?
+    /// 一番下が説明画面かアカウント連携の画面を開く元の画面でなければ`nil`
+    public var auth: AuthSnapshot?
+    /// 一番下が説明画面でなければ`nil`
+    public var welcome: WelcomeSnapshot?
+    /// ログインのシートを出していなければ`nil`
+    public var login: LoginSnapshot?
+    /// 一番下がアカウント連携の画面を開く元の画面でなければ`nil`
+    public var accountLinkHost: AccountLinkHostSnapshot?
+    /// アカウント連携の画面を出していなければ`nil`（オンボーディングのApple連携のステップでも使う）
+    public var accountLink: AccountLinkSnapshot?
+    /// 一番下が問い合わせの一覧でなければ`nil`
+    public var inquiryList: InquiryListSnapshot?
+    /// 問い合わせを作るシートを出していなければ`nil`
+    public var inquiryCreation: InquiryCreationSnapshot?
+    /// 問い合わせの詳細を積んでいなければ`nil`
+    public var inquiryDetail: InquiryDetailSnapshot?
+    /// 一番下がサブスクリプション管理でなければ`nil`
+    public var subscriptionManagement: SubscriptionManagementSnapshot?
+    /// 一番下が設定画面（メニュー）でなければ`nil`
+    public var setting: SettingSnapshot?
+    /// 一番下が通知設定でなければ`nil`
+    public var settingNotification: SettingNotificationSnapshot?
+    /// 一番下がデバッグメニューでなければ`nil`
+    public var debugMenu: DebugMenuSnapshot?
+    /// 一番下がオンボーディングでなければ`nil`
+    public var onboarding: OnboardingSnapshot?
+    /// オンボーディングのニックネームの登録でなければ`nil`
+    public var onboardingRegistration: OnboardingRegistrationSnapshot?
+    /// オンボーディングのパートナー登録でなければ`nil`
+    public var partnerRegistration: PartnerRegistrationSnapshot?
+    /// オンボーディングのプレミアムプランの特典の説明でなければ`nil`
+    public var premiumIntroduction: PremiumIntroductionSnapshot?
+    /// オンボーディングのプッシュ通知の案内でなければ`nil`
+    public var onboardingNotification: OnboardingNotificationSnapshot?
+    /// 一番下が参加の画面を開く元の画面でなければ`nil`
+    public var cohabitantJoinHost: CohabitantJoinHostSnapshot?
+    /// 参加の画面を出していなければ`nil`
+    public var cohabitantJoin: CohabitantJoinSnapshot?
+    /// 一番下がアプリの一番下（RootView）でなければ`nil`
+    public var appLaunch: AppLaunchSnapshot?
+    /// ログイン後のタブの画面。ホームに入っているときだけ出す
+    public var appTab: AppTabSnapshot?
+    /// 一番下がP2Pで登録する画面を開く元の画面でなければ`nil`
+    public var cohabitantRegistrationHost: CohabitantRegistrationHostSnapshot?
+    /// P2Pで登録する画面を出していなければ`nil`
+    public var cohabitantRegistration: CohabitantRegistrationSnapshot?
 
+    // 画面ごとの状態を代入するだけなので、画面が増えるほど長くなる（関数の長さの警告は、この初期化では止める）
+    // swiftlint:disable:next function_body_length
     public init(
         currentScreen: ScreenName,
         availableActions: [ActionDescriptor],
@@ -146,6 +139,7 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         profileSetting: ProfileSettingSnapshot? = nil,
         frequentHousework: FrequentHouseworkManagementSnapshot? = nil,
         houseworkAddHelper: HouseworkAddHelperSnapshot? = nil,
+        houseworkRequest: HouseworkRequestSnapshot? = nil,
         registerHouseworkHost: RegisterHouseworkHostSnapshot? = nil,
         registerHousework: RegisterHouseworkSnapshot? = nil,
         thanksTargetList: ThanksTargetListSnapshot? = nil,
@@ -155,7 +149,33 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         houseworkBoard: HouseworkBoardSnapshot? = nil,
         incompleteHouseworkList: IncompleteHouseworkListSnapshot? = nil,
         dashboard: DashboardSnapshot? = nil,
-        pastIncompleteHousework: PastIncompleteHouseworkSnapshot? = nil
+        pastIncompleteHousework: PastIncompleteHouseworkSnapshot? = nil,
+        encouragement: EncouragementSnapshot? = nil,
+        announcementListHost: AnnouncementListHostSnapshot? = nil,
+        announcementList: AnnouncementListSnapshot? = nil,
+        announcementDetail: AnnouncementDetailSnapshot? = nil,
+        auth: AuthSnapshot? = nil,
+        welcome: WelcomeSnapshot? = nil,
+        login: LoginSnapshot? = nil,
+        accountLinkHost: AccountLinkHostSnapshot? = nil,
+        accountLink: AccountLinkSnapshot? = nil,
+        inquiryList: InquiryListSnapshot? = nil,
+        inquiryCreation: InquiryCreationSnapshot? = nil,
+        inquiryDetail: InquiryDetailSnapshot? = nil,
+        subscriptionManagement: SubscriptionManagementSnapshot? = nil,
+        setting: SettingSnapshot? = nil,
+        settingNotification: SettingNotificationSnapshot? = nil,
+        debugMenu: DebugMenuSnapshot? = nil,
+        onboarding: OnboardingSnapshot? = nil,
+        onboardingRegistration: OnboardingRegistrationSnapshot? = nil,
+        partnerRegistration: PartnerRegistrationSnapshot? = nil,
+        premiumIntroduction: PremiumIntroductionSnapshot? = nil,
+        onboardingNotification: OnboardingNotificationSnapshot? = nil,
+        cohabitantJoinHost: CohabitantJoinHostSnapshot? = nil,
+        cohabitantJoin: CohabitantJoinSnapshot? = nil,
+        appLaunch: AppLaunchSnapshot? = nil,
+        cohabitantRegistrationHost: CohabitantRegistrationHostSnapshot? = nil,
+        cohabitantRegistration: CohabitantRegistrationSnapshot? = nil
     ) {
         self.currentScreen = currentScreen
         self.todayHousework = todayHousework
@@ -172,6 +192,7 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.houseworkTemplateItemEdit = houseworkTemplateItemEdit
         self.frequentHousework = frequentHousework
         self.houseworkAddHelper = houseworkAddHelper
+        self.houseworkRequest = houseworkRequest
         self.registerHouseworkHost = registerHouseworkHost
         self.registerHousework = registerHousework
         self.thanksTargetList = thanksTargetList
@@ -182,6 +203,32 @@ public struct AppSnapshot: Codable, Equatable, Sendable {
         self.incompleteHouseworkList = incompleteHouseworkList
         self.dashboard = dashboard
         self.pastIncompleteHousework = pastIncompleteHousework
+        self.encouragement = encouragement
+        self.announcementListHost = announcementListHost
+        self.announcementList = announcementList
+        self.announcementDetail = announcementDetail
+        self.auth = auth
+        self.welcome = welcome
+        self.login = login
+        self.accountLinkHost = accountLinkHost
+        self.accountLink = accountLink
+        self.inquiryList = inquiryList
+        self.inquiryCreation = inquiryCreation
+        self.inquiryDetail = inquiryDetail
+        self.subscriptionManagement = subscriptionManagement
+        self.setting = setting
+        self.settingNotification = settingNotification
+        self.debugMenu = debugMenu
+        self.onboarding = onboarding
+        self.onboardingRegistration = onboardingRegistration
+        self.partnerRegistration = partnerRegistration
+        self.premiumIntroduction = premiumIntroduction
+        self.onboardingNotification = onboardingNotification
+        self.cohabitantJoinHost = cohabitantJoinHost
+        self.cohabitantJoin = cohabitantJoin
+        self.appLaunch = appLaunch
+        self.cohabitantRegistrationHost = cohabitantRegistrationHost
+        self.cohabitantRegistration = cohabitantRegistration
     }
 
 }
@@ -247,8 +294,8 @@ public struct HouseworkCompleteSnapshot: Codable, Equatable, Sendable {
     public var title: String
     /// `HouseworkEffort`の名前（`normal`・`hard`・`veryHard`）
     public var effort: String
-    /// 担当者として選べるメンバーのユーザーID（メンバー一覧の並び順）
-    public var selectableMemberIds: [String]
+    /// 担当者として選べるメンバー（メンバー一覧の並び順）。名前とプロフィール画像を並べて出す
+    public var selectableMembers: [MemberSnapshot]
     /// 選んでいる担当者と、ポイントの割合
     public var executors: [Executor]
     /// 頑張り度を反映した、担当者に配るポイントの合計
@@ -263,7 +310,7 @@ public struct HouseworkCompleteSnapshot: Codable, Equatable, Sendable {
         houseworkId: String,
         title: String,
         effort: String,
-        selectableMemberIds: [String],
+        selectableMembers: [MemberSnapshot],
         executors: [Executor],
         totalPoint: Int,
         isCompleting: Bool = false,
@@ -273,7 +320,7 @@ public struct HouseworkCompleteSnapshot: Codable, Equatable, Sendable {
         self.houseworkId = houseworkId
         self.title = title
         self.effort = effort
-        self.selectableMemberIds = selectableMemberIds
+        self.selectableMembers = selectableMembers
         self.executors = executors
         self.totalPoint = totalPoint
         self.isCompleting = isCompleting
@@ -288,29 +335,13 @@ public struct HouseworkCompleteSnapshot: Codable, Equatable, Sendable {
             houseworkId: viewModel.item.id,
             title: viewModel.item.title,
             effort: SnapshotName.effort(state.allocation.effort),
-            selectableMemberIds: viewModel.selectableMembers.map(\.id),
+            selectableMembers: viewModel.selectableMembers.map(MemberSnapshot.init),
             executors: state.allocation.entries.map { .init(userId: $0.userId, percentage: $0.percentage) },
             totalPoint: state.allocation.totalPoint,
             isCompleting: state.isCompleting,
             completedPoint: state.completedPoint,
             error: state.error.map(SnapshotName.error)
         )
-    }
-
-}
-
-public struct ActionDescriptor: Codable, Equatable, Sendable {
-
-    /// `ActionRequest.action`に渡す名前
-    public var name: String
-    /// 必要な引数の名前。値はすべて文字列で渡す
-    public var arguments: [String]
-    public var summary: String
-
-    public init(name: String, summary: String, arguments: [String] = []) {
-        self.name = name
-        self.arguments = arguments
-        self.summary = summary
     }
 
 }
@@ -342,6 +373,9 @@ enum SnapshotName {
         case .noNetwork:
             "noNetwork"
 
+        case .offline:
+            "offline"
+
         case .accountNotFound:
             "accountNotFound"
 
@@ -350,6 +384,9 @@ enum SnapshotName {
 
         case .houseworkAlreadyRegistered:
             "houseworkAlreadyRegistered"
+
+        case .houseworkNotSavedYet:
+            "houseworkNotSavedYet"
 
         case .other:
             "other"

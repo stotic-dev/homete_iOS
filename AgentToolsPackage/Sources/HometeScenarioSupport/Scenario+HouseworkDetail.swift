@@ -40,10 +40,10 @@ public extension Scenario {
         }
     )
 
-    static let houseworkDetailImages = Scenario(
-        name: "detail-images",
-        summary: "家事詳細。プレミアムプランで、自分と同居人が画像を1枚ずつ添えた今日の未完了の洗濯を開く",
-        root: .houseworkDetail(houseworkId: "laundry", isPremium: true),
+    static let houseworkDetailRequested = Scenario(
+        name: "detail-requested",
+        summary: "家事詳細。パートナーから自分にお願いされている、今日の未完了の洗濯を開く",
+        root: .houseworkDetail(houseworkId: "laundry", isPremium: false),
         items: { today in
             [
                 houseworkDetailItem(
@@ -51,18 +51,24 @@ public extension Scenario {
                     title: "洗濯",
                     point: 10,
                     day: today,
-                    images: [
-                        .make(id: "own-image", houseworkId: "laundry", cohabitantId: cohabitantId, uploaderId: "own"),
-                        .make(
-                            id: "partner-image",
-                            houseworkId: "laundry",
-                            cohabitantId: cohabitantId,
-                            uploaderId: "partner"
-                        ),
-                    ]
+                    request: .init(requesteeId: "own", requesterId: "partner", requestedAt: today)
                 ),
             ]
         }
+    )
+
+    static let houseworkDetailThanksReceived = Scenario(
+        name: "detail-thanks-received",
+        summary: "家事詳細。自分が今日完了にした洗濯（パートナーからありがとうが届いている）を開く",
+        root: .houseworkDetail(houseworkId: "laundry", isPremium: false),
+        items: thanksReceivedItems
+    )
+
+    static let houseworkDetailImages = Scenario(
+        name: "detail-images",
+        summary: "家事詳細。プレミアムプランで、自分と同居人が画像を1枚ずつ添えた今日の未完了の洗濯を開く",
+        root: .houseworkDetail(houseworkId: "laundry", isPremium: true),
+        items: houseworkDetailImageItems
     )
 
 }
@@ -73,30 +79,97 @@ extension Scenario {
     func makeHouseworkDetailRoot(
         houseworkId: String,
         isPremium: Bool,
-        houseworkListStore: HouseworkListStore,
-        calendar: Calendar,
-        tasks: TaskTracker
+        _ dependencies: ScenarioRootDependencies
     ) -> AgentSession.Root {
+        .houseworkDetail(
+            makeHouseworkDetailHost(
+                houseworkId: houseworkId,
+                openingItem: nil,
+                isPremium: isPremium,
+                templateContext: .init(metadata: nil, houseworkTemplate: []),
+                dependencies
+            )
+        )
+    }
+
+    /// 開く元の画面からpushで開いた家事詳細。詳細を閉じたら`pop`で開く元の画面の並びから外す
+    ///
+    /// iOSの`HouseworkDetailLoader`と同じく、開く元の画面の行の家事と、アプリ全体の家事テンプレートを渡す
+    @MainActor
+    func makePushedHouseworkDetail(
+        _ item: HouseworkBoardItem,
+        isPremium: Bool,
+        templateContext: HouseworkTemplateContext,
+        _ dependencies: ScenarioRootDependencies,
+        pop: @escaping @MainActor () -> Void
+    ) -> PushedScreen {
+        let host = makeHouseworkDetailHost(
+            houseworkId: item.id,
+            openingItem: item,
+            isPremium: isPremium,
+            templateContext: templateContext,
+            dependencies
+        )
+        host.didClose = pop
+        // 詳細は自分で戻る操作（`back`）を並べ、アラート・確認の間は並べないので、重ねる側は戻る操作を足さない
+        return PushedScreen(root: .houseworkDetail(host))
+    }
+
+    @MainActor
+    func makeHouseworkDetailHost(
+        houseworkId: String,
+        openingItem: HouseworkBoardItem?,
+        isPremium: Bool,
+        templateContext: HouseworkTemplateContext,
+        _ dependencies: ScenarioRootDependencies
+    ) -> FixtureHouseworkDetailHost {
+        let houseworkListStore = dependencies.houseworkListStore
+        let calendar = dependencies.calendar
+        let tasks = dependencies.tasks
         let host = FixtureHouseworkDetailHost(
             houseworkId: houseworkId,
+            openingItem: openingItem,
             context: .init(
                 account: ownAccount,
                 members: Self.members,
                 isPremium: isPremium,
-                templateContext: .init(metadata: nil, houseworkTemplate: [])
+                templateContext: templateContext
             ),
             houseworkListStore: houseworkListStore,
             now: Self.now,
             calendar: calendar,
-            tasks: tasks
+            tasks: tasks,
+            memoItemIds: dependencies.memoItemIds,
+            imageIds: dependencies.imageIds
         )
         host.openDetail()
-        return .houseworkDetail(host)
+        return host
     }
 
 }
 
-private extension Scenario {
+extension Scenario {
+
+    /// detail-imagesの家事。自分と同居人が画像を1枚ずつ添えた、今日の未完了の洗濯
+    static func houseworkDetailImageItems(today: Date) -> [HouseworkItem] {
+        [
+            houseworkDetailItem(
+                id: "laundry",
+                title: "洗濯",
+                point: 10,
+                day: today,
+                images: [
+                    .make(id: "own-image", houseworkId: "laundry", cohabitantId: cohabitantId, uploaderId: "own"),
+                    .make(
+                        id: "partner-image",
+                        houseworkId: "laundry",
+                        cohabitantId: cohabitantId,
+                        uploaderId: "partner"
+                    ),
+                ]
+            ),
+        ]
+    }
 
     static func houseworkDetailItems(today: Date) -> [HouseworkItem] {
         [
@@ -132,7 +205,8 @@ private extension Scenario {
         state: HouseworkState = .incomplete,
         executors: [HouseworkExecutor] = [],
         memo: HouseworkMemo? = nil,
-        images: [HouseworkImage]? = nil // swiftlint:disable:this discouraged_optional_collection
+        images: [HouseworkImage]? = nil, // swiftlint:disable:this discouraged_optional_collection
+        request: HouseworkRequest? = nil
     ) -> HouseworkItem {
         HouseworkItem(
             id: id,
@@ -146,7 +220,8 @@ private extension Scenario {
             templateHouseworkItemId: nil,
             createdAt: day,
             memo: memo,
-            images: images
+            images: images,
+            request: request
         )
     }
 

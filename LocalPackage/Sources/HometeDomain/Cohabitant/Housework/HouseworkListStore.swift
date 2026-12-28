@@ -12,12 +12,22 @@ import Observation
 @Observable
 public final class HouseworkListStore {
 
+    /// 画面に出す家事。リスナーで受け取ったサーバーの家事に、応答を待っている操作の変更を重ねたもの
     public private(set) var items: StoredAllHouseworkList
+    /// リスナーで受け取ったサーバーの家事
+    private var serverItems: StoredAllHouseworkList
+    /// 応答を待たずに画面に出している変更（`HouseworkPendingChanges`）
+    private var pendingChanges = HouseworkPendingChanges()
+    private var nextOperationId: HouseworkPendingChanges.OperationID = 0
+    /// 最後に積んだ関数の呼び出し。関数は1つずつ、操作した順に呼ぶ
+    private var lastCommand: Task<Void, Never>?
     /// 家事のスナップショットリスナーの購読状態
     public private(set) var loadState: ListenerLoadState = .loading
     private let calendar: Calendar
-    private let now: @MainActor @Sendable () -> Date
+    let now: @MainActor @Sendable () -> Date
     private let idGenerator: @MainActor @Sendable () -> String
+    /// 成功の応答の後、反映が届いたと分からなくても変更を外すまで待つ（`HouseworkPendingChanges.expire`）
+    private let waitBeforeExpiringChange: @Sendable () async -> Void
     /// 最後にふりかえり通知へ反映した「日付と、その日に完了した家事の件数」
     /// - Note: スナップショットは家事が1件変わるたびに届くため、結果が変わったときだけ予約し直す。
     ///         件数で見るのは、1日1回の制限を外している間（デバッグ用）に完了のたびに予約を積むため
@@ -27,12 +37,13 @@ public final class HouseworkListStore {
     private var lastHouseworkTitlesState: HouseworkTitlesState?
 
     private let houseworkClient: HouseworkClient
-    private let houseworkCommandClient: HouseworkCommandClient
+    let houseworkCommandClient: HouseworkCommandClient
+    private let networkStatusClient: NetworkStatusClient
     private let houseworkManager: HouseworkManager
-    private let analyticsClient: AnalyticsClient
+    let analyticsClient: AnalyticsClient
     private let dailyCompletionReminderUseCase: DailyCompletionReminderUseCase
     private let commandUseCase: HouseworkCommandUseCase
-    private let imageUseCase: HouseworkImageUseCase
+    let imageUseCase: HouseworkImageUseCase
     private let intentDonationClient: IntentDonationClient
 
     private let houseworkListObserveKey = "houseworkListObserveKey"
@@ -40,6 +51,7 @@ public final class HouseworkListStore {
     public init(
         houseworkClient: HouseworkClient = .previewValue,
         houseworkCommandClient: HouseworkCommandClient = .previewValue,
+        networkStatusClient: NetworkStatusClient = .previewValue,
         houseworkImageClient: HouseworkImageClient = .previewValue,
         houseworkManager: HouseworkManager = .init(houseworkClient: .previewValue),
         analyticsClient: AnalyticsClient = .previewValue,
@@ -48,10 +60,12 @@ public final class HouseworkListStore {
         calendar: Calendar = .autoupdatingCurrent,
         now: @escaping @MainActor @Sendable () -> Date = { .now },
         items: [DailyHouseworkList] = [],
-        idGenerator: @escaping @MainActor @Sendable () -> String = { UUID().uuidString }
+        idGenerator: @escaping @MainActor @Sendable () -> String = { UUID().uuidString },
+        waitBeforeExpiringChange: @escaping @Sendable () async -> Void = { try? await Task.sleep(for: .seconds(10)) }
     ) {
         self.houseworkClient = houseworkClient
         self.houseworkCommandClient = houseworkCommandClient
+        self.networkStatusClient = networkStatusClient
         self.houseworkManager = houseworkManager
         self.analyticsClient = analyticsClient
         self.dailyCompletionReminderUseCase = dailyCompletionReminderUseCase
@@ -59,6 +73,8 @@ public final class HouseworkListStore {
         self.calendar = calendar
         self.now = now
         self.idGenerator = idGenerator
+        self.waitBeforeExpiringChange = waitBeforeExpiringChange
+        serverItems = .init(value: items)
         self.items = .init(value: items)
         commandUseCase = .init(
             houseworkClient: houseworkClient,
@@ -79,7 +95,8 @@ public final class HouseworkListStore {
     /// 家事を完了にする
     ///
     /// 書き込み・Analyticsの詳細は`HouseworkCommandUseCase.complete`を参照。
-    /// 手元の家事は画面を開いた時点のものなので、登録済みの家事はリスナーで受け取った最新の記録に当てる。
+    /// 手元の家事は画面を開いた時点のものなので、登録済みの家事は画面に出している最新の家事に当てる。
+    /// 応答を待たずに、完了にした家事を画面に出す（担当者のポイントはサーバーと同じ規則で手元で出す）。
     /// 同じ家事をSiriやロック画面で提案してもらえるようドネーションする。
     /// - Parameter executors: 担当者と割合。`nil`ならサーバーが、呼び出した人だけを担当者にして満額を配分する
     /// - Returns: サーバーが決めた担当者（ポイントを含む）
@@ -95,18 +112,30 @@ public final class HouseworkListStore {
         isRegistered: Bool,
         step: HouseworkAnalyticsStep
     ) async throws -> [HouseworkExecutor] {
-        var savedExecutors: [HouseworkExecutor] = []
-        try await reloadingIfChangedByOther([target], cohabitantId: cohabitantId) {
-            savedExecutors = try await commandUseCase.complete(
-                current: isRegistered ? items.item(target) ?? target : target,
-                reporterId: reporter.id,
-                executors: executors,
-                effort: effort,
-                comment: comment,
-                cohabitantId: cohabitantId,
-                isRegistered: isRegistered,
-                step: step
-            )
+        try ensureCanSend([target])
+        let current = isRegistered ? items.item(target) ?? target : target
+        let completed = completedItem(
+            current,
+            reporterId: reporter.id,
+            executors: executors,
+            effort: effort,
+            isRegistered: isRegistered
+        )
+        let savedExecutors = try await runOptimistically(.replacing([completed])) { [commandUseCase] in
+            var savedExecutors: [HouseworkExecutor] = []
+            try await self.reloadingIfChangedByOther([target], cohabitantId: cohabitantId) {
+                savedExecutors = try await commandUseCase.complete(
+                    current: current,
+                    reporterId: reporter.id,
+                    executors: executors,
+                    effort: effort,
+                    comment: comment,
+                    cohabitantId: cohabitantId,
+                    isRegistered: isRegistered,
+                    step: step
+                )
+            }
+            return savedExecutors
         }
         await reloadUnobservedDays(of: [target], cohabitantId: cohabitantId)
         intentDonationClient.donateCompleteHousework(target.title)
@@ -117,13 +146,20 @@ public final class HouseworkListStore {
     ///
     /// 元の家事は変えずに、同じ日・同じ内容で、操作した人が担当した完了済みの家事をサーバーが新しく登録する。
     /// 同居人への完了通知は、家事を完了にしたときと同じくサーバーが送る。
+    /// 応答を待たずに、操作した人が担当した家事を仮のIDで画面に足す。
+    /// - Parameter reporter: 操作した人。サーバーはこの人を担当者にする
     public func redo(
         target: HouseworkItem,
+        reporter: Account,
         cohabitantId: String,
         step: HouseworkAnalyticsStep
     ) async throws {
+        try ensureCanSend([target])
+        let redone = target.makeRedone(id: idGenerator(), at: now(), executor: reporter.id)
         do {
-            try await houseworkCommandClient.redo(target.id, cohabitantId)
+            try await runOptimistically(.inserting(redone)) { [houseworkCommandClient] in
+                try await houseworkCommandClient.redo(target.id, cohabitantId)
+            }
         } catch {
             analyticsClient.log(.housework(.redo(step: step, isSuccess: false)))
             throw error
@@ -143,13 +179,21 @@ public final class HouseworkListStore {
         cohabitantId: String,
         step: HouseworkAnalyticsStep
     ) async throws {
+        try ensureCanSend([target])
+        let current = items.item(target) ?? target
+        // 画面には、今の合計ポイントをサーバーと同じ規則で配分した担当者を先に出す
+        let helped = current.updateExecutors(
+            HouseworkExecutorShare.executors(executors, totalPoint: current.earnedPoint)
+        )
         // 完了済みか（画面を開いている間に未完了へ戻されていないか）はサーバーが判断し、
         // 違えば`DomainError.houseworkChangedByOther`を投げるので、画面で同居人が先に変えたことを伝える
         do {
             // 割合だけを送り、サーバーが今の合計ポイントを配分する。画面を開いている間に同居人が完了をやり直して
             // 合計が変わっていても、家事の合計ポイントは増減しない
-            try await reloadingIfChangedByOther([target], cohabitantId: cohabitantId) { [houseworkCommandClient] in
-                _ = try await houseworkCommandClient.addHelpers(target.id, executors, cohabitantId)
+            try await runOptimistically(.replacing([helped])) { [houseworkCommandClient] in
+                try await self.reloadingIfChangedByOther([target], cohabitantId: cohabitantId) {
+                    _ = try await houseworkCommandClient.addHelpers(target.id, executors, cohabitantId)
+                }
             }
         } catch {
             analyticsClient.log(.housework(.addHelper(step: step, isSuccess: false)))
@@ -174,14 +218,23 @@ public final class HouseworkListStore {
         cohabitantId: String,
         step: HouseworkAnalyticsStep
     ) async throws -> Bool {
+        try ensureCanSend([target])
         let current = items.item(target) ?? target
-        let isFirstThanks = try await commandUseCase.sendThanks(
-            current: current,
-            senderId: sender.id,
-            comment: comment,
-            cohabitantId: cohabitantId,
-            step: step
-        )
+        // サーバーが記録しないと分かっている家事（完了していない・担当者が自分だけなど）は、画面も変えない
+        let thanked = current.recordingThanks(from: sender.id, comment: comment, at: now())
+        let result = try await runOptimistically(.replacing(thanked.map { [$0] } ?? [])) { [commandUseCase] in
+            try await commandUseCase.sendThanksResult(
+                current: current,
+                senderId: sender.id,
+                comment: comment,
+                cohabitantId: cohabitantId,
+                step: step
+            )
+        } skippedIds: { result in
+            // サーバーが記録しなかった（手元と違い、未完了に戻されていたなど）ら、出したありがとうを取り消す
+            result == .skipped ? [current.id] : []
+        }
+        let isFirstThanks = result == .recorded
         await reloadUnobservedDays(of: [current], cohabitantId: cohabitantId)
         if isFirstThanks {
             intentDonationClient.donateSendThanks()
@@ -189,13 +242,18 @@ public final class HouseworkListStore {
         return isFirstThanks
     }
 
+    /// 家事を未完了に戻す。応答を待たずに、未完了にした家事を画面に出す
     public func returnToIncomplete(
         target: HouseworkItem,
         cohabitantId: String,
         step: HouseworkAnalyticsStep
     ) async throws {
+        try ensureCanSend([target])
+        let current = items.item(target) ?? target
         do {
-            try await houseworkCommandClient.returnToIncomplete([target.id], cohabitantId)
+            try await runOptimistically(.replacing([current.updateIncomplete()])) { [houseworkCommandClient] in
+                try await houseworkCommandClient.returnToIncomplete([target.id], cohabitantId)
+            }
         } catch {
             analyticsClient.log(.housework(.returnIncomplete(step: step, isSuccess: false)))
             throw error
@@ -204,7 +262,7 @@ public final class HouseworkListStore {
         await reloadUnobservedDays(of: [target], cohabitantId: cohabitantId)
     }
 
-    /// 家事を「やらない」にする
+    /// 家事を「やらない」にする。応答を待たずに、「やらない」にした家事を画面に出す
     /// - Parameter isRegistered: `false`（テンプレートから出している家事）なら、サーバーがドキュメントを作る
     public func remove(
         target: HouseworkItem,
@@ -212,11 +270,18 @@ public final class HouseworkListStore {
         isRegistered: Bool,
         step: HouseworkAnalyticsStep
     ) async throws {
-        // 手元の家事は画面を開いた時点のものなので、リスナーで受け取った最新の記録の状態を前提として送る
+        try ensureCanSend([target])
+        // 手元の家事は画面を開いた時点のものなので、画面に出している最新の家事の状態を前提として送る
         let current = isRegistered ? items.item(target) ?? target : target
+        let skipped = newDocumentIfNeeded(current.updateNotTodo(), isRegistered: isRegistered)
         do {
-            try await reloadingIfChangedByOther([target], cohabitantId: cohabitantId) { [houseworkCommandClient] in
-                try await houseworkCommandClient.skip([.init(item: current, isRegistered: isRegistered)], cohabitantId)
+            try await runOptimistically(.replacing([skipped])) { [houseworkCommandClient] in
+                try await self.reloadingIfChangedByOther([target], cohabitantId: cohabitantId) {
+                    try await houseworkCommandClient.skip(
+                        [.init(item: current, isRegistered: isRegistered)],
+                        cohabitantId
+                    )
+                }
             }
         } catch {
             analyticsClient.log(.housework(.delete(step: step, isSuccess: false)))
@@ -226,13 +291,19 @@ public final class HouseworkListStore {
         await reloadUnobservedDays(of: [target], cohabitantId: cohabitantId)
     }
 
+}
+
+// MARK: - メモ・前の期間の取得
+
+public extension HouseworkListStore {
+
     /// 家事のメモ（テキスト・チェックリストの項目）を保存する
     ///
     /// メモの追加・更新は同居人に通知しない。
     /// - Parameter limitPolicy: 上限の判定に使う、操作している本人のプラン
     /// - Throws: 画面を開いている間に同居人が完了・「やらない」にして、メモを編集できなくなっていた場合は
     ///           `HouseworkMemoError.notEditable`。上限を超えている場合は`HouseworkMemoError.limitExceeded`
-    public func updateMemo(
+    func updateMemo(
         target: HouseworkItem,
         memo: HouseworkMemo,
         cohabitantId: String,
@@ -261,7 +332,7 @@ public final class HouseworkListStore {
     /// 同居人が同時に別の項目をチェックしたときに消しにくくするため、リスナーで受け取った最新のメモに対して切り替える。
     /// 読んでから書くまでの間に同居人が書いた分は上書きしうる。
     /// - Throws: メモを編集できなくなっていた場合は`HouseworkMemoError.notEditable`
-    public func toggleMemoChecklistItem(
+    func toggleMemoChecklistItem(
         target: HouseworkItem,
         itemId: HouseworkMemoChecklistItem.ID,
         cohabitantId: String,
@@ -282,7 +353,7 @@ public final class HouseworkListStore {
     ///
     /// 取得した家事は購読中のストリーム経由で`items`に反映される。
     /// - Returns: 追加で取得した家事の件数。失敗した場合などは`nil`
-    public func fetchOlderPeriod(cohabitantId: String) async -> Int? {
+    func fetchOlderPeriod(cohabitantId: String) async -> Int? {
         await houseworkManager.fetchOlderPeriod(
             months: Self.olderPeriodMonths,
             cohabitantId: cohabitantId,
@@ -334,7 +405,7 @@ public extension HouseworkListStore {
             templateContext: templateContext
         )
         do {
-            try await houseworkClient.insertOrUpdateItems(plan.writes, cohabitantId)
+            try await houseworkClient.insertOrUpdateItems(plan.writes, cohabitantId, plan.writesRequest)
         } catch {
             analyticsClient.log(.housework(.postpone(step: step, outcome: plan.outcome, isSuccess: false)))
             throw error
@@ -434,70 +505,6 @@ public extension HouseworkListStore {
 
 }
 
-// MARK: - 画像
-
-/// `imageUseCase`・`now`を使うため、クラスと同じファイルに置く
-public extension HouseworkListStore {
-
-    /// 家事に画像を添える
-    ///
-    /// 書き込む順番とAnalyticsの詳細は`HouseworkImageUseCase`を参照。
-    /// - Parameters:
-    ///   - uploads: 縮小・圧縮した画像。今ある画像の後ろに並べる
-    ///   - uploaderId: 操作している本人のユーザーID
-    ///   - policy: 判定に使う、操作している本人のプラン
-    /// - Throws: 画面を開いている間に同居人が完了・「やらない」にしていた場合は`HouseworkImageError.notEditable`。
-    ///           プラン・枚数の条件を満たさない場合も`HouseworkImageError`（どちらも何も書き込まない）
-    func addImages( // swiftlint:disable:this function_parameter_count
-        _ uploads: [HouseworkImageUpload],
-        target: HouseworkItem,
-        cohabitantId: String,
-        isRegistered: Bool,
-        uploaderId: String,
-        policy: HouseworkImagePolicy,
-        step: HouseworkAnalyticsStep
-    ) async throws {
-        // 手元の家事は画面を開いた時点のものなので、リスナーで受け取った最新の状態を見て判断する
-        let current = isRegistered ? items.item(target) ?? target : target
-        try await imageUseCase.add(
-            uploads,
-            to: current,
-            isRegistered: isRegistered,
-            cohabitantId: cohabitantId,
-            uploaderId: uploaderId,
-            policy: policy,
-            now: now(),
-            step: step
-        )
-    }
-
-    /// 家事に添えた画像を1枚消す
-    ///
-    /// 家事の状態に関係なく消せる。消せるのはプレミアムプランの人と、その画像を追加した人。
-    /// - Parameters:
-    ///   - userId: 操作している本人のユーザーID
-    ///   - policy: 判定に使う、操作している本人のプラン
-    /// - Throws: 消せない画像なら`HouseworkImageError.notDeletable`（何も書き込まない）
-    func removeImage( // swiftlint:disable:this function_parameter_count
-        _ imageId: HouseworkImage.ID,
-        target: HouseworkItem,
-        cohabitantId: String,
-        userId: String,
-        policy: HouseworkImagePolicy,
-        step: HouseworkAnalyticsStep
-    ) async throws {
-        try await imageUseCase.remove(
-            imageId,
-            from: items.item(target) ?? target,
-            cohabitantId: cohabitantId,
-            userId: userId,
-            policy: policy,
-            step: step
-        )
-    }
-
-}
-
 // MARK: - 複数選択の一括操作
 
 /// 複数選択で選んだ家事への一括操作
@@ -505,6 +512,7 @@ public extension HouseworkListStore {
 /// 1回の関数の呼び出しでまとめて反映し、全件成功か全件失敗のどちらかにする。1件ずつ呼ぶと、途中で失敗したときに
 /// 一部の家事にだけ反映されてしまうため。未登録かどうかと前提として送る状態は、呼ぶ前にリスナーで受け取った
 /// 最新の記録で全件分そろえ、送る家事が0件なら呼び出しもAnalyticsの送信もしない。
+/// 応答を待たずに、全件分の変更を画面に出す。失敗したら全件分を元に戻す。
 /// 操作できるか（状態の前提・ありがとうを記録できるか）はサーバーが判断する。
 /// Analyticsは操作1回につき1イベントだけ送り、反映した件数を`item_count`に載せる。
 public extension HouseworkListStore {
@@ -515,11 +523,12 @@ public extension HouseworkListStore {
     /// 家事ごとの個別の通知は送らず、件数をまとめた1件の完了通知を今日の家事で1日1回だけサーバーが送る。
     func completeBulk(
         targets: [HouseworkItem],
-        reporter _: Account,
+        reporter: Account,
         cohabitantId: String,
         step: HouseworkAnalyticsStep
     ) async throws {
-        let commands = bulkTargets(targets).map { current, isRegistered in
+        let bulkTargets = bulkTargets(targets)
+        let commands = bulkTargets.map { current, isRegistered in
             HouseworkCompletionCommand(
                 item: current,
                 isRegistered: isRegistered,
@@ -528,11 +537,15 @@ public extension HouseworkListStore {
             )
         }
         guard !commands.isEmpty else { return }
+        try ensureCanSend(targets)
+        let completedItems = bulkTargets.map { current, isRegistered in
+            completedItem(current, reporterId: reporter.id, executors: nil, effort: .normal, isRegistered: isRegistered)
+        }
 
-        try await runBulk(targets, cohabitantId: cohabitantId) {
+        try await runBulk(targets, edit: .replacing(completedItems), cohabitantId: cohabitantId) {
             .complete(step: step, executorType: .ownOnly, effort: .normal, isSuccess: $0)
         } operation: { [houseworkCommandClient] in
-            try await houseworkCommandClient.complete(commands, cohabitantId)
+            _ = try await houseworkCommandClient.complete(commands, cohabitantId)
         }
     }
 
@@ -544,8 +557,10 @@ public extension HouseworkListStore {
     ) async throws {
         let commands = bulkTargets(targets).map { HouseworkSkipCommand(item: $0, isRegistered: $1) }
         guard !commands.isEmpty else { return }
+        try ensureCanSend(targets)
+        let skippedItems = commands.map { newDocumentIfNeeded($0.item.updateNotTodo(), isRegistered: $0.isRegistered) }
 
-        try await runBulk(targets, cohabitantId: cohabitantId) {
+        try await runBulk(targets, edit: .replacing(skippedItems), cohabitantId: cohabitantId) {
             .delete(step: step, isSuccess: $0)
         } operation: { [houseworkCommandClient] in
             try await houseworkCommandClient.skip(commands, cohabitantId)
@@ -559,10 +574,17 @@ public extension HouseworkListStore {
         cohabitantId: String,
         step: HouseworkAnalyticsStep
     ) async throws {
-        let houseworkIds = bulkTargets(targets).filter(\.isRegistered).map(\.current.id)
+        let registeredItems = bulkTargets(targets).filter(\.isRegistered).map(\.current)
+        let houseworkIds = registeredItems.map(\.id)
         guard !houseworkIds.isEmpty else { return }
+        try ensureCanSend(targets)
 
-        try await runBulk(targets, cohabitantId: cohabitantId, itemCount: houseworkIds.count) {
+        try await runBulk(
+            targets,
+            edit: .replacing(registeredItems.map { $0.updateIncomplete() }),
+            cohabitantId: cohabitantId,
+            itemCount: houseworkIds.count
+        ) {
             .returnIncomplete(step: step, isSuccess: $0)
         } operation: { [houseworkCommandClient] in
             try await houseworkCommandClient.returnToIncomplete(houseworkIds, cohabitantId)
@@ -578,16 +600,25 @@ public extension HouseworkListStore {
     @discardableResult
     func sendThanksBulk(
         targets: [HouseworkItem],
-        sender _: Account,
+        sender: Account,
         cohabitantId: String,
         step: HouseworkAnalyticsStep
     ) async throws -> Bool {
         let houseworkIds = targets.map(\.id)
         guard !houseworkIds.isEmpty else { return false }
+        try ensureCanSend(targets)
+        let currentDate = now()
+        let thankedItems = targets.compactMap { target in
+            (items.item(target) ?? target).recordingThanks(from: sender.id, comment: nil, at: currentDate)
+        }
 
         let results: [HouseworkThanksCommandResult]
         do {
-            results = try await houseworkCommandClient.sendThanks(houseworkIds, nil, cohabitantId)
+            results = try await runOptimistically(.replacing(thankedItems)) { [houseworkCommandClient] in
+                try await houseworkCommandClient.sendThanks(houseworkIds, nil, cohabitantId)
+            } skippedIds: { results in
+                Set(zip(houseworkIds, results).filter { $0.1 == .skipped }.map(\.0))
+            }
         } catch {
             analyticsClient.log(
                 .housework(.sendThanks(step: step, isSuccess: false), itemCount: houseworkIds.count)
@@ -605,9 +636,24 @@ public extension HouseworkListStore {
 
 }
 
-private extension HouseworkListStore {
+// MARK: - 保存を待っている家事
 
-    /// 一括操作の家事を、リスナーで受け取った最新の記録にそろえる
+public extension HouseworkListStore {
+
+    /// 「もう一度やる」で足した家事が、まだサーバーに保存されていない（仮のIDで出している）か
+    ///
+    /// 仮のIDで詳細を開くと、保存されて行が実際のIDに替わった後も、詳細は無い家事を指したままになる
+    func isSaving(_ item: HouseworkItem) -> Bool {
+        pendingChanges.isInsertedLocally(item)
+    }
+
+}
+
+// MARK: - 送る手順（同じモジュールの拡張からも使う）
+
+extension HouseworkListStore {
+
+    /// 一括操作の家事を、画面に出している最新の家事にそろえる
     ///
     /// 一覧に見つからない家事は、まだ登録されていない（テンプレートから出している）家事として扱う。
     func bulkTargets(_ targets: [HouseworkItem]) -> [(current: HouseworkItem, isRegistered: Bool)] {
@@ -615,26 +661,6 @@ private extension HouseworkListStore {
             guard let current = items.item(target) else { return (target, false) }
             return (current, true)
         }
-    }
-
-    /// 一括操作の関数を呼び、反映した件数を付けてAnalyticsを1回だけ送る
-    /// - Parameter itemCount: Analyticsに載せる件数。省略すると`targets`の件数
-    func runBulk(
-        _ targets: [HouseworkItem],
-        cohabitantId: String,
-        itemCount: Int? = nil,
-        analyticsAction: (Bool) -> HouseworkAnalyticsAction,
-        operation: () async throws -> Void
-    ) async throws {
-        let count = itemCount ?? targets.count
-        do {
-            try await reloadingIfChangedByOther(targets, cohabitantId: cohabitantId, operation)
-        } catch {
-            analyticsClient.log(.housework(analyticsAction(false), itemCount: count))
-            throw error
-        }
-        analyticsClient.log(.housework(analyticsAction(true), itemCount: count))
-        await reloadUnobservedDays(of: targets, cohabitantId: cohabitantId)
     }
 
     /// 関数を呼び、同居人が先に家事を変えていて受け付けられなかったら、手元を最新に合わせてからエラーを投げ直す
@@ -656,6 +682,34 @@ private extension HouseworkListStore {
         }
     }
 
+    /// 先に積んだ操作の関数を呼び終えてから`operation`を呼ぶ（楽観的に出す操作もお願いも、操作した順にサーバーへ届ける）
+    func runAfterPreviousCommands<Value: Sendable>(
+        _ operation: @escaping @MainActor @Sendable () async throws -> Value
+    ) async throws -> Value {
+        let previous = lastCommand
+        let task = Task {
+            await previous?.value
+            return try await operation()
+        }
+        lastCommand = Task { _ = await task.result }
+        return try await task.value
+    }
+
+    /// 関数を呼べないと分かっていれば、呼ばずにエラーを投げる
+    ///
+    /// - オフラインなら`DomainError.offline`
+    /// - 「もう一度やる」で足した家事がまだサーバーに無い（仮のID）なら`DomainError.houseworkNotSavedYet`。
+    ///   仮のIDで呼んでも、サーバーに無い家事として失敗するため
+    ///
+    /// 画面も変えず、Analyticsも送らない（操作を試していないため）。呼んでから通信に失敗したときは、
+    /// 今までどおりClientが投げる`DomainError.noNetwork`になり、失敗としてAnalyticsを送る
+    func ensureCanSend(_ targets: [HouseworkItem]) throws {
+        guard networkStatusClient.isOnline() else { throw DomainError.offline }
+        guard !targets.contains(where: pendingChanges.isInsertedLocally) else {
+            throw DomainError.houseworkNotSavedYet
+        }
+    }
+
     /// 状態を変えた家事のうち、リスナーで届かない日の家事を取り直す（`HouseworkManager.reloadUnobservedDays`）
     func reloadUnobservedDays(of items: [HouseworkItem], cohabitantId: String) async {
         await houseworkManager.reloadUnobservedDays(
@@ -665,13 +719,114 @@ private extension HouseworkListStore {
         )
     }
 
+}
+
+private extension HouseworkListStore {
+
+    /// 一括操作の変更を画面に出してから関数を呼び、反映した件数を付けてAnalyticsを1回だけ送る
+    /// - Parameter itemCount: Analyticsに載せる件数。省略すると`targets`の件数
+    func runBulk(
+        _ targets: [HouseworkItem],
+        edit: HouseworkPendingChanges.Edit,
+        cohabitantId: String,
+        itemCount: Int? = nil,
+        analyticsAction: (Bool) -> HouseworkAnalyticsAction,
+        operation: @escaping @MainActor @Sendable () async throws -> Void
+    ) async throws {
+        let count = itemCount ?? targets.count
+        do {
+            try await runOptimistically(edit) {
+                try await self.reloadingIfChangedByOther(targets, cohabitantId: cohabitantId, operation)
+            }
+        } catch {
+            analyticsClient.log(.housework(analyticsAction(false), itemCount: count))
+            throw error
+        }
+        analyticsClient.log(.housework(analyticsAction(true), itemCount: count))
+        await reloadUnobservedDays(of: targets, cohabitantId: cohabitantId)
+    }
+
+    /// 操作の変更を画面に出してから、関数を呼ぶ（楽観的な更新）
+    ///
+    /// 関数は1つずつ、操作した順に呼ぶ。同じ家事を続けて操作したときに、サーバーが受け付ける順番を
+    /// 操作した順にそろえ、前の操作の前提（`expectedState`）が崩れないようにするため。
+    /// 呼んでいる途中に呼び出し元（シートなど）が閉じても、応答まで続けて、変更を畳む。
+    /// 失敗したら、この操作の変更だけを外して（画面を元に戻して）エラーを投げ直す。
+    /// 変更をいつ外すかは`HouseworkPendingChanges`を参照。
+    /// - Parameter skippedIds: 成功の応答から、サーバーが何もしなかった家事のIDを取り出す
+    func runOptimistically<Value: Sendable>(
+        _ edit: HouseworkPendingChanges.Edit,
+        _ operation: @escaping @MainActor @Sendable () async throws -> Value,
+        skippedIds: @escaping @MainActor @Sendable (Value) -> Set<String> = { _ in [] }
+    ) async throws -> Value {
+        let operationId = nextOperationId
+        nextOperationId += 1
+        pendingChanges.add(edit, for: operationId)
+        refreshItems()
+
+        return try await runAfterPreviousCommands {
+            self.pendingChanges.markSent(operationId, server: self.serverItems)
+            self.refreshItems()
+            do {
+                let value = try await operation()
+                self.pendingChanges.markSucceeded(operationId, server: self.serverItems, skippedIds: skippedIds(value))
+                self.refreshItems()
+                self.expireAfterWaiting(operationId)
+                return value
+            } catch {
+                self.pendingChanges.markFailed(operationId, server: self.serverItems)
+                self.refreshItems()
+                throw error
+            }
+        }
+    }
+
+    /// 待っても反映が届いたと分からなければ、操作の変更を外してサーバーの値を出す
+    func expireAfterWaiting(_ operationId: HouseworkPendingChanges.OperationID) {
+        Task { [waitBeforeExpiringChange] in
+            await waitBeforeExpiringChange()
+            self.pendingChanges.expire(operationId, server: self.serverItems)
+            self.refreshItems()
+        }
+    }
+
+    /// サーバーの家事に、応答を待っている変更を重ねて画面に出す
+    func refreshItems() {
+        items = pendingChanges.applied(to: serverItems)
+    }
+
+    /// 完了にした家事を、サーバーが書くのと同じ形で作る
+    /// - Parameter executors: 担当者と割合。`nil`なら操作した人だけを担当者にして満額を配分する
+    func completedItem(
+        _ current: HouseworkItem,
+        reporterId: String,
+        executors: [HouseworkExecutorShare]?, // swiftlint:disable:this discouraged_optional_collection
+        effort: HouseworkEffort,
+        isRegistered: Bool
+    ) -> HouseworkItem {
+        let earnedPoint = effort.boostedPoint(current.point)
+        let completedExecutors = executors.map { HouseworkExecutorShare.executors($0, totalPoint: earnedPoint) }
+            ?? [.solo(userId: reporterId, point: earnedPoint)]
+        return newDocumentIfNeeded(
+            current.updateCompleted(at: now(), executors: completedExecutors, effort: effort),
+            isRegistered: isRegistered
+        )
+    }
+
+    /// まだ登録されていない家事は、サーバーが新しく作るので作成日時を付ける（その日の家事の後ろに並ぶ）
+    func newDocumentIfNeeded(_ item: HouseworkItem, isRegistered: Bool) -> HouseworkItem {
+        isRegistered ? item : item.updateCreatedAt(now())
+    }
+
     func startObserving() async {
         let stream = await houseworkManager.createObserver(houseworkListObserveKey)
         for await result in stream {
             switch result {
             case let .success(newItems):
-                items = StoredAllHouseworkList.makeMultiDateList(items: newItems)
-                print("did receive current items: \(items)")
+                serverItems = StoredAllHouseworkList.makeMultiDateList(items: newItems)
+                pendingChanges.receive(serverItems)
+                refreshItems()
+                print("did receive current items: \(serverItems)")
                 loadState = .loaded
                 updateHouseworkTitlesIfNeeded()
                 await syncDailyCompletionReminder()
@@ -710,7 +865,8 @@ private extension HouseworkListStore {
     /// 読み直すたびにIntentの候補をサーバーから取り直すため、スナップショットのたびには頼まない。
     func updateHouseworkTitlesIfNeeded() {
         let currentDate = now()
-        let todayItems = items.value
+        // 応答を待っている変更は、取り消されることがあるので含めない
+        let todayItems = serverItems.value
             .filter { calendar.isDate($0.metaData.indexedDate.value, inSameDayAs: currentDate) }
             .flatMap(\.items)
         let state = HouseworkTitlesState(
@@ -726,7 +882,8 @@ private extension HouseworkListStore {
     /// 今日完了した家事があるかを、ふりかえり通知の予約に反映する
     func syncDailyCompletionReminder() async {
         let currentDate = now()
-        let completedCount = items.value
+        // 応答を待っている変更は、取り消されることがあるので含めない
+        let completedCount = serverItems.value
             .filter { calendar.isDate($0.metaData.indexedDate.value, inSameDayAs: currentDate) }
             .flatMap(\.items)
             .count { $0.state == .completed }

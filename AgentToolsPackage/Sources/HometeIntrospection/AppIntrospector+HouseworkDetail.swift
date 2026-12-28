@@ -10,13 +10,12 @@ import HometeDomain
 /// 家事詳細と、そこから開くシートの状態・操作
 ///
 /// ここではActionへ渡すだけにし、判断は`HouseworkDetailViewModel`に任せる。
-/// ありがとう・手伝った人の追加のシートは中身のViewModelがまだ無いので、閉じる操作だけを並べる。
 extension AppIntrospector {
 
     static let houseworkDetailActionNames: Set<String> = Set(SnapshotName.detailActions.map(\.name))
         .union([
             "openDetail", "back", "editMemo", "toggleMemoItem", "selectPostponeDate", "confirmPostpone",
-            "cancelPostpone", "closeMemoAlert",
+            "cancelPostpone", "closeMemoAlert", "selectMember",
         ])
         .union(houseworkDetailImageActionNames)
 
@@ -32,7 +31,9 @@ extension AppIntrospector {
             houseworkMemoEdit: detail?.memoEdit.map(HouseworkMemoEditSnapshot.init),
             houseworkDetailHost: HouseworkDetailHostSnapshot(host),
             houseworkDetail: detail.map { HouseworkDetailSnapshot($0, host: host) },
-            houseworkAddHelper: detail?.addHelper.map(HouseworkAddHelperSnapshot.init)
+            houseworkAddHelper: detail?.addHelper.map(HouseworkAddHelperSnapshot.init),
+            houseworkRequest: detail?.request.map(HouseworkRequestSnapshot.init),
+            houseworkThanks: detail?.thanks.map(HouseworkThanksSnapshot.init)
         )
     }
 
@@ -41,22 +42,38 @@ extension AppIntrospector {
         if detail.completion != nil {
             return .houseworkComplete
         }
+        if detail.thanks != nil {
+            return .houseworkThanks
+        }
         if detail.memoEdit != nil {
             return .houseworkMemoEdit
         }
         if detail.addHelper != nil {
             return .houseworkAddHelper
         }
+        if detail.request != nil {
+            return .houseworkRequest
+        }
         switch detail.state.presentedSheet {
-        case .thanks:
-            return .houseworkThanks
-
         case .postponeDatePicker:
             return .houseworkPostponeDatePicker
 
         case nil:
             return houseworkDetailImageScreen(detail.image) ?? .houseworkDetail
         }
+    }
+
+    /// 家事詳細の上に、タブバーまで覆うもの（シート・全画面・アラート・通信中の表示）を出しているか。
+    /// `houseworkDetailActions`が詳細画面の操作の代わりに並べるものと同じ
+    func houseworkDetailCoversTabBar(_ host: any HouseworkDetailHosting) -> Bool {
+        guard let detail = host.detail else { return false }
+        let state = detail.state
+        return detail.completion != nil || detail.thanks != nil || detail.memoEdit != nil || detail.addHelper != nil
+            || detail.request != nil
+            || state.presentedSheet != nil || detail.image.state.isUploading
+            || houseworkDetailImageModalActions(detail.image, host: host) != nil
+            || state.isProcessing || state.postponeConfirmation != nil || state.isPresentedMemoNotEditableAlert
+            || state.error != nil
     }
 
     func houseworkDetailActions(_ host: any HouseworkDetailHosting) -> [AvailableAction] {
@@ -70,11 +87,21 @@ extension AppIntrospector {
         if let completion = detail.completion {
             return completionActions(completion) { detail.send(.completionDismissed) }
         }
+        if let thanks = detail.thanks {
+            // iOSではシートを閉じ始めた後、閉じきると`onDismiss`が届くので、続けて送る
+            return thanksActions(thanks) {
+                detail.send(.thanksDismissed)
+                detail.send(.thanksDisappeared)
+            }
+        }
         if let memoEdit = detail.memoEdit {
             return memoEditActions(memoEdit) { detail.send(.memoEditDismissed) }
         }
         if let addHelper = detail.addHelper {
             return addHelperActions(addHelper) { detail.send(.addHelperDismissed) }
+        }
+        if let request = detail.request {
+            return requestActions(request) { detail.send(.requestDismissed) }
         }
         if let sheet = detail.state.presentedSheet {
             return detailSheetActions(sheet, detail: detail, host: host)
@@ -98,7 +125,7 @@ extension AppIntrospector {
 
 private extension AppIntrospector {
 
-    /// ありがとう・カレンダーのシートの操作
+    /// カレンダーのシートの操作
     ///
     /// iOSではシートを閉じ始めた後、閉じきると`sheetDisappeared`が届くので、続けて送る
     func detailSheetActions(
@@ -110,7 +137,6 @@ private extension AppIntrospector {
             detail.send(.sheetDismissed)
             detail.send(.sheetDisappeared(sheet))
         }
-        guard sheet == .postponeDatePicker else { return [dismiss] }
         return [
             AvailableAction(
                 "selectPostponeDate",
@@ -193,6 +219,8 @@ private extension AppIntrospector {
         return actions
     }
 
+    // アクションごとに文言を返すだけの分岐で、アクションの数だけ増える
+    // swiftlint:disable:next cyclomatic_complexity
     static func summary(of action: HouseworkDetailAction) -> String {
         switch action {
         case .complete:
@@ -209,6 +237,15 @@ private extension AppIntrospector {
 
         case .addHelper:
             "「手伝った人を追加」を押す（手伝った人を足すシートを出す）"
+
+        case .request:
+            "「お願いする…」を押す（お願いする人を選ぶシートを出す）"
+
+        case .reassignRequest:
+            "「ほかの人にお願いする…」を押す（お願いする人を選ぶシートを出す）"
+
+        case .withdrawRequest:
+            "「お願いを取り下げる」を押す"
 
         case .redo:
             "「もう一度やった」を押す"
@@ -244,6 +281,31 @@ private extension AppIntrospector {
             )
         }
         return date
+    }
+
+}
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// 家事詳細を開く元の画面
+    static func houseworkDetail(_ host: any HouseworkDetailHosting) -> Self {
+        Self(
+            screen: { $0.houseworkDetailScreen(host) },
+            snapshot: { $0.houseworkDetailSnapshot(host, availableActions: $1) },
+            actions: { $0.houseworkDetailActions(host) },
+            didSettle: { _ in thanksSheetDisappearedIfNeeded(host.detail) },
+            coversTabBar: { $0.houseworkDetailCoversTabBar(host) }
+        )
+    }
+
+    /// ありがとうを伝えるシートが閉じきったことを伝える
+    ///
+    /// iOSではシートが閉じきると`onDismiss`が届く。シートの中で送って閉じたときは、送り終わるまで閉じないので、
+    /// 非同期の処理を待った後に、閉じきったことにする
+    private static func thanksSheetDisappearedIfNeeded(_ detail: HouseworkDetailViewModel?) {
+        guard let detail, detail.thanks == nil, detail.state.hasPendingThanksFeedback else { return }
+        detail.send(.thanksDisappeared)
     }
 
 }

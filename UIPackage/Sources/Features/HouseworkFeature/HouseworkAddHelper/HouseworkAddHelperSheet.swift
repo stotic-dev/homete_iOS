@@ -85,6 +85,11 @@ private struct HouseworkAddHelperSheetContent: View {
                     set: { viewModel.send(.allocationExpandedChanged($0)) }
                 ),
                 canSave: viewModel.canSave,
+                profileIcon: { storagePath, diameter in
+                    ProfileImageLoader(storagePath: storagePath, diameter: diameter) { image in
+                        ProfileIcon(image: image, diameter: diameter)
+                    }
+                },
                 onTapClose: { viewModel.send(.closeTapped) },
                 onTapSave: { viewModel.send(.saveTapped) }
             )

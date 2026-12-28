@@ -17,11 +17,14 @@ public struct ContributionSummarySnapshot: Codable, Equatable, Sendable {
         public var point: Int
         /// 今月終えた家事の数
         public var achievedCount: Int
+        /// 名前の横に出すプロフィール画像の保存先。画像を登録していなければ`nil`
+        public var profileImageStoragePath: String?
 
-        public init(userId: String, point: Int, achievedCount: Int) {
+        public init(userId: String, point: Int, achievedCount: Int, profileImageStoragePath: String? = nil) {
             self.userId = userId
             self.point = point
             self.achievedCount = achievedCount
+            self.profileImageStoragePath = profileImageStoragePath
         }
 
     }
@@ -36,7 +39,12 @@ public struct ContributionSummarySnapshot: Codable, Equatable, Sendable {
     @MainActor
     init(_ viewModel: ContributionSummaryViewModel) {
         self.init(members: viewModel.state.summary.items.map {
-            .init(userId: $0.userId, point: $0.monthlyPoint.value, achievedCount: $0.achievedCount)
+            .init(
+                userId: $0.userId,
+                point: $0.monthlyPoint.value,
+                achievedCount: $0.achievedCount,
+                profileImageStoragePath: $0.profileImageStoragePath
+            )
         })
     }
 

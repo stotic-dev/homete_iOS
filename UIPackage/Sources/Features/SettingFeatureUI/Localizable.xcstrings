@@ -862,6 +862,16 @@
         }
       }
     },
+    "オフラインです。インターネットにつながってから、もう一度お試しください。入力した内容はそのまま残っています。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're offline. Connect to the internet and try again. What you wrote has been kept."
+          }
+        }
+      }
+    },
     "通知設定" : {
       "localizations" : {
         "en" : {

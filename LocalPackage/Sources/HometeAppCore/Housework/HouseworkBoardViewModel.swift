@@ -12,7 +12,8 @@ import Observation
 /// iOSの`HouseworkBoardScreen`とCLI・行動テストが同じものを使う（doc/adr/0072）。
 /// UIからは`state`を読み、操作は`send(_:)`で送る。状態の変更は`update(_:)`に集め、非同期の結果も`Message`で戻す。
 /// 家事の一覧の正は`HouseworkListStore`で、`boardList`はその写しを選んだ日の分に絞ったもの。
-/// 完了にするシートと、行のクイックアクション（まわす前の確認を含む）は子のViewModel（`completion`・`quickActions`）として持つ。
+/// 完了にするシート・お願いする人を選ぶシートと、行のクイックアクション（まわす前の確認を含む）は
+/// 子のViewModel（`completion`・`request`・`quickActions`）として持つ。
 /// 家事の登録・ありがとう・手伝った人の追加のシートと、家事詳細は、出すかどうか（`State.sheet`・`State.detailPath`）だけを持つ。
 @MainActor
 @Observable
@@ -34,6 +35,8 @@ public final class HouseworkBoardViewModel {
     public private(set) var boardList: HouseworkBoardList = .init(items: [])
     /// 出している、完了にするシート
     public private(set) var completion: HouseworkCompleteViewModel?
+    /// 出している、お願いする人を選ぶシート（`HouseworkBoardViewModel+Request.swift`）
+    public internal(set) var request: HouseworkRequestViewModel?
     /// 家事の行のクイックアクション
     public let quickActions: HouseworkQuickActionViewModel
 
@@ -95,16 +98,24 @@ public final class HouseworkBoardViewModel {
 
     /// 表示しているタブと選んでいる家事から組み立てた、複数選択の判定
     public var selection: HouseworkSelection {
-        .init(
-            items: boardList.items(matching: state.selectedState),
+        let items = boardList.items(matching: state.selectedState)
+        let selectedItems = items.filter { state.selectedIds.contains($0.id) }
+        return .init(
+            items: items,
             selectedIDs: state.selectedIds,
-            ownUserId: context.account.id
+            ownUserId: context.account.id,
+            // お願いする画面で選べる相手がいるときだけ並べる（1件だけ選んだときは、今お願いしている人を外して数える）
+            canRequest: !HouseworkBoardItem.requestCandidates(for: selectedItems, members: context.members).isEmpty
         )
     }
 
     /// 家事の行のメニューに出す操作
     public func menuActions(for item: HouseworkBoardItem) -> [HouseworkQuickAction] {
-        quickActions.menuActions(for: item, canAddHelper: item.canAddHelper(members: context.members))
+        quickActions.menuActions(
+            for: item,
+            canAddHelper: item.canAddHelper(members: context.members),
+            canRequest: !item.requestCandidates(members: context.members).isEmpty
+        )
     }
 
     public func send(_ action: Action) {
@@ -177,6 +188,9 @@ private extension HouseworkBoardViewModel {
              .completionDismissed:
             handleItem(action)
 
+        case .requestDismissed:
+            requestDismissed()
+
         default:
             handlePresentation(action)
         }
@@ -228,6 +242,9 @@ private extension HouseworkBoardViewModel {
             guard state.isSelecting else { return }
             state.selectedIds = ids
 
+        case .bulkActionTapped(.request):
+            presentRequest(for: selection.targets(for: .request))
+
         case let .bulkActionTapped(quickAction):
             performBulk(quickAction)
 
@@ -241,6 +258,11 @@ private extension HouseworkBoardViewModel {
         switch action {
         case let .itemTapped(id):
             guard let item = boardItem(id: id) else { return }
+            // 保存される前の仮の行は、詳細を開かずに、保存を待つよう伝える
+            guard !houseworkListStore.isSaving(item.originalItem) else {
+                state.error = .houseworkNotSavedYet
+                return
+            }
             state.detailPath.append(item)
 
         case let .detailPathChanged(path):
@@ -291,6 +313,9 @@ private extension HouseworkBoardViewModel {
         case .addHelper:
             presentSheet(.addHelper(item))
 
+        case .request:
+            presentRequest(for: [item])
+
         case .remove, .redo, .returnToIncomplete, .postponeToTomorrow, .postponeToToday:
             quickActions.send(.actionSelected(quickAction, item: item))
         }
@@ -304,7 +329,7 @@ extension HouseworkBoardViewModel {
 
     /// ボードの上にシートや全画面の画面を出しているか
     var isPresentingModal: Bool {
-        state.sheet != nil || completion != nil || state.fullScreen != nil
+        state.sheet != nil || completion != nil || request != nil || state.fullScreen != nil
     }
 
     func presentCompletion(for item: HouseworkBoardItem) {

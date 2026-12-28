@@ -6,10 +6,10 @@
 import HometeModel
 import HometeUI
 import HouseworkFeatureUI
-import HouseworkFeatureUI
 import SwiftUI
 
-/// ダッシュボードの先頭に出すカード。上の段に感謝の促し・過去の促し・ねぎらいのコメントのどれかを、下の段に届いたありがとうを出す
+/// ダッシュボードの先頭に出すカード。上の段にあなたへのお願い・感謝の促し・過去の促し・ねぎらいのコメントのどれかを、
+/// 下の段に届いたありがとうを出す
 ///
 /// 何を出すかは呼び出し側が決め、このカードは渡された値を描いてタップを伝えるだけにする。
 public struct EncouragementCommentCard: View {
@@ -58,6 +58,9 @@ public struct EncouragementCommentCard: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: .space16) {
             switch leadMessage {
+            case let .receivedRequest(receivedRequest):
+                receivedRequestContent(receivedRequest)
+
             case let .thanksPrompt(thanksPrompt):
                 thanksPromptContent(message: thanksPromptMessage(thanksPrompt), onTap: onTapThanks)
 
@@ -129,6 +132,20 @@ private extension EncouragementCommentCard {
         }
     }
 
+    /// お願いされた家事はカードの下の今日の家事に「あなたへのお願い」の印付きで並ぶので、ボタンは置かない
+    func receivedRequestContent(_ receivedRequest: ReceivedRequestSummary) -> some View {
+        HStack(alignment: .top, spacing: .space8) {
+            Image(systemName: "hand.raised.fill")
+                .font(.system(size: 20))
+                .foregroundStyle(.fillAccent)
+                .accessibilityHidden(true)
+            Text(receivedRequestMessage(receivedRequest))
+                .font(with: .body)
+                .foregroundStyle(.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     func thanksPromptContent(message: LocalizedStringResource, onTap: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: .space16) {
             HStack(alignment: .top, spacing: .space8) {
@@ -184,6 +201,31 @@ private extension EncouragementCommentCard {
         }
 
         return Text(verbatim: comment.text)
+    }
+
+    /// お願いした人がグループを抜けていると、名前を出せない
+    func receivedRequestMessage(_ receivedRequest: ReceivedRequestSummary) -> LocalizedStringResource {
+        let count = receivedRequest.count
+        let names = receivedRequest.requesterNames.isEmpty ? nil : joinedNames(receivedRequest.requesterNames)
+        switch (receivedRequest.houseworkTitles.first, count, names) {
+        case let (title?, 1, names?):
+            return .localized(
+                "\(names)から「\(title)」をお願いされています",
+                comment: "1つめはお願いした人の名前、2つめは家事の名前"
+            )
+
+        case let (title?, 1, nil):
+            return .localized("「\(title)」をお願いされています", comment: "お願いされた家事の名前")
+
+        case let (_, _, names?):
+            return .localized(
+                "\(names)から\(count)件の家事をお願いされています",
+                comment: "1つめはお願いした人の名前を並べたもの、2つめは家事の件数"
+            )
+
+        case (_, _, nil):
+            return .localized("\(count)件の家事をお願いされています", comment: "お願いされた家事の件数")
+        }
     }
 
     /// 相手がやってくれたことに焦点を当て、自分がまだ送っていないことには触れない
@@ -314,6 +356,35 @@ private extension EncouragementAICommentPopover {
 }
 
 #if DEBUG
+#Preview("EncouragementCommentCard_あなたへのお願い", traits: .sizeThatFitsLayout) {
+    EncouragementCommentCard(
+        leadMessage: .receivedRequest(.init(houseworkTitles: ["ゴミ出し"], requesterNames: ["はなこ"])),
+        comment: nil,
+        receivedThanks: nil,
+        onTapThanks: {},
+        onTapPastThanks: {},
+        onTapDismissReceivedThanks: {},
+        onRate: { _ in }
+    )
+    .padding(.space16)
+}
+
+#Preview("EncouragementCommentCard_複数のあなたへのお願い", traits: .sizeThatFitsLayout) {
+    EncouragementCommentCard(
+        leadMessage: .receivedRequest(.init(
+            houseworkTitles: ["ゴミ出し", "洗濯", "お風呂掃除"],
+            requesterNames: ["はなこ", "じろう"]
+        )),
+        comment: nil,
+        receivedThanks: nil,
+        onTapThanks: {},
+        onTapPastThanks: {},
+        onTapDismissReceivedThanks: {},
+        onRate: { _ in }
+    )
+    .padding(.space16)
+}
+
 #Preview("EncouragementCommentCard_感謝の促し", traits: .sizeThatFitsLayout) {
     EncouragementCommentCard(
         leadMessage: .thanksPrompt(.init(thankableItems: [], notSentCount: 3, executorNames: ["はなこ"])),

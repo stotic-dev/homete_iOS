@@ -32,6 +32,207 @@
         }
       }
     },
+    "%@さんからお願いが届きました" : {
+      "comment" : "お願いした人の名前",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sent you a request"
+          }
+        }
+      }
+    },
+    "%@さんがお願いし直しました" : {
+      "comment" : "お願いし直した人の名前",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ reassigned a request"
+          }
+        }
+      }
+    },
+    "%@さんがお願いを取り下げました" : {
+      "comment" : "取り下げた人の名前",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ withdrew a request"
+          }
+        }
+      }
+    },
+    "お願いした家事が終わりました" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A chore you asked for is done"
+          }
+        }
+      }
+    },
+    "「%@」をお願いされました" : {
+      "comment" : "家事の名前",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You were asked to do “%@”"
+          }
+        }
+      }
+    },
+    "%lld件の家事をお願いされました" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You were asked to do %lld chore"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You were asked to do %lld chores"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "「%@」を%@さんにお願いし直しました" : {
+      "comment" : "1つめは家事の名前、2つめは新しくお願いされた人の名前",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@” was reassigned to %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "「%1$@」を%2$@さんにお願いし直しました"
+          }
+        }
+      }
+    },
+    "%lld件の家事を%@さんにお願いし直しました" : {
+      "comment" : "1つめは家事の件数、2つめは新しくお願いされた人の名前",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld chore was reassigned to %2$@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld chores were reassigned to %2$@"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld件の家事を%2$@さんにお願いし直しました"
+          }
+        }
+      }
+    },
+    "「%@」のお願いが取り下げられました" : {
+      "comment" : "家事の名前",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The request for “%@” was withdrawn"
+          }
+        }
+      }
+    },
+    "%lld件の家事のお願いが取り下げられました" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The request for %lld chore was withdrawn"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The requests for %lld chores were withdrawn"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@が「%@」を済ませました" : {
+      "comment" : "1つめは担当者の名前を並べたもの（例: Aさん・Bさん）、2つめは家事の名前",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ finished “%2$@”"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@が「%2$@」を済ませました"
+          }
+        }
+      }
+    },
+    "%@さんがお願いした家事を%lld件済ませました" : {
+      "comment" : "1つめは完了にした人の名前、2つめは家事の件数",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$@ finished %2$lld chore you asked for"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$@ finished %2$lld chores you asked for"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@さんがお願いした家事を%2$lld件済ませました"
+          }
+        }
+      }
+    },
     "%@さんが家事の完了を記録しました" : {
       "localizations" : {
         "en" : {

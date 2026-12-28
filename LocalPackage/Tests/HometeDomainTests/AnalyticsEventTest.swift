@@ -288,6 +288,23 @@ struct AnalyticsEventTest {
                 ]
             ),
             (
+                HouseworkAnalyticsAction.complete(
+                    step: .detail,
+                    executorType: .ownOnly,
+                    effort: .normal,
+                    isSuccess: true,
+                    requestRole: .requestee
+                ),
+                [
+                    "action": "complete",
+                    "step": "detail",
+                    "executor_type": "self",
+                    "effort": "normal",
+                    "role": "requestee",
+                    "result": "success",
+                ]
+            ),
+            (
                 HouseworkAnalyticsAction.redo(step: .detail, isSuccess: true),
                 ["action": "redo", "step": "detail", "result": "success"]
             ),
@@ -377,6 +394,41 @@ struct AnalyticsEventTest {
         let actual = AnalyticsEvent.housework(action)
 
         #expect(actual == AnalyticsEvent(name: "housework", parameters: expectedParameters))
+    }
+
+    @Test(
+        "家事のお願いの行動を、housework_requestイベントに変換する",
+        arguments: [
+            (
+                HouseworkRequestAnalyticsAction(kind: .request, step: .register, role: .requester, isSuccess: true),
+                [
+                    "action": "request",
+                    "step": "register",
+                    "role": "requester",
+                    "has_message": "false",
+                    "result": "success",
+                ]
+            ),
+            (
+                HouseworkRequestAnalyticsAction(kind: .reassign, step: .detail, role: .other, isSuccess: false),
+                [
+                    "action": "reassign",
+                    "step": "detail",
+                    "role": "other",
+                    "has_message": "false",
+                    "result": "failure",
+                ]
+            ),
+            (
+                HouseworkRequestAnalyticsAction(kind: .withdraw, step: .board, role: .requestee, isSuccess: true),
+                ["action": "withdraw", "step": "board", "role": "requestee", "result": "success"]
+            ),
+        ]
+    )
+    func houseworkRequest(action: HouseworkRequestAnalyticsAction, expectedParameters: [String: String]) {
+        let actual = AnalyticsEvent.houseworkRequest(action)
+
+        #expect(actual == AnalyticsEvent(name: "housework_request", parameters: expectedParameters))
     }
 
     @Test("一括操作の件数を渡すと、item_countを数値パラメータとして持つhouseworkイベントに変換する")

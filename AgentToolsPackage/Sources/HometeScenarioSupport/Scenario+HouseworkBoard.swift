@@ -42,11 +42,42 @@ public extension Scenario {
         items: houseworkBoardItems
     )
 
+    static let houseworkBoardOffline = Scenario(
+        name: "board-offline",
+        summary: "boardと同じ。端末がオフラインと分かっていて、家事の操作はバックエンドを呼ばずに止まる",
+        root: .houseworkBoard(.init()),
+        isOffline: true,
+        items: houseworkBoardItems
+    )
+
     static let houseworkBoardTemplate = Scenario(
         name: "board-template",
         summary: "boardと同じ。今日の曜日の家事テンプレートに、まだ登録していない風呂掃除がある",
         root: .houseworkBoard(.init(hasTemplate: true)),
         items: houseworkBoardItems
+    )
+
+    static let houseworkBoardTemplateRequested = Scenario(
+        name: "board-template-requested",
+        summary: "board-templateと同じ。今日のテンプレートの風呂掃除は登録済みで、自分がパートナーにお願いしている",
+        root: .houseworkBoard(.init(hasTemplate: true)),
+        items: { today in
+            houseworkBoardItems(today: today) + [
+                HouseworkItem(
+                    id: "bath-today",
+                    indexedDate: .init(value: today),
+                    title: "風呂掃除",
+                    point: 15,
+                    state: .incomplete,
+                    executors: [],
+                    effort: .normal,
+                    executedAt: nil,
+                    templateHouseworkItemId: .init(id: "bath"),
+                    createdAt: today.addingTimeInterval(2),
+                    request: .init(requesteeId: "partner", requesterId: "own", requestedAt: today)
+                ),
+            ]
+        }
     )
 
     static let incompleteHouseworkList = Scenario(
@@ -84,25 +115,24 @@ extension Scenario {
     @MainActor
     func makeHouseworkBoardRoot(
         _ setup: HouseworkBoardSetup,
-        houseworkListStore: HouseworkListStore,
-        houseworkManager: HouseworkManager,
-        calendar: Calendar,
-        tasks: TaskTracker
+        _ dependencies: ScenarioRootDependencies
     ) -> AgentSession.Root {
+        let houseworkListStore = dependencies.houseworkListStore
+        let houseworkManager = dependencies.houseworkManager
+        let calendar = dependencies.calendar
+        let tasks = dependencies.tasks
         let cohabitantId = ownCohabitantId
         let fetch: @MainActor @Sendable (Date) async -> Void = { date in
             await houseworkManager.fetchIfNeeded(until: date, cohabitantId: cohabitantId, calendar: calendar)
         }
         let initialFetchDate = Self.day(after: -Self.initialFetchDays, from: Self.startOfToday)
+        let templateContext = Self.templateContext(hasTemplate: setup.hasTemplate, calendar: calendar)
         let board = HouseworkBoardViewModel(
             context: .init(
                 now: Self.now,
                 account: ownAccount,
                 members: Self.members,
-                templateContext: setup.hasTemplate ? Self.boardTemplateContext(calendar: calendar) : .init(
-                    metadata: nil,
-                    houseworkTemplate: []
-                ),
+                templateContext: templateContext,
                 storagePolicy: .init(isPremium: setup.isPremium),
                 isTemplateLoading: false
             ),
@@ -116,38 +146,59 @@ extension Scenario {
             calendar: calendar,
             tasks: tasks
         )
-        board.send(.appeared)
-        return .houseworkBoard(board, calendar: calendar)
+        // 購読を始める`.appeared`は、画面が出たときに`AppIntrospector`が送る
+        return .houseworkBoard(board, calendar: calendar) { item, pop in
+            makePushedHouseworkDetail(
+                item,
+                isPremium: setup.isPremium,
+                templateContext: templateContext,
+                dependencies,
+                pop: pop
+            )
+        }
     }
 
+    /// - Parameter openDetail: 家事の行を押して家事詳細をpushする処理。一覧を一番下に出すシナリオでは`nil`
     @MainActor
     func makeIncompleteHouseworkListRoot(
-        houseworkListStore: HouseworkListStore,
-        calendar: Calendar,
-        tasks: TaskTracker
+        templateContext: HouseworkTemplateContext,
+        _ dependencies: ScenarioRootDependencies,
+        openDetail: (@MainActor (HouseworkBoardItem) -> Void)? = nil
     ) -> AgentSession.Root {
-        .incompleteHouseworkList(
+        let houseworkListStore = dependencies.houseworkListStore
+        let calendar = dependencies.calendar
+        let tasks = dependencies.tasks
+        return .incompleteHouseworkList(
             IncompleteHouseworkListViewModel(
                 context: .init(
                     now: Self.now,
                     account: ownAccount,
                     members: Self.members,
-                    templateContext: .init(metadata: nil, houseworkTemplate: [])
+                    templateContext: templateContext
                 ),
                 houseworkListStore: houseworkListStore,
                 calendar: calendar,
                 tasks: tasks
             ),
-            calendar: calendar
+            calendar: calendar,
+            openDetail: openDetail
         )
     }
 
 }
 
-private extension Scenario {
+extension Scenario {
 
     /// 家事ボードを開いたときに、今日から遡って取る日数
     static let initialFetchDays = 7
+
+    /// 家事テンプレートを登録しているシナリオで、画面へ渡す家事テンプレート。登録していなければ空
+    ///
+    /// iOSはアプリ全体で1つの家事テンプレート（Environmentの`houseworkTemplateContext`）を、
+    /// 家事ボード・今日の未完了の家事の一覧・家事詳細のどれにも渡す。CLIも同じ値をどの画面にも渡す
+    static func templateContext(hasTemplate: Bool, calendar: Calendar) -> HouseworkTemplateContext {
+        hasTemplate ? boardTemplateContext(calendar: calendar) : .init(metadata: nil, houseworkTemplate: [])
+    }
 
     /// 今日の曜日に、まだ登録していない風呂掃除（`bath`）を置いた家事テンプレート
     static func boardTemplateContext(calendar: Calendar) -> HouseworkTemplateContext {

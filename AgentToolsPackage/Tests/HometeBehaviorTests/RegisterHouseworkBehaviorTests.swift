@@ -55,7 +55,8 @@ struct RegisterHouseworkBehaviorTests {
                 selectedTab: "frequent",
                 frequentSections: registerFrequentSections,
                 categories: registerCategories,
-                history: [.init(title: "ゴミ出し", point: 5)]
+                history: [.init(title: "ゴミ出し", point: 5)],
+                requestCandidateIds: ["partner"]
             )
         )
         #expect(driver.snapshot == expected)
@@ -136,6 +137,40 @@ struct RegisterHouseworkBehaviorTests {
                 history: [.init(title: "ゴミ出し", point: 5)],
                 canQueue: true,
                 canRegister: true,
+                requestCandidateIds: ["partner"],
+                presentation: "pendingEntries"
+            )
+        )
+        #expect(driver.snapshot == expected)
+    }
+
+    @Test("登録予定の最後の1件を取り消すと、一覧は空のまま残り、閉じる操作だけが並ぶ")
+    func removeLastPendingEntry() async throws {
+        // Arrange
+
+        let driver = try await settledFrequentDriver(.register)
+        try await driver.performAndSettle("openRegister")
+        try driver.perform("toggleFrequent", ["id": "laundry"])
+        try driver.perform("showPending")
+
+        // Act
+
+        try driver.perform("removePending", ["id": "frequent:laundry"])
+
+        // Assert
+
+        let expected = AppSnapshot(
+            currentScreen: .registerHousework,
+            availableActions: [ActionDescriptor(name: "close", summary: "登録予定の一覧を閉じる")],
+            registerHouseworkHost: .init(),
+            registerHousework: .init(
+                selectedTab: "frequent",
+                frequentSections: registerFrequentSections,
+                categories: registerCategories,
+                input: .init(),
+                pendingEntries: [],
+                history: [.init(title: "ゴミ出し", point: 5)],
+                requestCandidateIds: ["partner"],
                 presentation: "pendingEntries"
             )
         )
@@ -203,6 +238,7 @@ struct RegisterHouseworkBehaviorTests {
                 pendingEntries: [.init(id: "frequent:laundry", title: "洗濯", point: 10)],
                 history: [.init(title: "ゴミ出し", point: 5)],
                 canRegister: true,
+                requestCandidateIds: ["partner"],
                 error: "noNetwork"
             )
         )

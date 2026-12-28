@@ -87,8 +87,18 @@ public struct HouseworkCommandUseCase: Sendable {
             executorIds: executors?.map(\.userId) ?? [],
             reporterId: reporterId
         )
+        // お願いされていた家事を、お願いされた人が済ませたか（ADR-0087）
+        let requestRole = current.request.map { request -> HouseworkRequestAnalyticsRole in
+            request.requesteeId == reporterId ? .requestee : .other
+        }
         let analyticsAction = { (isSuccess: Bool) -> HouseworkAnalyticsAction in
-            .complete(step: step, executorType: executorType, effort: effort, isSuccess: isSuccess)
+            .complete(
+                step: step,
+                executorType: executorType,
+                effort: effort,
+                isSuccess: isSuccess,
+                requestRole: requestRole
+            )
         }
         let results: [HouseworkCompletionResult]
         do {
@@ -127,6 +137,25 @@ public struct HouseworkCommandUseCase: Sendable {
         cohabitantId: String,
         step: HouseworkAnalyticsStep
     ) async throws -> Bool {
+        try await sendThanksResult(
+            current: current,
+            senderId: senderId,
+            comment: comment,
+            cohabitantId: cohabitantId,
+            step: step
+        ) == .recorded
+    }
+
+    /// `sendThanks(current:senderId:comment:cohabitantId:step:)`と同じく記録し、サーバーが何をしたかを返す
+    ///
+    /// 応答を待たずに画面へ出したありがとうを、サーバーが記録しなかった（`skipped`）ときに取り消すのに使う
+    public func sendThanksResult(
+        current: HouseworkItem,
+        senderId: String,
+        comment: String?,
+        cohabitantId: String,
+        step: HouseworkAnalyticsStep
+    ) async throws -> HouseworkThanksCommandResult {
         // 記録できるか（完了済みか・送り直しか）はサーバーが判断し、記録しなければ`skipped`を返す。
         // 手元の記録は、失敗したときのAnalyticsで送信か編集かを分けるのにだけ使う
         let currentThanks = current.thanks[senderId]
@@ -142,15 +171,14 @@ public struct HouseworkCommandUseCase: Sendable {
         switch result {
         case .recorded:
             analyticsClient.log(.housework(thanksAnalyticsAction(isEditing: false, step: step, isSuccess: true)))
-            return true
 
         case .updated:
             analyticsClient.log(.housework(thanksAnalyticsAction(isEditing: true, step: step, isSuccess: true)))
-            return false
 
         case .skipped:
-            return false
+            break
         }
+        return result
     }
 
 }

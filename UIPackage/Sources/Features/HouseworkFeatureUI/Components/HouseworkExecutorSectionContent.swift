@@ -16,7 +16,7 @@ import SwiftUI
 ///
 /// 選べるか・確定できるかの判定は`HouseworkExecutorAllocation`が持ち、このViewは行の表示値と文言への
 /// 写像だけを行う。呼び出し側へ判定を戻すと、両画面で同じ組み立てが重複するため。
-public struct HouseworkExecutorSectionContent: View {
+public struct HouseworkExecutorSectionContent<ProfileIconContent: View>: View {
 
     /// 担当者として選べるメンバー（メンバー一覧の並び順。自分が先頭）
     let selectableMembers: [CohabitantMember]
@@ -24,17 +24,21 @@ public struct HouseworkExecutorSectionContent: View {
     let caption: LocalizedStringResource?
     @Binding var allocation: HouseworkExecutorAllocation
     @Binding var isExpandedAllocation: Bool
+    /// メンバーのプロフィール画像。保存先から読み込むため、ロジックを持つ側（`HouseworkFeature`）が渡す
+    let profileIcon: (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
 
     public init(
         selectableMembers: [CohabitantMember],
         caption: LocalizedStringResource?,
         allocation: Binding<HouseworkExecutorAllocation>,
-        isExpandedAllocation: Binding<Bool>
+        isExpandedAllocation: Binding<Bool>,
+        @ViewBuilder profileIcon: @escaping (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
     ) {
         self.selectableMembers = selectableMembers
         self.caption = caption
         _allocation = allocation
         _isExpandedAllocation = isExpandedAllocation
+        self.profileIcon = profileIcon
     }
 
     public var body: some View {
@@ -47,7 +51,7 @@ public struct HouseworkExecutorSectionContent: View {
                     .font(with: .caption)
                     .foregroundStyle(.textSecondary)
             }
-            HouseworkExecutorSelectionContent(rows: executorRows) { userId in
+            HouseworkExecutorSelectionContent(rows: executorRows, profileIcon: profileIcon) { userId in
                 allocation.toggle(userId)
             }
             if let executorLimitMessage {
@@ -76,7 +80,8 @@ private extension HouseworkExecutorSectionContent {
         DisclosureGroup(isExpanded: $isExpandedAllocation) {
             HouseworkExecutorAllocationContent(
                 entries: allocationEntries,
-                percentageRange: HouseworkExecutorAllocation.percentageRange
+                percentageRange: HouseworkExecutorAllocation.percentageRange,
+                profileIcon: profileIcon
             ) { userId, percentage in
                 allocation.updatePercentage(percentage, for: userId)
             }
@@ -103,17 +108,17 @@ private extension HouseworkExecutorSectionContent {
 
 public extension HouseworkExecutorSectionContent {
 
-    var executorRows: [HouseworkExecutorSelectionContent.Row] {
+    var executorRows: [HouseworkExecutorSelectionContent<ProfileIconContent>.Row] {
         let points = allocation.points
         return selectableMembers.map { member in
             let entryIndex = allocation.entries.firstIndex { $0.userId == member.id }
-            let allocationValue = entryIndex.flatMap { index -> HouseworkExecutorSelectionContent.Allocation? in
+            let allocationValue: HouseworkExecutorSelectionContent<ProfileIconContent>.Allocation?
+            allocationValue = entryIndex.flatMap { index in
                 guard points.indices.contains(index) else { return nil }
                 return .init(percentage: allocation.entries[index].percentage, point: points[index])
             }
             return .init(
-                userId: member.id,
-                userName: member.userName,
+                member: member,
                 isSelected: entryIndex != nil,
                 isEnabled: allocation.canToggle(member.id),
                 isLocked: allocation.lockedIds.contains(member.id),
@@ -122,11 +127,11 @@ public extension HouseworkExecutorSectionContent {
         }
     }
 
-    var allocationEntries: [HouseworkExecutorAllocationContent.Entry] {
+    var allocationEntries: [HouseworkExecutorAllocationContent<ProfileIconContent>.Entry] {
         allocation.entries.map { entry in
             .init(
-                userId: entry.userId,
-                userName: selectableMembers.first { $0.id == entry.userId }?.userName ?? "",
+                // 選べるメンバーにいない担当者は、名前も画像も分からないので空の名前で出す
+                member: selectableMembers.first { $0.id == entry.userId } ?? .init(id: entry.userId, userName: ""),
                 percentage: entry.percentage
             )
         }
@@ -184,7 +189,8 @@ public extension HouseworkExecutorSectionContent {
         ],
         caption: "手伝ってくれた人を選ぶと、この家事のポイントを分け合えます。もともとの担当者は外せません。",
         allocation: $allocation,
-        isExpandedAllocation: $isExpandedAllocation
+        isExpandedAllocation: $isExpandedAllocation,
+        profileIcon: ProfileIcon.preview
     )
     .padding()
 }

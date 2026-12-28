@@ -7,23 +7,6 @@
 
 import SwiftUI
 
-// MARK: - Data型の拡張
-
-public extension SwiftUI.AppStorage where Value == Data? {
-
-    init(key: AppStorageOptionalDataKey) {
-        self.init(key.rawValue)
-    }
-
-}
-
-public enum AppStorageOptionalDataKey: String {
-
-    /// アーカイブされたP2P通信での自身のID
-    case archivedPeerIDDataKey
-
-}
-
 // MARK: - カスタムオブジェクト用の拡張
 
 public extension SwiftUI.AppStorage where Value: RawRepresentable, Value.RawValue == String {
@@ -38,10 +21,6 @@ public enum AppStorageCustomTypeKey: String {
 
     /// 家事テンプレートで折りたたまれている曜日
     case collapsedHouseworkTemplateDays
-    /// ホームのカードに、届いたありがとうを出した回数と×で隠した状態
-    case receivedThanksDisplayRecord
-    /// ホームのカードに、過去の促しを出した回数
-    case pastThanksPromptDisplayRecord
 
 }
 

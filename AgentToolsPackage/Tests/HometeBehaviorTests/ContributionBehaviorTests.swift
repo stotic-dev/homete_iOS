@@ -13,7 +13,12 @@ struct ContributionBehaviorTests {
     /// 今月（今日）の自分の洗濯10ptと、パートナーの料理30pt
     private let thisMonthSummary = ContributionSummarySnapshot(members: [
         .init(userId: "own", point: 10, achievedCount: 1),
-        .init(userId: "partner", point: 30, achievedCount: 1),
+        .init(
+            userId: "partner",
+            point: 30,
+            achievedCount: 1,
+            profileImageStoragePath: "Account/partner/ProfileImages/partner.jpg"
+        ),
     ])
     /// 最初に表示する直近1ヶ月（2025/12/2〜2026/1/1）の集計
     private let latestMonthAnalytics = ContributionAnalyticsSnapshot.Analytics(
@@ -297,6 +302,7 @@ struct ContributionBehaviorTests {
 
 /// ダッシュボードで、今月の記録があり、今日の家事をすべて終えているときに実行できる操作（無料プラン・テンプレート無し）
 private let contributionSummaryActions = [
+    DashboardExpectations.openThanksAction,
     ActionDescriptor(name: "removeAds", summary: "広告の下の「広告を消す」を押す（ペイウォールを出す）"),
     ActionDescriptor(
         name: "openHouseworkTemplate",
@@ -323,7 +329,8 @@ private func contributionDashboard(
         contributionSummary: contributionSummary,
         contributionAnalytics: contributionAnalytics,
         dashboard: .init(showsAdvertisement: !isPremium, showsTemplateBanner: true),
-        pastIncompleteHousework: .init(sections: [])
+        pastIncompleteHousework: .init(sections: []),
+        encouragement: DashboardExpectations.encouragementAtStart
     )
 }
 

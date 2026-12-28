@@ -42,6 +42,15 @@ public struct HouseworkCommandClient: Sendable {
     public let returnToIncomplete: @Sendable (_ houseworkIds: [String], _ cohabitantId: String) async throws -> Void
     /// 家事を「やらない」にする（`skiphousework`）
     public let skip: @Sendable (_ commands: [HouseworkSkipCommand], _ cohabitantId: String) async throws -> Void
+    /// 家事を同居人にお願いする。お願い中の家事なら、お願いし直す（`requesthouseworks`。ADR-0087）
+    /// - Parameter requesteeId: お願いする人。自分自身・メンバーでない人ならサーバーが弾く
+    public let request: @Sendable (
+        _ commands: [HouseworkRequestCommand],
+        _ requesteeId: String,
+        _ cohabitantId: String
+    ) async throws -> Void
+    /// 家事のお願いを取り下げる（`withdrawhouseworkrequests`）
+    public let withdrawRequest: @Sendable (_ houseworkIds: [String], _ cohabitantId: String) async throws -> Void
 
     public init(
         complete: (@Sendable ([HouseworkCompletionCommand], String) async throws -> [HouseworkCompletionResult])? = nil,
@@ -49,7 +58,9 @@ public struct HouseworkCommandClient: Sendable {
         redo: (@Sendable (String, String) async throws -> Void)? = nil,
         addHelpers: (@Sendable (String, [HouseworkExecutorShare], String) async throws -> [HouseworkExecutor])? = nil,
         returnToIncomplete: (@Sendable ([String], String) async throws -> Void)? = nil,
-        skip: (@Sendable ([HouseworkSkipCommand], String) async throws -> Void)? = nil
+        skip: (@Sendable ([HouseworkSkipCommand], String) async throws -> Void)? = nil,
+        request: (@Sendable ([HouseworkRequestCommand], String, String) async throws -> Void)? = nil,
+        withdrawRequest: (@Sendable ([String], String) async throws -> Void)? = nil
     ) {
         // デフォルト引数にクロージャを書くと、Xcode 26系のビルドで並列に呼ばれたときにasyncフレームが壊れて
         // クラッシュするため、nilを既定値にして本体で代入する
@@ -59,6 +70,8 @@ public struct HouseworkCommandClient: Sendable {
         self.addHelpers = addHelpers ?? { _, _, _ in [] }
         self.returnToIncomplete = returnToIncomplete ?? { _, _ in }
         self.skip = skip ?? { _, _ in }
+        self.request = request ?? { _, _, _ in }
+        self.withdrawRequest = withdrawRequest ?? { _, _ in }
     }
 
 }

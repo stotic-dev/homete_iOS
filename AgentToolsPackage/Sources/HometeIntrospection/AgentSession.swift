@@ -18,34 +18,53 @@ import HometeDomain
 public final class AgentSession {
 
     /// 一番下に出している画面
-    public enum Root {
+    ///
+    /// 画面ごとに、今の画面の名前・状態・実行できる操作の求め方を持つ。画面ごとの作り方（`.today(_:)`など）は、
+    /// その画面の操作と同じファイル（`AppIntrospector+Xxx.swift`）に置く。
+    /// 画面を足しても、`AppIntrospector`の分岐を足さずに済むようにしている
+    public struct Root {
 
-        /// ダッシュボードの「今日の家事」
-        case today(TodayHouseworkViewModel)
-        /// 家事メモの編集シートを開く元の画面
-        case memoEdit(any MemoEditHosting)
-        /// 家事テンプレートの画面
-        case houseworkTemplate(HouseworkTemplateViewModel)
-        /// 家事詳細を開く元の画面
-        case houseworkDetail(any HouseworkDetailHosting)
-        /// 設定画面から開くプロフィール設定。`AccountStore`はほかの画面が読む自分のアカウント
-        case profileSetting(ProfileSettingViewModel, AccountStore)
-        /// いつもの家事の管理画面
-        case frequentHousework(FrequentHouseworkManagementViewModel)
-        /// 家事の登録シートを開く元の画面
-        case registerHousework(any RegisterHouseworkHosting)
-        /// ダッシュボード。今日の家事・貢献度のサマリーカード・やり残している家事を子に持ち、分析画面はカードから出す
-        /// - Parameter calendar: やり残している家事の日付・分析画面の期間を日付で出すのに使う
-        case dashboard(DashboardViewModel, calendar: Calendar)
-        /// ありがとうを伝えられる家事の一覧（今日・過去）。開く元の代役は置かない
-        case thanksTargetList(ThanksTargetListRoot, calendar: Calendar)
-        /// ペイウォールを開く元の画面
-        case paywall(any PaywallHosting)
-        /// 家事ボード
-        /// - Parameter calendar: 日付を`yyyy-MM-dd`で読み書きするのに使う
-        case houseworkBoard(HouseworkBoardViewModel, calendar: Calendar)
-        /// 今日の未完了の家事の一覧（ダッシュボードの「もっと見る」からpushで開く）
-        case incompleteHouseworkList(IncompleteHouseworkListViewModel, calendar: Calendar)
+        /// 一番上の画面の名前
+        let screen: @MainActor (AppIntrospector) -> ScreenName
+        /// 今の画面・状態。2つ目の引数は、一番上の画面で実行できる操作
+        let snapshot: @MainActor (AppIntrospector, [ActionDescriptor]) -> AppSnapshot
+        /// 一番上の画面（と、それを出している親）で実行できる操作
+        let actions: @MainActor (AppIntrospector) -> [AppIntrospector.AvailableAction]
+        /// ViewModelの処理が終わった後に進める、iOSの`onDismiss`にあたる処理。無ければ`nil`
+        let didSettle: (@MainActor (AppIntrospector) -> Void)?
+        /// pushで開いたとき、今ナビゲーションバーの戻るボタンを押せるか（doc/adr/0086）
+        ///
+        /// シート・アラート・確認を出している間や、戻るボタンを隠している間は`false`を返す。
+        /// `nil`なら、pushで重ねる側は戻る操作を足さない（pushで開かない画面と、自分で戻る操作を並べる画面）
+        let canGoBack: (@MainActor (AppIntrospector) -> Bool)?
+        /// タブの中身にしたとき、今タブバーまで覆う画面（全画面・シート・アラート・確認）を出しているか（doc/adr/0086）
+        ///
+        /// iOSでは、タブの中身が全画面・シート・アラートを出している間はタブバーを押せない。画面の名前はアラート中も変わらないので、
+        /// 覆っているかは画面自身が答える。`nil`なら答えていない（タブの中身にしない画面）ので、覆っているとみなす
+        let coversTabBar: (@MainActor (AppIntrospector) -> Bool)?
+        /// 今この画面で見えている、出入りを受け取るViewModel（doc/adr/0086）
+        ///
+        /// iOSで`onAppear`が呼ばれている状態のもの。pushした画面・全画面の下や、分析画面を開いている間のダッシュボードは見えていない。
+        /// シートの下とアラートの下は、iOSでも`onDisappear`が呼ばれないので見えている。`nil`なら何も受け取らない
+        let visibleLifecycles: (@MainActor (AppIntrospector) -> [ScreenLifecycle])?
+
+        init(
+            screen: @escaping @MainActor (AppIntrospector) -> ScreenName,
+            snapshot: @escaping @MainActor (AppIntrospector, [ActionDescriptor]) -> AppSnapshot,
+            actions: @escaping @MainActor (AppIntrospector) -> [AppIntrospector.AvailableAction],
+            didSettle: (@MainActor (AppIntrospector) -> Void)? = nil,
+            canGoBack: (@MainActor (AppIntrospector) -> Bool)? = nil,
+            coversTabBar: (@MainActor (AppIntrospector) -> Bool)? = nil,
+            visibleLifecycles: (@MainActor (AppIntrospector) -> [ScreenLifecycle])? = nil
+        ) {
+            self.screen = screen
+            self.snapshot = snapshot
+            self.actions = actions
+            self.didSettle = didSettle
+            self.canGoBack = canGoBack
+            self.coversTabBar = coversTabBar
+            self.visibleLifecycles = visibleLifecycles
+        }
 
     }
 
@@ -58,6 +77,30 @@ public final class AgentSession {
         case today(TodayThanksTargetListViewModel)
         /// 過去のありがとう漏れの一覧
         case past(PastThanksTargetListViewModel)
+
+    }
+
+    /// 一番下に置く、設定画面のどれか
+    public enum SettingRoot {
+
+        /// 設定画面（メニュー）
+        case menu(any SettingHosting)
+        /// 設定画面の「通知設定」
+        case notification(any SettingNotificationHosting)
+        /// 設定画面のデバッグメニュー（DEBUGビルドでだけ設定画面に並ぶ）
+        case debugMenu(any DebugMenuHosting)
+
+    }
+
+    /// 一番下に置く、認証まわりの画面
+    public enum AuthRoot {
+
+        /// ログイン前の説明画面。`AccountAuthStore`はサインインした結果を見せるのに使う
+        case welcome(WelcomeViewModel, AccountAuthStore)
+        /// アカウント連携の画面を開く元の画面
+        case accountLink(any AccountLinkHosting)
+        /// アカウント登録直後のオンボーディング
+        case onboarding(OnboardingSession)
 
     }
 

@@ -6,6 +6,7 @@
 import Foundation
 @testable import HometeAppCore
 import HometeDomain
+import Observation
 import Testing
 
 @MainActor
@@ -30,7 +31,7 @@ struct HouseworkDetailViewModelTest {
 
     // MARK: - アクション
 
-    @Test("未完了の家事は、「完了にする」を単独のボタンに、別の日へまわす・「やらない」をメニューに出す")
+    @Test("未完了の家事は、「完了にする」を単独のボタンに、お願いする・別の日へまわす・「やらない」をメニューに出す")
     func actionsForIncompleteItem() {
         // Act
 
@@ -39,7 +40,7 @@ struct HouseworkDetailViewModelTest {
         // Assert
 
         #expect(viewModel.primaryAction == .complete)
-        #expect(viewModel.menuActions == [.postpone, .remove])
+        #expect(viewModel.menuActions == [.request, .postpone, .remove])
     }
 
     @Test("「完了にする」を押すと、その家事を完了にするシートを開いた直後の状態で出す")
@@ -118,33 +119,6 @@ struct HouseworkDetailViewModelTest {
         #expect(viewModel.completion == nil)
     }
 
-    @Test(
-        "ありがとうのシートが閉じきったら、初めてありがとうを伝えたときだけ演出を出す",
-        arguments: [(sentFirstThanks: true, expectedCount: 1), (sentFirstThanks: false, expectedCount: 0)]
-    )
-    func thanksFeedback(sentFirstThanks: Bool, expectedCount: Int) {
-        // Arrange
-
-        let viewModel = makeViewModel(item: completedByPartner)
-        viewModel.send(.actionTapped(.sendThanks))
-        if sentFirstThanks {
-            viewModel.send(.firstThanksSent)
-        }
-        viewModel.send(.sheetDismissed)
-
-        // Act
-
-        viewModel.send(.sheetDisappeared(.thanks))
-
-        // Assert
-
-        let expected = HouseworkDetailViewModel.State(
-            item: .init(originalItem: completedByPartner, isRegistered: true),
-            thanksFeedbackCount: expectedCount
-        )
-        #expect(viewModel.state == expected)
-    }
-
     @Test("「やらない」にすると、その家事を「やらない」にして、呼び出し側へ返す")
     func removeFinishes() async {
         // Arrange
@@ -188,6 +162,48 @@ struct HouseworkDetailViewModelTest {
             error: .noNetwork
         )
         #expect(viewModel.state == expected)
+    }
+
+    @Test(
+        "まだ登録されていない家事を「やらない」にして失敗したら、楽観的に取り込んだ家事をやめて、未登録のまま開いた状態に戻す",
+        .timeLimit(.minutes(1))
+    )
+    func removeUnregisteredFailed_revertsToUnregistered() async {
+        // Arrange
+
+        let release = AsyncStream<Void>.makeStream()
+        let store = HouseworkListStore(
+            houseworkCommandClient: .init(skip: { _, _ in
+                for await _ in release.stream {
+                    break
+                }
+                throw DomainError.noNetwork
+            }),
+            calendar: .japanese,
+            now: { [fixture] in fixture.today }
+        )
+        let viewModel = fixture.makeViewModel(item: laundry, store: store, isRegistered: false)
+        viewModel.send(.actionTapped(.remove))
+        // 楽観的に一覧へ出した「やらない」の家事を、登録済みとして取り込むまで待つ
+        while !viewModel.state.item.isRegistered {
+            await nextStateChange(of: viewModel)
+        }
+
+        // Act
+
+        release.continuation.yield()
+        while viewModel.state.item.isRegistered || viewModel.state.error == nil {
+            await nextStateChange(of: viewModel)
+        }
+
+        // Assert
+
+        let expected = HouseworkDetailViewModel.State(
+            item: .init(originalItem: laundry, isRegistered: false),
+            error: .noNetwork
+        )
+        #expect(viewModel.state == expected)
+        await tasks.waitUntilIdle()
     }
 
     @Test("処理が終わって呼び出し側へ返した後は、操作を受け付けない")
@@ -374,6 +390,17 @@ struct HouseworkDetailViewModelTest {
         onFinish: @escaping @MainActor (HouseworkDetailViewModel.Outcome) -> Void = { _ in }
     ) -> HouseworkDetailViewModel {
         fixture.makeViewModel(item: item, storedItems: storedItems, commandClient: commandClient, onFinish: onFinish)
+    }
+
+    /// 表示の状態が次に変わるまで待つ
+    private func nextStateChange(of viewModel: HouseworkDetailViewModel) async {
+        await withCheckedContinuation { continuation in
+            withObservationTracking {
+                _ = viewModel.state
+            } onChange: {
+                continuation.resume()
+            }
+        }
     }
 
     /// 家事のリスナーに`stream`を流すStoreで作る

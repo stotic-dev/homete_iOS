@@ -3,61 +3,45 @@
 //  LocalPackage
 //
 
-import HometeDomainUI
+import HometeAppCore
 import HometeDomain
+import HometeDomainUI
 import HometeUI
 import SettingFeatureUI
 import SwiftUI
 
-/// 問い合わせの作成画面（シート）
+/// 問い合わせを作るシート
 struct InquiryCreationScreen: View {
 
-    @Environment(\.dismiss) var dismiss
-
-    @State var store: InquiryCreationStore
-    @State var isPresentedDiscardConfirm = false
-
-    let onCreate: (Inquiry) -> Void
-
-    /// - Parameter onCreate: 作った問い合わせを受け取る。シートは閉じてから呼ぶ
-    static func make(onCreate: @escaping (Inquiry) -> Void) -> some View {
-        DependenciesInjectLayer {
-            InquiryCreationScreen(store: .init(inquiryClient: $0.inquiryClient), onCreate: onCreate)
-        }
-    }
-
-    init(store: InquiryCreationStore, onCreate: @escaping (Inquiry) -> Void) {
-        _store = State(initialValue: store)
-        self.onCreate = onCreate
-    }
+    let viewModel: InquiryCreationViewModel
 
     var body: some View {
         NavigationStack {
             InquiryCreationView(
-                category: $store.category,
-                bodyText: $store.submission.body,
-                bodyValidation: store.submission.bodyValidation,
-                canSubmit: store.canSubmit,
-                isSending: store.submission.isSending,
-                onTapClose: { tappedCloseButton() },
-                onTapSubmit: { tappedSubmitButton() }
+                category: category,
+                bodyText: bodyText,
+                bodyValidation: viewModel.state.submission.bodyValidation,
+                canSubmit: viewModel.canSubmit,
+                isSending: viewModel.state.submission.isSending,
+                onTapClose: { viewModel.send(.closeTapped) },
+                onTapSubmit: { viewModel.send(.submitTapped) }
             )
         }
         // 入力の途中でシートを下げて、書いた内容を失わないようにする
-        .interactiveDismissDisabled(store.hasInput || store.submission.isSending)
+        .interactiveDismissDisabled(viewModel.isDismissDisabled)
         .confirmationDialog(
             Text("入力した内容を破棄しますか？", bundle: #bundle),
-            isPresented: $isPresentedDiscardConfirm,
+            isPresented: isPresentedDiscardConfirm,
             titleVisibility: .visible
         ) {
             Button(.localized("破棄する"), role: .destructive) {
-                dismiss()
+                viewModel.send(.discardConfirmed)
             }
         }
         .alert(
             Text("送信できませんでした", bundle: #bundle),
             isPresented: isPresentedFailure,
-            presenting: store.submission.failure
+            presenting: viewModel.state.submission.failure
         ) { _ in
             Button(.localized("OK")) {}
         } message: { failure in
@@ -68,39 +52,41 @@ struct InquiryCreationScreen: View {
 
 }
 
-// MARK: - 表示内容
-
 private extension InquiryCreationScreen {
 
-    var isPresentedFailure: Binding<Bool> {
-        .init {
-            store.submission.failure != nil
+    var category: Binding<InquiryCategory?> {
+        Binding {
+            viewModel.state.category
+        } set: { category in
+            viewModel.send(.categorySelected(category))
+        }
+    }
+
+    var bodyText: Binding<String> {
+        Binding {
+            viewModel.state.submission.body
+        } set: { body in
+            viewModel.send(.bodyChanged(body))
+        }
+    }
+
+    var isPresentedDiscardConfirm: Binding<Bool> {
+        Binding {
+            viewModel.state.isPresentedDiscardConfirm
         } set: { isPresented in
             if !isPresented {
-                store.submission.failure = nil
+                viewModel.send(.discardConfirmDismissed)
             }
         }
     }
 
-}
-
-// MARK: - プレゼンテーションロジック
-
-private extension InquiryCreationScreen {
-
-    func tappedCloseButton() {
-        if store.hasInput {
-            isPresentedDiscardConfirm = true
-        } else {
-            dismiss()
-        }
-    }
-
-    func tappedSubmitButton() {
-        Task {
-            guard let inquiry = await store.submit() else { return }
-            dismiss()
-            onCreate(inquiry)
+    var isPresentedFailure: Binding<Bool> {
+        Binding {
+            viewModel.state.submission.failure != nil
+        } set: { isPresented in
+            if !isPresented {
+                viewModel.send(.failureDismissed)
+            }
         }
     }
 

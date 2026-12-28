@@ -10,7 +10,7 @@ extension AppIntrospector {
 
     static let thanksTargetListActionNames: Set<String> = [
         "sendThanks", "openThanks", "startSelecting", "stopSelecting", "select", "deselect", "sendBulkThanks",
-        "inputMessage", "send",
+        "inputMessage", "send", "openPastList",
     ]
 
     func thanksTargetListSnapshot(_ root: AgentSession.ThanksTargetListRoot, calendar: Calendar) -> AppSnapshot {
@@ -185,6 +185,70 @@ extension AppIntrospector {
     private func thanksSheetDisappearedIfNeeded(_ list: ThanksTargetListViewModel<some Any>) {
         guard list.thanks == nil, list.state.hasPendingThanksFeedback else { return }
         list.send(.thanksDisappeared)
+    }
+
+}
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// ありがとうを伝えられる家事の一覧（今日・過去）。開く元の代役は置かない
+    /// - Parameter openPastList: 今日の一覧の「昨日までの家事を見る」で、過去の一覧をpushする処理。
+    ///   一覧を一番下に出すとき（開く元の画面が無いとき）は`nil`で、押す操作を並べない
+    static func thanksTargetList(
+        _ list: AgentSession.ThanksTargetListRoot,
+        calendar: Calendar,
+        openPastList: (@MainActor () -> Void)? = nil
+    ) -> Self {
+        Self(
+            screen: { $0.thanksTargetListScreen(list) },
+            snapshot: { introspector, _ in introspector.thanksTargetListSnapshot(list, calendar: calendar) },
+            actions: { introspector in
+                let actions = introspector.thanksTargetListActions(list)
+                // 「昨日までの家事を見る」は今日の一覧だけにあり、戻るボタンを押せるときと同じく、シート・アラート・複数選択モードの間は押せない
+                guard let openPastList, case .today = list, list.canGoBack else { return actions }
+                return actions + [
+                    AppIntrospector.AvailableAction(
+                        "openPastList",
+                        summary: "「昨日までの家事を見る」を押す（過去のありがとう漏れの一覧を開く）"
+                    ) { _ in
+                        openPastList()
+                    },
+                ]
+            },
+            didSettle: { $0.thanksSheetDisappearedIfNeeded(list) },
+            canGoBack: { _ in list.canGoBack },
+            coversTabBar: { _ in list.coversTabBar }
+        )
+    }
+
+}
+
+extension AgentSession.ThanksTargetListRoot {
+
+    /// メッセージを添えるシート・エラーのアラートを出しているか（複数選択モードでもタブバーは出たまま）
+    @MainActor
+    var coversTabBar: Bool {
+        switch self {
+        case let .today(list):
+            list.thanks != nil || list.state.error != nil
+
+        case let .past(list):
+            list.thanks != nil || list.state.error != nil
+        }
+    }
+
+    /// pushで開いたとき、戻るボタンを押せるか。メッセージを添えるシート・エラーのアラートを出している間と、
+    /// 複数選択モードの間（iOSは戻るボタンを隠す）は押せない
+    @MainActor
+    var canGoBack: Bool {
+        switch self {
+        case let .today(list):
+            list.thanks == nil && list.state.error == nil && !list.state.isSelecting
+
+        case let .past(list):
+            list.thanks == nil && list.state.error == nil && !list.state.isSelecting
+        }
     }
 
 }

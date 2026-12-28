@@ -28,6 +28,9 @@ func freePlanBoardDates() -> [String] {
     }
 }
 
+/// 無料プランで選べる日。保存期間の30日前から、7日先まで
+let freePlanSelectableDateRange = HouseworkBoardSnapshot.DateRange(start: "2025-12-02", end: "2026-01-08")
+
 func boardItem(
     _ id: String,
     title: String,
@@ -35,7 +38,8 @@ func boardItem(
     menuActions: [String],
     date: String = "2026-01-01",
     state: String = "incomplete",
-    executorIds: [String] = []
+    executorIds: [String] = [],
+    requesteeId: String? = nil
 ) -> HouseworkBoardItemSnapshot {
     .init(
         id: id,
@@ -44,13 +48,20 @@ func boardItem(
         state: state,
         date: date,
         executorIds: executorIds,
-        menuActions: menuActions
+        menuActions: menuActions,
+        requesteeId: requesteeId
     )
 }
 
+/// 未完了の家事の一覧（ダッシュボードからpushする）の、今日の未完了の家事のメニュー。お願いは出さない
 let todayIncompleteMenu = ["complete", "postponeToTomorrow", "remove"]
-let boardLaundry = boardItem("laundry", title: "洗濯", point: 10, menuActions: todayIncompleteMenu)
-let boardCleaning = boardItem("cleaning", title: "掃除", point: 20, menuActions: todayIncompleteMenu)
+/// 家事ボードの、今日のお願いしていない未完了の家事のメニュー
+let boardIncompleteMenu = ["complete", "request", "postponeToTomorrow", "remove"]
+let boardLaundry = boardItem("laundry", title: "洗濯", point: 10, menuActions: boardIncompleteMenu)
+let boardCleaning = boardItem("cleaning", title: "掃除", point: 20, menuActions: boardIncompleteMenu)
+/// 未完了の家事の一覧に並ぶ洗濯・掃除
+let listLaundry = boardItem("laundry", title: "洗濯", point: 10, menuActions: todayIncompleteMenu)
+let listCleaning = boardItem("cleaning", title: "掃除", point: 20, menuActions: todayIncompleteMenu)
 /// パートナーが完了にした料理。自分は手伝った人に足せる
 func boardCooking(
     menuActions: [String] = ["sendThanks", "addHelper", "redo", "returnToIncomplete"]
@@ -62,7 +73,7 @@ let boardTrashYesterday = boardItem(
     "trash-yesterday",
     title: "ゴミ出し",
     point: 5,
-    menuActions: ["complete", "postponeToToday", "remove"],
+    menuActions: ["complete", "request", "postponeToToday", "remove"],
     date: "2025-12-31"
 )
 
@@ -87,6 +98,7 @@ func freePlanBoard(
     .init(
         selectedDate: selectedDate,
         dates: freePlanBoardDates(),
+        selectableDateRange: freePlanSelectableDateRange,
         hasStorageLimit: true,
         pastIncompleteDates: pastIncompleteDates,
         selectedTab: selectedTab,
@@ -110,7 +122,13 @@ func freePlanBoard(
 ///   - complete: 未完了の家事が並んでいるか
 ///   - sendThanks: ハートを押せる家事が並んでいるか
 ///   - menu: メニューを出せる家事が並んでいるか
-func boardDefaultActions(complete: Bool = true, sendThanks: Bool = false, menu: Bool = true) -> [ActionDescriptor] {
+///   - openDetail: 家事が1件でも並んでいるか（行を押して家事詳細を開ける）
+func boardDefaultActions(
+    complete: Bool = true,
+    sendThanks: Bool = false,
+    menu: Bool = true,
+    openDetail: Bool = true
+) -> [ActionDescriptor] {
     var actions = boardHeaderActions + [
         ActionDescriptor(name: "startSelecting", summary: "「選択」を押す（複数選択のモードに入る）"),
         ActionDescriptor(name: "openTemplate", summary: "家事テンプレートのボタンを押す"),
@@ -130,17 +148,22 @@ func boardDefaultActions(complete: Bool = true, sendThanks: Bool = false, menu: 
             arguments: ["id"]
         ))
     }
+    if openDetail {
+        actions.append(boardOpenDetailAction)
+    }
     if menu {
         actions.append(boardMenuAction)
     }
     return actions
 }
 
+let boardOpenDetailAction = ActionDescriptor(name: "openDetail", summary: "家事の行を押す（家事詳細を開く）", arguments: ["id"])
+
 /// 日付の見出し・タブの操作（無料プラン）。選択モードでも並ぶ
 let boardHeaderActions = [
     ActionDescriptor(
         name: "selectDate",
-        summary: "日付の一覧で日を押す（yyyy-MM-dd。houseworkBoard.dates のどれか）",
+        summary: "日付の一覧で日を押す（yyyy-MM-dd。houseworkBoard.selectableDateRange の範囲の日。両端の選べない日は押せない）",
         arguments: ["date"]
     ),
     ActionDescriptor(name: "selectTab", summary: "タブを切り替える（incomplete・completed）", arguments: ["tab"]),

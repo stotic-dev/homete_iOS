@@ -12,7 +12,7 @@ import SwiftUI
 ///
 /// 渡されたサマリーを描画してタップを伝えるだけで、シートの表示や画面遷移は呼び出し側が行う。
 /// チュートリアルでも同じViewにサンプルの家事を渡して表示する。
-public struct TodayHouseworkSummaryContent<RowMenu: View>: View {
+public struct TodayHouseworkSummaryContent<RowMenu: View, ProfileIconContent: View>: View {
 
     let summary: TodayHouseworkSummary
     /// 割合グラフの凡例に出すメンバー
@@ -24,6 +24,8 @@ public struct TodayHouseworkSummaryContent<RowMenu: View>: View {
     let onTapShowMore: () -> Void
     /// 未完了の家事を長押ししたときと、その他ボタンのメニューの中身
     @ViewBuilder let rowMenu: (HouseworkBoardItem) -> RowMenu
+    /// 分担の一覧に出すメンバーのプロフィール画像。保存先から読み込むため、ロジックを持つ側（`HomeFeature`）が渡す
+    let profileIcon: (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
 
     public init(
         summary: TodayHouseworkSummary,
@@ -32,8 +34,10 @@ public struct TodayHouseworkSummaryContent<RowMenu: View>: View {
         onTapItem: @escaping (HouseworkBoardItem) -> Void,
         onTapComplete: @escaping (HouseworkBoardItem) -> Void,
         onTapShowMore: @escaping () -> Void,
-        @ViewBuilder rowMenu: @escaping (HouseworkBoardItem) -> RowMenu
+        @ViewBuilder rowMenu: @escaping (HouseworkBoardItem) -> RowMenu,
+        @ViewBuilder profileIcon: @escaping (_ storagePath: String?, _ diameter: CGFloat) -> ProfileIconContent
     ) {
+        self.profileIcon = profileIcon
         self.summary = summary
         self.members = members
         self.onTapRegister = onTapRegister
@@ -121,17 +125,21 @@ private extension TodayHouseworkSummaryContent {
         if contributions.contains(where: { $0.completedCount > 0 }) {
             // ポイントが0の家事だけのときも分担が見えるよう、件数で塗り分ける
             let usesPoint = contributions.contains { $0.point > 0 }
-            MemberShareSummary(items: contributions.map { contribution in
-                .init(
-                    id: contribution.userId,
-                    name: contribution.userName,
-                    value: usesPoint ? contribution.point : contribution.completedCount,
-                    detail: .localized(
-                        "\(contribution.completedCount)件・\(contribution.point)pt",
-                        comment: "メンバーが終えた家事の件数と、もらったポイント"
+            MemberShareSummary(
+                items: contributions.map { contribution in
+                    .init(
+                        id: contribution.userId,
+                        name: contribution.userName,
+                        value: usesPoint ? contribution.point : contribution.completedCount,
+                        detail: .localized(
+                            "\(contribution.completedCount)件・\(contribution.point)pt",
+                            comment: "メンバーが終えた家事の件数と、もらったポイント"
+                        ),
+                        profileImageStoragePath: members.member(contribution.userId)?.profileImageStoragePath
                     )
-                )
-            })
+                },
+                profileIcon: profileIcon
+            )
         }
     }
 
@@ -203,6 +211,7 @@ private extension TodayHouseworkSummaryContent {
             onTapRow: { onTapItem(item) },
             onTapThanks: nil,
             onTapComplete: { onTapComplete(item) },
+            requestInfo: .make(item: item.originalItem, memberList: members),
             menuContent: { rowMenu(item) }
         )
     }
@@ -225,7 +234,8 @@ private extension TodayHouseworkSummaryContent {
             onTapItem: { _ in },
             onTapComplete: { _ in },
             onTapShowMore: {},
-            rowMenu: { _ in EmptyView() }
+            rowMenu: { _ in EmptyView() },
+            profileIcon: ProfileIcon.preview
         )
         .padding(.horizontal, .space16)
     }
@@ -269,7 +279,8 @@ private extension TodayHouseworkSummaryContent {
             onTapItem: { _ in },
             onTapComplete: { _ in },
             onTapShowMore: {},
-            rowMenu: { _ in EmptyView() }
+            rowMenu: { _ in EmptyView() },
+            profileIcon: ProfileIcon.preview
         )
         .padding(.horizontal, .space16)
     }
@@ -318,7 +329,11 @@ private extension TodayHouseworkSummaryContent {
             ),
             members: .init(
                 value: [
-                    .init(id: "ownUserId", userName: "自分"),
+                    .init(
+                        id: "ownUserId",
+                        userName: "自分",
+                        profileImageStoragePath: "Account/ownUserId/ProfileImages/a.jpg"
+                    ),
                     .init(id: "otherUserId", userName: "同居人"),
                 ],
                 ownId: "ownUserId"
@@ -327,7 +342,8 @@ private extension TodayHouseworkSummaryContent {
             onTapItem: { _ in },
             onTapComplete: { _ in },
             onTapShowMore: {},
-            rowMenu: { _ in EmptyView() }
+            rowMenu: { _ in EmptyView() },
+            profileIcon: ProfileIcon.preview
         )
         .padding(.horizontal, .space16)
     }
@@ -399,7 +415,8 @@ private extension TodayHouseworkSummaryContent {
             onTapItem: { _ in },
             onTapComplete: { _ in },
             onTapShowMore: {},
-            rowMenu: { _ in EmptyView() }
+            rowMenu: { _ in EmptyView() },
+            profileIcon: ProfileIcon.preview
         )
         .padding(.horizontal, .space16)
     }

@@ -7,6 +7,8 @@
 > 画面単位のViewModelを`HometeAppCore`に置き、CLIと行動テストから動かしている経緯は [ADR-0072](adr/0072-app-core-view-models-and-behavior-cli.md) を参照。
 > 端末内の保存先（GRDB・UserDefaults）を`InfraPackage`の`HometePersistence`に分け、Linuxでは`HometePersistence`だけを解決・ビルドする経緯は [ADR-0080](adr/0080-split-persistence-target-and-linux-behavior-ci.md) を参照。
 > Firestore・Functionsを使うClientの実装を`AppRoot`から`HometeFirebaseClients`へ移し、AppRootを通さずに使えるようにしている経緯は [ADR-0081](adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md) を参照。
+> 一番下の画面を、画面ごとの名前・状態・操作の求め方を持つstructにしてCLIへ載せている経緯は [ADR-0085](adr/0085-introspection-root-as-per-screen-closures.md)、画面をまたぐpushを`screenStack`で表している経緯は [ADR-0086](adr/0086-cross-screen-navigation-in-cli-screen-stack.md) を参照。
+> P2P（Multipeer Connectivity）を`P2PSessionClient`の境界の外に置き、パートナー登録の状態をViewModelで持つ経緯は [ADR-0084](adr/0084-p2p-session-client-boundary.md) を参照。
 > 家事メモの部品を、単独の遷移先を持たない`HouseworkMemoFeature`にまとめ、Feature間の依存の例外にしている経緯は [ADR-0076](adr/0076-housework-memo-feature-as-shared-parts.md) を参照。
 
 ## パッケージ構成
@@ -35,8 +37,8 @@ AgentToolsPackageの行動テストは`make test-affected`の対象にならな�
 | モジュール | 役割 | 依存先 |
 |---|---|---|
 | `HometeModel` | UIが使う値型のドメインモデル（`HouseworkItem`・`LoginContext`・`DomainError`、Featureが表示に使う`HouseworkBoardItem`・`TemplateItemEditInput`など）。Store・UseCase・Clientは置かない | なし（最下層） |
-| `HometeDomain` | UIが使わない値型（AnalyticsLog・RemoteConfigなど）・Clientプロトコル・Store・UseCase・AppRoute。`HometeModel`を再公開する。SwiftUIはimportしない | `HometeModel` |
-| `HometeAppCore` | 画面単位のViewModel（`TodayHouseworkViewModel`・`HouseworkCompleteViewModel`・`HouseworkMemoEditViewModel`・`HouseworkTemplateViewModel`・`HouseworkTemplateItemEditViewModel`）と、Feature固有のStore（`ContributionStore`・`PaywallStore`・`HouseworkTemplateEditStore`など）・`HouseworkListStore`の画面向けの拡張。非同期の処理を追跡する`TaskTracker`。SwiftUIはimportしない | `HometeDomain` |
+| `HometeDomain` | UIが使わない値型（AnalyticsLog・RemoteConfigなど）・Clientプロトコル（P2Pの送受信を包む`P2PSessionClient`も。[ADR-0084](adr/0084-p2p-session-client-boundary.md)）・Store・UseCase・AppRoute。`HometeModel`を再公開する。SwiftUIはimportしない | `HometeModel` |
+| `HometeAppCore` | 画面単位のViewModel（機能ごとのフォルダに置く。家事（今日の家事・完了にするシート・家事詳細・家事ボード・未完了の家事の一覧・ありがとう）・家事メモ・家事テンプレート・いつもの家事・ホーム（ダッシュボード）・貢献度・設定（プロフィール・通知・お問い合わせ・サブスクリプションの管理・デバッグメニュー）・ペイウォール・お知らせ・ログイン前の説明とApple連携・オンボーディング・同居人の登録（P2P）と招待からの参加・起動（`AppLaunchViewModel`）・ログイン後のタブ（`AppTabViewModel`。タブの選択と招待リンクからの参加画面））、画面をまたぐpushの並び（`Navigation`の`ScreenNavigationPath`）と、Feature固有のStore（`ContributionStore`・`PaywallStore`・`HouseworkTemplateEditStore`など）・`HouseworkListStore`の画面向けの拡張。非同期の処理を追跡する`TaskTracker`。SwiftUIはimportしない | `HometeDomain` |
 | `HometeLocalNotification` | ふりかえり通知（ローカル通知・App Group の設定保存）と、メンテナンス中かどうかの共有（`MaintenanceStateClient`、[ADR-0055](adr/0055-maintenance-mode-with-remote-config.md)）の liveValue 実装。Notification Service Extension からも使うため Firebase に依存させない（[ADR-0021](adr/0021-daily-completion-reminder-on-device.md)） | `HometeDomain` |
 | `HometeLiveActivity` | ありがとうを促すLive Activityの`ActivityAttributes`（`ThanksReminderAttributes`）。アプリ本体とWidget Extensionで共有するため Firebase に依存させない。ActivityKitはmacOSで使えないため、中身は`#if os(iOS)`で囲む（[ADR-0073](adr/0073-thanks-live-activity-push-to-start.md)） | なし |
 | `HometeAppIntents` | Siri・Spotlight・ショートカットAppから実行するApp Intent・Entity。Firebase の実装はアプリから`AppDependencyManager`経由で受け取るため`HometeInfrastructure`に依存させない（[ADR-0044](adr/0044-app-intents-headless-usecase-and-title-keyed-entity.md)） | `HometeDomain`, `HometeAppCore` |
@@ -50,11 +52,11 @@ AgentToolsPackageの行動テストは`make test-affected`の対象にならな�
 | `HometePersistence`（InfraPackage） | 端末内の保存先。SQLite（`AppDatabase`・家事の入力履歴、[ADR-0031](adr/0031-housework-entry-history-in-sqlite.md)）と、UserDefaultsだけを使うClientの liveValue 実装。置き場所・使う`UserDefaults`を渡せる（`AppDatabase(location:)`・`live(userDefaults:)`）。Linuxでもビルドできる | `HometeDomain`, GRDB |
 | `HometeEmulatorSupport`（InfraPackage） | Firebase Emulator SuiteのREST APIの道具。向き先（環境変数）、Firestoreの消去・シード、Codable → Firestoreの値の変換、Authのユーザー作成と署名の無いカスタムトークン。Firebase SDKに依存させず、Linuxでもビルドできる（[ADR-0081](adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)） | なし |
 | `HometeFirebaseClients`（InfraPackage） | Firestore・Functions（とAuth）を使うClientの liveValue 実装と、`FirestoreService`・`FunctionsService`。CLI・行動テストからエミュレーターに向けて使えるよう、広告・RevenueCat・UIPackageに依存させない（[ADR-0081](adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)） | `HometeDomain`, FirebaseAuth・FirebaseFirestore・FirebaseFunctions |
-| `HometeInfrastructure`（InfraPackage） | それ以外のFirebase（Messaging・Analytics・Remote Config・App Check・Storage）・広告・RevenueCat・SignInWithAppleのServiceと設定 | `HometeDomain`, Firebase SDK, AdMob, UMP, RevenueCat |
+| `HometeInfrastructure`（InfraPackage） | それ以外のFirebase（Messaging・Analytics・Remote Config・App Check・Storage）・広告・RevenueCat・SignInWithApple・P2P（MultipeerConnectivity。[ADR-0084](adr/0084-p2p-session-client-boundary.md)）のServiceと設定 | `HometeDomain`, Firebase SDK, AdMob, UMP, RevenueCat |
 | `HometeEmulatorClients`（InfraPackage） | `HometeFirebaseClients`のClientをFirebase Emulator Suiteに向ける（`EmulatorFirebase`）。`demo-homete`の`FirebaseApp`の構成、ダミーのApp Check、署名の無いカスタムトークンでのサインイン、書き込み・購読の反映待ち。Linuxではマニフェストに書かない（[ADR-0081](adr/0081-switch-behavior-test-backend-between-fixture-and-emulator.md)） | `HometeFirebaseClients`, `HometeEmulatorSupport`, `HometeDomain`, FirebaseAppCheck・FirebaseAuth・FirebaseFirestore・FirebaseFunctions |
 | `AppRoot`（InfraPackage） | RootView・AppTabView・依存の注入（`HometeDomainUI`の`DependenciesInjectLayer`を使う）・RouteResolverInjection | `HometeDomain`, `HometeAppCore`, `HometeDomainUI`, `HometeUI`, 全 Feature, `HometeFirebaseClients`, `HometeInfrastructure`, `HometePersistence`, `HometeLocalNotification`, `HometeAppIntents`, `HometeAppIntentsUI` |
-| `HometeIntrospection`（AgentToolsPackage） | ViewModelの今の画面・状態・実行できる操作をJSONにし、JSONの操作をViewModelの`send(_:)`へ渡す | `HometeAppCore`, `HometeDomain` |
-| `HometeScenarioSupport`（AgentToolsPackage） | シナリオごとの端末内の保存先（`ScenarioStorage`。本物の`HometePersistence`に渡す）、Firestoreなどのfixture（`FixtureHouseworkBackend`・`FixtureHouseworkTemplateBackend`）、メモの編集シートを開く元の画面の代役（`FixtureMemoEditHost`）と`Scenario`。シナリオの外部依存の向き先（`ScenarioBackend`）と、エミュレーターに入れるシード（`ScenarioSeed`） | `HometeIntrospection`, `HometeAppCore`, `HometeDomain`, `HometePersistence`, `HometeEmulatorSupport` |
+| `HometeIntrospection`（AgentToolsPackage） | ViewModelの今の画面・状態・実行できる操作をJSONにし、JSONの操作をViewModelの`send(_:)`へ渡す。一番下の画面は画面ごとに`AgentSession.Root`（`AppIntrospector+<画面>.swift`）で組み立て、pushで重ねた画面は`screenStack`に出す（[ADR-0085](adr/0085-introspection-root-as-per-screen-closures.md)・[ADR-0086](adr/0086-cross-screen-navigation-in-cli-screen-stack.md)） | `HometeAppCore`, `HometeDomain` |
+| `HometeScenarioSupport`（AgentToolsPackage） | シナリオごとの端末内の保存先（`ScenarioStorage`。本物の`HometePersistence`に渡す）、Firestore・Functions・購入・認証・P2Pなどのfixture（`FixtureXxxBackend`）、開く元の画面がCLIに無いときの代役（`FixtureXxxHost`）と`Scenario`（画面ごとに`Scenario+<画面>.swift`）。一覧は [doc/tech/agent-cli.md](tech/agent-cli.md) の「外部依存と保存先」。シナリオの外部依存の向き先（`ScenarioBackend`）と、エミュレーターに入れるシード（`ScenarioSeed`） | `HometeIntrospection`, `HometeAppCore`, `HometeDomain`, `HometePersistence`, `HometeEmulatorSupport` |
 | `HometeScenarioEmulator`（AgentToolsPackage） | シナリオの環境をエミュレーターに向けて作る（`Scenario.makeEmulatorEnvironment`）。シードを入れて本人でサインインし、本物のClientで`AgentSession`を作る | `HometeScenarioSupport`, `HometeEmulatorClients`, `HometeDomain` |
 | `HometeCLI`（AgentToolsPackage） | `homete-cli`。標準入力のコマンドを受け、標準出力へJSONを返す。macOSでは`--backend emulator`でエミュレーターに向けられる | `HometeIntrospection`, `HometeScenarioSupport`, `HometeScenarioEmulator`・`HometeKeychainShim`（macOSだけ） |
 | `HometeKeychainShim`（AgentToolsPackage/KeychainShim） | Keychainの汎用パスワードの項目をプロセスの中のメモリに置き換えるCのライブラリ（`.dynamic`）。署名していないmacOSのCLI・`swift test`でFirebaseAuthを動かすため。別のパッケージにしているのは、dyldのinterposeが起動時に読み込む動的ライブラリでしか効かないため | Security |
@@ -84,7 +86,7 @@ HouseworkMemoは単独の遷移先（Route）を持たず、家事（Housework�
 LocalPackage/Sources/
   ├── HometeModel/          UIが使う値型（Featureが表示に使う値型はFeature名のフォルダ）・プレビュー/テスト用データ（Utilities/DebugHelper）
   ├── HometeDomain/         UIが使わない値型・Client Protocols + previewValue・Stores・UseCase・AppRoute
-  ├── HometeAppCore/        画面単位のViewModel・Feature固有のStore・TaskTracker
+  ├── HometeAppCore/        画面単位のViewModel（機能ごとのフォルダ）・Feature固有のStore・ScreenNavigationPath・TaskTracker
   ├── HometeLocalNotification/
   ├── HometeLiveActivity/   ThanksReminderAttributes（アプリとWidget Extensionで共有）
   └── HometeAppIntents/     Intent（AppIntent）/ Entity / Service（App Intentsに依存しない判定）/ HometeAppIntentsConfigurator
@@ -108,8 +110,8 @@ InfraPackage/Sources/
   └── AppRoot/              RootView / AppTabView / LaunchScreenView・RouteResolverInjection
 
 AgentToolsPackage/
-  ├── Sources/HometeIntrospection/ AppIntrospector・AppSnapshot・AgentSession
-  ├── Sources/HometeScenarioSupport/ Scenario・ScenarioBackend・ScenarioSeed・FixtureHouseworkBackend
+  ├── Sources/HometeIntrospection/ AppIntrospector（画面ごとのAppIntrospector+<画面>）・AppSnapshot・<画面>Snapshot・ScreenName・AgentSession（+Push）
+  ├── Sources/HometeScenarioSupport/ Scenario（画面ごとのScenario+<画面>）・ScenarioBackend・ScenarioSeed・FixtureXxxBackend・FixtureXxxHost
   ├── Sources/HometeScenarioEmulator/ Scenario.makeEmulatorEnvironment
   ├── Sources/HometeCLI/    homete-cli
   ├── KeychainShim/         HometeKeychainShim（macOSだけ。Keychainをメモリ上の保存に差し替える）

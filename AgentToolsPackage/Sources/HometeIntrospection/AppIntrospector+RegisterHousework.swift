@@ -14,7 +14,8 @@ extension AppIntrospector {
         "openRegister", "selectTab", "toggleFrequent", "manageFrequent", "inputTitle", "selectPoint",
         "toggleSaveAsFrequent", "showFrequentLimit", "selectCategory", "useHistory", "queue", "showPending",
         "removePending", "register", "cancel", "confirmDiscard", "cancelDiscard", "showPremium", "closeAlert",
-        "closePaywall", "closeManagement", "close", "dismiss", "dismissError", "openMemo",
+        "closePaywall", "closeManagement", "close", "dismiss", "dismissError", "openMemo", "addImage", "removeImage",
+        "pickImages", "takePhoto", "confirmRemoveImage", "cancelRemoveImage", "closeImageAlert", "selectRequestee",
     ]
 
     func registerHouseworkScreen(_ host: any RegisterHouseworkHosting) -> ScreenName {
@@ -47,7 +48,14 @@ extension AppIntrospector {
         // 登録・画像の読み込みの途中は、全画面の通信中の表示で操作できない
         guard !state.isProcessing else { return [] }
         if let presentation = state.presentation {
-            return registerPresentationActions(presentation, register: register)
+            return registerPresentationActions(presentation, register: register, host: host)
+        }
+        if state.imageError != nil {
+            return [
+                AvailableAction("closeImageAlert", summary: "画像を追加できなかったことを伝えるアラートを閉じる") { _ in
+                    register.send(.imageErrorDismissed)
+                },
+            ]
         }
         if state.error != nil {
             return [
@@ -65,15 +73,18 @@ extension AppIntrospector {
 
 private extension AppIntrospector {
 
-    /// 画像を選ぶ画面・画像を外す確認は、CLIでは画像を添える操作を出していないので出てこない
     func registerPresentationActions(
         _ presentation: RegisterHouseworkViewModel.Presentation,
-        register: RegisterHouseworkViewModel
+        register: RegisterHouseworkViewModel,
+        host: any RegisterHouseworkHosting
     ) -> [AvailableAction] {
         let dismissed: @MainActor () -> Void = { register.send(.presentationDismissed(presentation)) }
         switch presentation {
         case .pendingEntries:
             let ids = Set(register.pendingEntries.map { RegisterHouseworkSnapshot.pendingEntryId($0.source) })
+            let close = AvailableAction("close", summary: "登録予定の一覧を閉じる") { _ in dismissed() }
+            // 最後の1件を取り消すと一覧は空のまま残る。消す行が無いので、閉じる操作だけを並べる
+            guard !ids.isEmpty else { return [close] }
             return [
                 AvailableAction(
                     "removePending",
@@ -86,7 +97,7 @@ private extension AppIntrospector {
                     }) else { return }
                     register.send(.pendingEntryRemoved(entry))
                 },
-                AvailableAction("close", summary: "登録予定の一覧を閉じる") { _ in dismissed() },
+                close,
             ]
 
         case .discardConfirmation:
@@ -112,6 +123,11 @@ private extension AppIntrospector {
                 },
             ]
 
+        case let .requestFailureAlert(alsoFrequentSaveFailed):
+            return [AvailableAction("closeAlert", summary: "お願いできなかったことを伝えるアラートで「OK」を押す") { _ in
+                register.send(.requestFailureConfirmed(alsoFrequentSaveFailed: alsoFrequentSaveFailed))
+            }]
+
         case .frequentLimitPaywall, .imagePaywall:
             return [AvailableAction("closePaywall", summary: "ペイウォールを閉じる") { _ in dismissed() }]
 
@@ -119,7 +135,7 @@ private extension AppIntrospector {
             return [AvailableAction("closeManagement", summary: "いつもの家事の管理画面を閉じる") { _ in dismissed() }]
 
         case .imagePicker, .imageRemoveConfirmation:
-            return []
+            return registerImagePresentationActions(presentation, register: register, host: host)
         }
     }
 
@@ -158,6 +174,9 @@ private extension AppIntrospector {
         case .manual:
             actions += registerManualTabActions(register)
         }
+        if let selectRequestee = registerSelectRequesteeAction(register) {
+            actions.append(selectRequestee)
+        }
         if !register.pendingEntries.isEmpty {
             actions.append(AvailableAction("showPending", summary: "登録予定のボタンを押す（登録予定の一覧を出す）") { _ in
                 register.send(.pendingEntriesTapped)
@@ -178,6 +197,26 @@ private extension AppIntrospector {
             })
         }
         return actions
+    }
+
+    /// お願いする人を選ぶ操作
+    /// - Note: iOSでは、お願いの対象になる家事（その日の家事）が登録予定にあって、お願いできる同居人がいるときだけ、
+    ///   お願いする人を選ぶボタンが浮かぶ（くり返す家事だけのときは出さない）
+    func registerSelectRequesteeAction(_ register: RegisterHouseworkViewModel) -> AvailableAction? {
+        guard register.canSelectRequestee else { return nil }
+        let candidateIds = Set(register.requestCandidates.map(\.id))
+
+        return AvailableAction(
+            "selectRequestee",
+            summary: "お願いする人を選ぶ（userIdはrequestCandidateIdsのどれか。空ならお願いしない。くり返す家事はお願いしない）",
+            arguments: ["userId"]
+        ) { arguments throws(IntrospectionError) in
+            let userId = arguments["userId", default: ""]
+            guard userId.isEmpty || candidateIds.contains(userId) else {
+                throw IntrospectionError(code: .invalidArguments, message: "userId は requestCandidateIds のどれかか、空です")
+            }
+            register.send(.requesteeSelected(userId.isEmpty ? nil : userId))
+        }
     }
 
     func registerFrequentTabActions(_ register: RegisterHouseworkViewModel) -> [AvailableAction] {
@@ -218,6 +257,7 @@ private extension AppIntrospector {
                 register.send(.memoTapped)
             },
         ]
+        actions += registerImageActions(register)
         actions += registerSaveAsFrequentActions(register)
         if !register.state.history.items.isEmpty {
             let titles = Set(register.state.history.items.map(\.title))
@@ -273,6 +313,20 @@ private extension AppIntrospector {
                 },
             ]
         }
+    }
+
+}
+
+@MainActor
+public extension AgentSession.Root {
+
+    /// 家事の登録シートを開く元の画面
+    static func registerHousework(_ host: any RegisterHouseworkHosting) -> Self {
+        Self(
+            screen: { $0.registerHouseworkScreen(host) },
+            snapshot: { $0.registerHouseworkSnapshot(host, actions: $1) },
+            actions: { $0.registerHouseworkActions(host) }
+        )
     }
 
 }

@@ -21,6 +21,8 @@ public struct HouseworkBoardItemSnapshot: Codable, Equatable, Sendable {
     public var executorIds: [String]
     /// 行のメニュー（長押し・その他ボタン）に出す操作（`HouseworkQuickAction`の名前）
     public var menuActions: [String]
+    /// お願いされた人のユーザーID。お願いしていなければ`nil`
+    public var requesteeId: String?
 
     public init(
         id: String,
@@ -29,7 +31,8 @@ public struct HouseworkBoardItemSnapshot: Codable, Equatable, Sendable {
         state: String,
         date: String,
         executorIds: [String],
-        menuActions: [String]
+        menuActions: [String],
+        requesteeId: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -38,6 +41,7 @@ public struct HouseworkBoardItemSnapshot: Codable, Equatable, Sendable {
         self.date = date
         self.executorIds = executorIds
         self.menuActions = menuActions
+        self.requesteeId = requesteeId
     }
 
     init(_ item: HouseworkBoardItem, menuActions: [HouseworkQuickAction], calendar: Calendar) {
@@ -48,7 +52,8 @@ public struct HouseworkBoardItemSnapshot: Codable, Equatable, Sendable {
             state: SnapshotName.houseworkState(item.state),
             date: SnapshotName.day(item.originalItem.indexedDate.value, calendar: calendar),
             executorIds: item.originalItem.executors.map(\.userId),
-            menuActions: menuActions.map(SnapshotName.quickAction)
+            menuActions: menuActions.map(SnapshotName.quickAction),
+            requesteeId: item.request?.requesteeId
         )
     }
 
@@ -56,6 +61,19 @@ public struct HouseworkBoardItemSnapshot: Codable, Equatable, Sendable {
 
 /// 家事ボードの画面
 public struct HouseworkBoardSnapshot: Codable, Equatable, Sendable {
+
+    /// 選べる日の範囲（両端を含む、`yyyy-MM-dd`）
+    public struct DateRange: Codable, Equatable, Sendable {
+
+        public var start: String
+        public var end: String
+
+        public init(start: String, end: String) {
+            self.start = start
+            self.end = end
+        }
+
+    }
 
     /// まとめて完了にできた家事
     public struct BulkCompletion: Codable, Equatable, Sendable {
@@ -72,8 +90,10 @@ public struct HouseworkBoardSnapshot: Codable, Equatable, Sendable {
 
     /// 選んでいる日（`yyyy-MM-dd`）
     public var selectedDate: String
-    /// 日付の一覧に並ぶ日（`yyyy-MM-dd`）
+    /// 日付の一覧に並ぶ日（`yyyy-MM-dd`）。両端には、選べない日（保存期間の外・先すぎる日）も並ぶ
     public var dates: [String]
+    /// 日付の一覧・カレンダーで選べる日の範囲。保存期間の外と、8日先からは選べない
+    public var selectableDateRange: DateRange
     /// 日付の一覧の先頭に保存期間の案内（「上限を増やす」）を出しているか
     public var hasStorageLimit: Bool
     /// 未完了の家事が残っている過去の日（`yyyy-MM-dd`）
@@ -112,6 +132,7 @@ public struct HouseworkBoardSnapshot: Codable, Equatable, Sendable {
     public init(
         selectedDate: String,
         dates: [String],
+        selectableDateRange: DateRange,
         hasStorageLimit: Bool,
         pastIncompleteDates: [String],
         selectedTab: String,
@@ -133,6 +154,7 @@ public struct HouseworkBoardSnapshot: Codable, Equatable, Sendable {
     ) {
         self.selectedDate = selectedDate
         self.dates = dates
+        self.selectableDateRange = selectableDateRange
         self.hasStorageLimit = hasStorageLimit
         self.pastIncompleteDates = pastIncompleteDates
         self.selectedTab = selectedTab
@@ -160,6 +182,7 @@ public struct HouseworkBoardSnapshot: Codable, Equatable, Sendable {
         self.init(
             selectedDate: day(state.dateList.selectedDate),
             dates: state.dateList.items.map { day($0.date) },
+            selectableDateRange: Self.selectableDateRange(state.dateList, calendar: calendar),
             hasStorageLimit: state.dateList.hasStorageLimit,
             pastIncompleteDates: board.pastIncompleteDates.sorted().map(day),
             selectedTab: SnapshotName.houseworkState(state.selectedState),
@@ -195,6 +218,14 @@ public struct HouseworkBoardSnapshot: Codable, Equatable, Sendable {
         case .register, .datePicker:
             nil
         }
+    }
+
+    private static func selectableDateRange(_ dateList: HouseworkDateList, calendar: Calendar) -> DateRange {
+        let range = dateList.selectableRange(calendar: calendar)
+        return DateRange(
+            start: SnapshotName.day(range.lowerBound, calendar: calendar),
+            end: SnapshotName.day(range.upperBound, calendar: calendar)
+        )
     }
 
     private static func paywallStep(_ fullScreen: HouseworkBoardViewModel.FullScreen) -> String? {
@@ -248,6 +279,7 @@ extension SnapshotName {
         ("remove", .remove),
         ("sendThanks", .sendThanks),
         ("addHelper", .addHelper),
+        ("request", .request),
         ("redo", .redo),
         ("returnToIncomplete", .returnToIncomplete),
         ("postponeToTomorrow", .postponeToTomorrow),

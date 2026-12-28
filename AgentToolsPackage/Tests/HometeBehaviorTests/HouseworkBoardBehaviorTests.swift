@@ -63,7 +63,7 @@ struct HouseworkBoardBehaviorTests {
         // まわした先の家事のIDは、家事の一覧のStoreが毎回振り直すので、出てきた値を使う
         let snapshot = driver.snapshot
         let movedId = snapshot.houseworkBoard?.items.first?.id ?? ""
-        let moved = boardItem(movedId, title: "ゴミ出し", point: 5, menuActions: todayIncompleteMenu)
+        let moved = boardItem(movedId, title: "ゴミ出し", point: 5, menuActions: boardIncompleteMenu)
         let expected = AppSnapshot(
             currentScreen: .houseworkBoard,
             availableActions: boardDefaultActions(),
