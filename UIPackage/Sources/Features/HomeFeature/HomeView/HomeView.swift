@@ -222,10 +222,10 @@ private extension HomeView {
     /// - Note: オンボーディングを途中で抜けたユーザーにも権限を案内するため、着地のたびに実行する。
     ///         ただし通知権限はオンボーディングで案内済みなら`requestIfNeeded`側でスキップされる（直前のスキップ操作を尊重するため）。
     ///         いずれもOSの仕様上、決定済みの場合はダイアログが出ずに即座に完了する。
-    ///         ダイアログが重ならないよう、年齢区分の共有 → 通知権限 → 広告の同意（ATT含む）の順に直列で実行する。
-    ///         年齢区分は法令で求められる利用者にだけ求め、共有済みならシートは出ない
+    ///         ダイアログが重ならないよう、起動時に求めた年齢区分のシートが閉じるのを待ってから、
+    ///         通知権限 → 広告の同意（ATT含む）の順に直列で実行する
     func onAppear() async {
-        await ageRangeUseCase.requestIfRequired()
+        await ageRangeUseCase.waitUntilLaunchRequestFinished()
         await notificationPermissionUseCase.requestIfNeeded()
         await adsSetupUseCase.setup()
     }

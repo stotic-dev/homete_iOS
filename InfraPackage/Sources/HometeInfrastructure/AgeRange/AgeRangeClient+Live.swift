@@ -23,6 +23,10 @@ public extension AgeRangeClient {
 
 private extension AgeRangeClient {
 
+    /// シートを出す画面が見つかるまで待つ回数と間隔。起動直後はキーウィンドウがまだ無いことがあるため
+    static let presenterLookupAttempts = 20
+    static let presenterLookupInterval: Duration = .milliseconds(250)
+
     static func isEligibleForAgeFeatures() async -> Bool {
         guard #available(iOS 26.2, *) else { return false }
         do {
@@ -53,7 +57,7 @@ private extension AgeRangeClient {
     static func requestAgeRangeOnMain(ageGates: [Int]) async {
         guard #available(iOS 26.2, *),
               let threshold1 = ageGates.first,
-              let viewController = topViewController() else { return }
+              let viewController = await waitForPresenter() else { return }
         let rest = ageGates.dropFirst()
         do {
             _ = try await AgeRangeService.shared.requestAgeRange(
@@ -67,17 +71,36 @@ private extension AgeRangeClient {
         }
     }
 
-    /// シートを出す画面。シートの上に重ねられるよう、表示中のモーダルのいちばん上を返す
+    /// シートを出せる画面が見つかるまで待つ。見つからないまま決めた回数を過ぎたら`nil`を返す
     @MainActor
-    static func topViewController() -> UIViewController? {
+    static func waitForPresenter() async -> UIViewController? {
+        for _ in 0 ..< presenterLookupAttempts {
+            if let viewController = presentableViewController() {
+                return viewController
+            }
+            try? await Task.sleep(for: presenterLookupInterval)
+        }
+        print("[AgeRange] no view controller to present from")
+        return nil
+    }
+
+    /// キーウィンドウに載っていて、表示・非表示の切り替えの途中でない、いちばん上の画面
+    /// - Note: シートの上に重ねられるよう、表示中のモーダルのいちばん上を返す
+    @MainActor
+    static func presentableViewController() -> UIViewController? {
         var viewController = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
+            .filter { $0.activationState == .foregroundActive }
             .flatMap(\.windows)
             .first(where: \.isKeyWindow)?
             .rootViewController
         while let presented = viewController?.presentedViewController {
             viewController = presented
         }
+        guard let viewController,
+              viewController.viewIfLoaded?.window != nil,
+              !viewController.isBeingPresented,
+              !viewController.isBeingDismissed else { return nil }
         return viewController
     }
 
