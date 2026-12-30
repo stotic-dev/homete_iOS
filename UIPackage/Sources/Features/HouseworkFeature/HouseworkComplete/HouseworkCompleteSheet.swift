@@ -14,7 +14,7 @@ import SwiftUI
 /// 家事を完了にするハーフモーダル
 ///
 /// 頑張り度と、担当者（自分以外や複数人も選べる）・ポイントの配分を入力する。
-/// 完了にしたら、中身をほめっとがほめる演出に切り替え、見せ終わってから閉じる。
+/// 完了にしたら、中身をほめっとがほめる演出に切り替え、見せ終わったら完了の応答を待たずに閉じる。
 /// 状態と操作は`HouseworkCompleteViewModel`が持ち、このViewはつなぐだけにする。
 public struct HouseworkCompleteSheet: View {
 
@@ -101,11 +101,9 @@ private struct HouseworkCompleteSheetContent: View {
             )
         }
         .presentationDragIndicator(.visible)
-        // 応答を待っている間に閉じると、失敗したときに入力へ戻せないうえ、ViewModelは閉じる操作を受け付けないため、
-        // スワイプでも閉じられないようにする。応答を待っている間は、ほめる演出を出しているのでローディングは重ねない
-        .interactiveDismissDisabled(!viewModel.state.canDismiss)
+        // 完了を押した後も、スワイプで閉じてよい。閉じた後に失敗したら、シートを出した画面でエラーを出す
         .commonError(content: errorContent)
-        // ほめる文言は毎回ランダムに選ぶので、完了を押した時点で1回だけ決める。失敗したら消して入力に戻す
+        // ほめる文言は毎回ランダムに選ぶので、完了を押した時点で1回だけ決める。演出を見せ終わる前に失敗したら消して入力に戻す
         .onChange(of: viewModel.state.completedPoint, initial: true) { _, point in
             praise = point.map { .init(houseworkTitle: viewModel.item.originalItem.title, point: $0) }
         }

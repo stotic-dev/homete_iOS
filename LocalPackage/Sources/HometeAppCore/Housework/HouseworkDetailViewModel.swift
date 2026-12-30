@@ -153,6 +153,9 @@ extension HouseworkDetailViewModel {
         case let .postponeFinished(result):
             state.isProcessing = false
             postponeFinished(result)
+
+        case let .completionFailed(error):
+            state.error = error
         }
     }
 
@@ -281,8 +284,7 @@ private extension HouseworkDetailViewModel {
     func handleChild(_ action: Action) {
         switch action {
         case .completionDismissed:
-            // 完了にしている途中は閉じられない
-            guard let completion, completion.state.canDismiss else { return }
+            guard completion != nil else { return }
             closeCompletion()
 
         case .addHelperDismissed:

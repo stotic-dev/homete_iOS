@@ -127,8 +127,7 @@ public final class IncompleteHouseworkListViewModel {
             }
 
         case .completionDismissed:
-            // 完了にしている途中は閉じられない
-            guard let completion, completion.state.canDismiss else { return }
+            guard completion != nil else { return }
             closeCompletion()
         }
     }
@@ -151,7 +150,12 @@ private extension IncompleteHouseworkListViewModel {
             account: context.account,
             houseworkListStore: houseworkListStore,
             tasks: tasks,
-            onFinish: { [weak self] _ in
+            onFinish: { [weak self] outcome in
+                // 閉じた後に完了が失敗したら、行のクイックアクションの失敗と同じアラートで出す。シートはもう閉じている
+                if case let .failed(error) = outcome {
+                    self?.quickActions.send(.completionFailed(error))
+                    return
+                }
                 self?.closeCompletion()
             }
         )

@@ -55,6 +55,28 @@ struct DashboardViewModelQuickActionTest {
         #expect(DashboardSheets(viewModel) == expected)
     }
 
+    @Test(
+        "今日の家事・やり残している家事の完了にするシートを閉じた後に完了が失敗したら、行のクイックアクションのアラートで出す",
+        arguments: ["laundry", "trash"]
+    )
+    func completionFailedAfterClose_showsQuickActionError(itemId: String) async {
+        // Arrange
+
+        let viewModel = makeViewModel(commandClient: .init(complete: { _, _ in throw DomainError.noNetwork }))
+        viewModel.send(.menuActionSelected(.complete, itemId: itemId))
+        let completion = viewModel.today.completion ?? viewModel.pastIncomplete.completion
+        completion?.send(.completeTapped)
+        completion?.send(.praiseFinished)
+
+        // Act
+
+        await tasks.waitUntilIdle()
+
+        // Assert
+
+        #expect(DashboardSheets(viewModel) == .init(today: nil, past: nil, quickActions: .init(error: .noNetwork)))
+    }
+
     @Test("やり残している家事の行のメニューで「完了にする」を選ぶと、やり残している家事が完了にするシートを出す")
     func menuCompleteOnPastPresentsPastCompletion() {
         // Arrange

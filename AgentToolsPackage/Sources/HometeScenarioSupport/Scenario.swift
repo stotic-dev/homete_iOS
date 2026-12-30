@@ -68,7 +68,7 @@ public struct Scenario: Sendable {
     public let summary: String
     let root: Root
     /// 今日のテンプレート。未登録のテンプレートの家事も「今日の家事」に並ぶ
-    private let template: HouseworkTemplateDay?
+    let template: HouseworkTemplateDay?
     private let items: @Sendable (_ today: Date) -> [HouseworkItem]
     /// サーバーに保存されている家事。画面（`items`）より新しい状態から始めるときだけ渡す
     private let serverItems: (@Sendable (_ today: Date) -> [HouseworkItem])?
@@ -243,7 +243,8 @@ public extension Scenario {
         .paywall, .paywallCancel, .paywallPending, .paywallFails, .paywallRestorable, .paywallLoadFailsOnce,
         .paywallPlanChange,
         .subscriptionManagement, .subscriptionManagementRestoreNotFound, .subscriptionManagementRestoreFails,
-        .houseworkBoard, .houseworkBoardPostponeSameTitle, .houseworkBoardWriteFailsOnce, .houseworkBoardOffline,
+        .houseworkBoard, .houseworkBoardPostponeSameTitle, .houseworkBoardWriteFailsOnce,
+        .houseworkBoardCompletedByPartner, .houseworkBoardOffline,
         .houseworkBoardTemplate, .houseworkBoardTemplateRequested,
         .incompleteHouseworkList,
         .dashboard, .dashboardPremium, .dashboardLoadFailsOnce,
@@ -367,16 +368,6 @@ private extension Scenario {
     }
 
     // swiftlint:enable cyclomatic_complexity
-
-    @MainActor
-    func makeTodayRoot(_ dependencies: ScenarioRootDependencies) -> AgentSession.Root {
-        .today(TodayHouseworkViewModel(
-            context: .init(now: Self.now, template: template, members: Self.members, account: ownAccount),
-            houseworkListStore: dependencies.houseworkListStore,
-            calendar: dependencies.calendar,
-            tasks: dependencies.tasks
-        ))
-    }
 
     @MainActor
     func makeMemoEditRoot(memo: HouseworkMemo?, isPremium: Bool) -> AgentSession.Root {

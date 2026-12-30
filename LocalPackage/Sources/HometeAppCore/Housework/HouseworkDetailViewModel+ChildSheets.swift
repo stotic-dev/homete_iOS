@@ -20,7 +20,12 @@ extension HouseworkDetailViewModel {
             account: context.account,
             houseworkListStore: houseworkListStore,
             tasks: tasks,
-            onFinish: { [weak self] _ in
+            onFinish: { [weak self] outcome in
+                // 閉じた後に完了が失敗したら、家事詳細でエラーを出す。シートはもう閉じている
+                if case let .failed(error) = outcome {
+                    self?.update(.completionFailed(error))
+                    return
+                }
                 self?.closeCompletion()
             }
         )

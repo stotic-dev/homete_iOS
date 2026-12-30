@@ -59,6 +59,8 @@ public final class HouseworkQuickActionViewModel {
         case postponeConfirmationDismissed
         /// エラーのアラートを閉じた
         case errorDismissed
+        /// 完了にするシートを閉じた後に、完了の書き込みが失敗した。行のクイックアクションの失敗と同じアラートで出す
+        case completionFailed(DomainError)
 
     }
 
@@ -161,6 +163,9 @@ private extension HouseworkQuickActionViewModel {
 
         case .errorDismissed:
             state.error = nil
+
+        case let .completionFailed(error):
+            state.error = error
         }
     }
 

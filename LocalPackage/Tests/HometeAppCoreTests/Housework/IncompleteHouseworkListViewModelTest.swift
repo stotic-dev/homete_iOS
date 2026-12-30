@@ -121,6 +121,28 @@ struct IncompleteHouseworkListViewModelTest {
         #expect(completion?.isClosed == true)
     }
 
+    @Test("シートを閉じた後に完了が失敗したら、家事を未完了に戻し、行のクイックアクションと同じアラートで失敗を出す")
+    func completionFailedAfterClose_showsQuickActionError() async {
+        // Arrange
+
+        let viewModel = makeViewModel(commandClient: .init(complete: { _, _ in throw DomainError.noNetwork }))
+        viewModel.send(.completeTapped(id: "laundry"))
+        viewModel.completion?.send(.completeTapped)
+        viewModel.completion?.send(.praiseFinished)
+
+        // Act
+
+        await tasks.waitUntilIdle()
+
+        // Assert
+
+        #expect(FailureResult(
+            isPresentingCompletion: viewModel.completion != nil,
+            incompleteIds: viewModel.summary.incompleteItems.map(\.id),
+            quickActions: viewModel.quickActions.state
+        ) == .init(isPresentingCompletion: false, incompleteIds: ["laundry"], quickActions: .init(error: .noNetwork)))
+    }
+
     @Test("日付が変わると、その日の家事で一覧を組み立て直す")
     func contextChangedRebuildsSummary() {
         // Arrange
@@ -169,5 +191,13 @@ struct IncompleteHouseworkListViewModelTest {
             tasks: tasks
         )
     }
+
+}
+
+private struct FailureResult: Equatable {
+
+    let isPresentingCompletion: Bool
+    let incompleteIds: [String]
+    let quickActions: HouseworkQuickActionViewModel.State
 
 }

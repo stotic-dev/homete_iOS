@@ -53,17 +53,21 @@ public final class TodayHouseworkViewModel {
     @ObservationIgnored private let houseworkListStore: HouseworkListStore
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private let tasks: TaskTracker
+    /// 完了にするシートを閉じた後に、完了の書き込みが失敗したときに呼ぶ。この一覧はエラーを出す場所を持たないので、親が出す
+    @ObservationIgnored private let onCompletionFailed: @MainActor (DomainError) -> Void
 
     public init(
         context: Context,
         houseworkListStore: HouseworkListStore,
         calendar: Calendar,
-        tasks: TaskTracker = TaskTracker()
+        tasks: TaskTracker = TaskTracker(),
+        onCompletionFailed: @escaping @MainActor (DomainError) -> Void
     ) {
         self.context = context
         self.houseworkListStore = houseworkListStore
         self.calendar = calendar
         self.tasks = tasks
+        self.onCompletionFailed = onCompletionFailed
     }
 
     /// 今日の家事の一覧と進み具合
@@ -88,8 +92,7 @@ public final class TodayHouseworkViewModel {
             presentCompletion(for: item)
 
         case .completionDismissed:
-            // 完了にしている途中は閉じられない
-            guard let completion, completion.state.canDismiss else { return }
+            guard completion != nil else { return }
             closeCompletion()
         }
     }
@@ -106,7 +109,12 @@ private extension TodayHouseworkViewModel {
             account: context.account,
             houseworkListStore: houseworkListStore,
             tasks: tasks,
-            onFinish: { [weak self] _ in
+            onFinish: { [weak self] outcome in
+                // 閉じた後に完了が失敗したら、出す場所を持つ親（ダッシュボード）へ渡す。シートはもう閉じている
+                if case let .failed(error) = outcome {
+                    self?.onCompletionFailed(error)
+                    return
+                }
                 self?.closeCompletion()
             }
         )

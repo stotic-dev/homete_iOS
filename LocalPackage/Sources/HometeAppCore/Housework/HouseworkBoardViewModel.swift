@@ -276,8 +276,7 @@ private extension HouseworkBoardViewModel {
             handleRowAction(action)
 
         case .completionDismissed:
-            // 完了にしている途中は閉じられない
-            guard let completion, completion.state.canDismiss else { return }
+            guard completion != nil else { return }
             closeCompletion()
             openPendingRoute()
 
@@ -341,7 +340,12 @@ extension HouseworkBoardViewModel {
             account: context.account,
             houseworkListStore: houseworkListStore,
             tasks: tasks,
-            onFinish: { [weak self] _ in
+            onFinish: { [weak self] outcome in
+                // 閉じた後に完了が失敗したら、まとめての操作の失敗と同じくボードでエラーを出す。シートはもう閉じている
+                if case let .failed(error) = outcome {
+                    self?.state.error = error
+                    return
+                }
                 self?.closeCompletion()
                 self?.openPendingRoute()
             }

@@ -118,6 +118,33 @@ struct PastIncompleteHouseworkViewModelTest {
         #expect(viewModel.completion == nil)
     }
 
+    @Test("シートを閉じた後に完了が失敗したら、一覧に家事を戻し、出す場所を持つ親へ失敗を伝える")
+    func completionFailedAfterClose_reportsToParent() async {
+        // Arrange
+
+        let failures = TestBox<[DomainError]>(value: [])
+        let viewModel = makeViewModel(
+            items: [pastLaundry],
+            commandClient: .init(complete: { _, _ in throw DomainError.noNetwork }),
+            onCompletionFailed: { failures.value.append($0) }
+        )
+        viewModel.send(.completeTapped(itemId: "laundry"))
+        viewModel.completion?.send(.completeTapped)
+        viewModel.completion?.send(.praiseFinished)
+
+        // Act
+
+        await tasks.waitUntilIdle()
+
+        // Assert
+
+        #expect(FailureResult(
+            isPresentingCompletion: viewModel.completion != nil,
+            listedIds: viewModel.list.sections.flatMap(\.items).map(\.id),
+            failures: failures.value
+        ) == .init(isPresentingCompletion: false, listedIds: ["laundry"], failures: [.noNetwork]))
+    }
+
     @Test("プレミアムで一覧の末尾が表示されると、さらに前の家事を読み込み始める")
     func endAppearedStartsLoadingOnPremium() async {
         // Arrange
@@ -236,7 +263,9 @@ private extension PastIncompleteHouseworkViewModelTest {
         items: [HouseworkItem],
         storagePolicy: HouseworkStoragePolicy = .free,
         olderFetch: Result<[HouseworkItem], DomainError> = .success([]),
-        onFetch: (@Sendable () -> Void)? = nil
+        onFetch: (@Sendable () -> Void)? = nil,
+        commandClient: HouseworkCommandClient = .previewValue,
+        onCompletionFailed: @escaping @MainActor (DomainError) -> Void = { _ in }
     ) -> PastIncompleteHouseworkViewModel {
         let manager = HouseworkManager(
             houseworkClient: .init(fetchItemsHandler: { _, _, _ in
@@ -249,13 +278,23 @@ private extension PastIncompleteHouseworkViewModelTest {
         return PastIncompleteHouseworkViewModel(
             context: .init(now: today, members: members, account: account, storagePolicy: storagePolicy),
             houseworkListStore: HouseworkListStore(
+                houseworkCommandClient: commandClient,
                 houseworkManager: manager,
                 calendar: .japanese,
                 items: StoredAllHouseworkList.makeMultiDateList(items: items).value
             ),
             calendar: .japanese,
-            tasks: tasks
+            tasks: tasks,
+            onCompletionFailed: onCompletionFailed
         )
     }
+
+}
+
+private struct FailureResult: Equatable {
+
+    let isPresentingCompletion: Bool
+    let listedIds: [String]
+    let failures: [DomainError]
 
 }

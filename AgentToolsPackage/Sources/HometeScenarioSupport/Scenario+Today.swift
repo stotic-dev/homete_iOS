@@ -66,6 +66,30 @@ public extension Scenario {
 
 extension Scenario {
 
+    @MainActor
+    func makeTodayRoot(_ dependencies: ScenarioRootDependencies) -> AgentSession.Root {
+        // iOSと同じく、完了にするシートを閉じた後の失敗は、ダッシュボードの行のクイックアクションのアラートで出す
+        let quickActions = HouseworkQuickActionViewModel(
+            context: .init(
+                account: ownAccount,
+                now: Self.now,
+                templateContext: .init(metadata: nil, houseworkTemplate: [])
+            ),
+            step: .dashboard,
+            houseworkListStore: dependencies.houseworkListStore,
+            calendar: dependencies.calendar,
+            tasks: dependencies.tasks
+        )
+        let today = TodayHouseworkViewModel(
+            context: .init(now: Self.now, template: template, members: Self.members, account: ownAccount),
+            houseworkListStore: dependencies.houseworkListStore,
+            calendar: dependencies.calendar,
+            tasks: dependencies.tasks,
+            onCompletionFailed: { quickActions.send(.completionFailed($0)) }
+        )
+        return .today(today, quickActions: quickActions)
+    }
+
     static func todayItems(today: Date) -> [HouseworkItem] {
         [
             item(id: "laundry", title: "洗濯", point: 10, today: today, createdOrder: 0),

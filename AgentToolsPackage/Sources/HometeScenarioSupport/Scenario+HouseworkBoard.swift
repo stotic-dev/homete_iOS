@@ -42,6 +42,23 @@ public extension Scenario {
         items: houseworkBoardItems
     )
 
+    static let houseworkBoardCompletedByPartner = Scenario(
+        name: "board-completed-by-partner",
+        summary: "boardと同じ画面。サーバーでは、洗濯をパートナーが先に完了にしている（画面はまだ未完了のまま。完了にすると関数が弾く）",
+        root: .houseworkBoard(.init()),
+        items: houseworkBoardItems,
+        serverItems: { today in
+            houseworkBoardItems(today: today).map { item in
+                guard item.id == "laundry" else { return item }
+                return item.updateCompleted(
+                    at: today,
+                    executors: [.init(userId: "partner", percentage: 100, point: item.point)],
+                    effort: .normal
+                )
+            }
+        }
+    )
+
     static let houseworkBoardOffline = Scenario(
         name: "board-offline",
         summary: "boardと同じ。端末がオフラインと分かっていて、家事の操作はバックエンドを呼ばずに止まる",

@@ -156,6 +156,8 @@ extension HouseworkDetailViewModel {
         /// チェックの保存が終わった。失敗したら`target`（切り替える前の家事）を元に戻す
         case memoCheckSaveFinished(target: HouseworkBoardItem, Result<Void, any Error>)
         case postponeFinished(Result<HouseworkPostponeResult, any Error>)
+        /// 完了にするシートを閉じた後に、完了の書き込みが失敗した
+        case completionFailed(DomainError)
 
     }
 
