@@ -31,6 +31,7 @@ public struct AppDependencies: Sendable {
     public let mobileAdsClient: MobileAdsClient
     public let notificationPermissionClient: NotificationPermissionClient
     public let notificationGuideStateClient: NotificationGuideStateClient
+    public let ageRangeClient: AgeRangeClient
     public let appReviewStateClient: AppReviewStateClient
     public let registrationTutorialStateClient: RegistrationTutorialStateClient
     public let screenTutorialStateClient: ScreenTutorialStateClient
@@ -61,6 +62,8 @@ public struct AppDependencies: Sendable {
     public let adsSetupUseCase: AdsSetupUseCase
     /// プッシュ通知の権限リクエストを行うUseCase
     public let notificationPermissionUseCase: NotificationPermissionUseCase
+    /// 年齢確認の法令の対象の利用者にだけ、年齢区分の共有を求めるUseCase
+    public let ageRangeUseCase: AgeRangeUseCase
     /// 今日完了した家事がある日に、ふりかえり通知を予約するUseCase
     public let dailyCompletionReminderUseCase: DailyCompletionReminderUseCase
     /// お知らせのPush通知の設定とトピックの購読をそろえるUseCase
@@ -94,6 +97,7 @@ public struct AppDependencies: Sendable {
         mobileAdsClient: MobileAdsClient = .previewValue,
         notificationPermissionClient: NotificationPermissionClient = .previewValue,
         notificationGuideStateClient: NotificationGuideStateClient = .previewValue,
+        ageRangeClient: AgeRangeClient = .previewValue,
         appReviewStateClient: AppReviewStateClient = .previewValue,
         registrationTutorialStateClient: RegistrationTutorialStateClient = .previewValue,
         screenTutorialStateClient: ScreenTutorialStateClient = .previewValue,
@@ -137,6 +141,7 @@ public struct AppDependencies: Sendable {
         self.mobileAdsClient = mobileAdsClient
         self.notificationPermissionClient = notificationPermissionClient
         self.notificationGuideStateClient = notificationGuideStateClient
+        self.ageRangeClient = ageRangeClient
         self.appReviewStateClient = appReviewStateClient
         self.registrationTutorialStateClient = registrationTutorialStateClient
         self.screenTutorialStateClient = screenTutorialStateClient
@@ -164,6 +169,7 @@ public struct AppDependencies: Sendable {
             notificationPermissionClient: notificationPermissionClient,
             notificationGuideStateClient: notificationGuideStateClient
         )
+        ageRangeUseCase = .init(client: ageRangeClient)
         let dailyCompletionReminderUseCase = DailyCompletionReminderUseCase(
             client: dailyCompletionReminderClient,
             liveActivityPreferenceClient: thanksLiveActivityPreferenceClient

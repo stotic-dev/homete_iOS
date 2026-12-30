@@ -12,6 +12,8 @@
 	<array>
 		<string>applinks:homete-ios-dev-e3ef7.web.app</string>
 	</array>
+	<key>com.apple.developer.declared-age-range</key>
+	<true/>
 	<key>com.apple.developer.devicecheck.appattest-environment</key>
 	<string>production</string>
 	<key>com.apple.security.application-groups</key>

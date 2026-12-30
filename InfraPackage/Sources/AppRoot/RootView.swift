@@ -21,6 +21,7 @@ public struct RootView: View {
     @Environment(\.appDependencies.analyticsClient) var analyticsClient
     @Environment(\.appDependencies.houseworkImageClient) var houseworkImageClient
     @Environment(\.appDependencies.thanksLiveActivityUseCase) var thanksLiveActivityUseCase
+    @Environment(\.appDependencies.ageRangeUseCase) var ageRangeUseCase
     @Environment(\.scenePhase) var scenePhase
     @Environment(AccountAuthStore.self) var accountAuthStore
     @Environment(AccountStore.self) var accountStore
@@ -99,6 +100,9 @@ public struct RootView: View {
         }
         .onChange(of: scenePhase) {
             onChangeScenePhase()
+        }
+        .onChange(of: scenePhase, initial: true) {
+            requestAgeRangeOnLaunchIfActive()
         }
         .apply(theme: theme)
         .environment(\.launchStateProxy, .init { viewModel.send(.launchStateRequested($0)) })
@@ -237,6 +241,16 @@ private extension RootView {
     /// ありがとうを促すLive Activityも、受け取れるかを判定し直し、0:00の終了が届かなかった前日以前のものを終了する
     /// - Note: 起動直後のinactive → activeで`setupOnLaunch`と二重に取得しないよう、一度backgroundに入った後の復帰に限る。
     ///         復帰はbackground → inactive → activeと遷移するため、直前のフェーズではなくフラグで判定する
+    /// 起動して最初に前面に出たときに、法令の対象の利用者にだけ年齢区分を求める
+    /// - Note: ログインの前でも求める。起動ごとに1回だけで、2回目からは`AgeRangeUseCase`が何もしない。
+    ///         ホームの通知権限・広告の同意は、このシートが閉じるのを待ってから出す
+    func requestAgeRangeOnLaunchIfActive() {
+        guard scenePhase == .active else { return }
+        Task {
+            await ageRangeUseCase.requestOnceIfRequired()
+        }
+    }
+
     func onChangeScenePhase() {
         switch scenePhase {
         case .background:
