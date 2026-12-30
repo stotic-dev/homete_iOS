@@ -168,7 +168,7 @@ private extension HometeCLI {
         case "ls":
             return CLIResponse(snapshot: introspector.snapshot())
 
-        case "do":
+        case "do", "send":
             let request: ActionRequest
             do {
                 request = try JSONDecoder().decode(ActionRequest.self, from: Data(rest.utf8))
@@ -180,7 +180,10 @@ private extension HometeCLI {
             } catch {
                 return CLIResponse(error: error)
             }
-            await introspector.settle()
+            // `send`は非同期の処理を待たずに返す。応答の前に次の操作を送る（ほめる演出を見せ終えるなど）ときに使う
+            if verb == "do" {
+                await introspector.settle()
+            }
             return CLIResponse(snapshot: introspector.snapshot())
 
         case "scenarios":
