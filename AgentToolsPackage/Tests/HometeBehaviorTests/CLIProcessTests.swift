@@ -54,7 +54,70 @@ struct CLIProcessTests {
         #expect(responses == expected)
     }
 
+    @Test("sendは非同期の処理を待たずに返し、応答の前に次の操作を送れる")
+    func sendReturnsBeforeResponse() throws {
+        // Arrange
+
+        let input = """
+        do {"action":"complete","arguments":{"id":"laundry"}}
+        send {"action":"save"}
+        do {"action":"finishPraise"}
+        quit
+
+        """
+
+        // Act
+
+        let lines = try runCLI(arguments: ["--scenario", "today"], input: input)
+
+        // Assert
+
+        let responses = try lines.map { try JSONDecoder().decode(CLIResponse.self, from: Data($0.utf8)) }
+        let completion = HouseworkCompleteSnapshot(
+            houseworkId: "laundry",
+            title: "洗濯",
+            effort: "normal",
+            selectableMembers: [.own, .partner],
+            executors: [.init(userId: "own", percentage: 100)],
+            totalPoint: 10
+        )
+        let completing = HouseworkCompleteSnapshot(
+            houseworkId: "laundry",
+            title: "洗濯",
+            effort: "normal",
+            selectableMembers: [.own, .partner],
+            executors: [.init(userId: "own", percentage: 100)],
+            totalPoint: 10,
+            isCompleting: true,
+            completedPoint: 10
+        )
+        let expected = [
+            CLIResponse(snapshot: AppSnapshot(
+                currentScreen: .houseworkComplete,
+                availableActions: completionActions(),
+                todayHousework: .init(incomplete: [cleaning, laundry], completedCount: 1, totalCount: 3),
+                houseworkComplete: completion
+            )),
+            // 応答を待っている。一覧へ楽観的に反映するのは、書き込みの処理が動き出してから
+            CLIResponse(snapshot: AppSnapshot(
+                currentScreen: .houseworkComplete,
+                availableActions: completionActions(completed: true),
+                todayHousework: .init(incomplete: [cleaning, laundry], completedCount: 1, totalCount: 3),
+                houseworkComplete: completing
+            )),
+            CLIResponse(snapshot: AppSnapshot(
+                currentScreen: .todayHousework,
+                availableActions: todayActions(hasIncomplete: true),
+                todayHousework: .init(incomplete: [cleaning], completedCount: 2, totalCount: 3)
+            )),
+        ]
+        #expect(responses == expected)
+    }
+
     // MARK: - Helper
+
+    private let cleaning = HouseworkSnapshot(id: "cleaning", title: "掃除", point: 20)
+    private let laundry = HouseworkSnapshot(id: "laundry", title: "洗濯", point: 10)
 
     /// ビルドした`homete-cli`を起動し、標準出力の行を返す
     private func runCLI(arguments: [String], input: String) throws -> [String] {

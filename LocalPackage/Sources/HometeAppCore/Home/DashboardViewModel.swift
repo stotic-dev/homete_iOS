@@ -155,11 +155,21 @@ public final class DashboardViewModel {
         self.analyticsClient = analyticsClient
         self.tasks = tasks
         self.resubscribe = resubscribe
+        let quickActions = HouseworkQuickActionViewModel(
+            context: Self.quickActionContext(context),
+            step: .dashboard,
+            houseworkListStore: houseworkListStore,
+            calendar: calendar,
+            tasks: tasks
+        )
+        self.quickActions = quickActions
         today = .init(
             context: Self.todayContext(context),
             houseworkListStore: houseworkListStore,
             calendar: calendar,
-            tasks: tasks
+            tasks: tasks,
+            // 完了にするシートを閉じた後の失敗は、行のクイックアクションの失敗と同じアラートで出す
+            onCompletionFailed: { quickActions.send(.completionFailed($0)) }
         )
         contributionSummary = .init(
             context: Self.contributionContext(context),
@@ -173,7 +183,8 @@ public final class DashboardViewModel {
             context: Self.pastIncompleteContext(context),
             houseworkListStore: houseworkListStore,
             calendar: calendar,
-            tasks: tasks
+            tasks: tasks,
+            onCompletionFailed: { quickActions.send(.completionFailed($0)) }
         )
         encouragement = .init(
             context: Self.encouragementContext(context),
@@ -182,13 +193,6 @@ public final class DashboardViewModel {
             displayRecordClient: encouragementDisplayRecordClient,
             analyticsClient: analyticsClient,
             calendar: calendar
-        )
-        quickActions = .init(
-            context: Self.quickActionContext(context),
-            step: .dashboard,
-            houseworkListStore: houseworkListStore,
-            calendar: calendar,
-            tasks: tasks
         )
     }
 

@@ -123,12 +123,15 @@ extension AppIntrospector {
         session.root.actions(self)
     }
 
-    /// 今日の家事と、そこから出す完了にするシートの操作
-    func todayRootActions(_ today: TodayHouseworkViewModel) -> [AvailableAction] {
-        guard let completion = today.completion else {
-            return todayActions(today)
+    /// 今日の家事と、そこから出す完了にするシート・エラーのアラートの操作
+    func todayRootActions(
+        _ today: TodayHouseworkViewModel,
+        quickActions: HouseworkQuickActionViewModel
+    ) -> [AvailableAction] {
+        if let completion = today.completion {
+            return completionActions(completion) { today.send(.completionDismissed) }
         }
-        return completionActions(completion) { today.send(.completionDismissed) }
+        return quickActionModalActions(quickActions) ?? todayActions(today)
     }
 
     func todayActions(_ today: TodayHouseworkViewModel) -> [AvailableAction] {
@@ -178,11 +181,10 @@ extension AppIntrospector {
                 completion.send(.closeTapped)
             })
         }
-        if state.canDismiss {
-            actions.append(AvailableAction("dismiss", summary: "シートを下へスワイプして閉じる") { _ in
-                dismiss()
-            })
-        }
+        // 完了を押した後も、iOSではスワイプで閉じられる
+        actions.append(AvailableAction("dismiss", summary: "シートを下へスワイプして閉じる") { _ in
+            dismiss()
+        })
         if state.isPraising {
             actions.append(AvailableAction("finishPraise", summary: "ほめる演出を見せ終える") { _ in
                 completion.send(.praiseFinished)
@@ -219,18 +221,19 @@ extension AppIntrospector {
 public extension AgentSession.Root {
 
     /// ダッシュボードの「今日の家事」
-    static func today(_ today: TodayHouseworkViewModel) -> Self {
+    /// - Parameter quickActions: エラーのアラートを出す、行のクイックアクション。iOSではダッシュボードが持つ
+    static func today(_ today: TodayHouseworkViewModel, quickActions: HouseworkQuickActionViewModel) -> Self {
         Self(
             screen: { _ in today.completion == nil ? .todayHousework : .houseworkComplete },
             snapshot: { introspector, actions in
                 AppSnapshot(
                     currentScreen: introspector.currentScreen,
                     availableActions: actions,
-                    todayHousework: TodayHouseworkSnapshot(today.summary),
+                    todayHousework: TodayHouseworkSnapshot(today.summary, error: quickActions.state.error),
                     houseworkComplete: today.completion.map(HouseworkCompleteSnapshot.init)
                 )
             },
-            actions: { $0.todayRootActions(today) }
+            actions: { $0.todayRootActions(today, quickActions: quickActions) }
         )
     }
 

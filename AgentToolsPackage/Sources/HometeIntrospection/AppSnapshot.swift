@@ -241,18 +241,23 @@ public struct TodayHouseworkSnapshot: Codable, Equatable, Sendable {
     public var completedCount: Int
     /// 今日の家事の数（「やらない」にしたものを含む）
     public var totalCount: Int
+    /// 完了にするシートを閉じた後に失敗した書き込みの`DomainError`の名前。今日の家事だけを出す画面で使う
+    /// - Note: ダッシュボードでは、行のクイックアクションの失敗と同じ`DashboardSnapshot.quickActionError`に出る
+    public var error: String?
 
-    public init(incomplete: [HouseworkSnapshot], completedCount: Int, totalCount: Int) {
+    public init(incomplete: [HouseworkSnapshot], completedCount: Int, totalCount: Int, error: String? = nil) {
         self.incomplete = incomplete
         self.completedCount = completedCount
         self.totalCount = totalCount
+        self.error = error
     }
 
-    init(_ summary: TodayHouseworkSummary) {
+    init(_ summary: TodayHouseworkSummary, error: DomainError? = nil) {
         self.init(
             incomplete: summary.incompleteItems.map(HouseworkSnapshot.init),
             completedCount: summary.allItems.count { $0.state == .completed },
-            totalCount: summary.allItems.count
+            totalCount: summary.allItems.count,
+            error: error.map(SnapshotName.error)
         )
     }
 

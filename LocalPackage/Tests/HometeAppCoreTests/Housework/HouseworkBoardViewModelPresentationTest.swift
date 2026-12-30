@@ -220,6 +220,63 @@ extension HouseworkBoardViewModelPresentationTest.ItemCase {
         #expect(completion?.isClosed == true)
     }
 
+    @Test("完了にして演出を見せ終わると、応答を待たずにシートを閉じる")
+    func praiseFinishedClosesCompletionBeforeResponse() async {
+        // Arrange
+
+        let fixture = HouseworkBoardViewModelFixture()
+        let response = AsyncStream<Void>.makeStream()
+        let viewModel = fixture.makeViewModel(commandClient: .init(complete: { commands, _ in
+            for await _ in response.stream {
+                break
+            }
+            return commands.map { .init(houseworkId: $0.item.id, executors: [.solo(userId: "own", point: 10)]) }
+        }))
+        viewModel.send(.completeTapped(id: "laundry"))
+        viewModel.completion?.send(.completeTapped)
+
+        // Act
+
+        viewModel.completion?.send(.praiseFinished)
+
+        // Assert
+
+        #expect(viewModel.completion == nil)
+        response.continuation.yield()
+        await fixture.tasks.waitUntilIdle()
+    }
+
+    @Test("シートを閉じた後に完了が失敗したら、家事を未完了に戻し、まとめての操作の失敗と同じくボードで失敗を出す")
+    func completionFailedAfterClose_showsBoardError() async {
+        // Arrange
+
+        let fixture = HouseworkBoardViewModelFixture()
+        let viewModel = fixture.makeViewModel(commandClient: .init(complete: { _, _ in throw DomainError.noNetwork }))
+        viewModel.send(.completeTapped(id: "laundry"))
+        viewModel.completion?.send(.completeTapped)
+        viewModel.completion?.send(.praiseFinished)
+
+        // Act
+
+        await fixture.tasks.waitUntilIdle()
+
+        // Assert
+
+        #expect(CompletionFailureResult(
+            isPresentingCompletion: viewModel.completion != nil,
+            error: viewModel.state.error,
+            laundry: viewModel.boardList.items.first { $0.id == "laundry" }?.originalItem
+        ) == .init(isPresentingCompletion: false, error: .noNetwork, laundry: fixture.laundry))
+    }
+
+}
+
+private struct CompletionFailureResult: Equatable {
+
+    let isPresentingCompletion: Bool
+    let error: DomainError?
+    let laundry: HouseworkItem?
+
 }
 
 // MARK: - シート・全画面の画面

@@ -119,6 +119,32 @@ struct HouseworkDetailViewModelTest {
         #expect(viewModel.completion == nil)
     }
 
+    @Test("完了にするシートを閉じた後に完了が失敗したら、家事を未完了に戻し、家事詳細で失敗を出す")
+    func completionFailedAfterClose_showsError() async {
+        // Arrange
+
+        let viewModel = makeViewModel(
+            item: laundry,
+            storedItems: [laundry],
+            commandClient: .init(complete: { _, _ in throw DomainError.noNetwork })
+        )
+        viewModel.send(.actionTapped(.complete))
+        viewModel.completion?.send(.completeTapped)
+        viewModel.completion?.send(.praiseFinished)
+
+        // Act
+
+        await tasks.waitUntilIdle()
+
+        // Assert
+
+        #expect(CompletionFailureResult(isPresentingCompletion: viewModel.completion != nil, state: viewModel.state)
+            == .init(
+                isPresentingCompletion: false,
+                state: .init(item: .init(originalItem: laundry, isRegistered: true), error: .noNetwork)
+            ))
+    }
+
     @Test("「やらない」にすると、その家事を「やらない」にして、呼び出し側へ返す")
     func removeFinishes() async {
         // Arrange
@@ -421,5 +447,12 @@ struct HouseworkDetailViewModelTest {
         )
         return viewModel
     }
+
+}
+
+private struct CompletionFailureResult: Equatable {
+
+    let isPresentingCompletion: Bool
+    let state: HouseworkDetailViewModel.State
 
 }

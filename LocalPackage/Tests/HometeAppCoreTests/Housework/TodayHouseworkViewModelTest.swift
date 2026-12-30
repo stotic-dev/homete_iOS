@@ -79,14 +79,19 @@ struct TodayHouseworkViewModelTest {
         #expect(viewModel.completion === completion)
     }
 
-    @Test("完了にして演出を見せ終わると、シートを閉じる")
-    func praiseFinishedClosesCompletion() async {
+    @Test("完了にして演出を見せ終わると、応答を待たずにシートを閉じる")
+    func praiseFinishedClosesCompletionBeforeResponse() async {
         // Arrange
 
-        let viewModel = makeViewModel(items: [laundry])
+        let response = AsyncStream<Void>.makeStream()
+        let viewModel = makeViewModel(items: [laundry], commandClient: .init(complete: { commands, _ in
+            for await _ in response.stream {
+                break
+            }
+            return commands.map { .init(houseworkId: $0.item.id, executors: [.solo(userId: "own", point: 10)]) }
+        }))
         viewModel.send(.completeTapped(itemId: "laundry"))
         viewModel.completion?.send(.completeTapped)
-        await tasks.waitUntilIdle()
 
         // Act
 
@@ -95,6 +100,35 @@ struct TodayHouseworkViewModelTest {
         // Assert
 
         #expect(viewModel.completion == nil)
+        response.continuation.yield()
+        await tasks.waitUntilIdle()
+    }
+
+    @Test("シートを閉じた後に完了が失敗したら、家事を未完了に戻し、出す場所を持つ親へ失敗を伝える")
+    func completionFailedAfterClose_reportsToParent() async {
+        // Arrange
+
+        let failures = TestBox<[DomainError]>(value: [])
+        let viewModel = makeViewModel(
+            items: [laundry],
+            commandClient: .init(complete: { _, _ in throw DomainError.noNetwork }),
+            onCompletionFailed: { failures.value.append($0) }
+        )
+        viewModel.send(.completeTapped(itemId: "laundry"))
+        viewModel.completion?.send(.completeTapped)
+        viewModel.completion?.send(.praiseFinished)
+
+        // Act
+
+        await tasks.waitUntilIdle()
+
+        // Assert
+
+        #expect(FailureResult(
+            isPresentingCompletion: viewModel.completion != nil,
+            incompleteIds: viewModel.summary.incompleteItems.map(\.id),
+            failures: failures.value
+        ) == .init(isPresentingCompletion: false, incompleteIds: ["laundry"], failures: [.noNetwork]))
     }
 
     @Test("完了にする前に下へスワイプすると、シートを閉じ、シートのViewModelも閉じる")
@@ -115,14 +149,13 @@ struct TodayHouseworkViewModelTest {
         #expect(completion?.isClosed == true)
     }
 
-    @Test("完了にしている途中は、下へスワイプしてもシートを閉じない")
-    func dismissIgnoredWhileCompleting() async {
+    @Test("完了にしている途中でも、下へスワイプするとシートを閉じる")
+    func dismissWhileCompletingClosesCompletion() async {
         // Arrange
 
         let viewModel = makeViewModel(items: [laundry])
         viewModel.send(.completeTapped(itemId: "laundry"))
-        let completion = viewModel.completion
-        completion?.send(.completeTapped)
+        viewModel.completion?.send(.completeTapped)
 
         // Act
 
@@ -130,7 +163,7 @@ struct TodayHouseworkViewModelTest {
 
         // Assert
 
-        #expect(viewModel.completion === completion)
+        #expect(viewModel.completion == nil)
         await tasks.waitUntilIdle()
     }
 
@@ -158,15 +191,29 @@ struct TodayHouseworkViewModelTest {
 
     private let tasks = TaskTracker()
 
-    private func makeViewModel(items: [HouseworkItem]) -> TodayHouseworkViewModel {
+    private func makeViewModel(
+        items: [HouseworkItem],
+        commandClient: HouseworkCommandClient = .previewValue,
+        onCompletionFailed: @escaping @MainActor (DomainError) -> Void = { _ in }
+    ) -> TodayHouseworkViewModel {
         TodayHouseworkViewModel(
             context: .init(now: today, template: nil, members: members, account: account),
-            houseworkListStore: HouseworkListStore(items: [
-                .init(items: items, metaData: .init(indexedDate: .init(value: today))),
-            ]),
+            houseworkListStore: HouseworkListStore(
+                houseworkCommandClient: commandClient,
+                items: [.init(items: items, metaData: .init(indexedDate: .init(value: today)))]
+            ),
             calendar: .japanese,
-            tasks: tasks
+            tasks: tasks,
+            onCompletionFailed: onCompletionFailed
         )
     }
+
+}
+
+private struct FailureResult: Equatable {
+
+    let isPresentingCompletion: Bool
+    let incompleteIds: [String]
+    let failures: [DomainError]
 
 }

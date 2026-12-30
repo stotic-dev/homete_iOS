@@ -167,8 +167,8 @@ struct HouseworkCompleteViewModelTest {
         await tasks.waitUntilIdle()
     }
 
-    @Test("応答の前にほめる演出を見せ終わったら、閉じずに待ち、成功の応答が来てから完了として親へ伝える")
-    func praiseFinishedBeforeResponse_finishesAfterSuccess() async {
+    @Test("応答の前にほめる演出を見せ終わったら、応答を待たずに完了として親へ伝える")
+    func praiseFinishedBeforeResponse_finishesWithoutWaiting() async {
         // Arrange
 
         let response = AsyncStream<Void>.makeStream()
@@ -183,34 +183,25 @@ struct HouseworkCompleteViewModelTest {
             onFinish: { outcomes.append($0) }
         )
         viewModel.send(.completeTapped)
-        viewModel.send(.praiseFinished)
-        let outcomesBeforeResponse = outcomes
 
         // Act
 
-        response.continuation.yield()
-        await tasks.waitUntilIdle()
+        viewModel.send(.praiseFinished)
 
         // Assert
 
-        #expect(PraiseResult(outcomesBeforeResponse: outcomesBeforeResponse, outcomes: outcomes, state: viewModel.state)
-            == .init(
-                outcomesBeforeResponse: [],
-                outcomes: [.completed],
-                state: .init(
-                    allocation: .init(memberIds: ["own", "partner"], selectedIds: ["own"], basePoint: 10),
-                    completedPoint: 10,
-                    hasFinishedPraise: true
-                )
-            ))
+        #expect(outcomes == [.completed])
+        response.continuation.yield()
+        await tasks.waitUntilIdle()
     }
 
-    @Test("ほめる演出を見せ終わった後に失敗の応答が来たら、閉じずに演出をやめて入力に戻し、失敗を出す")
-    func praiseFinishedBeforeResponse_revertsOnFailure() async {
+    @Test("ほめる演出を見せ終わって閉じた後に失敗の応答が来たら、失敗を親へ伝える")
+    func praiseFinishedBeforeResponse_reportsFailureAfterClose() async {
         // Arrange
 
         let response = AsyncStream<Void>.makeStream()
         var outcomes: [HouseworkCompleteViewModel.Outcome] = []
+        let viewModelBox = TestBox<HouseworkCompleteViewModel?>(value: nil)
         let viewModel = makeViewModel(
             commandClient: .init(complete: { _, _ in
                 for await _ in response.stream {
@@ -218,8 +209,15 @@ struct HouseworkCompleteViewModelTest {
                 }
                 throw DomainError.noNetwork
             }),
-            onFinish: { outcomes.append($0) }
+            onFinish: { outcome in
+                outcomes.append(outcome)
+                // 親と同じく、完了を受け取ったらシートを閉じる
+                if outcome == .completed {
+                    viewModelBox.value?.close()
+                }
+            }
         )
+        viewModelBox.value = viewModel
         viewModel.send(.completeTapped)
         viewModel.send(.praiseFinished)
 
@@ -230,15 +228,7 @@ struct HouseworkCompleteViewModelTest {
 
         // Assert
 
-        #expect(PraiseResult(outcomesBeforeResponse: [], outcomes: outcomes, state: viewModel.state)
-            == .init(
-                outcomesBeforeResponse: [],
-                outcomes: [],
-                state: .init(
-                    allocation: .init(memberIds: ["own", "partner"], selectedIds: ["own"], basePoint: 10),
-                    error: .noNetwork
-                )
-            ))
+        #expect(outcomes == [.completed, .failed(.noNetwork)])
     }
 
     @Test("完了にすると、選んだ担当者・頑張り度で家事を完了として書き込む")
@@ -371,8 +361,8 @@ struct HouseworkCompleteViewModelTest {
         #expect(viewModel.state == expected)
     }
 
-    @Test("完了にしている途中は、閉じる操作を受け付けない")
-    func ignoresCloseWhileCompleting() async {
+    @Test("完了にしている途中に閉じると、応答を待たずに完了として親へ伝える")
+    func closeWhileCompleting_finishesAsCompleted() async {
         // Arrange
 
         var outcomes: [HouseworkCompleteViewModel.Outcome] = []
@@ -385,21 +375,16 @@ struct HouseworkCompleteViewModelTest {
 
         // Assert
 
-        let expected = HouseworkCompleteViewModel.State(
-            allocation: .init(memberIds: ["own", "partner"], selectedIds: ["own"], basePoint: 10),
-            isCompleting: true,
-            completedPoint: 10
-        )
-        #expect(viewModel.state == expected)
-        #expect(outcomes.isEmpty)
+        #expect(outcomes == [.completed])
         await tasks.waitUntilIdle()
     }
 
-    @Test("閉じたあとに届いた完了の結果は反映しない")
-    func ignoresResultAfterClose() async {
+    @Test("閉じた後に成功の応答が来ても、親へは何も伝えない")
+    func successAfterClose_reportsNothing() async {
         // Arrange
 
-        let viewModel = makeViewModel()
+        var outcomes: [HouseworkCompleteViewModel.Outcome] = []
+        let viewModel = makeViewModel(onFinish: { outcomes.append($0) })
         viewModel.send(.completeTapped)
 
         // Act
@@ -409,12 +394,45 @@ struct HouseworkCompleteViewModelTest {
 
         // Assert
 
-        let expected = HouseworkCompleteViewModel.State(
-            allocation: .init(memberIds: ["own", "partner"], selectedIds: ["own"], basePoint: 10),
-            isCompleting: true,
-            completedPoint: 10
+        #expect(outcomes == [])
+    }
+
+    @Test("完了にしている途中に下へスワイプして閉じた後に、失敗の応答が来たら、失敗を親へ伝える")
+    func failureAfterClose_reportsFailure() async {
+        // Arrange
+
+        var outcomes: [HouseworkCompleteViewModel.Outcome] = []
+        let viewModel = makeViewModel(
+            commandClient: .init(complete: { _, _ in throw DomainError.noNetwork }),
+            onFinish: { outcomes.append($0) }
         )
-        #expect(viewModel.state == expected)
+        viewModel.send(.completeTapped)
+
+        // Act
+
+        viewModel.close()
+        await tasks.waitUntilIdle()
+
+        // Assert
+
+        #expect(outcomes == [.failed(.noNetwork)])
+    }
+
+    @Test("閉じた後に届いた操作は受け付けない")
+    func ignoresActionAfterClose() {
+        // Arrange
+
+        var outcomes: [HouseworkCompleteViewModel.Outcome] = []
+        let viewModel = makeViewModel(onFinish: { outcomes.append($0) })
+        viewModel.close()
+
+        // Act
+
+        viewModel.send(.closeTapped)
+
+        // Assert
+
+        #expect(outcomes == [])
     }
 
     @Test(
@@ -477,13 +495,5 @@ struct HouseworkCompleteViewModelTest {
             onFinish: onFinish
         )
     }
-
-}
-
-private struct PraiseResult: Equatable {
-
-    let outcomesBeforeResponse: [HouseworkCompleteViewModel.Outcome]
-    let outcomes: [HouseworkCompleteViewModel.Outcome]
-    let state: HouseworkCompleteViewModel.State
 
 }

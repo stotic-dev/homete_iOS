@@ -11,6 +11,9 @@ import Observation
 ///
 /// iOSの`HouseworkCompleteSheet`とCLI・行動テストが同じものを使う（doc/adr/0072）。
 /// UIからは`state`を読み、操作は`send(_:)`で送る。状態の変更は`update(_:)`に集め、非同期の結果も`Message`で戻す。
+///
+/// 完了を押すと、応答を待たずにほめる演出を出し、見せ終わったら応答を待たずに閉じる。
+/// 閉じた後に失敗の応答が来たら、`Outcome.failed`で親へ伝え、親の画面でエラーを出す（一覧の家事はStoreが元に戻す）。
 @MainActor
 @Observable
 public final class HouseworkCompleteViewModel: Identifiable {
@@ -25,10 +28,8 @@ public final class HouseworkCompleteViewModel: Identifiable {
         public var isCompleting = false
         /// 担当者へ配るポイントの合計。完了を押すと、応答を待たずに入れてほめる演出に切り替える
         ///
-        /// サーバーと同じ規則で手元で出した値。失敗したら消して、入力に戻す
+        /// サーバーと同じ規則で手元で出した値。演出を見せ終わる前に失敗したら消して、入力に戻す
         public var completedPoint: Int?
-        /// 応答を待っている間に、ほめる演出を見せ終わったか。応答が来たら閉じる
-        public var hasFinishedPraise = false
         /// 直前の完了が失敗した理由。閉じる操作（`.errorDismissed`）か次の完了で消える
         public var error: DomainError?
 
@@ -37,14 +38,12 @@ public final class HouseworkCompleteViewModel: Identifiable {
             isExpandedAllocation: Bool = false,
             isCompleting: Bool = false,
             completedPoint: Int? = nil,
-            hasFinishedPraise: Bool = false,
             error: DomainError? = nil
         ) {
             self.allocation = allocation
             self.isExpandedAllocation = isExpandedAllocation
             self.isCompleting = isCompleting
             self.completedPoint = completedPoint
-            self.hasFinishedPraise = hasFinishedPraise
             self.error = error
         }
 
@@ -61,11 +60,6 @@ public final class HouseworkCompleteViewModel: Identifiable {
         /// 閉じるボタンを出すか。完了にした後は、演出を見せ終わると自動で閉じるので出さない
         public var canClose: Bool {
             isEditable
-        }
-
-        /// シートを下へスワイプして閉じられるか。応答を待っている間は閉じられない（失敗したら入力に戻すため）
-        public var canDismiss: Bool {
-            !isCompleting
         }
 
         /// ほめる演出を出しているか
@@ -99,6 +93,8 @@ public final class HouseworkCompleteViewModel: Identifiable {
 
         case completed
         case cancelled
+        /// 閉じた後に、完了の書き込みが失敗した。一覧の家事はStoreが元に戻している
+        case failed(DomainError)
 
     }
 
@@ -114,7 +110,7 @@ public final class HouseworkCompleteViewModel: Identifiable {
     /// 担当者として選べるメンバー（メンバー一覧の並び順。自分が先頭）
     public let selectableMembers: [CohabitantMember]
     public private(set) var state: State
-    /// 親が提示をやめたか。やめたあとに届いた操作・非同期の結果は捨てる
+    /// 親が提示をやめたか。やめたあとに届いた操作は捨てる。完了の書き込みは最後まで流し、失敗だけを親へ伝える
     public private(set) var isClosed = false
 
     @ObservationIgnored private let step: HouseworkAnalyticsStep
@@ -162,7 +158,7 @@ public final class HouseworkCompleteViewModel: Identifiable {
         update(.action(action))
     }
 
-    /// 親が画面を閉じたときに呼ぶ。以降の操作と、完了にしている途中だった処理の結果を反映しない
+    /// 親が画面を閉じたときに呼ぶ。以降の操作を受け付けない。完了にしている途中なら、失敗したときだけ`Outcome.failed`で伝える
     public func close() {
         isClosed = true
     }
@@ -172,22 +168,23 @@ public final class HouseworkCompleteViewModel: Identifiable {
 private extension HouseworkCompleteViewModel {
 
     func update(_ message: Message) {
-        guard !isClosed else { return }
         switch message {
         case let .action(action):
+            guard !isClosed else { return }
             handle(action)
 
         case .completeFinished(.success):
             state.isCompleting = false
-            if state.hasFinishedPraise {
-                onFinish(.completed)
-            }
 
         case let .completeFinished(.failure(error)):
-            // ほめる演出をやめて入力に戻し、そのまま再試行できるようにする。一覧の家事はStoreが元に戻している
             state.isCompleting = false
+            // 閉じた後なら、シートの代わりに親の画面でエラーを出す
+            guard !isClosed else {
+                onFinish(.failed(error))
+                return
+            }
+            // 演出を見せ終わる前に失敗したら、演出をやめて入力に戻し、そのまま再試行できるようにする。一覧の家事はStoreが元に戻している
             state.completedPoint = nil
-            state.hasFinishedPraise = false
             state.error = error
         }
     }
@@ -211,17 +208,11 @@ private extension HouseworkCompleteViewModel {
             complete(allocation: state.allocation)
 
         case .closeTapped:
-            // 完了にしている途中に閉じると「閉じたのに完了になった」ように見えるので、終わるまで受け付けない
-            guard state.canDismiss else { return }
             onFinish(state.isPraising ? .completed : .cancelled)
 
         case .praiseFinished:
             guard state.isPraising else { return }
-            // 応答を待っている間は、失敗したら入力に戻せるよう閉じずに待つ
-            guard !state.isCompleting else {
-                state.hasFinishedPraise = true
-                return
-            }
+            // 応答を待たずに閉じる。失敗したら、閉じた後に`Outcome.failed`で親へ伝える
             onFinish(.completed)
 
         case .errorDismissed:

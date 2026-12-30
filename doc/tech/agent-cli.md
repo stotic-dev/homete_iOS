@@ -76,6 +76,7 @@ make run-cli SCENARIO=profile                 # プロフィール設定から�
 |---|---|
 | `ls` | 今の画面・状態・実行できる操作（`snapshot`） |
 | `do <JSON>` | 操作を実行し、非同期の処理（書き込み）が終わった後の `snapshot` |
+| `send <JSON>` | 操作を実行し、非同期の処理を待たずにすぐの `snapshot`。応答の前に次の操作を送る（完了を押して、応答の前にほめる演出を見せ終える）ときに使う。続く `do` か `ls` が処理の終わりを待つ |
 | `scenarios` | 選べるシナリオ |
 | `quit` | 終了する |
 
@@ -102,7 +103,8 @@ printf '%s\n' \
 ```
 
 - `currentScreen` は一番上に出ている画面。`availableActions` はその画面（と、それを出している親のシートを閉じる操作）で実行できる操作だけが並ぶ
-- iOSの画面で押せない・出ていない操作も並ばない。完了にしている途中は `save`・`close`・`dismiss` が無く、完了にした後は入力と `close` が無く `finishPraise` が並ぶ。`dismissError` はエラーが出ているときだけ並ぶ
+- iOSの画面で押せない・出ていない操作も並ばない。完了を押した後は入力と `save`・`close` が無く `finishPraise` が並ぶ（`dismiss` は応答を待っている間も並ぶ）。`dismissError` はエラーが出ているときだけ並ぶ
+- 完了にするシートは、`finishPraise` で応答を待たずに閉じる。閉じた後に完了の書き込みが失敗したら、シートを出した画面にエラーを出す（家事ボードは `houseworkBoard.error`、ダッシュボードは `dashboard.quickActionError`、今日の家事は `todayHousework.error`、家事詳細は `houseworkDetail.error`、未完了の家事の一覧は `incompleteHouseworkList.error`）
 - 一番下の画面に関係ない項目は出ない。メモのシナリオでは `todayHousework` が無く、`memoEditHost`（とシートを出している間は `houseworkMemoEdit`）が入る
 - 未完了の家事は、iOSと同じくポイントの大きい順に並ぶ
 - 受け付けられない操作は `{"ok":false,"error":{"code":"…","message":"…"}}` で返り、続くコマンドも受け付ける
@@ -359,6 +361,7 @@ Sign in with Appleのシートは出さず、閉じたときの結果を `signIn
 | `board` | 家事ボード。`today` と同じ今日の家事3件と、昨日の未完了のゴミ出し `trash-yesterday`（無料プラン。日付の一覧の先頭に保存期間の案内を出す） |
 | `board-postpone-same-title` | `board` と同じ。明日にも洗濯 `laundry-tomorrow` があり、今日の洗濯を明日へまわすと確認のアラートを出す |
 | `board-write-fails-once` | `board` と同じ。最初の書き込みだけ失敗する |
+| `board-completed-by-partner` | `board` と同じ画面。サーバーでは、洗濯をパートナーが先に完了にしている（画面はまだ未完了のまま。完了にすると関数が「同居人が先に変更した」で弾く）。エミュレーターでも動く |
 | `board-offline` | `board` と同じ。端末がオフラインと分かっていて（`NetworkStatusClient`が`false`を返す）、家事の操作はバックエンドを呼ばずにオフラインのエラーで止まる。エミュレーターでも動く |
 | `board-template` | `board` と同じ。今日の曜日の家事テンプレートに、まだ登録していない風呂掃除 `template-bath-20260101`（15pt）がある |
 | `board-template-requested` | `board-template` と同じ。今日のテンプレートの風呂掃除は登録済み（`bath-today`）で、自分がはなこさんにお願いしている。別の日へまわしたときのお願いの引き継ぎを、Emulator のドキュメントで確かめるのに使う |
