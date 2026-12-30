@@ -47,6 +47,8 @@ public struct HomeView: View {
     /// 起動時のシートで最後に出したお知らせ。閉じたときに既読にするために控える
     /// - Note: シートを閉じると`presentedAnnouncementModal`は`onDismiss`より先に`nil`になるため、別に持つ
     @State var lastPresentedAnnouncementModal: Announcement?
+    /// 起動時に求めた年齢区分のシートが閉じたか。閉じるまで、起動時のお知らせのシートを重ねない
+    @State var hasFinishedAgeRangeRequest = false
     /// 「もう一度送る」で共有シートに出している招待
     @State var resendingInvitation: CohabitantInvitation?
     /// パートナー登録の画面を開いたときに送ってあった招待。登録画面の中から招待を送ったかを見分けるために使う
@@ -222,10 +224,10 @@ private extension HomeView {
     /// - Note: オンボーディングを途中で抜けたユーザーにも権限を案内するため、着地のたびに実行する。
     ///         ただし通知権限はオンボーディングで案内済みなら`requestIfNeeded`側でスキップされる（直前のスキップ操作を尊重するため）。
     ///         いずれもOSの仕様上、決定済みの場合はダイアログが出ずに即座に完了する。
-    ///         ダイアログが重ならないよう、起動時に求めた年齢区分のシートが閉じるのを待ってから、
-    ///         通知権限 → 広告の同意（ATT含む）の順に直列で実行する
+    ///         ダイアログが重ならないよう、起動時の年齢区分のシートが閉じてから、通知権限 → 広告の同意（ATT含む）の順に直列で実行する
     func onAppear() async {
         await ageRangeUseCase.waitUntilLaunchRequestFinished()
+        hasFinishedAgeRangeRequest = true
         await notificationPermissionUseCase.requestIfNeeded()
         await adsSetupUseCase.setup()
     }
@@ -320,9 +322,10 @@ private extension HomeView {
     /// 起動時のシートで出せるお知らせ
     ///
     /// ダッシュボードの上に別の画面（シート・フルスクリーンカバー・登録後のチュートリアル・招待リンクの参加画面）を
-    /// 出している間や、通知から開く画面が残っている間は出さず、閉じてから出す。
+    /// 出している間や、通知から開く画面・起動時の年齢区分のシートが残っている間は出さず、閉じてから出す。
     var announcementModalCandidate: Announcement? {
-        guard !isShowCohabitantRegistrationModal,
+        guard hasFinishedAgeRangeRequest,
+              !isShowCohabitantRegistrationModal,
               !isShowAccountLink,
               resendingInvitation == nil,
               !isShowSetting,
